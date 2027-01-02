@@ -147,6 +147,14 @@
    "title": "Run SwiftUI's closures again that read an object, and show pages sooner the first time",
    "body": "**Fixes a page that stops updating (since #756)**\n\n- SwiftUI counted two closures as the same if they run the same code and hold the same object. But a closure that builds something, as in `ScrollViewReader`, `LazyVStack` or a canvas, reads that object, and it can say something else by now. A page with an `ObservableObject` that read it in such a closure stayed as it was after the first change. Closures with a result, or with an `inout` parameter, now always run again if they hold any object of the app, also inside structs, arrays, optionals and other closures. Closures that only act, such as a button's, still count as the same when they hold the same object, since they read it when they run.\n- The same for a closure that holds one object and nothing else. Swift keeps the object itself as the closure's contents then, so a closure that was made again had the same bytes as the one before. That was so before #756 too.\n\n**Shorter pauses when a page is shown for the first time**\n\n- The types of an app's pages are built in the background as soon as the first of their views exists (`Runtime/Warming.swift`), also those of branches that aren't shown yet. Swift builds them at their first use otherwise, hundreds for a large page. No code of the app runs for that. First opening of a large page 148 to 120 ms of main thread work, another 88 to 62.\n- What a modifier changes in the environment is no longer named by an `AnyHashable`: making one for a new kind of key path looks through every library.\n- A large picture that is drawn pixel for pixel into a bitmap, such as `drawHierarchy(in:)` does, goes there on all cores. Seven pictures of an app's views: 71 to 33 ms in all.\n\nTests: pages that read an `ObservableObject` in `ScrollViewReader`, `GeometryReader`, `List`, `ForEach` and `ViewThatFits`, closures that hold objects in several ways, types with number and list parameters and types that hold themselves, and large pictures with a clip, alpha and an earlier copy of the bitmap.",
    "since": 1798881360.1135008
+  },
+  {
+   "pr": 1000374,
+   "branch": "ipad/apps-6",
+   "sha": "46ecf08999fc305554bf33f554c790819445f26a",
+   "title": "iPad: what more apps need, the drawing tools, and the view below the tabs",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9SiLJAcGa4xzzxkXwn6Qq6J)_\n\nFound by building open source iPad apps (OwlLuna, Manicule, Productivity-Pro, Zavala, Gladys, Nextcloud Notes, DevToys and others) without editing them.\n\n**iPad look**\n- The view below the tabs (`bottomAccessory`, `tabViewBottomAccessory`) has Apple's size and place on iOS 27: 64 points high, 20 from the edges, beside the sidebar. SwiftUI had it only on iPhone. Apple's pictures of the test pages are included.\n\n- PencilKit's tools look and stand as in Apple's pictures: a floating bar on iPad, a shelf on iPhones with iOS 18, a round button on iPhones from iOS 26 on.\n\n**Fixed**\n- UIKit views inside SwiftUI follow `scaleEffect`, `rotationEffect`, matrix effects and `allowsHitTesting(false)`.\n- A kept JavaScript function or promise was freed too early and crashed.\n- `tabStops` of a mutable paragraph style can be nil, as Apple declares it.\n- Packages that go through an `NSDataDetector`'s matches with a block compile.\n- Apps with Objective-C: a Core Graphics name was declared twice.\n- SwiftUI: a wheel picker in a scroll view had no height, and on a page it took all the room. It is 216 points high now.\n- `CGPath.intersects` gives the real answer.\n- Undo managers of an app's own that override `registerUndo(withTarget:selector:object:)` are asked.\n- PDF annotations can be archived.\n- `NSRegularExpression.matches` without a range compiles again when the app adds its own version with one.\n\n**New names**\n- JavaScriptCore's C references and deferred promises, `NSTextElementProvider`, `UIViewLayoutRegion.bar(onEdge:)`, pencil tap and squeeze values, font descriptors with features, Spotlight's provider types, `CGBitmapInfo(alpha:component:byteOrder:)`.\n\n**Tests**\n`watched-undo`, `kept-annotations`, a promise kept from outside JavaScript, `moved-places`, the drawing tools, the accessory on an iPad, the wheel's height, settings of search calls.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6qwi5P7MAP5JYpK34N",
+   "since": 1798881394.425814
   }
  ],
  "refused": {
@@ -173,8 +181,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798881388.8184137,
-  "beat": 1798881388.8184137
+  "since": 1798881396.0040646,
+  "beat": 1798881396.0040648
  },
  "limit": 8,
  "runs": [
@@ -508,7 +516,7 @@
   1000358,
   1000360
  ],
- "last": 1000373,
+ "last": 1000374,
  "pulls": {
   "1000034": 535,
   "1000023": 536,
