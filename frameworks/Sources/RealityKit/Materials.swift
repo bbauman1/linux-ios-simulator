@@ -34,6 +34,7 @@ extension Material {
   public convenience init(named name: String, in bundle: Bundle? = nil, options: CreateOptions = .init(semantic: nil)) async throws { self.init(try Self.find(name, bundle), options.semantic) }
   public convenience init(contentsOf url: URL, withName name: String? = nil, options: CreateOptions = .init(semantic: nil)) async throws { self.init(try Self.read(url), options.semantic) }
   public convenience init(image: CGImage, withName name: String? = nil, options: CreateOptions) async throws { self.init(image, options.semantic) }
+  public convenience init(image: CGImage, withName name: String? = nil, options: CreateOptions) throws { self.init(image, options.semantic) }
   public func replace(withImage new: CGImage, options: CreateOptions) throws { image = new; semantic = options.semantic }
 }
 public enum MaterialParameters {

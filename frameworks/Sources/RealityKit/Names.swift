@@ -1469,38 +1469,6 @@ extension MeshResource.Skeleton { public struct Joint: @unchecked Sendable {
 extension MeshResource { public struct JointInfluences: @unchecked Sendable {
   init() {}
 } }
-extension MeshResource { public struct GenerateTextOptions: @unchecked Sendable {
-  public var containerFrame: CGRect? = nil
-  public init() {  }
-} }
-extension MeshResource { public struct ShapeExtrusionOptions: @unchecked Sendable {
-  private var _boundaryResolution: MeshResource.ShapeExtrusionOptions.CurveStrokeResolution?; public var boundaryResolution: MeshResource.ShapeExtrusionOptions.CurveStrokeResolution { get { _boundaryResolution ?? _missing() } set { _boundaryResolution = newValue } }
-  public var chamferMode: MeshResource.ShapeExtrusionOptions.ChamferMode = .back
-  public var chamferProfile: Path? = nil
-  public var chamferRadius: Float = 0
-  private var _chamferResolution: MeshResource.ShapeExtrusionOptions.CurveStrokeResolution?; public var chamferResolution: MeshResource.ShapeExtrusionOptions.CurveStrokeResolution { get { _chamferResolution ?? _missing() } set { _chamferResolution = newValue } }
-  private var _extrusionMethod: MeshResource.ShapeExtrusionOptions.ExtrusionMethod?; public var extrusionMethod: MeshResource.ShapeExtrusionOptions.ExtrusionMethod { get { _extrusionMethod ?? _missing() } set { _extrusionMethod = newValue } }
-  private var _materialAssignment: MeshResource.ShapeExtrusionOptions.MaterialAssignment?; public var materialAssignment: MeshResource.ShapeExtrusionOptions.MaterialAssignment { get { _materialAssignment ?? _missing() } set { _materialAssignment = newValue } }
-  public init() {  }
-} }
-extension MeshResource.ShapeExtrusionOptions { public struct MaterialAssignment: @unchecked Sendable {
-  public init(assignAll: UInt32) {  }
-  public init(front: UInt32, back: UInt32, extrusion: UInt32, frontChamfer: UInt32, backChamfer: UInt32) {  }
-  init() {}
-} }
-extension MeshResource.ShapeExtrusionOptions { public enum ChamferMode: Sendable {
-  case back
-  case both
-  case front
-} }
-extension MeshResource.ShapeExtrusionOptions { public enum CurveStrokeResolution: Sendable {
-  case uniformSegmentsPerSpan(segmentCount: Int)
-} }
-extension MeshResource.ShapeExtrusionOptions { public enum ExtrusionMethod: Sendable {
-  case linear(depth: Float)
-  case tracePositions([SIMD3<Float>])
-  case traceTransforms([simd_float4x4])
-} }
 public struct ModelSortGroupComponent: Component, @unchecked Sendable {
   private var _group: ModelSortGroup?; public var group: ModelSortGroup { get { _group ?? _missing() } set { _group = newValue } }
   public var order: Int32 = 0
