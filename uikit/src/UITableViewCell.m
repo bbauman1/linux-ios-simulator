@@ -528,6 +528,7 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
   return a;
 }
 - (NSString *)accessibilityValue { return super.accessibilityValue ?: @""; }
+- (void)dealloc {}  // its own, for apps that swap it
 @end
 
 @implementation UITableViewHeaderFooterView { UIView<UIContentView> *_content; UILabel *_label; UIView *_plate; BOOL _stale; }

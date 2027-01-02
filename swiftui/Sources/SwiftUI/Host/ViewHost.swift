@@ -30,7 +30,7 @@ import Foundation
     /// Whether a view belongs to SwiftUI itself.
     func isOurs(_ type: any View.Type) -> Bool {
         if let known = knownAsOurs[ObjectIdentifier(type)] { return known }
-        let isOurs = String(reflecting: type).hasPrefix("SwiftUI.")
+        let isOurs = _typeName(type).hasPrefix("SwiftUI.")
         knownAsOurs[ObjectIdentifier(type)] = isOurs
         return isOurs
     }
@@ -116,7 +116,7 @@ import Foundation
     /// What the focused text field asks of such a keyboard, or nil without a focused field.
     public var wantedKeyboard: WantedKeyboard? {
         guard let wanted = editing.input?.traits() else { return nil }
-        return WantedKeyboard(kind: wanted.kind, returnKey: wanted.returnKey.title, isSecure: wanted.isSecure, capitalization: wanted.capitalization, isUnderMenu: wanted.usesGlass && !editing.openMenus.isEmpty, corrects: wanted.corrects, isDark: wanted.isDark, needsText: wanted.needsText)
+        return WantedKeyboard(kind: wanted.kind, returnKey: wanted.returnKey.title, isSecure: wanted.isSecure, capitalization: wanted.capitalization, isUnderMenu: wanted.usesGlass && !editing.openMenus.isEmpty, isDark: wanted.isDark, needsText: wanted.needsText)
     }
     /// Whether the focused text field holds anything.
     public var focusedFieldHasText: Bool { editing.input != nil && !editing.string.isEmpty }
@@ -202,7 +202,7 @@ import Foundation
                 for node in nodes { node.appear() }
             } else {
                 func visit(_ node: Node) {
-                    if let node = node as? any DrawnNode, node.leave() { outOfWindow.append(node) }
+                    if let node = node.asDrawn, node.leave() { outOfWindow.append(node) }
                     node.children.forEach(visit)
                 }
                 visit(root)

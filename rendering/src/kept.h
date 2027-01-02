@@ -40,3 +40,4 @@ struct KeptLayer {
 // The layer with this content, new or from the last frames. Good until the next call.
 KeptLayer &kept_layer(uint64_t what);
 void trim_kept_layers();
+void trim_decoded_images();  // in context.cpp
