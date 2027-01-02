@@ -1,6 +1,7 @@
 // Which of an app's languages fits the phone's. GNUstep only takes one that is spelled the same, so an app with "en" on a phone set to "en-US" got
 // the first language in its folder.
 #import "UIKitPrivate.h"
+#import <objc/runtime.h>
 
 // Language, script and region in lower case, such as "zh", "hans", "". Chinese has two scripts, which a region implies.
 static NSArray<NSString *> *Parts(NSString *code) {
@@ -31,7 +32,9 @@ static NSString *Match(NSArray<NSString *> *all, NSString *wanted) {
   return best;
 }
 
-@implementation NSBundle (SIMLanguages)
+// Never made. Its methods take the place of NSBundle's, which a category can't do once an app has used the class.
+@interface SIMBundleLanguages : NSBundle @end
+@implementation SIMBundleLanguages
 + (NSArray<NSString *> *)preferredLocalizationsFromArray:(NSArray<NSString *> *)all { return [self preferredLocalizationsFromArray:all forPreferences:NSLocale.preferredLanguages]; }
 + (NSArray<NSString *> *)preferredLocalizationsFromArray:(NSArray<NSString *> *)all forPreferences:(NSArray<NSString *> *)wanted {
   for (NSString *w in wanted ?: NSLocale.preferredLanguages) {
@@ -50,3 +53,9 @@ static NSString *Match(NSArray<NSString *> *all, NSString *wanted) {
   return [own isKindOfClass:NSString.class] && own.length ? @[ own ] : @[];
 }
 @end
+__attribute__((constructor)) static void FindLanguages(void) {
+  Class own = SIMBundleLanguages.class, all = NSBundle.class;
+  for (NSString *name in @[ @"preferredLocalizationsFromArray:", @"preferredLocalizationsFromArray:forPreferences:" ])
+    method_setImplementation(class_getClassMethod(all, NSSelectorFromString(name)), method_getImplementation(class_getClassMethod(own, NSSelectorFromString(name))));
+  method_setImplementation(class_getInstanceMethod(all, @selector(preferredLocalizations)), method_getImplementation(class_getInstanceMethod(own, @selector(preferredLocalizations))));
+}
