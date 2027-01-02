@@ -219,9 +219,13 @@ public struct LocalizedStringKey: Equatable, ExpressibleByStringInterpolation, S
         guard locale.identifier != start else { return bundle }
         let key = bundle.bundlePath + "|" + locale.identifier
         if let known = bundles[key] { return known }
-        let name = simulatorLanguages(from: bundle.localizations.filter { $0 != "Base" }, for: [locale.identifier.replacingOccurrences(of: "_", with: "-")]).first
+        // Apps also write the language in capitals, such as Locale(identifier: "RU").
+        var parts = locale.identifier.split(whereSeparator: { "_-".contains($0) }).map(String.init)
+        if let language = parts.first { parts[0] = language.lowercased() }
+        let asked = parts.joined(separator: "-")
+        let name = simulatorLanguages(from: bundle.localizations.filter { $0 != "Base" }, for: [asked]).first
         var found = bundle
-        if let name, name.prefix(2) == locale.identifier.prefix(2), let path = bundle.path(forResource: name, ofType: "lproj"), let language = Bundle(path: path) { found = language }
+        if let name, name.prefix(2) == asked.prefix(2), let path = bundle.path(forResource: name, ofType: "lproj"), let language = Bundle(path: path) { found = language }
         bundles[key] = found
         return found
     }
