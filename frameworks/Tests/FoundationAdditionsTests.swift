@@ -11,6 +11,11 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
   func presentedItemDidChange() { changed.signal() }
 }
 
+struct NoteKey: AttributedStringKey { typealias Value = Int; static let name = "Note" }
+extension AttributeScopes {
+  struct NotedAttributes: AttributeScope { let note: NoteKey; let foundation: FoundationAttributes }
+  var noted: NotedAttributes.Type { NotedAttributes.self }
+}
 @main struct Main {
   static func wait<T: Sendable>(_ start: (@escaping @Sendable (T) -> Void) -> Void) -> T? {
     let done = DispatchSemaphore(value: 0); nonisolated(unsafe) var result: T?
@@ -314,6 +319,12 @@ same(Named().value(forKey: "title") as? String, "T", "by name")
     }
     var anchor = AttributedString("a link"); anchor.link = URL(string: "https://example.com")
     same(try AttributedString(markdown: "*a*", including: \.foundation), try AttributedString(markdown: "*a*"), "Markdown with a scope")
+    // An app's own attributes, by the names and types in its scope
+    let noted = try AttributeContainer([.init("Note"): 7, .init("NSLink"): URL(string: "https://a.b")!], including: \.noted)
+    check(noted[NoteKey.self] == 7 && noted.link?.host == "a.b", "attributes of a scope")
+    let withNote = AttributedString("ab", attributes: noted) + AttributedString("cd"), asObject = try NSAttributedString(withNote, including: \.noted)
+    check(asObject.length == 4 && asObject.attribute(.init("Note"), at: 1, effectiveRange: nil) as? Int == 7 && asObject.attribute(.init("Note"), at: 2, effectiveRange: nil) == nil, "a scope's attributes for Objective-C")
+    same(try AttributedString(asObject, including: AttributeScopes.NotedAttributes.self), withNote, "and back"); same(try [NSAttributedString.Key: Any](noted, including: \.noted).count, 2, "as a dictionary")
     let empty = NSMutableAttributedString()
     empty.append(NSAttributedString(string: "a"))
     same([empty.length, NSAttributedString().length], [1, 0], "attributed strings start empty")
