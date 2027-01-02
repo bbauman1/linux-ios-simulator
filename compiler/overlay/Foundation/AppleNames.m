@@ -73,12 +73,20 @@ __attribute__((constructor)) static void SIMLetSwiftObjectsBeKeys(void) { class_
 - (id)sim_mutableCopyWithZone:(NSZone *)z __attribute__((ns_returns_retained)) { id c = [self sim_mutableCopyWithZone:z]; SIMSetProperties(c, SIMProperties(self)); return c; }
 @end
 NSNotificationName const NSUndoManagerDidCloseUndoGroupNotification = @"NSUndoManagerDidCloseUndoGroupNotification";
+static char kDiscardable, kMarked;
 @implementation NSUndoManager (AppleNames)
 + (void)load { SIMSwap([NSUndoManager class], @selector(endUndoGrouping), @selector(sim_endUndoGrouping)); }
 - (void)sim_endUndoGrouping {
+  if (self.groupingLevel == 1) {  // what the open group was marked with now counts for the last one
+    if (!self.isUndoing && !self.isRedoing) objc_setAssociatedObject(self, &kDiscardable, objc_getAssociatedObject(self, &kMarked), OBJC_ASSOCIATION_RETAIN);
+    objc_setAssociatedObject(self, &kMarked, nil, OBJC_ASSOCIATION_RETAIN);
+  }
   [self sim_endUndoGrouping];
   if (!self.isUndoing && !self.isRedoing) [[NSNotificationCenter defaultCenter] postNotificationName:NSUndoManagerDidCloseUndoGroupNotification object:self];
 }
+- (void)setActionIsDiscardable:(BOOL)d { objc_setAssociatedObject(self, self.groupingLevel ? &kMarked : &kDiscardable, @(d), OBJC_ASSOCIATION_RETAIN); }
+- (BOOL)undoActionIsDiscardable { return self.canUndo && [objc_getAssociatedObject(self, self.groupingLevel ? &kMarked : &kDiscardable) boolValue]; }
+- (BOOL)redoActionIsDiscardable { return self.canRedo && [objc_getAssociatedObject(self, &kDiscardable) boolValue]; }
 @end
 @implementation NSURLRequest (AppleNames)
 - (BOOL)allowsCellularAccess { return YES; }

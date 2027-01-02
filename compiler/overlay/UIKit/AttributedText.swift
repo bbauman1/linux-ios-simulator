@@ -71,6 +71,10 @@ extension AttributeContainer {
     public init<S: AttributeScope>(_ attributes: [NSAttributedString.Key: Any], including scope: KeyPath<AttributeScopes, S.Type>) throws { self = _container(attributes) }
     public init<S: AttributeScope>(_ attributes: [NSAttributedString.Key: Any], including scope: S.Type) throws { self = _container(attributes) }
 }
+extension Dictionary where Key == NSAttributedString.Key, Value == Any {
+    /// The attributes that UIKit knows, for its older properties.
+    public init(_ container: AttributeContainer) { self = _dictionary(container) }
+}
 extension NSAttributedString.Key { public static let languageIdentifier = Self(rawValue: "NSLanguage") }
 // Foundation's AttributedStrings.swift looks these up when an app has UIKit.
 @_cdecl("tapsim_attributes_to_objc") public func _attributesToObjC(_ from: UnsafeRawPointer, _ to: UnsafeMutableRawPointer) {

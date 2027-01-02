@@ -22,6 +22,8 @@ final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UI
         let shrunk = CALayer(); shrunk.minificationFilter = .trilinear; shrunk.contentsFormat = .RGBA16Float
         check("layer filters", shrunk.minificationFilter == .trilinear && shrunk.magnificationFilter == .linear && shrunk.contentsFormat == .RGBA16Float)
         let centred = NSMutableParagraphStyle(); centred.alignment = .center
+        var container = AttributeContainer(); container.foregroundColor = .red
+        check("a dictionary from attributes", Dictionary(container)[.foregroundColor] as? UIColor == .red)
         check("attributes from a dictionary", AttributeContainer([.paragraphStyle: centred, .foregroundColor: UIColor.red]).paragraphStyle?.alignment == .center)
         check("plain color", rgb(Color(UIColor(red: 1, green: 0, blue: 0.2, alpha: 0.6)), .light) == [255, 0, 51, 153])
         check("clear is UIKit's", rgb(Color(.clear), .light)[3] == 0 && rgb(Color(CGColor(red: 1, green: 0, blue: 0, alpha: 1)), .light) == [255, 0, 0, 255])

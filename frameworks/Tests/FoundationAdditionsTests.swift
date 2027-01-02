@@ -205,6 +205,13 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
   @MainActor static func undo() {
     final class Box { var value = 0; let undo: UndoManager; init(_ undo: UndoManager) { self.undo = undo }
       @MainActor func set(_ new: Int) { let old = value; undo.registerUndo(withTarget: self) { $0.set(old) }; value = new } }
+    do {
+      let u = UndoManager(), b = Box(u); u.groupsByEvent = false
+      u.beginUndoGrouping(); u.registerUndo(withTarget: b) { _ in }; u.setActionIsDiscardable(true); u.endUndoGrouping()
+      check(u.undoActionIsDiscardable, "a change that may be lost")
+      u.beginUndoGrouping(); u.registerUndo(withTarget: b) { _ in }; u.endUndoGrouping()
+      check(!u.undoActionIsDiscardable, "the next one may not")
+    }
     let undo = UndoManager(), box = Box(undo)
     box.set(1); undo.setActionName("Change"); check(undo.canUndo && undo.groupingLevel == 1, "a group opens by itself"); same(undo.undoMenuItemTitle, "Undo Change", "title")
     undo.undo(); same(box.value, 0, "undone"); check(!undo.canUndo && undo.canRedo, "can redo"); same(undo.redoActionName, "Change", "redo name")

@@ -286,6 +286,11 @@ typedef NSUInteger NSDataReadingOptions, NSDataWritingOptions;
 #endif
 /// After a group of changes was closed, but not while undoing or redoing. Documents take it for a change.
 extern NSNotificationName const NSUndoManagerDidCloseUndoGroupNotification;
+/// Changes that may be lost when a document closes, such as scrolling. For the open group, or the last one.
+@interface NSUndoManager (SIMDiscardable)
+- (void)setActionIsDiscardable:(BOOL)discardable;
+@property(readonly) BOOL undoActionIsDiscardable, redoActionIsDiscardable;
+@end
 #pragma clang assume_nonnull end
 
 // Older code spells _Nonnull this way. glibc has a macro of the same name with an argument, so its headers that use it go first.

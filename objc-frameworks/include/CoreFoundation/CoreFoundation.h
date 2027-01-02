@@ -39,6 +39,15 @@
 #define CF_ENUM(...) NS_ENUM(__VA_ARGS__)
 #define CF_OPTIONS(...) NS_OPTIONS(__VA_ARGS__)
 #endif
+#ifndef CF_EXTERN_C_BEGIN
+#ifdef __cplusplus
+#define CF_EXTERN_C_BEGIN extern "C" {
+#define CF_EXTERN_C_END }
+#else
+#define CF_EXTERN_C_BEGIN
+#define CF_EXTERN_C_END
+#endif
+#endif
 typedef uint32_t FourCharCode;
 typedef float Float32;
 typedef double Float64;

@@ -3091,6 +3091,17 @@ static void TestBarsAndCommands(void) {
     [@{@"CFBundleDevelopmentRegion" : @"en"} writeToFile:[folder stringByAppendingPathComponent:@"Info.plist"] atomically:YES];
     CHECK([[NSBundle bundleWithPath:folder].preferredLocalizations.firstObject isEqual:@"en"]);
   }
+  {
+    // A search controller's bar above a table, without sizeToFit.
+    UISearchController *search = [[UISearchController alloc] initWithSearchResultsController:nil];
+    UITableView *table = [[UITableView alloc] initWithFrame:CGRectMake(0, 0, 300, 400) style:UITableViewStylePlain];
+    table.tableHeaderView = search.searchBar;
+    [table layoutIfNeeded];
+    CHECK(search.searchBar.frame.size.height >= 56);
+    CGRect f = [search.searchBar convertRect:search.searchBar.searchTextField.bounds fromView:search.searchBar.searchTextField];
+    CHECK(f.origin.y >= 5 && f.size.height >= 20);
+  }
+  CHECK(CGRectIsNull([[UIView new] convertRect:CGRectNull fromView:nil]));
   NSArray *(^fits)(NSArray *, NSString *) = ^(NSArray *all, NSString *wanted) { return [NSBundle preferredLocalizationsFromArray:all forPreferences:@[ wanted ]]; };
   CHECK([fits(@[ @"ro", @"en_GB", @"en" ], @"en-US") isEqual:@[ @"en" ]] && [fits(@[ @"ro", @"en-GB" ], @"en-US") isEqual:@[ @"en-GB" ]]);
   CHECK([fits(@[ @"it", @"zh_CN", @"zh_TW" ], @"zh-Hant-HK") isEqual:@[ @"zh_TW" ]] && [fits(@[ @"zh_HK", @"zh-Hans" ], @"zh-Hans-US") isEqual:@[ @"zh-Hans" ]]);

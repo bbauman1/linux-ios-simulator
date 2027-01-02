@@ -653,6 +653,7 @@ static CGPoint Convert(CGPoint p, CALayer *from, CALayer *to) {
 - (CGPoint)convertPoint:(CGPoint)p fromLayer:(CALayer *)l { return Convert(p, l, self); }
 - (CGPoint)convertPoint:(CGPoint)p toLayer:(CALayer *)l { return Convert(p, self, l); }
 static CGRect ConvertRect(CGRect r, CGPoint (^f)(CGPoint)) {
+  if (CGRectIsNull(r)) return r;  // its corner is endless, and turned into no number
   CGFloat x0 = CGRectGetMinX(r), y0 = CGRectGetMinY(r), x1 = CGRectGetMaxX(r), y1 = CGRectGetMaxY(r);
   CGPoint q[4] = {f(CGPointMake(x0, y0)), f(CGPointMake(x1, y0)), f(CGPointMake(x0, y1)), f(CGPointMake(x1, y1))};
   CGFloat l = q[0].x, rt = l, t = q[0].y, b = t;
