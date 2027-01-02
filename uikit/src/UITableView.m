@@ -1125,13 +1125,14 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   if (SIMNibLoadView(self, self.nibName, self.nibBundle)) {
     UITableView *t = self.tableView;
     if ([t isKindOfClass:[UITableView class]]) { if (!t.dataSource) t.dataSource = self; if (!t.delegate) t.delegate = self; }
+    [self simPlaceRefreshControl];
     return;
   }
   self.tableView = [[UITableView alloc] initWithFrame:SIMWindowBounds() style:_style];
 }
 - (void)setEditing:(BOOL)e animated:(BOOL)a { [super setEditing:e animated:a]; [self.tableView setEditing:e animated:a]; }
 - (UITableView *)tableView { return (UITableView *)self.view; }
-- (void)setTableView:(UITableView *)t { self.view = t; if (!t.dataSource) t.dataSource = self; if (!t.delegate) t.delegate = self; }
+- (void)setTableView:(UITableView *)t { self.view = t; if (!t.dataSource) t.dataSource = self; if (!t.delegate) t.delegate = self; [self simPlaceRefreshControl]; }
 // Static cells from a storyboard.
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return t.simStaticSections ? (NSInteger)t.simStaticSections.count : 1; }
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return (NSInteger)[t.simStaticSections[s][@"cells"] count]; }
