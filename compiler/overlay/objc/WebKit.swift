@@ -18,7 +18,12 @@ extension WKNavigationDelegate {
   func webView(_ w: WKWebView, navigationAction a: WKNavigationAction, didBecome d: WKDownload) { webView?(w, navigationAction: a, didBecome: d) }
   func webView(_ w: WKWebView, navigationResponse r: WKNavigationResponse, didBecome d: WKDownload) { webView?(w, navigationResponse: r, didBecome: d) }
 }
+extension WKDownloadDelegate {
+  func downloadDidFinish(_ d: WKDownload) { downloadDidFinish?(d) }
+  func download(_ d: WKDownload, didFailWithError e: any Error, resumeData r: Data?) { download?(d, didFailWithError: e, resumeData: r) }
+}
 extension WKUIDelegate {
+  func webViewDidClose(_ w: WKWebView) { webViewDidClose?(w) }
   func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures f: WKWindowFeatures) -> WKWebView? {
     webView?(w, createWebViewWith: c, for: a, windowFeatures: f) ?? nil
   }
@@ -39,5 +44,17 @@ extension WKWebView: _WKWebViewMaking {}
 extension _WKWebViewMaking {
   public init(frame: CGRect, configuration: WKWebViewConfiguration) {
     self = withUnsafePointer(to: frame) { make(Self.self as! AnyClass, $0, configuration).takeRetainedValue() as! Self }
+  }
+}
+
+// A private name that browsers set by key. They stop without it.
+extension WKWebView {
+  @objc var _viewScale: CGFloat { @objc(_viewScale) get { viewScale } @objc(_setViewScale:) set { viewScale = newValue } }
+  @objc var _observedRenderingProgressEvents: UInt { @objc(_observedRenderingProgressEvents) get { observedRendering } @objc(_setObservedRenderingProgressEvents:) set { observedRendering = newValue } }
+  /// The page has been laid out and drawn with its text. Chromium doesn't tell these apart from the first drawing.
+  func tellRendered() {
+    let name = Selector("_webView:renderingProgressDidChange:"), events = observedRendering & (1 << 1 | 1 << 6 | 1 << 7 | 1 << 8)
+    guard events != 0, let d = navigationDelegate, let m = class_getInstanceMethod(object_getClass(d), name) else { return }
+    unsafeBitCast(method_getImplementation(m), to: (@convention(c) (AnyObject, Selector, WKWebView, UInt) -> Void).self)(d, name, self, events)
   }
 }

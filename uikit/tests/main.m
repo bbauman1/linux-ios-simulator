@@ -1900,6 +1900,22 @@ static void TestCovered(void) {
   SIMHostTap(CGPointMake(120, 700));
   CHECK([Buttons(NO) isEqual:@"Save"] && ![Buttons(YES) length]);
 }
+// Asks as it leaves the window whether another page may come. SwiftUI's onDisappear runs there.
+@interface LeavingView : UIView @property(nonatomic, weak) UIViewController *page; @property(nonatomic) BOOL wasFree; @end
+@implementation LeavingView
+- (void)didMoveToWindow { [super didMoveToWindow]; if (!self.window) self.wasFree = !self.page.presentedViewController; }
+@end
+static void TestNextPageWhileOneLeaves(void) {
+  UIViewController *a = [UIViewController new], *b = [UIViewController new];
+  gWindow.rootViewController = a; SIMHostAdvance(0);
+  LeavingView *v = [LeavingView new]; v.page = a; [b.view addSubview:v];
+  for (int animated = 0; animated < 2; animated++) {
+    [a presentViewController:b animated:animated completion:nil]; SIMHostAdvance(1);
+    v.wasFree = NO;
+    [a dismissViewControllerAnimated:animated completion:nil]; SIMHostAdvance(1);
+    CHECK(v.wasFree && !b.view.window, "animated: %d", animated);
+  }
+}
 static void TestPresenting(NSString *dir) {
   Recorder *a = [Recorder new], *b = [Recorder new];
   a.view.backgroundColor = UIColor.systemTealColor;
@@ -4838,6 +4854,149 @@ static void TestOwnViewsBesideLabels(void) {
   plain.textLabel.text = @"Year";
   [plain.contentView addSubview:[UIView new]];
   CHECK([plain simHeightForWidth:393] < 45, "%f", [plain simHeightForWidth:393]);
+}
+// Eureka's selector adds its buttons when its view has loaded.
+@interface LateAlert : UIAlertController
+@end
+@implementation LateAlert
+- (void)viewDidLoad {
+  [super viewDidLoad];
+  [self addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+  for (NSString *t in (@[ @"One", @"Two" ])) [self addAction:[UIAlertAction actionWithTitle:t style:UIAlertActionStyleDefault handler:nil]];
+}
+@end
+static NSArray<UIControl *> *ButtonsIn(UIView *v) {
+  NSMutableArray *a = [NSMutableArray new];
+  for (UIView *x in v.subviews) { if ([x isKindOfClass:[UIControl class]] && ![x isKindOfClass:[UITextField class]]) [a addObject:x]; [a addObjectsFromArray:ButtonsIn(x)]; }
+  return a;
+}
+// A field that sets its border and its views' modes in each layout comes to rest.
+@interface RestlessField : UITextField { @public int _count; }
+@end
+@implementation RestlessField
+- (void)layoutSubviews {
+  [super layoutSubviews]; _count++;
+  self.borderStyle = UITextBorderStyleNone; self.leftViewMode = UITextFieldViewModeAlways; self.clearButtonMode = UITextFieldViewModeNever;
+  CALayer *l = [CALayer layer]; l.name = @"line"; l.frame = self.bounds;
+  for (CALayer *o in [self.layer.sublayers copy]) if ([o.name isEqual:@"line"]) [o removeFromSuperlayer];
+  [self.layer insertSublayer:l atIndex:0];
+}
+@end
+@interface RestlessView : UIView { @public int _count; }
+@end
+@implementation RestlessView
+- (void)layoutSubviews { [super layoutSubviews]; _count++; [self setNeedsLayout]; }
+@end
+static void TestRestlessLayout(void) {
+  UIView *page = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 300, 300)];
+  RestlessField *f = [[RestlessField alloc] initWithFrame:CGRectMake(0, 0, 200, 40)];
+  [page addSubview:f]; [page layoutIfNeeded];
+  CHECK(f->_count <= 3, "%d", f->_count);
+  RestlessView *v = [[RestlessView alloc] initWithFrame:CGRectMake(0, 50, 200, 40)];
+  [page addSubview:v]; [page layoutIfNeeded];
+  CHECK(v->_count <= 100, "%d", v->_count);
+}
+// setValue(bar, forKey: "tabBar"), before and after the page is open.
+@interface StopPage : UIViewController @end
+static int gStops;
+@implementation StopPage
+- (void)stopHere:(UIBarButtonItem *)i { CHECK([i isKindOfClass:[UIBarButtonItem class]]); gStops++; }
+@end
+// A bar button without a target, in a bar that the page places itself
+static void TestBarButtonWithoutTarget(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  StopPage *p = [StopPage new]; w.rootViewController = p; [w makeKeyAndVisible];
+  UINavigationBar *bar = [[UINavigationBar alloc] initWithFrame:CGRectMake(0, 60, 393, 44)];
+  UINavigationItem *item = [[UINavigationItem alloc] initWithTitle:@"Own"];
+  item.leftBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Halt" style:UIBarButtonItemStylePlain target:nil action:@selector(stopHere:)];
+  bar.items = @[ item ]; [p.view addSubview:bar]; SIMHostAdvance(0.1);
+  SIMHostTap(Center(@"Halt")); SIMHostAdvance(0.3);
+  CHECK(gStops == 1);
+  w.hidden = YES;
+}
+// An app that hides the bar itself gets its room too.
+static void TestBarHiddenByApp(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  UIViewController *a = [UIViewController new];
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:a];
+  w.rootViewController = n; [w makeKeyAndVisible]; SIMHostAdvance(0.1);
+  CGFloat with = a.view.safeAreaInsets.top, screen = w.safeAreaInsets.top;
+  n.navigationBar.hidden = YES; SIMHostAdvance(0.1);
+  CHECK(with > screen + 30 && a.view.safeAreaInsets.top == screen && !n.navigationBarHidden, "%g %g %g", with, screen, a.view.safeAreaInsets.top);
+  n.navigationBar.hidden = NO; SIMHostAdvance(0.1);
+  CHECK(a.view.safeAreaInsets.top == with);
+  [n setNavigationBarHidden:YES animated:YES]; SIMHostAdvance(0.5); CHECK(a.view.safeAreaInsets.top == screen && n.navigationBar.hidden);
+  [n setNavigationBarHidden:NO animated:YES]; SIMHostAdvance(0.5); CHECK(a.view.safeAreaInsets.top == with && !n.navigationBar.hidden);
+  w.hidden = YES;
+}
+static void TestOwnBars(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  UITabBarController *tabs = [UITabBarController new];
+  UIViewController *a = [UIViewController new], *b = [UIViewController new];
+  a.title = @"One"; b.title = @"Two";
+  UITabBar *early = [UITabBar new], *late = [UITabBar new];
+  [tabs setValue:early forKey:@"tabBar"];
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:a];
+  tabs.viewControllers = @[ n, b ];
+  w.rootViewController = tabs; [w makeKeyAndVisible]; SIMHostAdvance(0.1);
+  CHECK(tabs.tabBar == early && early.window && early.items.count == 2);
+  [tabs setValue:late forKey:@"tabBar"]; SIMHostAdvance(0.1);
+  CHECK(!early.window && late.window && late.items.count == 2 && late.selectedItem == n.tabBarItem && CGRectEqualToRect(early.frame, late.frame));
+  SIMHostTap(Center(@"Two")); SIMHostAdvance(0.1);
+  CHECK(tabs.selectedIndex == 1);
+  tabs.selectedIndex = 0;
+  UINavigationBar *bar = [UINavigationBar new];
+  [n setValue:bar forKey:@"navigationBar"]; SIMHostAdvance(0.1);
+  CHECK(bar.window && bar.topItem == a.navigationItem && bar.frame.size.height > 40);
+  [n pushViewController:[UIViewController new] animated:NO]; SIMHostAdvance(0.1);
+  CHECK(bar.items.count == 2);
+}
+static void TestLateAlertActions(void) {
+  for (int style = 0; style < 2; style++) {
+    LateAlert *c = [LateAlert alertControllerWithTitle:@"Pick" message:nil preferredStyle:style];
+    [c.view setNeedsLayout]; [c.view layoutIfNeeded];
+    NSArray<UIControl *> *b = ButtonsIn(c.view);
+    BOOL tall = YES;
+    for (UIControl *x in b) tall = tall && x.bounds.size.height >= 44;
+    CHECK(b.count == 3 && tall, "style %d: %lu buttons", style, (unsigned long)b.count);
+    [c addAction:[UIAlertAction actionWithTitle:@"Three" style:UIAlertActionStyleDefault handler:nil]];
+    CHECK(ButtonsIn(c.view).count == 4, "style %d: %lu", style, (unsigned long)ButtonsIn(c.view).count);
+  }
+}
+// Context-Menu.iOS moves the anchor of an icon in a reused row, and constraints put the icon back.
+@interface AnchorRows : NSObject <UITableViewDataSource>
+@end
+@implementation AnchorRows
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return 3; }
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
+  UITableViewCell *c = [t dequeueReusableCellWithIdentifier:@"a"];
+  UIView *icon = [c.contentView viewWithTag:7];
+  if (!c) {
+    c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"a"];
+    icon = [UIView new]; icon.tag = 7; icon.translatesAutoresizingMaskIntoConstraints = NO;
+    [c.contentView addSubview:icon];
+    for (NSString *f in (@[ @"V:|[i]|", @"H:|[i]|" ])) [c.contentView addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:f options:0 metrics:nil views:@{@"i" : icon}]];
+  }
+  icon.layer.anchorPoint = CGPointMake(0.5, 0.5);
+  return c;
+}
+@end
+static void TestAnchorsInReusedRows(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+  UITableView *t = [[UITableView alloc] initWithFrame:w.bounds style:UITableViewStylePlain];
+  AnchorRows *rows = [AnchorRows new];
+  t.rowHeight = 60; t.dataSource = rows;
+  [w addSubview:t]; w.hidden = NO;
+  [t layoutIfNeeded];
+  for (UITableViewCell *c in t.visibleCells) [c.contentView viewWithTag:7].layer.anchorPoint = CGPointMake(0.5, 0);
+  [t reloadData]; [t layoutIfNeeded];
+  CHECK(t.visibleCells.count == 3, "%lu", (unsigned long)t.visibleCells.count);
+  for (UITableViewCell *c in t.visibleCells) { CGRect f = [c.contentView viewWithTag:7].frame; CHECK(fabs(f.origin.y) < 0.01 && f.size.height > 50, "%s", NSStringFromCGRect(f).UTF8String); }
+  // And when the anchor was moved together with the position, as the library does
+  for (UITableViewCell *c in t.visibleCells) { CALayer *l = [c.contentView viewWithTag:7].layer; CGRect f = l.frame; l.anchorPoint = CGPointMake(0.5, 0); l.position = CGPointMake(CGRectGetMidX(f), f.origin.y); }
+  [t reloadData]; [t layoutIfNeeded];
+  for (UITableViewCell *c in t.visibleCells) { CGRect f = [c.contentView viewWithTag:7].frame; CHECK(fabs(f.origin.y) < 0.01 && f.size.height > 50, "moved: %s", NSStringFromCGRect(f).UTF8String); }
+  w.hidden = YES;
 }
 static void TestMaskLeavesTree(void) {
   UIView *page = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)], *fade = [[UIView alloc] initWithFrame:page.bounds], *other = [UIView new];
@@ -11735,6 +11894,45 @@ static void TestNestedAnimationGroups(void) {
   CGPathRelease(thin); CGPathRelease(wide);
   w.hidden = YES;
 }
+@interface SizedDrawer : CALayer @property int drawn; @property CGSize maskSize; @end
+@implementation SizedDrawer
+- (void)display { self.drawn++; self.maskSize = self.mask.bounds.size; }
+@end
+@interface FillingLayer : CALayer @end
+@implementation FillingLayer
+- (void)layoutSublayers { [super layoutSublayers]; if (self.superlayer) self.bounds = self.superlayer.bounds; }
+@end
+// What Lottie needs: sizes when a layer is asked to draw, also of masks, and the last picture after the end.
+static void TestLottieLayers(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  [w makeKeyAndVisible];
+  SizedDrawer *l = [SizedDrawer layer]; FillingLayer *mask = [FillingLayer layer];
+  l.mask = mask; CHECK(mask.superlayer == l);
+  [w.layer addSublayer:l]; [l setNeedsDisplay]; SIMHostAdvance(0.05);
+  CHECK(l.drawn == 0 && l.needsDisplay, "a layer without a size draws");
+  l.frame = CGRectMake(0, 0, 60, 40); [mask setNeedsLayout]; SIMHostAdvance(0.05);
+  CHECK(l.drawn == 1 && !l.needsDisplay && l.maskSize.width == 60 && l.maskSize.height == 40, "%d %f", l.drawn, l.maskSize.width);
+  l.mask = nil; CHECK(!mask.superlayer);
+  for (int inGroup = 0; inGroup < 2; inGroup++) {
+    CALayer *shown = [CALayer layer]; [w.layer addSublayer:shown];
+    CAKeyframeAnimation *seen = [CAKeyframeAnimation animationWithKeyPath:@"hidden"];
+    seen.values = @[@YES, @NO, @YES]; seen.keyTimes = @[@0, @0, @1, @1]; seen.calculationMode = kCAAnimationDiscrete; seen.duration = 0.1 * 3;
+    CABasicAnimation *moved = [CABasicAnimation animationWithKeyPath:@"position.x"]; moved.fromValue = @0; moved.toValue = @50; moved.duration = 0.3;
+    CAAnimation *a = seen;
+    if (inGroup) { CAAnimationGroup *g = [CAAnimationGroup animation]; g.animations = @[seen, moved]; a = g; g.duration = 0.30000000000000016; }
+    a.fillMode = kCAFillModeBoth; a.removedOnCompletion = NO;
+    [shown addAnimation:a forKey:@"a"]; SIMHostAdvance(0.15);
+    CHECK(!((CALayer *)shown.presentationLayer).hidden);
+    SIMHostAdvance(0.5);
+    CHECK(!((CALayer *)shown.presentationLayer).hidden, "hidden after its end, in a group: %d", inGroup);
+    if (inGroup) NEAR(((CALayer *)shown.presentationLayer).position.x, 50, 0.01);
+  }
+  // A new constraint that only a weak variable holds
+  UIView *v = [UIView new]; [w addSubview:v]; v.translatesAutoresizingMaskIntoConstraints = NO;
+  __weak NSLayoutConstraint *weak = [v.leadingAnchor constraintEqualToAnchor:w.leadingAnchor constant:7];
+  weak.active = YES; CHECK(weak.isActive, "a constraint in a weak variable is gone");
+  w.hidden = YES;
+}
 static void TestEmptySplitColumn(void) {
   UISplitViewController *split = [[UISplitViewController alloc] initWithStyle:UISplitViewControllerStyleDoubleColumn];
   UINavigationController *nav = [UINavigationController new];
@@ -12848,9 +13046,10 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestOwnViewsBesideLabels(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestOwnBars(); TestBarButtonWithoutTarget(); TestBarHiddenByApp(); TestRestlessLayout(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
+      TestNextPageWhileOneLeaves();
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
     TestRightToLeft(dir);
@@ -12934,13 +13133,13 @@ int main(int argc, char **argv) {
     TestAnimator();
     TestPods();
     TestKeys(); TestBarItemAppearance();
-    TestPresenting(dir);
+    TestPresenting(dir); TestNextPageWhileOneLeaves();
     TestControls();
     TestFlow();
     TestButtons();
     TestEffects();
     TestDrawnUnseen(); TestBundles(dir); TestPlainColumns();
-    TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestMovingAnimatedLayers(); TestStackInBar(); TestEmptySplitColumn(); TestStoryboardHeights();
+    TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestLottieLayers(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestMovingAnimatedLayers(); TestStackInBar(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
     if (SIMSystemVersion() > 26) { TestOwnViewsOnGlass(); TestSegmentsInBar(); TestVeilsOfSwiftUIBars(); TestFirstBarLook(); }
     TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestMenuDrop(); TestNewToolbar(dir); TestSubtitles(dir); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage();

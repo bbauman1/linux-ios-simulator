@@ -37,6 +37,7 @@ UIKIT_EXTERN UINibOptionsKey const UINibExternalObjects;
 @end
 @interface UIBarItem (UINibLoadingAdditions)
 - (void)awakeFromNib;
+- (void)prepareForInterfaceBuilder;
 @end
 @interface UINavigationItem (UINibLoadingAdditions)
 - (void)awakeFromNib;
