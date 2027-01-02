@@ -1,6 +1,14 @@
 {
  "waiting": [
   {
+   "pr": 1000367,
+   "branch": "apps/sixth",
+   "sha": "16b680ed8810774b5b15e6442d90bab607a6ece4",
+   "title": "Untried apps: gaps of about 30 more that now open",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95vVtcJjeHBU3dA7Jdg8QvL)_\n\nMore gaps that open source apps showed when built and opened unedited.\n\nSwiftUI and Combine\n- Objects without `@Published` are heard when they call `objectWillChange.send()`. Each call reached a new publisher before, so apps with such models opened and then ignored every tap\n- A page of several views without a stack (a window, a screen in a stack, a tab, a sheet) has them below each other. They lay on top of each other, or spread over the whole screen\n- Loops in toolbars, shape styles without a `resolve`, text renderers outside the main actor\n- All of UIKit's system colors, without importing UIKit\n- `NavigationTransition._outputs(for:)`, the types of ended and changed gestures, `MapPitchButton`\n- The words of the back button give way when a bar has many buttons (EchoRead)\n\nUIKit and the bridge\n- Pencil taps and squeezes, documents as file presenters, `#Preview` with traits for UIKit views\n- Kinds of text on the pasteboard (`detectPatterns`, `detectValues`), scanning text with the camera as an action\n- A sheet's own `backgroundEffect`, and `UIColorEffect`\n- `UIUpdateLink(windowScene:actionHandler:)`, `UIScreen.screens`, a screen's own display link, `UIScrollView.visibleSize`, `NSParagraphStyle.defaultWritingDirection(forLanguage:)`, `UIAnimationDragCoefficient`, identifiers of tabs for tests\n\nOther frameworks\n- A map no longer calls its delegate without end when the app sets the region in answer to each change (BTC Map)\n- Assigned purchases in StoreKit, text models in Natural Language, `MKRoute()`, `AppIntent.systemContext` and comparing its modes, `AVMetadataItem.dataType`, and sound taps in Objective-C's form\n\nBuilding\n- A project whose Info.plist is missing, because its maker keeps it out of Git, gets one made from the build settings\n- Classes of a data model are not bound to the main actor in targets where that is the default\n- An import behind an app's own condition, such as `#if !LAB_PAD`, counts when that condition holds\n- Headers that a finished framework's module leaves out stay out of its stand-in\n- Python's own cache files no longer make the modules for Objective-C compile again for 15 minutes\n- Plugins that collect the licenses of packages find them in `SourcePackages`, as in Xcode (LicenseList)\n\nIcons: 100 more names, with estimated sizes until they are measured.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r2GvZLYRi5JvbZWe6",
+   "since": 1798880619.469659
+  },
+  {
    "pr": 1000364,
    "branch": "xcode-build/nuke",
    "sha": "c8203cb4f157d20838937809187f7ce1f3c7181f",
@@ -111,8 +119,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798880576.5371525,
-  "beat": 1798880576.5371528
+  "since": 1798880621.5928624,
+  "beat": 1798880621.5928624
  },
  "limit": 8,
  "runs": [
@@ -382,7 +390,7 @@
   1000358,
   1000360
  ],
- "last": 1000366,
+ "last": 1000367,
  "pulls": {
   "1000034": 535,
   "1000023": 536,
@@ -597,8 +605,7 @@
   "metal/pixels",
   "xcode-build/achn",
   "xcode-build/more-apps",
-  "apps/objc-gaps-3",
-  "apps/sixth"
+  "apps/objc-gaps-3"
  ],
  "behind": [
   [
