@@ -61,7 +61,7 @@ static const Size kSizes[12][11] = {
     {{32, 39}, {26, 32}, {20, 25}, {18, 23}, {15, 20}, {15, 20}, {14, 19}, {13, 18}, {12, 16}, {11, 13}, {11, 13}},  // S
     {{33, 40}, {27, 33}, {21, 26}, {19, 24}, {16, 21}, {16, 21}, {15, 20}, {14, 19}, {12, 16}, {11, 13}, {11, 13}},  // M
     {{34, 41}, {28, 34}, {22, 28}, {20, 25}, {17, 22}, {17, 22}, {16, 21}, {15, 20}, {13, 18}, {12, 16}, {11, 13}},  // L
-    {{36, 43}, {30, 37}, {24, 30}, {22, 28}, {19, 24}, {19, 24}, {18, 23}, {17, 22}, {15, 20}, {14, 19}, {13, 18}},  // XL
+    {{36, 43}, {30, 36}, {24, 30}, {22, 28}, {19, 24}, {19, 24}, {18, 23}, {17, 22}, {15, 20}, {14, 19}, {13, 18}},  // XL
     {{38, 46}, {32, 39}, {26, 32}, {24, 30}, {21, 26}, {21, 26}, {20, 25}, {19, 24}, {17, 22}, {16, 21}, {15, 20}},  // XXL
     {{40, 48}, {34, 41}, {28, 34}, {26, 32}, {23, 29}, {23, 29}, {22, 28}, {21, 28}, {19, 24}, {18, 23}, {17, 22}},  // XXXL
     {{44, 52}, {38, 46}, {34, 41}, {31, 38}, {28, 34}, {28, 34}, {26, 32}, {25, 31}, {23, 29}, {22, 29}, {20, 25}},  // AX1
@@ -101,7 +101,8 @@ UIFont *SIMFontIn(UIFont *f, UITraitCollection *t) { return f.simForSize ? f.sim
 + (UIFontMetrics *)defaultMetrics { return [self metricsForTextStyle:UIFontTextStyleBody]; }
 + (instancetype)metricsForTextStyle:(UIFontTextStyle)s { return [[self alloc] initForTextStyle:s]; }
 - (instancetype)initForTextStyle:(UIFontTextStyle)s { if ((self = [super init])) _style = [s copy]; return self; }
-- (CGFloat)simScale:(NSInteger)i { return (CGFloat)SizeFor(_style, i).size / SizeFor(_style, kLarge).size; }
+// Measured: numbers grow as the space between lines does, not as the letters do, and a font gets a whole size.
+- (CGFloat)simScale:(NSInteger)i { return (CGFloat)SizeFor(_style, i).line / SizeFor(_style, kLarge).line; }
 - (UIFont *)scaledFontForFont:(UIFont *)f { return [self scaledFontForFont:f maximumPointSize:0 compatibleWithTraitCollection:nil]; }
 - (UIFont *)scaledFontForFont:(UIFont *)f maximumPointSize:(CGFloat)m { return [self scaledFontForFont:f maximumPointSize:m compatibleWithTraitCollection:nil]; }
 - (UIFont *)scaledFontForFont:(UIFont *)f compatibleWithTraitCollection:(UITraitCollection *)t { return [self scaledFontForFont:f maximumPointSize:0 compatibleWithTraitCollection:t]; }
@@ -110,7 +111,7 @@ UIFont *SIMFontIn(UIFont *f, UITraitCollection *t) { return f.simForSize ? f.sim
   static char scaled;
   if (objc_getAssociatedObject(font, &scaled)) [NSException raise:NSInvalidArgumentException format:@"The font is already scaled"];
   NSInteger now = IndexIn(t);
-  CGFloat s = font.pointSize * [self simScale:now];
+  CGFloat s = now == kLarge ? font.pointSize : round(font.pointSize * [self simScale:now]);
   UIFont *f = [font fontWithSize:most > 0 ? MIN(s, most) : s];
   f.simForSize = ^(NSInteger i) { return i == now ? (UIFont *)nil : [self scaledFontForFont:font maximumPointSize:most compatibleWithTraitCollection:[UITraitCollection simStyle:0 elevated:NO size:i]]; };
   objc_setAssociatedObject(f, &scaled, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);

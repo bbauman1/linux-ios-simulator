@@ -1662,6 +1662,23 @@ static void TestEffects(void) {
   CHECK(Read(back, SR_MATERIAL) == 0);
 }
 // Font features by Apple's numbers: fractions are narrower than three signs, and turning a feature off brings the plain look back.
+// Measured on iOS 18.0 and 27.2 (label-probe).
+static void TestTallText(void) {
+  UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, 200, 16)];
+  l.font = [UIFont systemFontOfSize:17]; l.text = @"Hxpg";
+  CGRect r = [l textRectForBounds:l.bounds limitedToNumberOfLines:1];
+  CHECK(r.origin.y == -2 && r.size.height == 16);
+  r = [l textRectForBounds:CGRectMake(0, 0, 200, 30) limitedToNumberOfLines:1];
+  CHECK(r.origin.y == 0 && fabs(r.size.height - 20.33) < 0.01);
+  CGFloat (^scaled)(UIFontTextStyle, UIContentSizeCategory) = ^CGFloat(UIFontTextStyle s, UIContentSizeCategory c) {
+    return [[UIFontMetrics metricsForTextStyle:s] scaledValueForValue:100 compatibleWithTraitCollection:[UITraitCollection traitCollectionWithPreferredContentSizeCategory:c]];
+  };
+  CHECK(fabs(scaled(UIFontTextStyleBody, UIContentSizeCategoryExtraLarge) - 109) < 0.01);
+  CHECK(fabs(scaled(UIFontTextStyleTitle1, UIContentSizeCategoryExtraLarge) - 106) < 0.01);
+  CHECK(fabs(scaled(UIFontTextStyleCaption2, UIContentSizeCategoryAccessibilityExtraExtraExtraLarge) - 369.33) < 0.01);
+  UITraitCollection *xs = [UITraitCollection traitCollectionWithPreferredContentSizeCategory:UIContentSizeCategoryExtraSmall];
+  CHECK([[UIFontMetrics defaultMetrics] scaledFontForFont:[UIFont systemFontOfSize:20] compatibleWithTraitCollection:xs].pointSize == 17);
+}
 static void TestFontFeatures(void) {
   CGRect slice, rest;
   CGRectDivide(CGRectMake(10, 20, 100, 50), &slice, &rest, 30, CGRectMaxXEdge);
@@ -13343,7 +13360,7 @@ int main(int argc, char **argv) {
     TestPresenting(dir); TestNextPageWhileOneLeaves();
     TestControls();
     TestFlow();
-    TestFontFeatures(); TestButtons();
+    TestFontFeatures(); TestTallText(); TestButtons();
     TestEffects();
     TestDrawnUnseen(); TestBundles(dir); TestPlainColumns();
     TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestLottieLayers(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestMovingAnimatedLayers(); TestStackInBar(); TestEmptySplitColumn(); TestStoryboardHeights();
