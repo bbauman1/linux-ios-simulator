@@ -1,24 +1,24 @@
 {
  "waiting": [
   {
-   "pr": 1000290,
-   "branch": "viewer/fetch-request",
-   "sha": "de81ef1ee605de55c08f03746dc8af115648ca31",
-   "title": "Core Data's @FetchRequest works again in files that import only SwiftUI",
-   "body": "Apps use `@FetchRequest` in files that import only SwiftUI, while other files import Core Data. That stopped building when the shared SwiftUI modules moved into a file of their own: an import in one file shows members everywhere, but no types.\n\n- Files of a target that name `FetchRequest` or `FetchedResults` without importing Core Data get the shared module again. Other apps keep the newer way, which doesn't bring SwiftUI's names into every file.\n- A test for both cases.\n- NewsApp, an open source app that the README counts, is in the release check now. It builds and opens again.\n\nTested: the builder's tests for simulator modules, and NewsApp built and opened with a packaged install.",
-   "since": 1798861847.2786498,
-   "hurry": true
-  },
-  {
    "pr": 1000283,
    "branch": "apps/objc-gaps",
    "sha": "36741b46aafef51ebda28f04170d9e0699f136b6",
    "title": "Objective-C packages: keychain, sign-in, suites, sessions, web servers and libraries without a source",
    "body": "Packages written in Objective-C, such as Google Sign-In, AppAuth and RevenueCat's, needed things that only Swift code had.\n\n- **Keychain:** SecItemAdd, CopyMatching, Update and Delete work from Objective-C. They use the keychain of the Swift module Security, with iOS's own key names. Before, every call failed.\n- **Frameworks for Objective-C:** LocalAuthentication, the web sign-in sessions of AuthenticationServices and SafariServices, and SFSafariViewController's delegate. Sign in with Apple itself stays Swift only.\n- **Foundation with the compiler for Objective-C:** NSDecimalRound, NSDecimalAdd and the others with pointers to Decimal, and the writing directions of Locale.\n- **Smaller:** `@import CoreMedia`, CGDataProvider from a file name, whole-number constants of Swift frameworks (they were declared as double), UIPasteboard's openURL:.\n\nTests: compiler/tests/objc_frameworks.m covers the keychain, web sessions, local authentication and CoreMedia; compiler/tests/interop_decimals.swift covers the decimals and directions.\n\nAlso:\n- Settings with a suite name are read back in apps whose bundle identifier differs from the program's name, and so are domains by name (new test interop_suites, run as an app, twice). The patch for GNUstep has the same fix for the next compiler package.\n- What only Objective-C files import is linked, with Swift's older driver too.\n- `WKWebView.requestMediaPlaybackState`.\n- With the Objective-C compiler, a struct with a CTFont takes a UIFont, as it does without it.\n- SwiftUI: the background of a page ends where the page ends, above an app's own tab bar.\n\n- Libraries that only exist as finished binaries for Apple's machines: the methods in their Objective-C headers now answer with zero, NO or nil. Before, the first call stopped the app. Objects that only an Objective-C protocol describes are nil, which answers every message with nothing.\n- Google Cast gets a stand-in, like Firebase Analytics: a network without any Cast device. Its button shows an alert that says so.\n- URLSession: uploads and downloads from earlier data, `streamTask`, an optional body in `uploadTask(with:from:completionHandler:)`, `ResourceFetchType` and byte counts in the metrics. Resumed transfers and stream tasks end with \"unsupported URL\".\n- A package can have a type named `Subject`. Combine's took its place in files that import only Foundation.\n- `AppStore.showManageSubscriptions(in:subscriptionGroupID:)`.\n- With the Objective-C compiler, empty folders can be listed by URL, and file errors are Cocoa's.\n- `ContentUnavailableView` keeps 16 points above and below, as measured on iOS 27.2.\n\nAlso, for packages with a small web server, a log viewer or a crash reporter:\n- CFHTTPMessage, the names of encodings, `sa_len`, `st_mtimespec`, `dns_sd.h` and `CFRunLoopRunInMode` for Objective-C. Bonjour answers that it can't.\n- `Darwin.bind(\u2026)` in files that only import Foundation, `SOCK_STREAM` as a number, and the error names that Linux lacks.\n- `NSSortDescriptor` from a typed `SortDescriptor`, and intent parameters with an options provider and no title.\n- KSCrash works only with Apple's kernel, so its targets get stand-ins made from their public headers. They report nothing.",
    "since": 1798860327.6624515,
-   "hurry": false,
+   "hurry": true,
    "ok": "36741b46aafef51ebda28f04170d9e0699f136b6",
    "on": "0dd0eaddfd0fdc4f10faf16362b774422861aa18"
+  },
+  {
+   "pr": 1000290,
+   "branch": "viewer/fetch-request",
+   "sha": "de81ef1ee605de55c08f03746dc8af115648ca31",
+   "title": "Core Data's @FetchRequest works again in files that import only SwiftUI",
+   "body": "Apps use `@FetchRequest` in files that import only SwiftUI, while other files import Core Data. That stopped building when the shared SwiftUI modules moved into a file of their own: an import in one file shows members everywhere, but no types.\n\n- Files of a target that name `FetchRequest` or `FetchedResults` without importing Core Data get the shared module again. Other apps keep the newer way, which doesn't bring SwiftUI's names into every file.\n- A test for both cases.\n- NewsApp, an open source app that the README counts, is in the release check now. It builds and opens again.\n\nTested: the builder's tests for simulator modules, and NewsApp built and opened with a packaged install.",
+   "since": 1798861847.2786498,
+   "hurry": false
   },
   {
    "pr": 1000262,
@@ -117,7 +117,8 @@
    "sha": "7d0966d23ab6ad0057ddc3a699ad1f357236144b",
    "title": "Sampled instruments, gliding parameters, and Audio Toolbox for Objective-C",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc91BxMwV22xHcQV7cGBuLyd3)_\n\nThree gaps that kept sound apps from working, and what the first apps that use them still missed.\n\n**Sampled instruments.** `AVAudioUnitSampler` and the sampler audio unit play SoundFont 2 and DLS banks: keys, velocities, loops, envelopes, filters, pitch and modulation. Nine instruments were compared with FluidSynth and match.\n\n**Gliding parameters.** `scheduleParameterBlock` and scheduled ramps of audio units move a parameter over time, to the sample.\n\n**Audio Toolbox for Objective-C, C and C++.** It existed only in Swift. Now about 200 functions, their structures and some 1,300 constants can be called from .m, .c, .cpp and .mm files: queues, files, streams, converters, audio units, graphs, sequences, system sounds, and the old C audio session. `compiler/overlay/c-functions.py` writes the header and the wrappers from the Swift module, so they stay in step. Accelerate's signal functions (vDSP) come the same way, 631 of them.\n\nWhat old sound libraries also need:\n- `CFReadStream` and `CFHTTPMessage` load over HTTP, `CFRunLoopRun`, `CFRunLoopStop` and run loop timers work in C, and blocks queued from a block no longer wait.\n- M4A with AAC or Apple Lossless in `AudioFile` and `AudioFileStream`. `AudioConverter` accepts a magic cookie; it was refused before.\n- Apps that are all Objective-C link, and a static library from a neighboring project is found by its name.\n\nAlso fixed:\n- A build that has nothing to build, such as a project with only a Mac app, ended as a success without a word. It fails now and says why.\n- `scripts/get-objc-compiler.sh` failed when it ran again after the path of the C compiler had changed.\n- Swift 4 names: `UISegmentedControlNoSegment`, `setCategory(_:with:)`, `setActive(_:with:)`.\n\nStreamingKit's example app (Objective-C) builds without changes and is heard playing MP3 over HTTP, an Icecast stream, its own M4A file and WAVE over HTTP, against a local server.\n\nTests: sound banks 42, engine 1449, audio units 965, streams 411, `audio_toolbox.m` 105 and `c_streams.m` 13, all pass.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rjhoAcgCgt1VJWYyw",
-   "since": 1798861934.5531492
+   "since": 1798861934.5531492,
+   "hurry": false
   },
   {
    "pr": 1000292,
@@ -125,7 +126,8 @@
    "sha": "9852faa121fe92c5c8c6cb76e616e0902507bdde",
    "title": "Tilted glass, own views on glass in bars, and mesh gradients as on iOS",
    "body": "## What changes\n- **Glass tilted in space** (SwiftUI `rotation3DEffect`, `projectionEffect`) shows the page behind it. It was flat gray before.\n- **An app's own views in navigation bars** are on glass in the iOS 27 look. They share it with the icons beside them, and stand where they stand on iOS 27.2 (measured with a probe).\n- **Mesh gradients** blend from row to row as on an iPhone. They no longer go past a color, which drew a pink band in an app.\n- **3D charts**: colors by height belong to places in the box, and the axes are always called X, Y and Z.\n- **Previews** may declare variables and return UIKit views without type annotations. `addrinfo`'s initializer has Apple's order.\n- New test pages: `tilted`, `controls-on-glass`, `hero-under`, `own-views` (app 14) and `lone-spacers` (app 18).\n\n## Checked\n- Renderer, UIKit (iOS 18 and 27), SwiftUI, Charts, Darwin and preview tests pass.\n- Seen next to Apple's pictures: the 3D chart, and the gradient (within half a percent at 12 places).\n- Two more iOS 26 style apps open unedited.\n\nNot measured yet: own views in toolbars, and the new test pages.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
-   "since": 1798862035.4167464
+   "since": 1798862035.4167464,
+   "hurry": false
   }
  ],
  "refused": {
