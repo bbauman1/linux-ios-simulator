@@ -207,7 +207,9 @@ static inline int pthread_main_np(void) { return syscall(SYS_gettid) == getpid()
 #endif
 /// Apple's names the current thread, and Linux's takes a thread as well.
 extern int prctl(int option, ...);
-#ifdef __cplusplus
+#if defined(SIM_NAMES_THREADS)  // SIMAppleCxx.h has it already
+#elif defined(__cplusplus)
+#define SIM_NAMES_THREADS
 static inline int pthread_setname_np(const char *name) { return prctl(15 /* PR_SET_NAME */, name); }
 #else
 static inline __attribute__((overloadable)) int pthread_setname_np(const char *name) { return prctl(15 /* PR_SET_NAME */, name); }

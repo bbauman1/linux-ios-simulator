@@ -102,6 +102,8 @@ if [ -e "$ov/include/WebKit/WebKit.h" ] && [ -n "${UIKIT_LIB:-}" ] && [ -n "${OB
   quiet clang++ -std=gnu++17 -fblocks -include SIMAppleCxx.h -I../../objc-frameworks/include -I../../uikit/include -I"$ov/include" -I"$ov/essentials" -c apple_cxx.cpp -o "$O/apple_cxx.o"
   quiet "$SWIFTC" "${F[@]}" "$O/apple_cxx.o" "${L[@]}" -lstdc++ -o "$O/apple_cxx"
   LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/apple_cxx"
+  # Objective-C++ of such a package gets both headers in front
+  echo "#import <Foundation/Foundation.h>" | quiet clang++ "${C[@]:1}" -fno-modules -std=gnu++17 -x objective-c++ -include SIMAppleCxx.h -fsyntax-only -
   HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/audio_toolbox"
   HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/c_streams"
   HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/web"

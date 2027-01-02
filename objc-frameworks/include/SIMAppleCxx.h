@@ -46,7 +46,10 @@ struct SIMThread {
 static inline SIMThread SIMThreadSelf() { return {pthread_self()}; }
 #define pthread_self() SIMThreadSelf()
 /// Names the current thread. Linux keeps 15 characters.
+#ifndef SIM_NAMES_THREADS  // SIMFoundation.h has it too
+#define SIM_NAMES_THREADS
 static inline int pthread_setname_np(const char *name) { return pthread_setname_np(SIMThreadSelf().thread, std::string(name).substr(0, 15).c_str()); }
+#endif
 #ifndef __OBJC__  // SIMFoundation.h has these for Objective-C.
 static const int noErr __attribute__((unused)) = 0;
 #if __has_include(<SimDarwin/Darwin.h>)
