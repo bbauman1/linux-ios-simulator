@@ -61,11 +61,18 @@ import Testing
         import PackageDescription
         let package = Package(name: "P", targets: [
           .target(name: "Mac", exclude: ["Shaders"], plugins: [.plugin(name: "Shade")]), .plugin(name: "Shade", capability: .buildTool())])
-        """, ["Sources/Mac/Shaders/Lit.metal": "#include <metal_stdlib>\n#include \"Lit.h\"\n#include \"Common.h\"\n", "Sources/Mac/Shaders/Lit.h": "#define LIT 1\n",
-              "Sources/Mac/Shared/Common.h": "#define COMMON 1\n",
+        """, ["Sources/Mac/Shaders/Lit.metal": "#include <metal_stdlib>\n#include \"Lit.h\"\n", "Sources/Mac/Shaders/Lit.h": "#define LIT 1\n",
               "Tests/MacTests/Other.metal": "#include <metal_stdlib>\n", "Plugins/Shade/plugin.swift": "import PackagePlugin // runs metal\n"])
         #expect(plan.contains("Shaders/Lit.metal") && !plan.contains("Other.metal"))
-        #expect(plan.contains("/Sources/Mac/Shared\""))  // the plugin's script would have said that
+    }
+
+    /// The plugin's script would have said where they are.
+    @Test func headersOfABuildPluginsShaders() throws {
+        let folder = NSTemporaryDirectory().appending(path: "shader-headers-\(getpid())"), target = folder.appending(path: "Sources/Kit")
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        for (path, text) in ["Sources/Kit/Shaders/Lit.metal": "#include <metal_stdlib>\n#include \"Lit.h\"\n#include \"Common.h\"\n#include \"math/Wave.h\"\n",
+                             "Sources/Kit/Shaders/Lit.h": "", "Sources/Kit/Shared/Common.h": "", "Include/math/Wave.h": ""] { try Files.writeIfChanged(text, to: folder.appending(path: path)) }
+        #expect(PackageLoader.shaderHeaderFolders(target: target, package: folder) == [target.appending(path: "Shared"), folder.appending(path: "Include")])
     }
 
     @Test func aTargetCanBeTheWholePackage() throws {
