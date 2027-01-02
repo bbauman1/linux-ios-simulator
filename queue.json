@@ -95,6 +95,14 @@
    "title": "Objective-C route: settings that are saved, signals to widgets, and ports that are free again",
    "body": "Repairs for apps that the compiler for Objective-C builds.\n\n- Settings are saved by themselves shortly after a change and when the app ends. Before, an app that ended right after a change lost it.\n- Signals (`notify_post`, Darwin notifications) reach other programs, so an app and its widgets hear each other.\n- Parts of `Decimal` numbers, color literals for `CGColor`, and `AI_DEFAULT`.\n- A `NetworkListener` ends only when its port is free. The next listener on that port failed now and then, and its client waited forever.\n- OpenSSL stays until the end of the app. A connection that closed while the app ended could crash it (1 in about 100 runs of the test).\n- Views, bar items, menu elements and images say at run time that they have an accessibility identifier.\n- iPad: a tab bar controller used a list that it had just let go, which could crash the app.\n- Module maps appear as a whole while other modules are built.",
    "since": 1798876641.8409867
+  },
+  {
+   "pr": 1000355,
+   "branch": "frameworks/system-modules",
+   "sha": "7e92078192af6f02ce575001c0296b7f8f41b1b4",
+   "title": "Core ML runs real models, an app's own Core Image kernels, and more of Apple's system frameworks",
+   "body": "Core ML runs real models, and more of Apple's system frameworks, found by building open source projects that use them.\n\n- **Core ML**: neural networks and ML Programs (about 170 operations, compressed weights, states, several functions) run on the processor, next to the trees, regressions and pipelines that ran before. YOLO26n takes about 0.08 seconds for a picture. Models learn on the device with `MLUpdateTask`. An app's own layers (`MLCustomLayer`, also those that work only with Metal) and models (`MLCustomModel`) run, and `MLModelStructure` and `MLComputePlan` tell what a model is made of.\n- **Core Image**: an app's own kernels run, written in Metal (`[[stitchable]]` or `extern \"C\"`, from a `.ci.metallib` or the app's library) or in the older kernel language: color, warp, general and blend kernels, samplers, accumulators and processors that work in tiles. They are compiled to code that handles eight pixels at a time. Categories, names, defaults and slider ranges of the filters are those of Apple's simulator.\n- **Vision**: requests with an app's own models. Turned photos of 20 megapixels take 0.06 to 0.2 seconds instead of up to 30.\n- **simbuild**: classes generated for models that learn (`\u2026TrainingInput`); Vapor and its packages build inside an app; imports inside `#if` get the modules they need; older versions of The Composable Architecture build.\n- **UIKit**: pictures that UIKit draws have blue first, as at Apple, so apps that read their bytes get the right colors. An app whose scene manifest lists no configurations gets its window from its storyboard.\n- **Core Media with the Objective-C compiler**: `CMTime` and `CMTimeRange` are C structures, so `@objc` methods can take them.\n- **Darwin**: statistics of the processors together and one by one, of the app's threads, and `vm_allocate`/`vm_deallocate`. The network's first connection goes by a phone's name for Wi-Fi, `en0`.\n- **App Intents**: the tools for Siri of iOS 27 (`@AppIntent(.tool)`, `@AppEntity(.generable)`), both also with a schema.\n- **CloudKit**: one-time links for shares, participant identifiers.\n- **Foundation**: `Progress` says what it does in Apple's words, also for files (\"1.0 MB of 3.0 MB (250 KB/s) \u2014 About 1 minute, 15 seconds remaining\"), and has the names for files. The parts of a `Decimal` were read from the wrong bits.\n- `AXNameFromColor`, the types that `AVURLAsset` plays and the operations that `MLModelStructure` lists are named as on Apple's simulator. `internal import CoreImage.CIFilterBuiltins` next to a plain `import CoreImage` builds.\n- **Foundation Models**: `ImageReference` in tools and answers finds its picture in the session's history. **MetricKit**: `mxSignpost` and `makeLogHandle`.\n- Errors of Contacts, Event Kit, Core ML and Multipeer Connectivity keep their words as an `NSError`; `NSUserActivity` can be dragged and dropped; camera limits of maps by their Swift names; 11 types that are option sets at Apple are now.\n- **RealityKit and SceneKit**: shapes and letters with depth (`MeshResource(extruding:)`, along a line or a list of places, with rounded edges and a material for each side), rounded edges of `SCNShape` and `SCNText`, and RealityKit's light, tones and shadows corrected after a picture of a RealityKit app.\n- Handlers of Apple's Objective-C classes give warnings instead of errors in Swift 6 mode, as at Apple.\n\nTried with unedited apps: an object detector, a background changer, a symbol reader, one that follows a person's joints, one that takes things out of photos, one that learns from its user's pictures, a mirror effect for the camera, three samples with their own Core Image kernels, the photo editor Brightroom the contacts app StevePinyin, the claw machine game ClawKit and the 3D puzzle Push N' Move.",
+   "since": 1798876788.8403785
   }
  ],
  "refused": {
@@ -121,8 +129,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798876782.6120927,
-  "beat": 1798876782.6120927
+  "since": 1798876790.5330946,
+  "beat": 1798876790.5330946
  },
  "limit": 8,
  "runs": [
@@ -410,7 +418,7 @@
   1000346,
   1000348
  ],
- "last": 1000354,
+ "last": 1000355,
  "pulls": {
   "1000026": 529,
   "1000029": 530,
