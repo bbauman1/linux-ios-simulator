@@ -90,6 +90,17 @@ private struct SchemePage: View {
         #expect(h.element(label: "Row 0") == nil || h.element(label: "Row 0")!.frame[1] < 62)
         #expect(try #require(h.element(label: "Row 1")).frame[1] < 90)
     }
+    @Test(arguments: [false, true]) func aDarkSheetIsRaised(isPageDark: Bool) throws {
+        let page = Color.white.sheet(isPresented: .constant(true)) { Text("sheet").presentationDetents([.medium]).preferredColorScheme(isPageDark ? nil : .dark) }
+        let h = isPageDark ? phone(page.preferredColorScheme(.dark)) : phone(page)
+        var fills: [Double] = []
+        func walk(_ node: RenderNode) {
+            if case .shape(_, .color(let c), _) = node.content, node.frame.width > 380, c.opacity > 0.9 { fills.append(Double(c.red) * 255) }
+            node.children.forEach(walk)
+        }
+        for _ in 0..<2 { fills = []; walk(h.render()) }
+        #expect(fills.contains { abs($0 - 28) < 0.5 })
+    }
     @Test func aDarkHalfSheetStaysGlass() throws {
         struct Page: View {
             @State private var isOpen = false

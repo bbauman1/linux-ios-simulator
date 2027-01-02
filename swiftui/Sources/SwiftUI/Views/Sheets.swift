@@ -229,7 +229,7 @@ struct SheetView: View {
             Color.black.opacity(settings.letsTouchesThrough(heights, rest) ? 0 : dimming).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { _ = settings.leaves(item.dismiss) }
                 .allowsHitTesting(!settings.letsTouchesThrough(heights, rest)).animation(.present, value: resting)
             Page(content: item.content).environment(\.sheetFloat, settings.background == nil ? glass : 0).environment(\.isInPartialSheet, !isFull || usesGlass).frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard()
-                .background { if let background = settings.background { LatestBackgroundView(latest: background).ignoresSafeArea() } else { Color.systemBackground.opacity(1 - glass).animation(.sheetTurnsSolid, value: glass).ignoresSafeArea() } }
+                .background { if let background = settings.background { LatestBackgroundView(latest: background).ignoresSafeArea() } else { Color.systemBackground.opacity(1 - glass).environment(\.isInSheet, true).animation(.sheetTurnsSolid, value: glass).ignoresSafeArea() } }
                 .overlay(alignment: .top) { if settings.indicator == .visible || (settings.indicator == .automatic && heights.count > 1) {
                     // A tap goes on to the next height, and from the last one to the first.
                     if heights.count > 1 {
