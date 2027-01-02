@@ -3452,6 +3452,12 @@ NS_HEADER_AUDIT_END(nullability, sendability)
 - (void)motionBegan:(UIEventSubtype)m withEvent:(UIEvent *)e { _began += m == UIEventSubtypeMotionShake && e.type == UIEventTypeMotion; }
 - (void)motionEnded:(UIEventSubtype)m withEvent:(UIEvent *)e { _ended += e.subtype == UIEventSubtypeMotionShake; }
 @end
+// Like a subclass in Swift with an initializer of its own, which has no init(frame:)
+@interface SceneWindow : UIWindow
+@end
+@implementation SceneWindow
+- (instancetype)initWithFrame:(CGRect)f { CHECK(false, "a window for a scene doesn't ask for this"); return [super initWithFrame:f]; }
+@end
 @interface ShakenWindow : UIWindow
 @property(nonatomic) NSInteger ended;
 @end
@@ -6991,6 +6997,8 @@ static void TestKeyboardOfKeyWindow(void) {
   w.windowScene = scene; SIMHostAdvance(0.1);
   CHECK([UIApplication.sharedApplication.windows containsObject:w]); CHECK(gWindow.isKeyWindow);
   w.hidden = YES;
+  UIWindow *own = [[SceneWindow alloc] initWithWindowScene:scene];
+  CHECK(own.windowScene == scene && own.hidden && own.screen == UIScreen.mainScreen && CGRectEqualToRect(own.bounds, UIScreen.mainScreen.bounds));
   [under resignFirstResponder]; SIMHostAdvance(1);
   [NSNotificationCenter.defaultCenter removeObserver:a]; [NSNotificationCenter.defaultCenter removeObserver:b];
   SIMHostSetHardwareKeyboard(YES);
