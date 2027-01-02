@@ -11,18 +11,6 @@
    "on": "58f7165072badff6e4fde5dbd75cbb20c4b732e7"
   },
   {
-   "pr": 1000447,
-   "branch": "compiler/one-hide",
-   "sha": "97fcb6e6ef9dfde6ba8b69ce56fcb677701b9f91",
-   "title": "Framework modules for apps with Objective-C build again",
-   "body": "The framework modules for apps with Objective-C build again. `build-frameworks.py` had two functions named `hide` since #815, so Security and CryptoKit stopped the whole build with a TypeError.",
-   "since": 1798901320.1794453,
-   "hurry": true,
-   "ok": "97fcb6e6ef9dfde6ba8b69ce56fcb677701b9f91",
-   "on": "58f7165072badff6e4fde5dbd75cbb20c4b732e7",
-   "pull": 822
-  },
-  {
    "pr": 1000415,
    "branch": "xcode-build/more-apps-3",
    "sha": "737c483f71a9dbc7ddb627d72df7a2fbd0939c5f",
@@ -347,7 +335,6 @@
  ],
  "failed": [],
  "landed": [
-  1000266,
   1000263,
   1000266,
   1000263,
@@ -546,7 +533,8 @@
   1000440,
   1000438,
   1000440,
-  1000433
+  1000433,
+  1000447
  ],
  "last": 1000455,
  "pulls": {
