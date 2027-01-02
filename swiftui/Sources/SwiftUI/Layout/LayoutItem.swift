@@ -104,8 +104,6 @@ struct RenderContext {
     var rowMenus: RowMenus?
     /// The safe area as it was before the keyboard took part of it.
     var withoutKeyboard: CGRect?
-    /// In a bar at the bottom: what `background(_:)` fills ends at the keyboard. Measured on iOS 27.2, where the keyboard is see-through.
-    var fillsEndAtKeyboard = false
     var spaces: [AnyHashable: CGPoint] = [:]
     /// How the effects around this, such as `scaleEffect`, move what is drawn in the window. All places here leave them out.
     var tilt: ProjectionTransform?

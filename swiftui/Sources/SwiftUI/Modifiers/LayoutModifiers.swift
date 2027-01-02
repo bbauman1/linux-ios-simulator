@@ -260,7 +260,9 @@ final class DecorationItem: UnaryItem {
         layouts?.collect(context.host)
         let content = super.render(in: rect, p, context)
         guard let decoration else { return content }
-        let edges = context.fillsEndAtKeyboard && context.withoutKeyboard != nil ? ignoredEdges.subtracting(.bottom) : ignoredEdges
+        // What a style fills ends at the keyboard, unless the view itself goes on behind it. Measured on iOS 27.2, where the keyboard is see-through.
+        var edges = ignoredEdges
+        if context.withoutKeyboard != nil, context.origin.y + rect.maxY <= context.barArea.maxY + 0.5 { edges.remove(.bottom) }
         let area = context.extended(rect, edges: edges, beyond: context.barArea), offer = ProposedViewSize(area.size)
         var origin = alignment.offset(of: decoration.dimensions(offer), in: ignoredEdges.isEmpty ? dimensions(p) : ViewDimensions(width: area.width, height: area.height) { _ in nil })
         let size = decoration.size(offer)

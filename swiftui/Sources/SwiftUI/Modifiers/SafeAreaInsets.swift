@@ -47,9 +47,7 @@ final class SafeAreaInsetItem: UnaryItem {
         if let bar {
             var x = ViewDimensions(width: rect.width, height: rect.height) { _ in nil }[alignment] - bar.dimensions(offer)[alignment]
             if isRightToLeft { x = rect.width - x - size.width }
-            var around = context
-            around.fillsEndAtKeyboard = edge == .bottom
-            barNodes = bar.render(in: CGRect(x: rect.minX + x, y: edge == .top ? rect.minY : rect.maxY - size.height, width: size.width, height: size.height), offer, around)
+            barNodes = bar.render(in: CGRect(x: rect.minX + x, y: edge == .top ? rect.minY : rect.maxY - size.height, width: size.width, height: size.height), offer, context)
         }
         // Beside the bar, not at the edge of the screen, content reaches no further than the bar does.
         if edge == .bottom {
