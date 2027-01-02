@@ -36,6 +36,7 @@ import SwiftUI
             case "wrap-sizes": WrapSizesPage()
             case "wrap-share": WrapSharePage()
             case "wrap-pairs": WrapPairsPage()
+            case "button-lines": ButtonLinesPage()
             case "edges": EdgesPage()
             case "grids": GridsPage()
             case "spacing": SpacingPage()
@@ -545,6 +546,51 @@ struct WrapPairsPage: View {
             HStack(spacing: 6) { column(5); column(9); column(13) }
         }
         .font(.system(size: 8, design: .monospaced)).frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// On which side the lines of a button's text start when nothing says so, for every style and other things that act like buttons.
+struct ButtonLinesPage: View {
+    private struct Own: ButtonStyle { func makeBody(configuration: Configuration) -> some View { configuration.label.background(Color.yellow.opacity(0.4)) } }
+    private struct OwnPrimitive: PrimitiveButtonStyle { func makeBody(configuration: Configuration) -> some View { configuration.label.background(Color.yellow.opacity(0.4)) } }
+    private func label(_ name: String) -> some View { Text("\(name)\nis a second, longer line") }
+    private var left: some View {
+        VStack(spacing: 10) {
+            Button {} label: { label("automatic") }
+            Button {} label: { label("plain") }.buttonStyle(.plain)
+            Button {} label: { label("borderless") }.buttonStyle(.borderless)
+            Button {} label: { label("bordered") }.buttonStyle(.bordered)
+            Button {} label: { label("prominent") }.buttonStyle(.borderedProminent)
+            Button {} label: { label("own style") }.buttonStyle(Own())
+            Button {} label: { label("own primitive") }.buttonStyle(OwnPrimitive())
+            VStack { Button {} label: { label("leading outside") } }.multilineTextAlignment(.leading)
+            VStack { Button {} label: { label("trailing outside") } }.multilineTextAlignment(.trailing)
+        }
+    }
+    private var right: some View {
+        VStack(spacing: 10) {
+            NavigationLink { Text("page") } label: { label("link to a page") }
+            NavigationLink { Text("page") } label: { label("link, plain") }.buttonStyle(.plain)
+            Link(destination: URL(string: "https://example.com")!) { label("link") }
+            Menu { Button("one") {} } label: { label("menu") }
+            Menu { Button("one") {} } label: { label("menu, bordered") }.buttonStyle(.bordered)
+            Toggle(isOn: .constant(true)) { label("toggle") }.toggleStyle(.button)
+            ShareLink(item: "text") { label("share") }
+            Toggle(isOn: .constant(true)) { label("switch") }.frame(width: 190)
+        }
+    }
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                HStack(alignment: .top, spacing: 6) { left; right }.font(.caption).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
+                List {
+                    Button {} label: { label("in a list") }
+                    Button {} label: { label("in a list, bordered") }.buttonStyle(.bordered)
+                    NavigationLink { Text("page") } label: { label("link in a list") }
+                }
+            }
+            .toolbar(.hidden, for: .navigationBar)
+        }
     }
 }
 
