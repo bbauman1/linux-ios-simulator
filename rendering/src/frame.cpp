@@ -1255,7 +1255,7 @@ private:
         auto s = surface_->makeSurface(size.width(), size.height());
         return {std::move(s), std::exchange(g_old_contents, 0) == 2};
     }
-    // Draws the contents over a copy of the pixels here, on all cores, and then the outer layer's filter of that.
+    // Draws the contents over a copy of the pixels here, on all cores, and then the outer layer's filter of that, if it has one.
     void over_copy(SkCanvas *c, SkDrawable *content, const SkIRect &area, const SkMatrix &flat) {
         auto own = surface_->makeSurface(area.width(), area.height());
         SkPixmap from, to;
@@ -1276,10 +1276,9 @@ private:
         inside.translate(-(float)area.left(), -(float)area.top());
         content->draw(&inside);
         inside.flush();
-        auto image = own->makeImageSnapshot();
-        SkIPoint where;
-        auto shaded = variable_applied(outer_.paint.getImageFilter(), flat, image.get(), area.topLeft(), outer_.clip, &where);
-        if (!shaded) return;
+        auto shaded = own->makeImageSnapshot();
+        SkIPoint where = area.topLeft();
+        if (outer_.paint.getImageFilter() && !(shaded = variable_applied(outer_.paint.getImageFilter(), flat, shaded.get(), area.topLeft(), outer_.clip, &where))) return;
         SkPaint paint = outer_.paint;
         paint.setImageFilter(nullptr);
         SkBitmap pixels;
@@ -1404,6 +1403,13 @@ private:
         // A soft edge with glass in it begins with the pixels behind it.
         if ((outer_.flags & SkCanvas::kInitWithPrevious_SaveLayerFlag) && soft_edge_area(outer_.paint.getImageFilter()) && flat.isScaleTranslate() && flat.getScaleX() > 0 && flat.getScaleY() > 0 &&
             outer_.paint.isSrcOver() && contents_area(matrix, *contents_.all, &area, &needed, &most)) {
+            if (!area.isEmpty()) read([&](SkCanvas *c) { over_copy(c, content.get(), area, flat); }, SkRect::Make(area));
+            return;
+        }
+        // So does a layer with a mask around glass or a material.
+        if ((outer_.flags & SkCanvas::kInitWithPrevious_SaveLayerFlag) && !outer_.needs_all && !flat.hasPerspective() && outer_.paint.isSrcOver() && !outer_.paint.getColorFilter() && !outer_.paint.getImageFilter()) {
+            area = outer_.clip;
+            if (outer_.bounds && !area.intersect(flat.mapRect(*outer_.bounds).roundOut())) return;
             if (!area.isEmpty()) read([&](SkCanvas *c) { over_copy(c, content.get(), area, flat); }, SkRect::Make(area));
             return;
         }
