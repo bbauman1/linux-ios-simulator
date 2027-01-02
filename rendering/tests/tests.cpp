@@ -2160,6 +2160,165 @@ static void far_effects() {
     }
 }
 
+// A turned layer with a shader is worked out upright in a frame. It looks like the same layer without a frame.
+static void turned_effects() {
+    const int w = 600, h = 700;
+    const float size[2] = {300, 200};
+    const SrShaderArgument a = {SR_SHADER_FLOATS, size, 2};
+    for (const bool layer : {true, false}) for (int way = 0; way < 4; way++) {
+        SrShader *s = sr_shader_create(EFFECTS, layer ? "opposite" : "opposite_place", &a, 1);
+        auto draw = [&](SrContext *c) {
+            sr_context_set_fill_color(c, sr_rgba(1, 1, 1, 1));
+            sr_context_fill_rect(c, {{0, 0}, {w, h}});
+            sr_context_translate(c, w / 2., h / 2.);
+            sr_context_rotate(c, way == 1 ? -2.2 : .09);
+            if (way == 2) sr_context_scale(c, 1.5, .75);
+            if (way == 3) sr_context_clip_rect(c, {{-100, -60}, {160, 200}});
+            sr_context_translate(c, -150, -100);
+            if (way == 1) { sr_context_set_alpha(c, .5); sr_context_begin_layer(c); }
+            sr_context_begin_shader_layer(c, s, layer ? SR_SHADER_LAYER : SR_SHADER_DISTORTION, {{0, 0}, {300, 200}}, {0, 0});
+            for (int y = 0; y < 200; y += 20) { sr_context_set_fill_color(c, sr_rgba(y / 200., 1 - y / 200., y % 40 / 20., 1)); sr_context_fill_rect(c, {{(double)y, (double)y}, {100, 20}}); }
+            sr_context_end_layer(c);
+            if (way == 1) sr_context_end_layer(c);
+        };
+        std::vector<uint8_t> now(w * h * 4), exact(w * h * 4);
+        SrContext *c = sr_context_create_later_on(now.data(), w, h, w * 4, 1);
+        draw(c);
+        sr_context_draw_start(c, nullptr, nullptr);
+        sr_release(c);
+        sr_drawing_wait();
+        c = sr_context_create_bitmap_on(exact.data(), w, h, w * 4, SR_PIXELS_RGBA, 1);
+        draw(c);
+        sr_context_flush(c);
+        sr_release(c);
+        sr_release(s);
+        int off = 0, painted = 0;
+        for (size_t k = 0; k < now.size(); k++) off += std::abs(now[k] - exact[k]) > 24, painted += exact[k] < 250;
+        CHECK(painted > 10000 && off < 400);
+        if (off >= 400 || painted <= 10000) std::printf("turned effect, layer %d, way %d: %d values are off, %d painted\n", layer, way, off, painted);
+    }
+}
+
+// A gradient on turned letters, in a layer with a shadow. What comes before and after the gradient in its layer stays whole.
+static void turned_gradient() {
+    std::vector<uint8_t> now(600 * 700 * 4);
+    SrContext *c = sr_context_create_later_on(now.data(), 600, 700, 600 * 4, 1);
+    sr_context_set_fill_color(c, sr_rgba(1, 1, 1, 1));
+    sr_context_fill_rect(c, {{0, 0}, {600, 700}});
+    sr_context_translate(c, 300, 350);
+    sr_context_rotate(c, .1);
+    sr_context_set_shadow(c, {0, 0}, 6, sr_rgba(0, 0, 0, .5));
+    sr_context_begin_layer(c);
+    sr_context_begin_layer(c);
+    sr_context_set_fill_color(c, sr_rgba(0, 0, 0, 1));
+    sr_context_fill_rect(c, {{-200, -20}, {400, 40}});
+    sr_context_save(c);
+    sr_context_set_blend_mode(c, SR_BLEND_SOURCE_IN);
+    sr_context_begin_layer(c);
+    const SrColor colors[] = {sr_rgba(1, 0, 0, 1), sr_rgba(0, 0, 1, 1)};
+    sr_context_draw_gradient(c, SR_GRADIENT_LINEAR, colors, nullptr, 2, {-10, 0}, 0, {10, 0}, 0, 3);
+    sr_context_end_layer(c);
+    sr_context_restore(c);
+    sr_context_set_fill_color(c, sr_rgba(0, 1, 0, 1));
+    sr_context_fill_rect(c, {{-20, 200}, {40, 40}});
+    sr_context_end_layer(c);
+    sr_context_end_layer(c);
+    sr_context_draw_start(c, nullptr, nullptr);
+    sr_release(c);
+    sr_drawing_wait();
+    auto at = [&](double x, double y, int r, int g, int b, bool is = true) {
+        const uint8_t *p = &now[((size_t)std::lround(350 + x * std::sin(.1) + y * std::cos(.1)) * 600 + (size_t)std::lround(300 + x * std::cos(.1) - y * std::sin(.1))) * 4];
+        const int off = std::min(std::abs(p[0] - r) + std::abs(p[1] - g) + std::abs(p[2] - b), std::abs(p[2] - r) + std::abs(p[1] - g) + std::abs(p[0] - b));
+        if ((off <= 6) != is) std::printf("turned gradient at %g, %g: %d %d %d\n", x, y, p[0], p[1], p[2]);
+        return (off <= 6) == is;
+    };
+    CHECK(at(-150, 0, 255, 0, 0) && at(150, 0, 0, 0, 255) && at(-190, 15, 255, 0, 0) && at(190, -15, 0, 0, 255));
+    CHECK(at(0, 220, 0, 255, 0) && at(0, -100, 255, 255, 255) && at(0, 100, 255, 255, 255) && at(150, 220, 255, 255, 255));
+    CHECK(at(0, 24, 255, 255, 255, false));  // the shadow
+}
+
+// A material in a view's picture, in a recorded page: it sees the page as one that is drawn there at once does.
+static void recorded_materials() {
+    const SrMaterial thin = sr_material_system(SR_MATERIAL_THIN, false);
+    SrPath *panel = sr_path_create();
+    sr_path_add_rounded_rect(panel, {{40, 60}, {400, 300}}, 30, 30);
+    auto draw = [&](int way) {
+        std::vector<uint8_t> pixels(600 * 700 * 4);
+        SrContext *c = sr_context_create_later_on(pixels.data(), 600, 700, 600 * 4, 1);
+        for (int y = 0; y < 700; y += 50) { sr_context_set_fill_color(c, sr_rgba(y / 700., y % 100 / 50., 1 - y / 700., 1)); sr_context_fill_rect(c, {{0, (double)y}, {600, 50}}); }
+        if (way == 0) sr_context_fill_material(c, panel, false, &thin, 1);
+        else {
+            SrContext *r = sr_context_create_recording({600, 700});
+            SrLayer *l = sr_layer_create(SR_LAYER_PLAIN);
+            sr_layer_set_frame(l, {{0, 0}, {600, 700}});
+            SrPicture *inner = nullptr;
+            if (way == 1) {
+                SrContext *view = sr_context_create_recording({600, 700});
+                sr_context_fill_material(view, panel, false, &thin, 1);
+                inner = sr_context_finish_recording(view);
+                sr_release(view);
+                sr_layer_set_picture(l, inner);
+            } else {
+                SrLayer *under = sr_layer_create(SR_LAYER_PLAIN);
+                sr_layer_set_frame(under, {{40, 60}, {400, 300}});
+                sr_layer_set_number(under, SR_CORNER_RADIUS, 30);
+                sr_layer_set(under, SR_MATERIAL, (const double *)&thin, sizeof thin / sizeof(double));
+                sr_layer_insert(l, under, -1);
+                sr_release(under);
+            }
+            sr_layer_render(l, r, 0);
+            SrPicture *page = sr_context_finish_recording(r);
+            sr_context_draw_picture(c, page);
+            sr_release(page); sr_release(inner); sr_release(l); sr_release(r);
+        }
+        sr_context_draw_start(c, nullptr, nullptr);
+        sr_release(c);
+        sr_drawing_wait();
+        return pixels;
+    };
+    const auto right = draw(0);
+    for (int way = 1; way < 3; way++) {
+        const auto now = draw(way);
+        int off = 0;
+        for (size_t k = 0; k < now.size(); k++) off += std::abs(now[k] - right[k]) > 3;
+        CHECK(off < 200);
+        if (off >= 200) std::printf("recorded material, way %d: %d values are off\n", way, off);
+    }
+    sr_release(panel);
+}
+
+// A shader changes from frame to frame while what it works on stays, moves or changes. That is drawn once and used again.
+static void kept_effects() {
+    std::vector<uint8_t> now(600 * 700 * 4), exact(600 * 700 * 4);
+    int off = 0;
+    for (int frame = 0; frame < 12; frame++) {
+        const float size[2] = {500.f - frame * 7, 400.f + frame * 3};
+        const SrShaderArgument a = {SR_SHADER_FLOATS, size, 2};
+        SrShader *s = sr_shader_create(EFFECTS, "opposite", &a, 1);
+        auto draw = [&](SrContext *c) {
+            sr_context_set_fill_color(c, sr_rgba(1, 1, 1, 1));
+            sr_context_fill_rect(c, {{0, 0}, {600, 700}});
+            sr_context_translate(c, 30, 40 + (frame > 4 ? (std::min(frame, 9) - 4) * 9 : 0));
+            sr_context_begin_shader_layer(c, s, SR_SHADER_LAYER, {{0, 0}, {500, 400}}, {20, 20});
+            for (int y = 0; y < 400; y += 40) { sr_context_set_fill_color(c, sr_rgba(y / 400., frame > 9 ? 1 : 0, y % 80 / 40., 1)); sr_context_fill_rect(c, {{y / 2., (double)y}, {200, 40}}); }
+            sr_context_end_layer(c);
+        };
+        SrContext *c = sr_context_create_later_on(now.data(), 600, 700, 600 * 4, 1);
+        draw(c);
+        sr_context_draw_start(c, nullptr, nullptr);
+        sr_release(c);
+        sr_drawing_wait();
+        c = sr_context_create_bitmap_on(exact.data(), 600, 700, 600 * 4, SR_PIXELS_RGBA, 1);
+        draw(c);
+        sr_context_flush(c);
+        sr_release(c);
+        sr_release(s);
+        for (size_t k = 0; k < now.size(); k++) off += std::abs(now[k] - exact[k]) > 4;
+    }
+    CHECK(off < 100);
+    if (off >= 100) std::printf("kept effects: %d values are off\n", off);
+}
+
 // Clips that cut nothing off where a strip is, and blurs of something small in a large layer.
 static void wide_clips() {
     constexpr int w = 200, h = 1000;
@@ -5167,6 +5326,10 @@ int main() {
     clocks();
     repeated_images();
     shaders();
+    turned_effects();
+    kept_effects();
+    recorded_materials();
+    turned_gradient();
     soft_effects();
     far_effects();
     strips();

@@ -594,6 +594,27 @@ public:
         else SkNWayCanvas::onDrawDrawable(d, m);
     }
 };
+// Plays what was recorded in a turned layer as if the layer stood upright: `turn` comes before each matrix. What comes out upright
+// but for rounding becomes exactly so, as the fast ways look for that.
+class Straight final : public SkNWayCanvas {
+public:
+    Straight(SkCanvas *to, const SkMatrix &turn) : SkNWayCanvas(1, 1), to_(to), turn_(turn) {
+        this->resetCanvas(SkIRect::MakeLTRB(-1000000, -1000000, 1000000, 1000000)), this->addCanvas(to), change();
+    }
+    void didSetM44(const SkM44 &) override { change(); }
+    void didConcat44(const SkM44 &) override { change(); }
+    void didTranslate(SkScalar, SkScalar) override { change(); }
+    void didScale(SkScalar, SkScalar) override { change(); }
+
+private:
+    void change() {
+        SkMatrix m = SkMatrix::Concat(turn_, this->getTotalMatrix());
+        if (const float slip = 1e-5f * (std::fabs(m.getScaleX()) + std::fabs(m.getScaleY())); std::fabs(m.getSkewX()) < slip && std::fabs(m.getSkewY()) < slip) m.setSkewX(0), m.setSkewY(0);
+        to_->setMatrix(SkM44(m));
+    }
+    SkCanvas *to_;
+    SkMatrix turn_;
+};
 }  // namespace
 
 void in_parallel(int count, const std::function<void(int)> &work) { Pool::shared().run(count, work); }
@@ -1308,7 +1329,7 @@ private:
         std::copy(numbers.begin(), numbers.end(), key.begin() + 2);
         return key;
     }
-    void end_layer(const SkM44 &matrix, bool backdrop) {
+    void end_layer(const SkM44 &place, bool backdrop) {
         removeAll();
         sk_sp<SkDrawable> content = layer_.finishRecordingAsDrawable();
         SkCanvas *main = recorder_.getRecordingCanvas();
@@ -1319,6 +1340,22 @@ private:
         SkIRect area, needed, most;
         sk_sp<SkImage> image;
         KeptLayer *kept = nullptr;
+        // A turned layer whose shader needs all of it is worked out upright, with all cores, and its picture is turned.
+        SkM44 matrix = place;
+        std::optional<SkMatrix> turned;
+        if (const SkMatrix m = place.asM33(); (is_shader(outer_.paint.getImageFilter()) || is_variable_blur(outer_.paint.getImageFilter())) && !m.isScaleTranslate() && !m.hasPerspective() && outer_.paint.isSrcOver() && !outer_.flags) {
+            const float wide = std::hypot(m.getScaleX(), m.getSkewY()), high = wide > 0 ? std::fabs(m.getScaleX() * m.getScaleY() - m.getSkewX() * m.getSkewY()) / wide : 0;
+            const SkMatrix size = SkMatrix::Scale(wide, high);
+            if (const auto back = m.invert(); back && wide > 1e-3f && high > 1e-3f) {
+                const SkMatrix upright = SkMatrix::Concat(size, *back);
+                SkPictureRecorder recorder;
+                Straight all(recorder.beginRecording(SkRect::MakeLTRB(-1e6f, -1e6f, 1e6f, 1e6f), &contents_), upright);
+                content->draw(&all);
+                content = recorder.finishRecordingAsDrawable();
+                outer_.clip = upright.mapRect(SkRect::Make(outer_.clip)).roundOut();
+                turned = SkMatrix::Concat(m, SkMatrix::Scale(1 / wide, 1 / high)), matrix = SkM44(size);
+            }
+        }
         // The same for a wide blur, or each strip would have to draw a lot around it as well.
         const bool soft = is_soft(outer_.paint.getImageFilter());
         // And for a shader, which works on the whole layer with all cores.
@@ -1339,7 +1376,7 @@ private:
             if (area.isEmpty() && !shader) return;
             SkPoint from = {flat.getTranslateX(), flat.getTranslateY()};
             bool still = false;
-            if (!shader && flat.isScaleTranslate()) {
+            if (!area.isEmpty() && flat.isScaleTranslate()) {
                 TRACE(looking, "look for its picture");
                 const auto contents = [&](SkCanvas *c) { content->draw(c); };
                 if (auto what = fingerprint(contents, from)) {
@@ -1425,7 +1462,7 @@ private:
                 struct Exact { bool before = g_exact_pictures; ~Exact() { g_exact_pictures = before; } } exact;
                 g_exact_pictures |= kept && still;
                 FrameCanvas inside(own, false, true, old);
-                inside.lies_on(*this, area.topLeft());
+                if (turned) inside.lies_nowhere(); else inside.lies_on(*this, area.topLeft());
                 inside.translate(-(float)area.left(), -(float)area.top());
                 content->draw(&inside);
                 inside.flush(kept);
@@ -1487,12 +1524,14 @@ private:
             TRACE(work, "blur that varies");
             if (!(shaded = variable_applied(outer_.paint.getImageFilter(), flat, image.get(), area.topLeft(), outer_.clip, &where))) return;
         }
+        if (turned && !shaded) return;
         auto draw = [&](SkCanvas *c) {
             if (shaded) {
                 SkPaint paint = outer_.paint;
                 paint.setImageFilter(nullptr);
-                c->setMatrix(SkM44());
-                c->drawImage(shaded, (float)where.x(), (float)where.y(), SkSamplingOptions(), &paint);
+                c->setMatrix(turned ? SkM44(*turned) : SkM44());
+                if (turned) paint.setAntiAlias(true);
+                c->drawImage(shaded, (float)where.x(), (float)where.y(), SkSamplingOptions(turned ? SkFilterMode::kLinear : SkFilterMode::kNearest), &paint);
                 return;
             }
             if (done) {
