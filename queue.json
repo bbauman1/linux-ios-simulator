@@ -95,7 +95,9 @@
    "title": "iPad: endless layouts, UIKit's column on the right, a view below the tabs",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9SiLJAcGa4xzzxkXwn6Qq6J)_\n\nFound by running a music player and a few other open source iPad apps unedited.\n\n- **Pages that laid out without end:** an app that changes its constraints in every layout pass, or that has a sidebar beside its tabs, could keep the main thread busy forever. Layout no longer climbs into views that are being laid out, and the tab sidebar makes its rows again only when a tab changes.\n- **Column on the right in UIKit:** `UISplitViewController` shows its inspector column, with widths, `isShowing`, and the delegate calls for columns that come and go. In a narrow window it is a sheet.\n- **An app's own view below the tabs on iPad:** `bottomAccessory` was missing where the tabs are at the top. Its exact place is a guess until there are pictures from Apple's simulator.\n- **Tints:** a tint for all views no longer changes the icons inside controls that have a tint of their own.\n- **Flipped layers:** `geometryFlipped` turns layers that hold only shapes, so level meters stand on the floor again.\n- **Names:** `UIBarContainerBehavior`, `#Preview` with traits in files that import only UIKit, text location offsets, animation signposts.\n\nThe two iPad test apps have new pages for the column and for the view below the tabs.\n\nChecked: UIKit's full test run (2,928 checks on an iPhone, 130 and 119 in an iPad's windows on iOS 27 and 18), and the UIKit iPad test pages against Apple's pictures upright on both versions. Landscape and SwiftUI's pages weren't compared again.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6qwi5P7MAP5JYpK34N",
    "since": 1798872531.634655,
-   "hurry": false
+   "hurry": false,
+   "ok": "901a5e204c4ebb32180f12aa0ae9f34bab161345",
+   "on": "7ac42b1b09784dd8a47cee071e62c553670100f3"
   },
   {
    "pr": 1000336,
@@ -176,23 +178,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798873815.7889535,
-  "beat": 1798873815.7889535
+  "since": 1798873821.9529905,
+  "beat": 1798873821.9529905
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "50b9daf6",
-   "kind": "check",
-   "prs": [
-    1000334
-   ],
-   "shas": [
-    "901a5e204c4ebb32180f12aa0ae9f34bab161345"
-   ],
-   "since": 1798872537.3290622,
-   "beat": 1798873750.1349187
-  },
   {
    "by": "8f51733e",
    "kind": "check",
