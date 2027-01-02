@@ -953,7 +953,8 @@ static CGImageRef Picture(SIMMTLTexture *t) {
 }
 - (id<CAMetalDrawable>)nextDrawable {
   CGSize s = self.drawableSize;
-  if (!_device || !(s.width >= 1) || !(s.height >= 1)) return nil;
+  // Without a device of its own it uses the default one, as the only one there is.
+  if (!(s.width >= 1) || !(s.height >= 1)) return nil;
   MTLTextureDescriptor *d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:_pixelFormat width:(NSUInteger)s.width height:(NSUInteger)s.height mipmapped:NO];
   d.usage = _framebufferOnly ? MTLTextureUsageRenderTarget : MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite;
   SIMMTLTexture *t = Texture(d, NULL, 0, nil);

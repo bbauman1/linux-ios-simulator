@@ -446,3 +446,21 @@ public func CTFontManagerCreateFontDescriptorFromData(_ data: CFData) -> CTFontD
     guard let file = _SimFontFile(data as Data), _SimFonts.shared.add(file) else { return nil }
     return named(file.postScriptName, 12, .identity)?.descriptor
 }
+
+public func CTFontManagerCopyAvailableFontFamilyNames() -> CFArray { _families() as NSArray }
+private func _families() -> [String] {
+    final class Names { var all: [String] = [] }
+    let names = Names()
+    sr_fonts_visit_families({ user, family in
+        if let user, let family { Unmanaged<Names>.fromOpaque(user).takeUnretainedValue().all.append(String(cString: family)) }
+    }, Unmanaged.passUnretained(names).toOpaque())
+    return withExtendedLifetime(names) { names.all.sorted() }
+}
+/// The renderer gives the closest face to a weight, so asking for all of them finds each one.
+public func CTFontManagerCopyAvailablePostScriptNames() -> CFArray {
+    var found: Set<String> = []
+    for family in _families() { for italic in [false, true] { for weight in stride(from: 100.0, through: 900, by: 100) {
+        if let font = sr_font_create(family, 12, weight, italic) { found.insert(CTFont(taking: font).postScriptName) }
+    } } }
+    return found.sorted() as NSArray
+}

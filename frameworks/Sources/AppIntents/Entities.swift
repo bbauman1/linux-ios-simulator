@@ -48,6 +48,7 @@ public protocol AppEntity: _IntentValue, Identifiable, Sendable, DisplayRepresen
 }
 extension AppEntity { public typealias Property = EntityProperty }
 public protocol TransientAppEntity: _IntentValue, Sendable, DisplayRepresentable { init() }
+extension TransientAppEntity { public typealias Property = EntityProperty }
 /// An entity that Spotlight finds. Its properties fill in the attributes that their `indexingKey` names.
 extension CSSearchableItem {
   /// Siri, which would look at it, isn't there.

@@ -29,16 +29,6 @@ extension CGFont {
   public var variations: CFDictionary? { get { _simKept(self, "variations") ?? nil } set { _simKeep(self, "variations", newValue) } }
   public var variationAxes: CFArray? { get { _simKept(self, "variationAxes") ?? nil } set { _simKeep(self, "variationAxes", newValue) } }
 }
-extension CGPDFDocument {
-  public var catalog: CGPDFDictionaryRef? { get { _simKept(self, "catalog") ?? nil } set { _simKeep(self, "catalog", newValue) } }
-  public var fileIdentifier: CGPDFArrayRef? { get { _simKept(self, "fileIdentifier") ?? nil } set { _simKeep(self, "fileIdentifier", newValue) } }
-  public var info: CGPDFDictionaryRef? { get { _simKept(self, "info") ?? nil } set { _simKeep(self, "info", newValue) } }
-  public var accessPermissions: CGPDFAccessPermissions { get { _simKept(self, "accessPermissions") ?? [] } set { _simKeep(self, "accessPermissions", newValue) } }
-  public var outline: CFDictionary? { get { _simKept(self, "outline") ?? nil } set { _simKeep(self, "outline", newValue) } }
-}
-extension CGPDFPage {
-  public var dictionary: CGPDFDictionaryRef? { get { _simKept(self, "dictionary") ?? nil } set { _simKeep(self, "dictionary", newValue) } }
-}
 extension CGDataConsumer {
   public static var typeID: CFTypeID { _missing() }
 }

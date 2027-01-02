@@ -126,6 +126,7 @@ struct DrawingStep {
     /// that a lot cheaper. Setting something gives the node a place of its own first.
     private struct Rare {
         var earlier: [DrawingStep] = []
+        var ownAnimations: [Int: Animation?] = [:]
         var clipLetsTouchesIn = false
         var match: MatchKey?
         var clipsEvenOdd = false
@@ -189,6 +190,11 @@ struct DrawingStep {
     var earlier: [DrawingStep] {
         get { rare.earlier }
         set { if newValue.isEmpty && rare.earlier.isEmpty { return }; rare.earlier = newValue }
+    }
+    /// Only in the root of a drawing: nodes, by id, that change with another animation than the rest. It counts for all inside them.
+    var ownAnimations: [Int: Animation?] {
+        get { rare.ownAnimations }
+        set { if newValue.isEmpty && rare.ownAnimations.isEmpty { return }; rare.ownAnimations = newValue }
     }
     /// The clip only cuts the drawing. What it hides shows elsewhere, so touches still count there.
     var clipLetsTouchesIn: Bool {
@@ -654,10 +660,10 @@ extension RenderNode {
             single.frame = [area.minX, area.minY, area.width, area.height].map { Double($0) }
             result = [single]
         case .combineChildren:
-            // Buttons in the label of a button, link or switch stay elements of their own. Measured on iOS 18.0 and 27.2.
+            // Buttons in the label of a button, link or switch stay elements of their own. Measured on iOS 18.0 and 27.2. Text fields: a guess.
             var inner: [AccessibilityElement] = []
             if let role = properties.role, role == "button" || role == "link" || role == "switch", !AccessibilityElement.isTested {
-                let isButton = { (one: AccessibilityElement) in one.role == "button" || one.role == "link" }
+                let isButton = { (one: AccessibilityElement) in ["button", "link", "textField", "secureTextField"].contains(one.role) }
                 if result.contains(where: { !isButton($0) }) { inner = result.filter(isButton); result.removeAll(where: isButton) }
             }
             let identifier = result.compactMap(\.identifier).first, parts = result

@@ -172,18 +172,19 @@ NS_ASSUME_NONNULL_BEGIN
 /// There is no pencil, so the delegate is never called.
 typedef NS_ENUM(NSInteger, UIPencilPreferredAction) { UIPencilPreferredActionIgnore, UIPencilPreferredActionSwitchEraser, UIPencilPreferredActionSwitchPrevious, UIPencilPreferredActionShowColorPalette, UIPencilPreferredActionShowInkAttributes, UIPencilPreferredActionShowContextualPalette, UIPencilPreferredActionRunSystemShortcut };
 @class UIPencilInteraction;
-/// Where a pencil is above the screen.
+typedef NS_ENUM(NSInteger, UIPencilInteractionPhase) { UIPencilInteractionPhaseBegan, UIPencilInteractionPhaseChanged, UIPencilInteractionPhaseEnded, UIPencilInteractionPhaseCancelled } NS_SWIFT_NAME(UIPencilInteraction.Phase);
+/// Where the pencil hovers, if the screen can tell
 @interface UIPencilHoverPose : NSObject
 @property(nonatomic, readonly) CGPoint location;
-@property(nonatomic, readonly) CGFloat zOffset, azimuthAngle, altitudeAngle, rollAngle;
-@property(nonatomic, readonly) CGVector azimuthUnitVector;
+@property(nonatomic, readonly) CGFloat zOffset, altitudeAngle, rollAngle;
+- (CGFloat)azimuthAngleInView:(nullable UIView *)view;
+- (CGVector)azimuthUnitVectorInView:(nullable UIView *)view;
 @end
-typedef NS_ENUM(NSUInteger, UIPencilInteractionPhase) { UIPencilInteractionPhaseBegan, UIPencilInteractionPhaseChanged, UIPencilInteractionPhaseEnded, UIPencilInteractionPhaseCancelled };
-@interface UIPencilInteractionTap : NSObject
+NS_SWIFT_NAME(UIPencilInteraction.Tap) @interface UIPencilInteractionTap : NSObject
 @property(nonatomic, readonly) NSTimeInterval timestamp;
 @property(nullable, nonatomic, readonly) UIPencilHoverPose *hoverPose;
 @end
-@interface UIPencilInteractionSqueeze : NSObject
+NS_SWIFT_NAME(UIPencilInteraction.Squeeze) @interface UIPencilInteractionSqueeze : NSObject
 @property(nonatomic, readonly) NSTimeInterval timestamp;
 @property(nonatomic, readonly) UIPencilInteractionPhase phase;
 @property(nullable, nonatomic, readonly) UIPencilHoverPose *hoverPose;
@@ -191,8 +192,8 @@ typedef NS_ENUM(NSUInteger, UIPencilInteractionPhase) { UIPencilInteractionPhase
 @protocol UIPencilInteractionDelegate <NSObject>
 @optional
 - (void)pencilInteractionDidTap:(UIPencilInteraction *)interaction;
-- (void)pencilInteraction:(UIPencilInteraction *)interaction didReceiveTap:(UIPencilInteractionTap *)tap;
-- (void)pencilInteraction:(UIPencilInteraction *)interaction didReceiveSqueeze:(UIPencilInteractionSqueeze *)squeeze;
+- (void)pencilInteraction:(UIPencilInteraction *)interaction didReceiveTap:(UIPencilInteractionTap *)tap NS_SWIFT_NAME(pencilInteraction(_:didReceiveTap:));
+- (void)pencilInteraction:(UIPencilInteraction *)interaction didReceiveSqueeze:(UIPencilInteractionSqueeze *)squeeze NS_SWIFT_NAME(pencilInteraction(_:didReceiveSqueeze:));
 @end
 @interface UIPencilInteraction : NSObject <UIInteraction>
 @property(class, nonatomic, readonly) UIPencilPreferredAction preferredTapAction, preferredSqueezeAction;

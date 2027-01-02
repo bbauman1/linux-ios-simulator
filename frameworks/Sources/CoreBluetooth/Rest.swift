@@ -22,7 +22,7 @@ extension CBCentralManager { public struct Feature: OptionSet, @unchecked Sendab
   public static let extendedScanAndConnect = Feature(rawValue: 1 << 0)
   public static let channelSounding = Feature(rawValue: 1 << 1)
 } }
-public enum CBConnectionEvent: Int, Sendable {
+/*@objc*/ public enum CBConnectionEvent: Int, Sendable {
   case peerConnected = 1
   case peerDisconnected = 0
 }
@@ -32,7 +32,7 @@ public struct CBConnectionEventMatchingOption: RawRepresentable, Hashable, @unch
   public static let peripheralUUIDs = CBConnectionEventMatchingOption(rawValue: "kCBConnectionEventMatchingOptionPeripheralUUIDs")
   public static let serviceUUIDs = CBConnectionEventMatchingOption(rawValue: "kCBConnectionEventMatchingOptionServiceUUIDs")
 }
-public enum CBCentralManagerState: Int, Sendable {
+/*@objc*/ public enum CBCentralManagerState: Int, Sendable {
   case poweredOff = 4
   case poweredOn = 5
   case resetting = 1
@@ -52,13 +52,13 @@ extension CBPeripheralManager {
   public func publishL2CAPChannel(withEncryption: Bool) { _idle() }
   public func unpublishL2CAPChannel(_ a: CBL2CAPPSM) { _idle() }
 }
-public enum CBPeripheralManagerAuthorizationStatus: Int, Sendable {
+/*@objc*/ public enum CBPeripheralManagerAuthorizationStatus: Int, Sendable {
   case notDetermined
   case restricted
   case denied
   case authorized
 }
-public enum CBPeripheralManagerState: Int, Sendable {
+/*@objc*/ public enum CBPeripheralManagerState: Int, Sendable {
   case unknown
   case resetting
   case unsupported
@@ -66,7 +66,7 @@ public enum CBPeripheralManagerState: Int, Sendable {
   case poweredOff
   case poweredOn
 }
-public enum CBPeripheralManagerConnectionLatency: Int, Sendable {
+/*@objc*/ public enum CBPeripheralManagerConnectionLatency: Int, Sendable {
   case low
   case medium
   case high
