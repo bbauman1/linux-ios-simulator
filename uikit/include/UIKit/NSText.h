@@ -54,7 +54,9 @@ UIKIT_EXTERN NSAttributedStringKey const NSWritingDirectionAttributeName;
 @property(nonatomic) CGFloat shadowBlurRadius;
 @property(nullable, nonatomic, strong) id shadowColor;  // UIColor
 @end
-typedef NSString *NSTextTabOptionKey NS_TYPED_ENUM;
+typedef NSString *NSTextTabOptionKey NS_TYPED_ENUM NS_SWIFT_NAME(NSTextTab.OptionKey);
+/// The characters that end a column, as an NSCharacterSet.
+UIKIT_EXTERN NSTextTabOptionKey const NSTabColumnTerminatorsAttributeName NS_SWIFT_NAME(columnTerminators);
 @interface NSTextTab : NSObject <NSCopying>
 - (instancetype)initWithTextAlignment:(NSTextAlignment)alignment location:(CGFloat)location options:(NSDictionary<NSTextTabOptionKey, id> *)options;
 @property(nonatomic, readonly) NSTextAlignment alignment;

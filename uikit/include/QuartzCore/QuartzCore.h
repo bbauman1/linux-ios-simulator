@@ -223,7 +223,11 @@ CG_EXTERN CATextLayerAlignmentMode const kCAAlignmentJustified NS_SWIFT_NAME(CAT
 @interface CATextLayer : CALayer
 @property(nullable, nonatomic, copy) id string;
 /// A UIFont, a CGFont or the name of a font. Its size comes from `fontSize`.
+#ifdef __swift__
 @property(nullable, nonatomic, strong) id font;
+#else
+@property(nullable, nonatomic) const void *font;  // a CFTypeRef, which the layer keeps
+#endif
 @property(nonatomic) CGFloat fontSize;
 @property(nullable, nonatomic) CGColorRef foregroundColor;
 @property(nonatomic, getter=isWrapped) BOOL wrapped;

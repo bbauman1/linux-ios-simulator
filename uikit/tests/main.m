@@ -1721,6 +1721,18 @@ static void TestTallText(void) {
   UIView *fields = when.subviews.firstObject, *hour = fields.subviews.lastObject; [fields layoutIfNeeded];
   CGRect hourAt = [hour convertRect:hour.bounds toView:when];
   CHECK(fabs(hourAt.origin.y - 27) < 0.01); CHECK(fabs(hourAt.size.height - 36) < 0.01); CHECK(fabs(CGRectGetMaxX(hourAt) - 360) < 0.01);
+  // Centers of a scroll view are those of its frame, also for its content, so this one gets a width.
+  UIScrollView *around = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, 300, 200)];
+  UIView *inner = [UIView new]; inner.translatesAutoresizingMaskIntoConstraints = NO; [around addSubview:inner];
+  [NSLayoutConstraint activateConstraints:@[
+    [inner.leadingAnchor constraintEqualToAnchor:around.leadingAnchor], [inner.trailingAnchor constraintEqualToAnchor:around.trailingAnchor],
+    [inner.topAnchor constraintEqualToAnchor:around.topAnchor], [inner.bottomAnchor constraintEqualToAnchor:around.bottomAnchor],
+    [inner.centerXAnchor constraintEqualToAnchor:around.centerXAnchor], [inner.heightAnchor constraintEqualToConstant:500]]];
+  [around layoutIfNeeded];
+  CHECK(CGRectEqualToRect(inner.frame, CGRectMake(0, 0, 300, 500))); CHECK(CGSizeEqualToSize(around.contentSize, CGSizeMake(300, 500)));
+  // A text layer takes its font as Core Foundation's type.
+  CATextLayer *plain = [CATextLayer layer]; plain.font = (__bridge const void *)[UIFont systemFontOfSize:9];
+  CHECK([((__bridge UIFont *)plain.font) isKindOfClass:[UIFont class]]);
   // A new data source doesn't go through an app's own reloadData.
   SIMReloadSeen *list = [[SIMReloadSeen alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
   SIMGridReloadSeen *grid = [[SIMGridReloadSeen alloc] initWithFrame:CGRectMake(0, 0, 100, 100) collectionViewLayout:[UICollectionViewFlowLayout new]];
@@ -10486,7 +10498,7 @@ static void TestLayerKinds(NSString *dir) {
   }
   CATextLayer *wrap = [CATextLayer layer];
   wrap.frame = CGRectMake(240, 60, 130, 110);
-  wrap.string = @"Several centred lines in bold"; wrap.font = [UIFont boldSystemFontOfSize:1]; wrap.fontSize = 20; wrap.wrapped = YES;
+  wrap.string = @"Several centred lines in bold"; wrap.font = (__bridge const void *)[UIFont boldSystemFontOfSize:1]; wrap.fontSize = 20; wrap.wrapped = YES;
   wrap.alignmentMode = kCAAlignmentCenter; wrap.foregroundColor = UIColor.redColor.CGColor;
   [root.layer addSublayer:wrap];
   CATextLayer *middle = [CATextLayer layer];

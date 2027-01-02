@@ -4,7 +4,7 @@ CATextLayerTruncationMode const kCATruncationNone = @"none", kCATruncationStart 
 CATextLayerAlignmentMode const kCAAlignmentNatural = @"natural", kCAAlignmentLeft = @"left", kCAAlignmentRight = @"right", kCAAlignmentCenter = @"center", kCAAlignmentJustified = @"justified";
 CAScrollLayerScrollMode const kCAScrollNone = @"none", kCAScrollVertically = @"vertically", kCAScrollHorizontally = @"horizontally", kCAScrollBoth = @"both";
 
-@implementation CATextLayer
+@implementation CATextLayer { id _face; }
 @synthesize foregroundColor = _foregroundColor;
 - (instancetype)init {
   if ((self = [super init])) {
@@ -17,7 +17,8 @@ CAScrollLayerScrollMode const kCAScrollNone = @"none", kCAScrollVertically = @"v
 - (void)dealloc { CGColorRelease(_foregroundColor); }
 #define REDRAWS(type, name, set, kept) - (void)set:(type)v { name = kept; [self setNeedsDisplay]; }
 REDRAWS(id, _string, setString, [v copy])
-REDRAWS(id, _font, setFont, v)
+- (const void *)font { return (__bridge const void *)_face; }
+- (void)setFont:(const void *)v { _face = (__bridge id)v; [self setNeedsDisplay]; }
 REDRAWS(CGFloat, _fontSize, setFontSize, v)
 REDRAWS(BOOL, _wrapped, setWrapped, v)
 REDRAWS(NSString *, _truncationMode, setTruncationMode, [v copy])
@@ -25,8 +26,8 @@ REDRAWS(NSString *, _alignmentMode, setAlignmentMode, [v copy])
 - (CGColorRef)foregroundColor { return _foregroundColor; }
 - (void)setForegroundColor:(CGColorRef)c { CGColorRetain(c); CGColorRelease(_foregroundColor); _foregroundColor = c; [self setNeedsDisplay]; }
 - (UIFont *)simFont {
-  if ([_font isKindOfClass:[UIFont class]]) return [_font fontWithSize:_fontSize];
-  NSString *name = [_font isKindOfClass:[NSString class]] ? _font : [_font respondsToSelector:@selector(fontName)] ? [_font fontName] : nil;
+  if ([_face isKindOfClass:[UIFont class]]) return [_face fontWithSize:_fontSize];
+  NSString *name = [_face isKindOfClass:[NSString class]] ? _face : [_face respondsToSelector:@selector(fontName)] ? [_face fontName] : nil;
   return (name ? [UIFont fontWithName:name size:_fontSize] : nil) ?: [UIFont systemFontOfSize:_fontSize];
 }
 - (NSAttributedString *)simText {

@@ -317,10 +317,11 @@ static CGPoint Floating(UIView *v, UIView *outside) {
 - (Expr)attribute:(NSLayoutAttribute)a of:(id)item other:(id)other flipped:(BOOL)flip {
   if (a == NSLayoutAttributeNotAnAttribute || !item) return Constant(0);
   BOOL size = a == NSLayoutAttributeWidth || a == NSLayoutAttributeHeight;
-  // From its own subviews, a scroll view's edges mean its content's edges.
+  // From its own subviews, a scroll view's edges mean its content's edges. Its size and its centers stay those of its frame.
+  BOOL center = a == NSLayoutAttributeCenterX || a == NSLayoutAttributeCenterY || a == NSLayoutAttributeCenterXWithinMargins || a == NSLayoutAttributeCenterYWithinMargins;
   UIView *o = ViewOf(other);
   BOOL inside = [item isKindOfClass:[UIScrollView class]] && o && (o != item || other != item) && [o isDescendantOfView:item];
-  Box b = inside && !size ? [self content:item] : [self box:item];
+  Box b = inside && !size && !center ? [self content:item] : [self box:item];
   // What stays in place while the content moves, such as the safe area, is somewhere else in the content after each step.
   if ([item isKindOfClass:[UILayoutGuide class]] && !size && o) {
     UILayoutGuide *g = item;
