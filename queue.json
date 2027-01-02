@@ -87,6 +87,14 @@
    "title": "Update only what changed on a SwiftUI page, and start large apps sooner",
    "body": "Work that large apps repeated for every type, every node and every picture.\n\n**Starting, and showing views for the first time**\n\n- Swift looks through every conformance of every library the first time it is asked whether a type conforms to a protocol. Apps have thousands of view types, and most answers are no. A table made once from the same records now answers those, for SwiftUI and for UIKit's Swift classes. The cast still decides wherever the table can't be certain: classes, types from C, generic conditions.\n- Optionals and conditional views, of which every page has new kinds, are compared without asking Swift again for each kind.\n- Images in an asset catalog are unpacked on other cores while the app goes on (`sr_image_create_encoded_soon`). Whoever needs the pixels first waits for them, or unpacks them if nobody has begun.\n\n**Updating a page**\n\n- SwiftUI compares closures by their code and by what they hold, as Apple's does (`Runtime/Closures.swift`). The compiler describes the contents of each closure, and the runtime reads those types. Before, a view with a button, a modifier, `AnyView` or more than one view in it always counted as changed, so everything inside was worked out again. A list that gets a row now leaves the others alone: 1,663 updated nodes became 325 in one app.\n  - In a closure, objects have to be the same ones, and an app's own `==` doesn't count, since it may leave something out that the closure uses. Variables that the closure changes are never equal, unless one is all that it holds. Then its value is compared.\n- Nodes look at their view where it is (`look(_:as:)`). `view as! Stack<Content>` copied everything inside, two or three times for each level of a page.\n\n**Each picture**\n\n- A full-screen group of layers with materials or glass in it is drawn in strips on all cores. It was drawn beside the page, on one.\n- The animator's records are objects, so looking at a node that didn't change copies nothing.\n- Bounds of paths are worked out only where they are needed, and without following curves whose control points lie inside already.\n\nOn four cores, a large app with 152 libraries, debug build: main thread's work at the start 1,016 to about 700 ms, a full page with a moving background 26 to 18 ms of drawing while the machine was busy, scrolling a grid of cards 9.5 to 8.2 ms of layout.\n\n**Also**\n\n- An app's bitmap contexts draw on pixels that the renderer owns until somebody asks for them, so an image of a view needs one copy less: 6.2 to 4.5 ms for 1080 x 1920 pixels.\n- Fonts can show their OpenType features, such as small capitals and fractions (`sr_font_copy_with_features`), for UIKit's font descriptors. In fonts with digits of equal width, a lone 0 is no longer too wide.\n\nTests: closures of generic functions, closures in closures, weak references and views with modifiers are compared with the same and with different contents. The table is compared with Swift's own casts, kinds of generic types that are seen for the first time compare like those before them, and images for later have the same pixels whoever asks first.",
    "since": 1798875673.7183256
+  },
+  {
+   "pr": 1000354,
+   "branch": "compiler/interop",
+   "sha": "41fee7ac72964468a879abd63fc0c52d5d34d64f",
+   "title": "Objective-C route: settings that are saved, signals to widgets, and ports that are free again",
+   "body": "Repairs for apps that the compiler for Objective-C builds.\n\n- Settings are saved by themselves shortly after a change and when the app ends. Before, an app that ended right after a change lost it.\n- Signals (`notify_post`, Darwin notifications) reach other programs, so an app and its widgets hear each other.\n- Parts of `Decimal` numbers, color literals for `CGColor`, and `AI_DEFAULT`.\n- A `NetworkListener` ends only when its port is free. The next listener on that port failed now and then, and its client waited forever.\n- OpenSSL stays until the end of the app. A connection that closed while the app ended could crash it (1 in about 100 runs of the test).\n- Views, bar items, menu elements and images say at run time that they have an accessibility identifier.\n- iPad: a tab bar controller used a list that it had just let go, which could crash the app.\n- Module maps appear as a whole while other modules are built.",
+   "since": 1798876641.8409867
   }
  ],
  "refused": {
@@ -113,8 +121,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798876640.7109668,
-  "beat": 1798876640.7109668
+  "since": 1798876644.2794707,
+  "beat": 1798876644.279471
  },
  "limit": 8,
  "runs": [
@@ -390,7 +398,7 @@
   1000346,
   1000348
  ],
- "last": 1000353,
+ "last": 1000354,
  "pulls": {
   "1000026": 529,
   "1000029": 530,
