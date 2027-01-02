@@ -174,5 +174,13 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         let plain = try command("/Plain.cpp"), mixed = try command("/Mixed.mm")
         #expect(plain.contains("-std=gnu++20") && mixed.contains("-std=gnu++20"))
         #expect(plain.contains("-D__APPLE__=1") && mixed.contains("-DSIM_APPLE_CXX=1"))
+
+        // Realm's database is written for Apple's systems throughout.
+        app.package = PackageTargetInfo(identity: "realm-core", name: "realm-core", directory: output)
+        let realm = try Planner(graph: graph, load: LoadOptions(context: load.context, locations: load.locations, toolchain: toolchain), options: PlanOptions(tool: "simbuild")).plan(targets: [app.id])
+        for name in ["/Plain.cpp", "/Mixed.mm"] {
+            let command = try #require(realm.tasks.first { $0.command.contains(output + name) }).command
+            #expect(Array(command[1...2]) == ["-include", "SIMAppleCxx.h"] && !command.contains("-D__APPLE__=1") && !command.contains("-DSIM_REGULAR_EXPRESSION_IVARS=1"))
+        }
     }
 }

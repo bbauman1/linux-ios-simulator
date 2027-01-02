@@ -202,7 +202,12 @@ ENUM_MACROS = """
 #undef _GS_NAMED_ENUM
 #define _GS_NAMED_ENUM(ty, name) enum __attribute__((enum_extensibility(open))) name : ty name; enum name : ty
 #define NS_ENUM(...) _GS_GET_ENUM_MACRO(__VA_ARGS__,_GS_NAMED_ENUM,_GS_ANON_ENUM)(__VA_ARGS__)
+#ifdef __cplusplus
+// As on Apple's systems: C++ would not take `A | B` for an enum.
+#define NS_OPTIONS(ty, name) ty name; enum : ty
+#else
 #define NS_OPTIONS(ty, name) enum __attribute__((flag_enum,enum_extensibility(open))) name : ty name; enum name : ty
+#endif
 """
 
 # Types whose values GNUstep declares away from the typedef: (header, type, how the value names start).
@@ -356,7 +361,7 @@ FIXES = {
                               (r'^GS_EXPORT NSString \*const (?=NSKeyValueChange\w+Key;)', 'GS_EXPORT NSKeyValueChangeKey const '),
                               (r'(?<=change: \()NSDictionary\s*\*', 'nullable NSDictionary<NSKeyValueChangeKey, id> *'), (r'(?<=observeValueForKeyPath: \()NSString\s*\*', 'nullable NSString *'),
                               (r'(?<=ofObject: \()id(?=\)anObject)', 'nullable id')],
-    'NSThread.h': [(r'(?<=modes: \()NSArray\s*\*(?=\)anArray)', 'nullable NSArray<NSString *> *')],
+    'NSThread.h': [(r'^- \(id\) init;', '- (instancetype)init NS_DESIGNATED_INITIALIZER;'), (r'(?<=modes: \()NSArray\s*\*(?=\)anArray)', 'nullable NSArray<NSString *> *')],
     'NSRunLoop.h': [(r'(?<=modes: \()NSArray\s*\*', 'NSArray<NSRunLoopMode> *'), (r'(?<=[mM]ode: \()NSString\s*\*', 'NSRunLoopMode'), (r'nullable\) NSString\* currentMode', 'nullable) NSRunLoopMode currentMode')],
     'NSPropertyList.h': [(r'^typedef NSUInteger NSPropertyListReadOptions;', 'typedef NSPropertyListMutabilityOptions NSPropertyListReadOptions;'),
                          (r'(?<=format: \()NSPropertyListFormat\*', 'nullable NSPropertyListFormat *')],

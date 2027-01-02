@@ -64,6 +64,12 @@ public typealias EmptyMapContent = _MapMarks
   public static func buildLimitedAvailability<C: MapContent>(_ content: C) -> _MapMarks { .init(content._marks) }
 }
 
+/// `try? MapPolygon(…)`
+extension Optional: MapContent where Wrapped: MapContent {
+  public typealias MapBody = Never
+  public var body: Never { fatalError("This content has no body") }
+  public var _marks: [_MapMark] { self?._marks ?? [] }
+}
 extension ForEach: MapContent where Content: MapContent {
   public typealias MapBody = Never
   public var body: Never { return fatalError() }

@@ -95,5 +95,8 @@ if [ -e "$ov/include/WebKit/WebKit.h" ] && [ -n "${UIKIT_LIB:-}" ] && [ -n "${OB
   quiet "$SWIFTC" "${F[@]}" "$O/objc_frameworks.o" "${L[@]}" -o "$O/objc_frameworks"
   quiet "$SWIFTC" "${F[@]}" -I ../../objc-frameworks/include -import-objc-header web/Reader.h web/main.swift "$O/Reader.o" "${L[@]}" -o "$O/web"
   HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/objc_frameworks"
+  quiet clang++ -std=gnu++17 -fblocks -include SIMAppleCxx.h -I../../objc-frameworks/include -I../../uikit/include -I"$ov/include" -I"$ov/essentials" -c apple_cxx.cpp -o "$O/apple_cxx.o"
+  quiet "$SWIFTC" "${F[@]}" "$O/apple_cxx.o" "${L[@]}" -lstdc++ -o "$O/apple_cxx"
+  LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/apple_cxx"
   HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/web"
 fi

@@ -238,4 +238,17 @@ var six = Decimal(6), four = Decimal(4), answer = Decimal(), none = Decimal()
 check(NSDecimalDivide(&answer, &six, &four, .plain) == .noError && answer == Decimal(string: "1.5")! && NSDecimalDivide(&answer, &six, &none, .plain) == .divideByZero && NSDecimalIsNotANumber(&answer), "division")
 NSDecimalMultiplyByPowerOf10(&answer, &six, -2, .plain); check("\(answer)" == "0.06" && NSDecimalCompare(&answer, &four) == .orderedAscending && NSDecimalNumber(value: 2).raising(toThePower: 3) == 8, "tens, order and powers")
 let wait = Measurement(value: 1500, unit: UnitDuration.milliseconds); check(wait.converted(to: .seconds).value == 1.5 && wait.unit.symbol == "ms" && Measurement(value: 2, unit: UnitDuration.seconds).converted(to: .microseconds).value.rounded() == 2e6, "parts of a second")
+// Searches without accents, which Realm and predicates ask for with [cd]
+do {
+  let s = "Un Café, deux cafés" as NSString
+  func at(_ text: NSString, _ what: String, _ o: NSString.CompareOptions) -> [Int] { let r = text.range(of: what, options: o); return r.location == NSNotFound ? [] : [r.location, r.length] }
+  check(at(s, "CAFE", [.caseInsensitive, .diacriticInsensitive]) == [3, 4] && at(s, "cafe", .diacriticInsensitive) == [14, 4], "finds without accents")
+  check(at(s, "CAFÉ", [.caseInsensitive, .diacriticInsensitive, .backwards]) == [14, 4] && at(s, "tea", .diacriticInsensitive) == [], "finds the last, or nothing")
+  check(at(s, "un", [.caseInsensitive, .diacriticInsensitive, .anchored]) == [0, 2] && at(s, "cafe", [.diacriticInsensitive, .anchored]) == [], "finds at the start only")
+  check(at(s.decomposedStringWithCanonicalMapping as NSString, "cafe,", [.caseInsensitive, .diacriticInsensitive]) == [3, 6], "finds separate accents")
+  check(at("ＡＢＣ", "abc", [.caseInsensitive, .widthInsensitive]) == [0, 3] && at(NSMutableString(string: s as String), "e", [.diacriticInsensitive, .backwards]) == [17, 1], "finds wide letters, and in text that changes")
+  check(s.range(of: "cafe", options: .diacriticInsensitive, range: NSRange(location: 15, length: 4)).location == NSNotFound, "finds only in the range")
+  check(at("👩🏽‍🚀 ok", "👩🏽‍🚀", .diacriticInsensitive) == [0, 7], "finds emoji")
+}
+
 print(failed == 0 ? "all good" : "\(failed) failed"); exit(failed == 0 ? 0 : 1)

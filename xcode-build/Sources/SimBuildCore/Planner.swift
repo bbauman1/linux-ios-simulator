@@ -1062,6 +1062,10 @@ public final class Planner {
             arguments += ["-fmodules", "-fmodule-name=" + target.moduleName,
                           "-fmodules-cache-path=" + locations.intermediates.appending(path: "ModuleCache")]
         }
+        // Realm's database asks for Apple's systems everywhere, also in the part that is plain C++. This header makes it one.
+        let realm = !host && isCxx && toolchain.objcInterop
+            && ["realm-core", "realm-cocoa", "realm-swift"].contains(target.package?.identity.lowercased() ?? "")
+        if realm { arguments.insert(contentsOf: ["-include", "SIMAppleCxx.h"], at: 1) }
         let prefix = settings.string("GCC_PREFIX_HEADER")
         if !prefix.isEmpty { arguments += ["-include", absolute(prefix, relativeTo: settings.string("SRCROOT"))] }
         // Without -fmodules a module map only gets in the way: Clang refuses headers that abseil includes inside a namespace.
@@ -1069,7 +1073,11 @@ public final class Planner {
         if !host { arguments += toolchain.clangFlags }
         // C++ next to Objective-C++ is written for Apple's systems, and has to agree with it on what it calls. SIMFoundation.h defines
         // __APPLE__ for Objective-C++. The version lets such code use all of the C++ library.
-        if !host, isCxx, toolchain.objcInterop, target.sources.contains(where: { $0.path.pathExtension == "mm" }) {
+        if realm {
+            arguments += ["-fblocks", "-D__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__=180000"]
+            // It reads two variables inside of NSRegularExpression.
+            if source.path.hasSuffix("/RLMBSON.mm") { arguments.append("-DSIM_REGULAR_EXPRESSION_IVARS=1") }
+        } else if !host, isCxx, toolchain.objcInterop, target.sources.contains(where: { $0.path.pathExtension == "mm" }) {
             arguments += [type == "mm" ? "-DSIM_APPLE_CXX=1" : "-D__APPLE__=1", "-fblocks", "-D__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__=180000",
                           "-DGPR_ABSEIL_SYNC=1"] // gRPC is built for Linux, and its locks have another size there than on Apple's systems.
         }
