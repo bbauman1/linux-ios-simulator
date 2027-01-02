@@ -35,6 +35,7 @@ import SwiftUI
             case "wrap-kinds": WrapKindsPage()
             case "wrap-sizes": WrapSizesPage()
             case "wrap-share": WrapSharePage()
+            case "wrap-pairs": WrapPairsPage()
             case "edges": EdgesPage()
             case "grids": GridsPage()
             case "spacing": SpacingPage()
@@ -524,6 +525,26 @@ struct WrapSharePage: View {
             block("nnnnn", "nnn")
         }
         .font(.system(size: 9, design: .monospaced)).frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Is it the length of the last word that counts, or that of the one before it?
+struct WrapPairsPage: View {
+    private func column(_ last: Int) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(1..<9) { (before: Int) in
+                Text("nnnn nnnn nnnn " + String(repeating: "n", count: before) + " " + String(repeating: "n", count: last))
+                    .frame(width: (CGFloat(before) + 16.5) * 8 * 0.605, alignment: .leading).background(Color.yellow.opacity(0.4))
+            }
+        }
+        .frame(width: 120, alignment: .leading)
+    }
+    var body: some View {
+        VStack(spacing: 20) {
+            HStack(spacing: 6) { column(3); column(8); column(11) }
+            HStack(spacing: 6) { column(5); column(9); column(13) }
+        }
+        .font(.system(size: 8, design: .monospaced)).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
