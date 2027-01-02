@@ -1,4 +1,4 @@
-// Random bytes work. The keychain and SecKey answer errSecUnimplemented, so apps take their failure paths.
+// Random bytes and the keychain work. SecKey answers errSecUnimplemented, so apps take their failure paths.
 #pragma once
 #include <Security/SecBase.h>
 #include <Security/SecRandom.h>
@@ -9,6 +9,11 @@ CF_EXPORT const CFStringRef kSecUseDataProtectionKeychain, kSecAttrAccount, kSec
     kSecAttrCreationDate, kSecAttrModificationDate, kSecAttrProtocol, kSecAttrPort, kSecAttrPath, kSecAttrSecurityDomain, kSecAttrAuthenticationType;
 CF_EXPORT const CFStringRef kSecAttrAccessibleWhenUnlocked, kSecAttrAccessibleAfterFirstUnlock, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly;
 CF_EXPORT const CFStringRef kSecValueData, kSecValueRef, kSecReturnData, kSecReturnAttributes, kSecReturnRef, kSecReturnPersistentRef, kSecMatchLimit, kSecMatchLimitOne, kSecMatchLimitAll;
+CF_EXPORT const CFStringRef kSecAttrAccessibleAlways, kSecAttrAccessibleAlwaysThisDeviceOnly, kSecAttrSynchronizableAny, kSecAttrApplicationLabel, kSecAttrIsNegative, kSecAttrIssuer,
+    kSecAttrSerialNumber, kSecAttrSubject, kSecAttrPublicKeyHash, kSecAttrEffectiveKeySize, kSecAttrCanEncrypt, kSecAttrCanDecrypt,
+    kSecAttrCanSign, kSecAttrCanVerify, kSecAttrProtocolHTTP, kSecAttrProtocolHTTPS, kSecAttrAuthenticationTypeDefault, kSecAttrAuthenticationTypeHTTPBasic,
+    kSecAttrAuthenticationTypeHTMLForm, kSecValuePersistentRef, kSecMatchCaseInsensitive, kSecMatchItemList, kSecUseAuthenticationUI, kSecUseAuthenticationUIAllow,
+    kSecUseAuthenticationUIFail, kSecUseAuthenticationUISkip, kSecUseNoAuthenticationUI;
 #pragma clang arc_cf_code_audited begin  // so that ARC takes (CFDictionaryRef)dictionary
 CF_EXPORT OSStatus SecItemAdd(CFDictionaryRef attributes, CFTypeRef CF_RETURNS_RETAINED *result);
 CF_EXPORT OSStatus SecItemCopyMatching(CFDictionaryRef query, CFTypeRef CF_RETURNS_RETAINED *result);

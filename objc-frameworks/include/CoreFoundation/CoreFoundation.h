@@ -87,6 +87,7 @@ typedef NSLocale *CFLocaleRef;
 #pragma clang arc_cf_code_audited begin
 typedef const void SIM_CF(id) *CFTypeRef;
 typedef const struct SIM_CF(id) __CFAllocator *CFAllocatorRef;
+typedef CFTypeRef CFPropertyListRef;
 typedef const struct SIM_CF(NSString) __CFString *CFStringRef;
 typedef struct SIM_CF_MUTABLE(NSMutableString) __CFString *CFMutableStringRef;
 typedef const struct SIM_CF(NSData) __CFData *CFDataRef;
@@ -183,6 +184,9 @@ CF_EXPORT Boolean CFStringGetCString(CFStringRef s, char *buffer, CFIndex size, 
 CF_EXPORT CFComparisonResult CFStringCompare(CFStringRef a, CFStringRef b, CFStringCompareFlags flags);
 CF_EXPORT CFStringEncoding CFStringConvertNSStringEncodingToEncoding(unsigned long e);
 CF_EXPORT unsigned long CFStringConvertEncodingToNSStringEncoding(CFStringEncoding e);
+/// From the name that web pages and mail use, such as "utf-8". kCFStringEncodingInvalidId for one that isn't known.
+CF_EXPORT CFStringEncoding CFStringConvertIANACharSetNameToEncoding(CFStringRef name);
+CF_EXPORT CFStringRef CFStringConvertEncodingToIANACharSetName(CFStringEncoding e);
 
 CF_EXPORT CFTypeID CFDataGetTypeID(void);
 CF_EXPORT CFDataRef CFDataCreate(CFAllocatorRef a, const UInt8 *bytes, CFIndex n) CF_RETURNS_RETAINED;
