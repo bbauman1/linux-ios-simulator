@@ -140,6 +140,14 @@
    "title": "Framework modules for apps with Objective-C build again",
    "body": "The framework modules for apps with Objective-C build again. `build-frameworks.py` had two functions named `hide` since #815, so Security and CryptoKit stopped the whole build with a TypeError.",
    "since": 1798901320.1794453
+  },
+  {
+   "pr": 1000448,
+   "branch": "rendering/engine",
+   "sha": "34d611c80360bf965b141a34e032debc79f1ab13",
+   "title": "Sliding pages are drawn only as large as they show",
+   "body": "Pages that slide or shrink with round corners, such as a page that moves aside for a menu, got slower since December 31. Two causes, both fixed here.\n\n- A layer that gets a picture of its own was given room for all that its contents hold, also what their clips cut away. A page of 1206 pixels cut to its round shape took a picture of 1663 x 3079, although about 600 pixels of it showed. The pass that numbers a layer's contents now also says how far they reach, and the picture is cut to that.\n- A material inside a fading group has nothing behind it there, so it is one color. It no longer needs a picture of its own, and is drawn in strips with the rest.\n\nMeasured with a page that slides aside for a menu, iPhone 17, iOS 27 look, debug build, four cores, old and new in turns on a quiet machine: median drawing time 19.8 and 20.2 ms a picture before, 14.5 to 15.5 now. About a third of the pictures still take longer than 16.7 ms.\n\nChecks: all drawing checks pass, with a new one for a material in a fading group. The glass, sheets and menus test apps differ from Apple's pictures as much as before (1.0%, 0.5 to 0.6% and 0.4% of pixels in the middle shot).\n\nTried without gain and left out: drawing a masked group with a material right on the page.",
+   "since": 1798901429.4738166
   }
  ],
  "refused": {
@@ -172,8 +180,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798901420.0092494,
-  "beat": 1798901420.0092494
+  "since": 1798901432.9550996,
+  "beat": 1798901432.9550998
  },
  "limit": 8,
  "runs": [
@@ -478,7 +486,7 @@
   1000438,
   1000440
  ],
- "last": 1000447,
+ "last": 1000448,
  "pulls": {
   "1000108": 587,
   "1000115": 588,
