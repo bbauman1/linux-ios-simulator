@@ -4780,6 +4780,13 @@ static void TestVeilsOfSwiftUIBars(void) {
   CHECK(veils().count == 2 && ![[n.navigationBar valueForKey:@"simShowsBackground"] boolValue]);
   s.contentOffset = CGPointMake(0, 2000 - 774);
   CHECK(veils().count == 1 && CGRectEqualToRect(veils().firstObject.frame, CGRectMake(0, 0, 402, 160)));
+  // Measured on iOS 27.2: one that only counts for the top has no veil at the bottom, unless its style is hard.
+  [vc setContentScrollView:nil forEdge:NSDirectionalRectEdgeBottom];
+  s.contentOffset = CGPointMake(0, 0);
+  CHECK(veils().count == 1);
+  s.bottomEdgeEffect.style = UIScrollEdgeEffectStyle.hardStyle;
+  s.contentOffset = CGPointMake(0, 1);
+  CHECK(veils().count == 2);
   // A large title is whole while the bar's room is in sight, and goes with the content from there.
   n.navigationBar.prefersLargeTitles = YES;
   CGFloat (^height)(void) = ^{ [w layoutIfNeeded]; return n.navigationBar.bounds.size.height; };
@@ -11760,6 +11767,24 @@ static void TestNewToolbar(NSString *dir) {
   SIMHostAdvance(1);
   CHECK(fabs(CGRectGetMidX(place(@"Select")) - 201) < 0.5, "%@", NSStringFromCGRect(place(@"Select")));
   FreshRoot();
+  // An app's own views share glass with symbols and with each other. Numbers from Apple's pictures of test app 14-glass-uikit, page own-views.
+  UIBarButtonItem *(^own)(CGFloat, UIColor *) = ^(CGFloat wide, UIColor *c) { UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, wide, 30)]; v.backgroundColor = c; return [[UIBarButtonItem alloc] initWithCustomView:v]; };
+  UIViewController *views = [UIViewController new];
+  views.toolbarItems = @[ own(30, UIColor.systemOrangeColor), symbol(@"plus", @"Plus"), UIBarButtonItem.flexibleSpaceItem, own(30, UIColor.systemPinkColor), own(40, UIColor.redColor) ];
+  UILabel *wide = [UILabel new];
+  wide.text = @"A long text at the leading side"; wide.font = [UIFont systemFontOfSize:17 weight:UIFontWeightBold];
+  views.navigationItem.title = @"Own";
+  views.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:wide];
+  views.navigationItem.rightBarButtonItem = own(60, UIColor.systemOrangeColor);
+  UINavigationController *holder = [[UINavigationController alloc] initWithRootViewController:views];
+  holder.toolbarHidden = NO;
+  gWindow.rootViewController = holder; SIMHostAdvance(0.5);
+  CGRect (^at)(UIBarButtonItem *) = ^(UIBarButtonItem *i) { return [i.customView convertRect:i.customView.bounds toView:nil]; };
+  CHECK(at(views.toolbarItems[0]).origin.x == 37 && at(views.toolbarItems[3]).origin.x == 281 && at(views.toolbarItems[4]).origin.x == 329, "%@ %@", NSStringFromCGRect(at(views.toolbarItems[0])), NSStringFromCGRect(at(views.toolbarItems[3])));
+  CHECK(fabs(CGRectGetMaxX(place(@"Plus")) - 129.33) < 0.5, "%@", NSStringFromCGRect(place(@"Plus")));
+  CHECK(wide.bounds.size.width >= 240 && CGRectGetMinX([wide convertRect:wide.bounds toView:nil]) == 20, "%@", NSStringFromCGRect(wide.bounds));
+  CHECK(SIMGlassBlend(views.toolbarItems[0].customView, UIColor.systemOrangeColor) != SR_BLEND_NORMAL);
+  WriteOutput(dir, @"toolbar-glass-own");
   // A button can ask for glass of its own.
   UIBarButtonItem *one = symbol(@"heart", @"One"), *two = symbol(@"square.and.arrow.up", @"Two");
   UIViewController *last = [UIViewController new];

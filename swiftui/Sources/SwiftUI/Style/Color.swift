@@ -390,6 +390,15 @@ struct ProminentTintShapeStyle: PaintableStyle {
         return .color(.init(red: gray, green: gray, blue: gray, opacity: 0.79 * c.opacity))
     }
 }
+/// The label of a button without a shape of its own: on glass a color of the system that the app set as tint changes as in other texts,
+/// and the accent color doesn't. Measured on iOS 27.2 with test-apps/14-glass-swiftui, page controls-on-glass.
+struct LabelTintShapeStyle: PaintableStyle {
+    func effects(in env: EnvironmentValues) -> StyleEffects { TintShapeStyle().effects(in: env) }
+    func paint(in env: EnvironmentValues) -> Paint {
+        if env.usesGlass, env.surface == .glass, !env.isTintDimmed, let tint = env.tint { return tint.paint(in: env.withoutTint) }
+        return TintShapeStyle().paint(in: env)
+    }
+}
 /// The tint, which turns gray behind sheets and alerts.
 public struct TintShapeStyle: PaintableStyle {
     public init() {}
