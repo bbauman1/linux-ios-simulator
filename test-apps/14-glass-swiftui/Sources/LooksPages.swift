@@ -156,6 +156,16 @@ struct ControlsOnGlassPage: View {
                 Button("Tinted") {}.tint(.green)
             }
             Toggle("Switch", isOn: $isOn).frame(width: 200)
+            HStack {
+                Capsule().fill(.primary.opacity(0.08))
+                Capsule().fill(.primary.opacity(0.3))
+                Capsule().fill(.secondary.opacity(0.3))
+                Capsule().fill(.tertiary)
+                Capsule().fill(.quaternary)
+                Capsule().fill(.black.opacity(0.08))
+                Capsule().fill(Color.primary.opacity(0.08))
+            }
+            .frame(width: 280, height: 28)
         }
     }
 }
