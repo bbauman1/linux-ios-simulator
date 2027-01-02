@@ -100,7 +100,9 @@
    "title": "Tilted glass, own views on glass in bars, and mesh gradients as on iOS",
    "body": "## What changes\n- **Glass tilted in space** (SwiftUI `rotation3DEffect`, `projectionEffect`) shows the page behind it. It was flat gray before.\n- **An app's own views in navigation bars** are on glass in the iOS 27 look. They share it with the icons beside them, and stand where they stand on iOS 27.2 (measured with a probe).\n- **Mesh gradients** blend from row to row as on an iPhone. They no longer go past a color, which drew a pink band in an app.\n- **3D charts**: colors by height belong to places in the box, and the axes are always called X, Y and Z.\n- **Previews** may declare variables and return UIKit views without type annotations. `addrinfo`'s initializer has Apple's order.\n- New test pages: `tilted`, `controls-on-glass`, `hero-under`, `own-views` (app 14) and `lone-spacers` (app 18).\n\n## Checked\n- Renderer, UIKit (iOS 18 and 27), SwiftUI, Charts, Darwin and preview tests pass.\n- Seen next to Apple's pictures: the 3D chart, and the gradient (within half a percent at 12 places).\n- Two more iOS 26 style apps open unedited.\n\nNot measured yet: own views in toolbars, and the new test pages.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
    "since": 1798862035.4167464,
-   "hurry": false
+   "hurry": false,
+   "ok": "9852faa121fe92c5c8c6cb76e616e0902507bdde",
+   "on": "0dd0eaddfd0fdc4f10faf16362b774422861aa18"
   },
   {
    "pr": 1000293,
@@ -159,8 +161,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798862874.630667,
-  "beat": 1798862874.630667
+  "since": 1798862904.391207,
+  "beat": 1798862904.391207
  },
  "limit": 8,
  "runs": [
@@ -199,18 +201,6 @@
    ],
    "since": 1798861939.6410012,
    "beat": 1798862815.1943192
-  },
-  {
-   "by": "90da3c50",
-   "kind": "check",
-   "prs": [
-    1000292
-   ],
-   "shas": [
-    "9852faa121fe92c5c8c6cb76e616e0902507bdde"
-   ],
-   "since": 1798862041.801004,
-   "beat": 1798862801.6783702
   },
   {
    "by": "d5496414",
