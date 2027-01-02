@@ -76,6 +76,7 @@ NSString *SIMFirstText(UIView *v) {
   return self;
 }
 - (void)setFrame:(CGRect)f { f.size = [self simSize]; [super setFrame:f]; }
+- (void)setBounds:(CGRect)b { b.size = [self simSize]; [super setBounds:b]; }
 - (void)simUpdate {
   UIColor *off = Pair([UIColor colorWithRed:120 / 255.0 green:120 / 255.0 blue:128 / 255.0 alpha:0.16], [UIColor colorWithRed:120 / 255.0 green:120 / 255.0 blue:128 / 255.0 alpha:0.32]);
   if (Now()) off = UIColor.tertiaryLabelColor;
