@@ -248,6 +248,8 @@ var six = Decimal(6), four = Decimal(4), answer = Decimal(), none = Decimal()
 check(NSDecimalDivide(&answer, &six, &four, .plain) == .noError && answer == Decimal(string: "1.5")! && NSDecimalDivide(&answer, &six, &none, .plain) == .divideByZero && NSDecimalIsNotANumber(&answer), "division")
 NSDecimalMultiplyByPowerOf10(&answer, &six, -2, .plain); check("\(answer)" == "0.06" && NSDecimalCompare(&answer, &four) == .orderedAscending && NSDecimalNumber(value: 2).raising(toThePower: 3) == 8, "tens, order and powers")
 let wait = Measurement(value: 1500, unit: UnitDuration.milliseconds); check(wait.converted(to: .seconds).value == 1.5 && wait.unit.symbol == "ms" && Measurement(value: 2, unit: UnitDuration.seconds).converted(to: .microseconds).value.rounded() == 2e6, "parts of a second")
+let allowed = NSMutableCharacterSet.alphanumeric(); allowed.addCharacters(in: "*-")
+check("a *".addingPercentEncoding(withAllowedCharacters: allowed as CharacterSet) == "a%20*" && !CharacterSet.alphanumerics.contains("*") && NSMutableCharacterSet.whitespaceAndNewline().characterIsMember(10), "sets of characters that change")
 // Collections that Objective-C's loops can walk
 do {
   var many = NSFastEnumerationIterator(NSArray(array: Array(0..<40)) as any NSFastEnumeration), all: [Int] = []

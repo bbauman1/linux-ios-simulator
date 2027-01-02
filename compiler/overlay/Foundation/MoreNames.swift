@@ -213,3 +213,22 @@ extension Scanner {
 /// Stands for System's FilePath in `URL(filePath: "…")`, which can fail.
 public struct _FilePathText: ExpressibleByStringLiteral { let text: String; public init(stringLiteral text: String) { self.text = text } }
 extension URL { @_disfavoredOverload public init?(filePath path: _FilePathText, directoryHint: DirectoryHint = .inferFromPath) { self.init(filePath: path.text, directoryHint: directoryHint) } }
+
+extension NSMutableCharacterSet {
+  private static func changeable(_ set: CharacterSet) -> NSMutableCharacterSet { (set as NSCharacterSet).mutableCopy() as! NSMutableCharacterSet }
+  public class func alphanumeric() -> NSMutableCharacterSet { changeable(CharacterSet.alphanumerics) }
+  public class func capitalizedLetter() -> NSMutableCharacterSet { changeable(CharacterSet.capitalizedLetters) }
+  public class func control() -> NSMutableCharacterSet { changeable(CharacterSet.controlCharacters) }
+  public class func decimalDigit() -> NSMutableCharacterSet { changeable(CharacterSet.decimalDigits) }
+  public class func decomposable() -> NSMutableCharacterSet { changeable(CharacterSet.decomposables) }
+  public class func illegal() -> NSMutableCharacterSet { changeable(CharacterSet.illegalCharacters) }
+  public class func letter() -> NSMutableCharacterSet { changeable(CharacterSet.letters) }
+  public class func lowercaseLetter() -> NSMutableCharacterSet { changeable(CharacterSet.lowercaseLetters) }
+  public class func newline() -> NSMutableCharacterSet { changeable(CharacterSet.newlines) }
+  public class func nonBase() -> NSMutableCharacterSet { changeable(CharacterSet.nonBaseCharacters) }
+  public class func punctuation() -> NSMutableCharacterSet { changeable(CharacterSet.punctuationCharacters) }
+  public class func symbol() -> NSMutableCharacterSet { changeable(CharacterSet.symbols) }
+  public class func uppercaseLetter() -> NSMutableCharacterSet { changeable(CharacterSet.uppercaseLetters) }
+  public class func whitespace() -> NSMutableCharacterSet { changeable(CharacterSet.whitespaces) }
+  public class func whitespaceAndNewline() -> NSMutableCharacterSet { changeable(CharacterSet.whitespacesAndNewlines) }
+}
