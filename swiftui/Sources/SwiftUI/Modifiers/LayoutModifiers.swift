@@ -387,7 +387,10 @@ final class IgnoresSafeAreaItem: UnaryItem {
             guard let free = context.withoutKeyboard, edges.contains(.bottom) else { return super.render(in: rect, p, context) }
             (edges, outer.container) = (.bottom, free)
         }
-        let area = outer.extended(rect, edges: edges, beyond: context.barArea), offer = ProposedViewSize(area.size), size = base.size(offer)
+        let area = outer.extended(rect, edges: edges, beyond: context.barArea)
+        // It is offered what it was offered before and the room gained, which is less than the whole area if it was larger than its offer.
+        let offer = ProposedViewSize(width: p.width.map { $0 + area.width - rect.width } ?? area.width, height: p.height.map { $0 + area.height - rect.height } ?? area.height)
+        let size = base.size(offer)
         var inner = context
         inner.safeArea = context.safeArea.union(area.offsetBy(dx: context.origin.x, dy: context.origin.y))
         inner.barArea = context.barArea
@@ -396,10 +399,8 @@ final class IgnoresSafeAreaItem: UnaryItem {
             if regions.contains(.keyboard), let free = context.withoutKeyboard { room.size.height = max(room.maxY, free.maxY) - room.minY }
             inner.barRoom = room
         }
-        // What does not fit starts at the top left, unless the app aligns it. A view of a fixed height at the top moves up to the edge, and
-        // leaves its room below empty.
-        let isAtTop = area.minY < rect.minY && area.maxY <= rect.maxY + 0.5 // Heights in thirds of a point don't add up exactly.
-        var place = CGRect(x: max(area.midX - size.width / 2, area.minX), y: isAtTop ? area.minY : max(area.midY - size.height / 2, area.minY), width: size.width, height: size.height)
+        // It starts at the top left of that area, unless the app aligns it, also where it doesn't grow (pages overflowing and behind-filled).
+        var place = CGRect(origin: area.origin, size: size)
         if let alignment { place.origin = area.origin + alignment.offset(of: base.dimensions(offer), in: ViewDimensions(width: area.width, height: area.height) { _ in nil }) }
         return base.render(in: place, offer, inner)
     }

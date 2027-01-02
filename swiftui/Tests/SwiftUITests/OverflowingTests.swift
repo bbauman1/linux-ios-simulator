@@ -1,0 +1,34 @@
+@_spi(Host) @testable import SwiftUI
+import Testing
+
+/// Measured with the page overflowing of 18-details-swiftui on iOS 18.0: a view that ignores the safe area is centered in the room that is
+/// free, then gets the room beyond where it reaches an edge, and starts at the top of that.
+@MainActor struct OverflowingTests {
+    struct Page: View {
+        var body: some View {
+            HStack(spacing: 2) {
+                ForEach([400, 600, 800, 1000], id: \.self) { height in
+                    Color.clear.frame(width: 28).overlay { box("fixed \(height)").frame(height: CGFloat(height)).ignoresSafeArea() }
+                }
+                ForEach([500, 800], id: \.self) { height in
+                    Color.clear.frame(width: 28).overlay { box("fill \(height)").aspectRatio(28 / CGFloat(height), contentMode: .fill).ignoresSafeArea() }
+                }
+            }
+        }
+        func box(_ name: String) -> some View { Color.red.accessibilityElement().accessibilityLabel(name) }
+    }
+    private func check(_ h: ViewHost, _ name: String, _ y: CGFloat, _ height: CGFloat) throws {
+        let f = try #require(h.element(label: name)).frame
+        #expect(abs(f[1] - y) < 1 && abs(f[3] - height) < 1, "\(name): \(f)")
+    }
+    @Test func withoutKeyboard() throws {
+        let h = host(393, 852, Page()); h.safeAreaInsets = EdgeInsets(top: 59, leading: 0, bottom: 34, trailing: 0); h.update()
+        try check(h, "fixed 400", 238.5, 400); try check(h, "fixed 800", 0, 800); try check(h, "fixed 1000", -61.5, 1000)
+        try check(h, "fill 500", 0, 852); try check(h, "fill 800", 0, 811)
+    }
+    @Test func withKeyboard() throws {
+        let h = host(393, 852, Page()); h.safeAreaInsets = EdgeInsets(top: 59, leading: 0, bottom: 34, trailing: 0); h.outsideKeyboardHeight = 336; h.update(); h.advance(to: 3); h.update()
+        try check(h, "fixed 400", 87.5, 400); try check(h, "fixed 600", -12.5, 600); try check(h, "fixed 1000", -212.5, 1000)
+        try check(h, "fill 500", 0, 809); try check(h, "fill 800", -112.5, 800)
+    }
+}
