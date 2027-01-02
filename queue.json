@@ -35,17 +35,6 @@
    "since": 1798888288.48518
   },
   {
-   "pr": 1000395,
-   "branch": "viewer/queue-others",
-   "sha": "e6a269e056d2f0e66be4e23af33dd353055b9aac",
-   "title": "Merge queue: test the others while one change is under suspicion",
-   "body": "While the queue looks for the change that made a group fail, it tested only that change's groups. With one suspect left, all other machines waited: at 11:08Z today one test ran and eleven tested branches stood still.\n\nNow machines that aren't needed for the search test a group of the others at the same time. If the suspect is refused, that group lands. If the suspect passes and lands first, the group is tested again with it, as before, so nothing lands that wasn't tested with the main it lands on.\n\nTested with `scripts/test-merge.py`, which has a new check for this.",
-   "since": 1798888373.810847,
-   "ok": "e6a269e056d2f0e66be4e23af33dd353055b9aac",
-   "on": "5042144bf456bf281b9c162b5490d4c9f6b0b742",
-   "pull": 790
-  },
-  {
    "pr": 1000396,
    "branch": "xcode-build/next",
    "sha": "87d4cdd28976af93bb1547c050d79637bd977595",
@@ -250,13 +239,6 @@
  ],
  "failed": [],
  "landed": [
-  1000181,
-  1000196,
-  1000202,
-  1000204,
-  1000204,
-  1000203,
-  1000203,
   1000208,
   1000210,
   1000174,
@@ -449,7 +431,14 @@
   1000388,
   1000389,
   1000390,
-  1000391
+  1000391,
+  1000392,
+  1000387,
+  1000388,
+  1000389,
+  1000390,
+  1000391,
+  1000395
  ],
  "last": 1000403,
  "pulls": {
