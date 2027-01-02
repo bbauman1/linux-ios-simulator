@@ -721,7 +721,7 @@ public struct IntentPerson: @unchecked Sendable {
   public var isMe: Bool = false
   public var image: DisplayRepresentation.Image? = nil
   public var identifier: IntentPerson.Identifier = .unknown
-  public init(identifier: IntentPerson.Identifier, name: IntentPerson.Name, handle: IntentPerson.Handle? = nil, aliases: [IntentPerson.Handle], isMe: Bool, image: DisplayRepresentation.Image? = nil) { self.identifier = identifier; self.name = name; self.handle = handle; self.aliases = aliases; self.isMe = isMe; self.image = image }
+  public init(identifier: IntentPerson.Identifier, name: IntentPerson.Name, handle: IntentPerson.Handle? = nil, aliases: [IntentPerson.Handle] = [], isMe: Bool = false, image: DisplayRepresentation.Image? = nil) { self.identifier = identifier; self.name = name; self.handle = handle; self.aliases = aliases; self.isMe = isMe; self.image = image }
   public init(handle: IntentPerson.Handle) { self.handle = handle }
   init() {}
 }
@@ -963,24 +963,10 @@ extension AudioContext { public struct WorkoutIntensityLevel: OptionSet, @unchec
   public static let low = WorkoutIntensityLevel(rawValue: 1 << 1)
   public static let medium = WorkoutIntensityLevel(rawValue: 1 << 2)
 } }
-public struct AppIntentTraits: @unchecked Sendable {
-  private var _which = ""
-  public static var tool: AppIntentTraits { var it = AppIntentTraits(); it._which = "tool"; return it }
-  init() {}
-}
 public struct IntentVisibility: @unchecked Sendable {
   private var _which = ""
   public static var `default`: IntentVisibility { var it = IntentVisibility(); it._which = "default"; return it }
   public static var `internal`: IntentVisibility { var it = IntentVisibility(); it._which = "internal"; return it }
-  init() {}
-}
-public protocol ToolIntent: AppIntent {
-}
-public protocol GenerableEntity: TransientAppEntity {
-}
-public struct AppEntityTraits: @unchecked Sendable {
-  private var _which = ""
-  public static var generable: AppEntityTraits { var it = AppEntityTraits(); it._which = "generable"; return it }
   init() {}
 }
 public protocol UITableViewAppIntentsDataSource {

@@ -120,5 +120,6 @@ import Security
         var certificate: SecCertificate?
         if let identity = (items as? [[String: Any]])?.first?[kSecImportItemIdentity as String] as? SecIdentity { SecIdentityCopyCertificate(identity, &certificate) }
         same(certificate, leaf, "certificate of the identity")
+        if let certificate { check(CFGetTypeID(certificate) == SecCertificateGetTypeID() && SecCertificateGetTypeID() != SecKeyGetTypeID() && SecKeyGetTypeID() != SecIdentityGetTypeID(), "each kind has a type of its own") }
     }
 }

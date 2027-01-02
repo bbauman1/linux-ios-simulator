@@ -157,3 +157,27 @@ private final class StickControl: Control {
   override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { end() }
   override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { end() }
 }
+
+// MARK: For TouchController
+
+private final class TouchDevice: GCController {
+  var category = ""
+  override var vendorName: String? { "Apple" }
+  override var productCategory: String { category }
+  override var isAttachedToDevice: Bool { true }
+}
+extension GCController {
+  /// A controller whose buttons an app draws itself.
+  public static func _touchController(_ category: String) -> GCController { let new = TouchDevice(); new.category = category; return withExtendedGamepad(as: new) }
+  public func _setConnected(_ on: Bool) {
+    guard on != Self.connected.contains(self) else { return }
+    if on { connect() } else { physicalInputProfile.setStateFromPhysicalInput(GCExtendedGamepad()); disconnect() }
+  }
+  /// The button or pad of a name. One that no usual controller has is added.
+  public func _button(_ name: String) -> GCControllerButtonInput {
+    if let known = physicalInputProfile.buttons[name] { return known }; let new = GCControllerButtonInput(); physicalInputProfile.add(new, name, "circle"); return new
+  }
+  public func _pad(_ name: String) -> GCControllerDirectionPad {
+    if let known = physicalInputProfile.dpads[name] { return known }; let new = GCControllerDirectionPad(); physicalInputProfile.add(new, name, "dpad"); return new
+  }
+}

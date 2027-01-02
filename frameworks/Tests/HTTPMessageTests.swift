@@ -2,6 +2,19 @@ import CFNetwork
 import CoreFoundation
 
 @main struct Main {
+  /// The addresses of a name, waiting for them and on the run loop
+  static func hosts() {
+    let host = CFHostCreateWithName(nil, "localhost" as NSString).takeRetainedValue(); var isKnown: DarwinBoolean = true
+    check(CFHostGetAddressing(host, &isKnown) == nil && !isKnown.boolValue, "nothing yet"); check(CFHostStartInfoResolution(host, .addresses, nil), "asked")
+    let found = CFHostGetAddressing(host, &isKnown)?.takeUnretainedValue() as? [Data]; check(isKnown.boolValue && found?.contains { [UInt8]($0.dropFirst(4).prefix(4)) == [127, 0, 0, 1] || $0.count == 28 } == true, "its address")
+    final class Box { var heard: [CFHostInfoType] = [], codes: [Int32] = [] }; let box = Box()
+    func listen(_ host: CFHost) { var context = CFHostClientContext(); context.info = Unmanaged.passUnretained(box).toOpaque()
+      check(CFHostSetClient(host, { _, kind, error, info in let box = Unmanaged<Box>.fromOpaque(info!).takeUnretainedValue(); box.heard.append(kind); box.codes.append(error?.pointee.error ?? -1) }, &context), "a client"); CFHostScheduleWithRunLoop(host, CFRunLoopGetCurrent(), "kCFRunLoopDefaultMode" as NSString) }
+    func wait(_ count: Int) { let end = Date() + 5; while box.heard.count < count, Date() < end { RunLoop.current.run(mode: .default, before: Date() + 0.02) } }
+    listen(host); check(CFHostStartInfoResolution(host, .addresses, nil) && box.heard.isEmpty, "the client hears later"); wait(1); same(box.heard, [.addresses], "once"); same(box.codes, [0], "no error")
+    CFHostStartInfoResolution(host, .addresses, nil); CFHostCancelInfoResolution(host, .addresses); RunLoop.current.run(until: Date() + 0.1); same(box.heard.count, 1, "called off")
+    let none = CFHostCreateWithName(nil, "" as NSString).takeRetainedValue(); listen(none); CFHostStartInfoResolution(none, .addresses, nil); wait(2); check(box.codes.last ?? 0 != 0, "a name that isn't one"); CFHostSetClient(host, nil, nil)
+  }
   static func main() {
     func bytes(_ message: CFHTTPMessage, _ text: String) -> Bool { let all = Array(text.utf8); return CFHTTPMessageAppendBytes(message, all, all.count) }
     func text(_ message: CFHTTPMessage) -> String { CFHTTPMessageCopySerializedMessage(message).map { String(decoding: $0.takeRetainedValue() as Data, as: UTF8.self) } ?? "none" }
@@ -21,6 +34,7 @@ import CoreFoundation
     same(CFHTTPMessageCopyRequestMethod(request)?.takeRetainedValue(), "GET" as NSString, "its method"); same(CFHTTPMessageCopyRequestURL(request)?.takeRetainedValue().absoluteString, "http://localhost:80/page?x=1", "its address")
     let good = CFHTTPMessageCreateResponse(nil, 200, nil, kCFHTTPVersion1_1).takeRetainedValue(); same(text(good), "HTTP/1.1 200 OK\r\n\r\n", "a response")
     let copy = CFHTTPMessageCreateCopy(nil, good).takeRetainedValue(); CFHTTPMessageSetHeaderFieldValue(copy, "A" as NSString, "b" as NSString); check(CFHTTPMessageCopyHeaderFieldValue(good, "A" as NSString) == nil, "a copy of its own")
-    check(!bytes(CFHTTPMessageCreateEmpty(nil, false).takeRetainedValue(), "What is this\r\n\r\n"), "no message"); finish("HTTP messages")
+    check(!bytes(CFHTTPMessageCreateEmpty(nil, false).takeRetainedValue(), "What is this\r\n\r\n"), "no message"); 
+    hosts(); finish("HTTP messages")
   }
 }

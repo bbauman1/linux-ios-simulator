@@ -1124,7 +1124,7 @@ final class Rewriter: SyntaxVisitor {
     private func converted(_ f: FunctionTypeSyntax) -> Bool {
         (f.parameters.map(\.type) + [f.returnClause.type]).contains { type in
             let text = type.trimmedDescription
-            return text.contains("[") || ["String", "Data", "Date", "URL", "Any", "JSValue", "NSNumber", "NSString", "NSArray", "NSDictionary", "NSData", "NSDate", "NSURL", "NSError", "Error"].contains(text.filter { !"?!() ".contains($0) })
+            return text.contains("[") || ["String", "Data", "Date", "URL", "Any", "UserDefaults", "JSValue", "NSNumber", "NSString", "NSArray", "NSDictionary", "NSData", "NSDate", "NSURL", "NSError", "Error"].contains(text.filter { !"?!() ".contains($0) })
         }
     }
     // A function pointer to a method takes Objective-C's types, which C functions can't have here. The cast of an IMP gives a closure.

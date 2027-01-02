@@ -145,14 +145,19 @@ public func AXNameFromColor(_ color: CGColor) -> String {
   guard let rgb = color.converted(to: CGColorSpace(name: CGColorSpace.sRGB)!, intent: .defaultIntent, options: nil)?.components, rgb.count >= 3 else { return "" }
   if rgb.count > 3, rgb[3] == 0 { return "transparent" }
   let (r, g, b) = (Double(rgb[0]), Double(rgb[1]), Double(rgb[2])), high = max(r, g, b), low = min(r, g, b), range = high - low
-  let light = (high + low) / 2, strength = range == 0 ? 0 : range / (1 - abs(2 * light - 1))
-  if light < 0.06 { return "black" }; if light > 0.97 { return "white" }
-  if strength < 0.1 || range < 0.04 { return light < 0.35 ? "dark gray" : light > 0.7 ? "light gray" : "gray" }
-  var hue = high == r ? (g - b) / range : high == g ? 2 + (b - r) / range : 4 + (r - g) / range; hue = (hue * 60 + 360).truncatingRemainder(dividingBy: 360)
+  // The limits fit the names that Apple's simulator gives to 27 colors.
+  let light = 0.2126 * r + 0.7152 * g + 0.0722 * b, strength = high == 0 ? 0 : range / high
+  let shade = light < 0.09 ? "very dark " : light < 0.32 ? "dark " : light > 0.91 ? "very light " : light > 0.8 ? "light " : ""
+  if strength < 0.1 || range < 0.04 { return light < 0.06 ? "black" : light > 0.97 ? "white" : shade + "gray" }
+  if high < 0.1 { return "black" }
+  let hue = ((high == r ? (g - b) / range : high == g ? 2 + (b - r) / range : 4 + (r - g) / range) * 60 + 360).truncatingRemainder(dividingBy: 360)
   if hue >= 12, hue < 48, light < 0.4 { return light < 0.2 ? "dark brown" : "brown" }
   if hue >= 325 || hue < 12, light > 0.7 { return "pink" }
-  let name = switch hue { case ..<12: "red"; case ..<42: "orange"; case ..<68: "yellow"; case ..<160: "green"; case ..<185: "teal"; case ..<200: "cyan"; case ..<250: "blue"; case ..<290: "purple"; case ..<325: "magenta"; default: hue < 345 ? "pink" : "red" }
-  return light < 0.3 ? "dark " + name : light > 0.75 ? "light " + name : name
+  let name = switch hue {
+  case ..<15: "red"; case ..<45: "orange"; case ..<75: "yellow"; case ..<135: "green"; case ..<165: "spring green"; case ..<195: "cyan"; case ..<225: "azure"; case ..<255: "blue"; case ..<285: "purple"
+  case ..<315: "magenta"; case ..<345: "magenta pink"; default: "red"
+  }
+  return shade + (strength > 0.85 && light > 0.65 ? "vibrant " : "") + name
 }
 
 // MARK: Features for a while

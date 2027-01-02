@@ -22,17 +22,17 @@
 /// and a gray of 0.5 they stay so, and over 0.57 in dark mode too (test apps 14, pages tinted, press and turned).
 typedef enum { SIM_BAR_DARK = 0, SIM_BAR_TIME_LIGHT = 1, SIM_BAR_ICONS_LIGHT = 2, SIM_BAR_LIGHT = 3, SIM_BAR_WINDOWS = 4 /* on an iPad, when drawing only: the app can be beside others, so it has the dots */ } SimBarLook;
 static inline int sim_status_bar_wants_light(const void *pixels, int64_t bytes_per_row, double scale, double width, double safe_top, int ios, int was) {
-    const double spots[6] = {0.03, 0.08, 0.28, 0.33, 0.62, 0.67};
+    const double spots[8] = {0.03, 0.08, 0.28, 0.33, 0.62, 0.67, 0.975, 0.985};  // at both sides of the time and of the icons
     double sum[2] = {0, 0};
-    for (int i = 0; i < 6; i++) for (int k = 1; k <= 3; k++) {
+    for (int i = 0; i < 8; i++) for (int k = 1; k <= 3; k++) {
         const uint8_t *p = (const uint8_t *)pixels + (int64_t)(safe_top * k / 4 * scale) * bytes_per_row + (int64_t)(spots[i] * width * scale) * 4;
         sum[i > 3] += (p[0] + 2 * p[1] + p[2]) / 1020.0;
     }
-    if (ios < 26) { sum[0] = (sum[0] + sum[1]) / 18; return sum[0] < (was < 0 ? 0.5 : 0.35) ? SIM_BAR_LIGHT : sum[0] > 0.63 || was < 0 ? SIM_BAR_DARK : was; }
+    if (ios < 26) { sum[0] = (sum[0] + sum[1]) / 24; return sum[0] < (was < 0 ? 0.5 : 0.35) ? SIM_BAR_LIGHT : sum[0] > 0.63 || was < 0 ? SIM_BAR_DARK : was; }
     if (was < 0) was = was == -2 ? SIM_BAR_LIGHT : SIM_BAR_DARK;
     int look = 0;
     for (int side = 0; side < 2; side++) {
-        double tone = sum[side] / (side ? 6 : 12);
+        double tone = sum[side] / 12;
         look |= tone < 0.35 ? 1 << side : tone > 0.63 ? 0 : was & 1 << side;
     }
     return look;

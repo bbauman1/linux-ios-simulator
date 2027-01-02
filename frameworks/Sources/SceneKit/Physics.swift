@@ -400,6 +400,22 @@ open class SCNPhysicsConeTwistJoint: SCNPhysicsBehavior {
   fileprivate override func make() -> OpaquePointer? { bulletConeTwist(bodyA.handle!, floats(simd_float4x4(frameA)), bodyB?.handle, floats(simd_float4x4(frameB))) }
   fileprivate override func adjust(_ j: OpaquePointer) { bulletConeTwistSet(j, Float(maximumAngularLimit1), Float(maximumAngularLimit2), Float(maximumTwistAngle)) }
 }
+/// For RealityKit's joints: two frames and what may move between them
+@_spi(USD) public final class SCNPhysicsFrameJoint: SCNPhysicsBehavior {
+  public enum Kind { case six(low: [Float], high: [Float]), cone(y: Float, z: Float), distance(ClosedRange<Float>) }
+  let a: SCNPhysicsBody, b: SCNPhysicsBody, frameA: simd_float4x4, frameB: simd_float4x4, kind: Kind, touch: Bool
+  public init(_ a: SCNPhysicsBody, _ frameA: simd_float4x4, _ b: SCNPhysicsBody, _ frameB: simd_float4x4, _ kind: Kind, touch: Bool) { (self.a, self.frameA, self.b, self.frameB, self.kind, self.touch) = (a, frameA, b, frameB, kind, touch) }
+  fileprivate override var bodies: [SCNPhysicsBody] { [a, b] }
+  fileprivate override func make() -> OpaquePointer? {
+    guard let x = a.handle, let y = b.handle else { return nil }; let made: OpaquePointer?
+    switch kind {
+    case .six(let low, let high): made = bulletSix(x, floats(frameA), y, floats(frameB), low, high)
+    case .cone(let swingY, let swingZ): made = bulletConeTwist(x, floats(frameA), y, floats(frameB)); if let made { bulletConeTwistSet(made, swingZ, swingY, 2 * .pi) }
+    case .distance(let range): made = bulletDistance(x, floats(frameA.columns.3.xyz), y, floats(frameB.columns.3.xyz), range.lowerBound, range.upperBound)
+    }
+    if let made, !touch { bulletJointApart(made) }; return made
+  }
+}
 open class SCNPhysicsVehicleWheel: NSObject, NSCopying {
   public let node: SCNNode
   open var connectionPosition: SCNVector3, steeringAxis = SCNVector3(0, -1, 0), axle = SCNVector3(-1, 0, 0), radius: CGFloat

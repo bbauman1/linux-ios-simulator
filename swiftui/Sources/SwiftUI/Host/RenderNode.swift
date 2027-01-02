@@ -430,6 +430,8 @@ struct DrawingStep {
     enum KeyboardGoes { case never, atOnce, whenReached }
     var keyboardGoes = KeyboardGoes.never
     var scrollPosition = CGPoint.zero, scrollLimit = CGPoint.zero, isRightToLeft = false
+    /// The size of a pixel in a scroll view, whose content moves by whole ones.
+    var pixel: CGFloat?
     /// Receives a position along the node's width, 0...1.
     public var onSlide: ((Double) -> Void)?
     public var text: TextInput?

@@ -339,7 +339,7 @@ extension MTLRenderPipelineState {
 }
 extension MTLLibrary {
   public func makeIntersectionFunction(descriptor: MTLIntersectionFunctionDescriptor) throws -> any MTLFunction { throw noTables }
-  public func makeIntersectionFunction(descriptor: MTLIntersectionFunctionDescriptor, completionHandler: @escaping @Sendable ((any MTLFunction)?, (any Error)?) -> Void) { DispatchQueue.global().async { completionHandler(nil, noTables) } }
+  @preconcurrency public func makeIntersectionFunction(descriptor: MTLIntersectionFunctionDescriptor, completionHandler: @escaping @Sendable ((any MTLFunction)?, (any Error)?) -> Void) { DispatchQueue.global().async { completionHandler(nil, noTables) } }
 }
 /// There are no tables and no structures, so these can only be told nil.
 extension MTLRenderCommandEncoder {

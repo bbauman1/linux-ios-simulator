@@ -19,7 +19,8 @@ extension [SIMD4<Float>] {
 @main struct FilterTests {
   /// Every filter draws something with the values it comes with, or close to them. PICTURES=<folder> saves them all on one sheet.
   static func everyOne() {
-    let names = CIFilter.filterNames(inCategory: nil), folder = ProcessInfo.processInfo.environment["PICTURES"]; var drawn = 0, sheet: [(String, CGImage)] = []; check(names.count > 210, "\(names.count) filters")
+    let models: Set = ["CICoreMLModelFilter", "CIPersonSegmentation"]  // need a model, and Vision
+    let names = CIFilter.filterNames(inCategory: nil).filter { !models.contains($0) }, folder = ProcessInfo.processInfo.environment["PICTURES"]; var drawn = 0, sheet: [(String, CGImage)] = []; check(names.count > 210, "\(names.count) filters")
     for name in names {
       let f = exampleFilter(name)
       guard let out = f.outputImage else { check(false, "\(name) gives nothing"); continue }

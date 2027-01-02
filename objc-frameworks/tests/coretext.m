@@ -250,9 +250,44 @@ static void bitmap(void) {
   CHECK(red > 10);
   CGContextRelease(c); CGColorSpaceRelease(rgb);
 }
+static id Ruby(NSString *s, CTRubyPosition p, CTRubyAlignment a, CTRubyOverhang o) { return (__bridge_transfer id)CTRubyAnnotationCreateWithAttributes(a, o, p, (__bridge CFStringRef)s, (__bridge CFDictionaryRef) @{}); }
+static void ruby(void) {
+  NSString *key = (__bridge NSString *)kCTRubyAnnotationAttributeName;
+  CFStringRef texts[kCTRubyPositionCount] = {CFSTR("over"), NULL, NULL, CFSTR("beside")};
+  id two = (__bridge_transfer id)CTRubyAnnotationCreate(kCTRubyAlignmentEnd, kCTRubyOverhangStart, 0.4, texts);
+  two = (__bridge_transfer id)CTRubyAnnotationCreateCopy((__bridge CTRubyAnnotationRef)two);
+  CTRubyAnnotationRef r = (__bridge CTRubyAnnotationRef)two;
+  CHECK(CTRubyAnnotationGetAlignment(r) == kCTRubyAlignmentEnd); CHECK(CTRubyAnnotationGetOverhang(r) == kCTRubyOverhangStart); NEAR(CTRubyAnnotationGetSizeFactor(r), 0.4, 0);
+  CHECK([(__bridge NSString *)CTRubyAnnotationGetTextForPosition(r, kCTRubyPositionInline) isEqual:@"beside"]); CHECK(!CTRubyAnnotationGetTextForPosition(r, kCTRubyPositionAfter));
+  CGFloat a, d, a0, d0;
+  const double plain = CTLineGetTypographicBounds(LINE(Line(Str(@"WWWW", nil))), &a0, &d0, NULL);
+  id over = Line(Str(@"WWWW", @{key : Ruby(@"ii", kCTRubyPositionBefore, kCTRubyAlignmentAuto, kCTRubyOverhangNone)}));
+  NEAR(CTLineGetTypographicBounds(LINE(over), &a, &d, NULL), plain, 0.01); CHECK(a > a0 * 1.4); NEAR(d, d0, 0.01);
+  CTLineGetTypographicBounds(LINE(Line(Str(@"WWWW", @{key : Ruby(@"ii", kCTRubyPositionAfter, kCTRubyAlignmentAuto, kCTRubyOverhangNone)}))), &a, &d, NULL);
+  NEAR(a, a0, 0.01); CHECK(d > d0 + 5);
+  CHECK(Width(Line(Str(@"i", @{key : Ruby(@"MMMMMM", kCTRubyPositionBefore, kCTRubyAlignmentAuto, kCTRubyOverhangNone)}))) > 30);
+  double wide[3]; CTRubyOverhang how[] = {kCTRubyOverhangAuto, kCTRubyOverhangStart, kCTRubyOverhangNone};
+  for (int i = 0; i < 3; i++) {
+    NSMutableAttributedString *s = [Str(@"aaaiaaa", nil) mutableCopy];
+    [s addAttribute:key value:Ruby(@"MMMM", kCTRubyPositionBefore, kCTRubyAlignmentCenter, how[i]) range:NSMakeRange(3, 1)];
+    wide[i] = Width(Line(s));
+  }
+  CHECK(wide[0] < wide[1] && wide[1] < wide[2]);
+  CGRect box = CTLineGetImageBounds(LINE(over), NULL), bare = CTLineGetImageBounds(LINE(Line(Str(@"WWWW", nil))), NULL);
+  CHECK(CGRectGetMaxY(box) > CGRectGetMaxY(bare) + 5); NEAR(box.origin.y, bare.origin.y, 0.01);
+  // Drawn above the text, and only there
+  uint8_t *px = calloc(100 * 60, 4);
+  CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
+  CGContextRef c = CGBitmapContextCreate(px, 100, 60, 8, 400, rgb, kCGImageAlphaPremultipliedLast);
+  CGContextSetTextPosition(c, 5, 20); CTLineDraw(LINE(over), c);
+  int ink = 0; for (int y = 0; y < 40 - (int)a0; y++) for (int x = 0; x < 100; x++) ink += px[y * 400 + x * 4 + 3] > 90;
+  CHECK(ink > 3);
+  CGContextRelease(c); CGColorSpaceRelease(rgb); free(px);
+}
+
 int main(int argc, char **argv) {
   @autoreleasepool {
-    fonts(); files(); runs(); positions(); breaking(); truncation(); frames(); bitmap(); drawing(@(argc > 1 ? argv[1] : "/tmp"));
+    fonts(); files(); runs(); positions(); breaking(); truncation(); frames(); bitmap(); drawing(@(argc > 1 ? argv[1] : "/tmp")); ruby();
     printf("%d checks, %d failed\n", checks, failures);
   }
   return failures != 0;

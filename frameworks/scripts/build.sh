@@ -58,12 +58,13 @@ for name in notify dnssd; do swift_module "$name" Sources/"$name" -swift-version
 # Darwin has a folder of its own, because packages that also support Linux ask whether Darwin exists. It is two levels down,
 # since clang also looks for modules one level below each search path.
 # Darwin shows os_unfair_lock, which comes with the os module of xcode-build/. A copy goes to darwin/os, for those who have no other.
-[ -n "${ONLY:-}" ] && [[ " $ONLY " != *" Darwin "* ]] || (../xcode-build/runtime/os/build.sh "$out/darwin/os"
+[ -n "${ONLY:-}" ] && [[ " $ONLY " != *" Darwin "* ]] && touch "$objects/ended-Darwin" || (../xcode-build/runtime/os/build.sh "$out/darwin/os"
  clang -O2 -fPIC -Wall -Wextra -Werror -I modules -c Sources/Darwin/darwin.c -o "$objects/darwin.o"
  swiftc ${SWIFT_OPT:--O} -whole-module-optimization -swift-version 6 -parse-as-library -import-underlying-module -module-name Darwin -module-link-name Darwin \
    -Xfrontend -disable-autolink-library -Xfrontend Darwin -emit-library -emit-module -emit-module-path "$out/darwin/include/Darwin.swiftmodule" \
    -o "$out/libDarwin.so" -Xlinker -soname=libDarwin.so -I "$out/darwin/include" -I "$out/darwin/os" -L "$out/darwin/os" -Xlinker -rpath -Xlinker '$ORIGIN' -Xlinker -rpath -Xlinker '$ORIGIN/darwin/os' \
    Sources/Darwin/*.swift "$objects/darwin.o"
+ touch "$objects/ended-Darwin"
  swiftc ${SWIFT_OPT:--O} -whole-module-optimization -swift-version 6 -parse-as-library -module-name MachO -module-link-name MachO -emit-library -emit-module -emit-module-path "$out/darwin/include/MachO.swiftmodule" \
    -o "$out/libMachO.so" -Xlinker -soname=libMachO.so -I "$out/darwin/include" -I "$out/darwin/os" -L "$out" -L "$out/darwin/os" -Xlinker -rpath -Xlinker '$ORIGIN' Sources/MachO/MachO.swift) &
 # The headers alone, for C code that includes <mach/mach.h> and the like. Copies without a module map, so that Darwin stays hidden.
@@ -99,8 +100,9 @@ if [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" System "* ]]; then scripts/system.sh
 swift_module DeviceCheck Sources/DeviceCheck -swift-version 6 &
 swift_module Playgrounds Sources/Playgrounds -swift-version 6 &
 (after FoundationAdditions; swift_module AppTrackingTransparency Sources/AppTrackingTransparency -swift-version 5) &
-for name in AdSupport CoreTelephony MetricKit WatchConnectivity CoreBluetooth AdServices PushKit Accounts CFNetwork; do swift_module "$name" Sources/"$name" -swift-version 5 & done
+for name in AdSupport CoreTelephony WatchConnectivity CoreBluetooth AdServices PushKit Accounts CFNetwork; do swift_module "$name" Sources/"$name" -swift-version 5 & done
 swift_module CoreMotion Sources/CoreMotion -swift-version 6 &
+(after Darwin; swift_module MetricKit Sources/MetricKit -swift-version 5 -I "$out/darwin/os" -L "$out/darwin/os" -Xlinker -rpath -Xlinker '$ORIGIN/darwin/os') &
 swift_module CoreAudioTypes Sources/CoreAudioTypes -swift-version 5
 swift_module CoreAudio Sources/CoreAudio -swift-version 5 &
 (swift_module CoreMIDI Sources/CoreMIDI -swift-version 5; swift_module AudioToolbox Sources/AudioToolbox -swift-version 6; swift_module AudioUnit Sources/AudioUnit -swift-version 6) &
@@ -144,6 +146,8 @@ if [ "${SIMRENDER_DIR:-}" ]; then
    swift_module CoreImage Sources/CoreImage -swift-version 5 -import-underlying-module
    swift_module _Testing_CoreGraphics Sources/_Testing_CoreGraphics -swift-version 6 -enable-upcoming-feature InternalImportsByDefault
    swift_module _Testing_CoreImage Sources/_Testing_CoreImage -swift-version 6
+   clang++ -std=c++17 -O3 -ffp-contract=fast -fno-math-errno -fno-trapping-math -fPIC -shared -fvisibility=hidden -Wall Sources/CoreML/kernels/kernels.cpp -o "$out/libTapsimNeural.so" \
+     -I "$(dirname "$(command -v swiftc)")/../lib/swift" -L "$(dirname "$(command -v swiftc)")/../lib/swift/linux" -ldispatch
    swift_module CoreML Sources/CoreML -swift-version 6
    swift_module NaturalLanguage Sources/NaturalLanguage -swift-version 5
    swift_module Vision Sources/Vision -swift-version 6; wait) &
@@ -172,6 +176,7 @@ swift_module _MultipeerConnectivityCore Sources/_MultipeerConnectivityCore -swif
 for job in $(jobs -p); do wait "$job"; done
 [ ! -e "$objects/failed" ] || { echo "These modules did not build: $(tr '\n' ' ' < "$objects/failed")" >&2; exit 1; }
 swift_module AppIntents Sources/AppIntents -swift-version 5
+swift_module _UserNotifications_AppIntents Sources/_UserNotifications_AppIntents -swift-version 6
 swift_module WidgetKit Sources/WidgetKit -swift-version 5
 swift_module _PhotosCore Sources/_PhotosCore -swift-version 6
 swift_module PhotosUI Sources/PhotosUI -swift-version 6

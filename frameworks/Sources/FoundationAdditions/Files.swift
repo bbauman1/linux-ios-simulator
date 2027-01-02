@@ -43,14 +43,46 @@ extension FileManager {
     resultingItemURL?.pointee = place as NSURL
   }
 #endif
-  /// There is no iCloud, as on a device where nobody is signed in.
-  public var ubiquityIdentityToken: (any NSCoding & NSCopying & NSObjectProtocol)? { nil }
-  public func url(forUbiquityContainerIdentifier identifier: String?) -> URL? { nil }
-  public func isUbiquitousItem(at url: URL) -> Bool { false }
-  public func startDownloadingUbiquitousItem(at url: URL) throws { throw CocoaError(.fileNoSuchFile) }
-  public func evictUbiquitousItem(at url: URL) throws { throw CocoaError(.fileNoSuchFile) }
-  public func setUbiquitous(_ flag: Bool, itemAt url: URL, destinationURL: URL) throws { throw CocoaError(CocoaError.Code(rawValue: 4353)) }
+  /// Files in iCloud are in a folder of their own, and always here. Without SIM_ICLOUD nobody is signed in, as in a new simulator.
+  public var ubiquityIdentityToken: (any NSCoding & NSCopying & NSObjectProtocol)? { _CloudFiles.root == nil ? nil : "simulated-user" as NSString }
+  /// The container, made when it is asked for. nil means the first one in the app's entitlements.
+  public func url(forUbiquityContainerIdentifier identifier: String?) -> URL? { _CloudFiles.container(identifier) }
+  public func isUbiquitousItem(at url: URL) -> Bool { _CloudFiles.holds(url) }
+  public func startDownloadingUbiquitousItem(at url: URL) throws { guard _CloudFiles.holds(url), fileExists(atPath: url.path) else { throw CocoaError(.fileNoSuchFile) } }
+  public func evictUbiquitousItem(at url: URL) throws { try startDownloadingUbiquitousItem(at: url) }
+  public func setUbiquitous(_ flag: Bool, itemAt url: URL, destinationURL: URL) throws {
+    guard _CloudFiles.root != nil else { throw CocoaError(CocoaError.Code(rawValue: 4353)) }
+    guard _CloudFiles.holds(flag ? destinationURL : url) else { throw CocoaError(.fileWriteInvalidFileName) }
+    try moveItem(at: url, to: destinationURL)
+  }
   public func url(forPublishingUbiquitousItemAt url: URL, expiration: AutoreleasingUnsafeMutablePointer<NSDate?>?) throws -> URL { throw CocoaError(CocoaError.Code(rawValue: 4353)) }
+}
+
+/// Where files in iCloud are: with SIM_ICLOUD=1 in the app's Library, and with SIM_ICLOUD=<folder> in that folder, which several apps can share.
+public enum _CloudFiles {
+  public static let root: URL? = {
+    guard let text = ProcessInfo.processInfo.environment["SIM_ICLOUD"], !text.isEmpty, text != "0" else { return nil }
+    return (text == "1" ? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library", isDirectory: true) : URL(fileURLWithPath: text, isDirectory: true)).appendingPathComponent("Mobile Documents", isDirectory: true)
+  }()
+  /// The first container in the app's entitlements, which simbuild puts into the app
+  public static let mainContainer: String = {
+    let app = Bundle.main, all = (try? Data(contentsOf: app.bundleURL.appendingPathComponent("archived-expanded-entitlements.xcent"))).flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any] }
+    return ["com.apple.developer.icloud-container-identifiers", "com.apple.developer.ubiquity-container-identifiers"].lazy.compactMap { (all?[$0] as? [String])?.first }.first ?? "iCloud." + (app.bundleIdentifier ?? "app")
+  }()
+  public static func container(_ identifier: String?) -> URL? {
+    guard let root else { simulatorHint("SIM_ICLOUD", "No iCloud account is signed in. Start the app with SIM_ICLOUD=1 to sign in to a stand-in for iCloud Drive."); return nil }
+    let name = (identifier ?? mainContainer).replacingOccurrences(of: ".", with: "~")
+    guard !name.isEmpty, !name.contains("/") else { return nil }
+    let folder = root.appendingPathComponent(name, isDirectory: true)
+    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    lock.withLock { _ = opened.insert(folder) }
+    return folder
+  }
+  private static let lock = NSLock()
+  nonisolated(unsafe) private static var opened: Set<URL> = []
+  /// The containers that this app uses: its first, and those that it asked for
+  public static var containers: [URL] { container(nil) == nil ? [] : lock.withLock { opened.sorted { $0.path < $1.path } } }
+  public static func holds(_ url: URL) -> Bool { root.map { url.standardizedFileURL.path.hasPrefix($0.standardizedFileURL.path + "/") } ?? false }
 }
 
 #if SIM_OBJC_RUNTIME

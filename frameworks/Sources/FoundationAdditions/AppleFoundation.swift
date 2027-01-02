@@ -17,7 +17,7 @@ extension URL {
 }
 
 // Linux has no length in its socket addresses. What is written is ignored.
-extension sockaddr { @_disfavoredOverload public var sa_len: UInt8 { get { UInt8(MemoryLayout<Self>.size) } set {} } }
+extension sockaddr { @_disfavoredOverload public var sa_len: UInt8 { get { Int32(sa_family) == AF_INET6 ? 28 : Int32(sa_family) == AF_UNIX ? 110 : UInt8(MemoryLayout<Self>.size) } set {} } }
 extension sockaddr_in { @_disfavoredOverload public var sin_len: UInt8 { get { UInt8(MemoryLayout<Self>.size) } set {} } }
 extension sockaddr_in6 { @_disfavoredOverload public var sin6_len: UInt8 { get { UInt8(MemoryLayout<Self>.size) } set {} } }
 extension sockaddr_un { @_disfavoredOverload public var sun_len: UInt8 { get { UInt8(MemoryLayout<Self>.size) } set {} } }
@@ -33,9 +33,8 @@ extension addrinfo {
 /// What an app may still use. Zero in Apple's simulator. The module os has it too.
 @_disfavoredOverload
 public func os_proc_available_memory() -> Int { 0 }
-/// Compares in a time that doesn't tell where the bytes differ: 0 if they are the same.
-@_disfavoredOverload  // the Darwin module has it too
-public func timingsafe_bcmp(_ a: UnsafeRawPointer!, _ b: UnsafeRawPointer!, _ count: Int) -> Int32 {
+/// Compares in a time that doesn't tell where the bytes differ: 0 if they are the same. Darwin has it too, in C.
+@_disfavoredOverload public func timingsafe_bcmp(_ a: UnsafeRawPointer!, _ b: UnsafeRawPointer!, _ count: Int) -> Int32 {
   var found: UInt8 = 0
   for i in 0..<count { found |= a.load(fromByteOffset: i, as: UInt8.self) ^ b.load(fromByteOffset: i, as: UInt8.self) }
   return found == 0 ? 0 : 1

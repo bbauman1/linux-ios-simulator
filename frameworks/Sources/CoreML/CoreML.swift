@@ -3,7 +3,7 @@
 import ImageIO
 import VideoToolbox
 
-// The names of Core ML. Regressions, trees and pipelines of them run (Spec.swift). Loading a neural network throws, as it does for a broken file.
+// The names of Core ML. Regressions, trees and pipelines of them run (Spec.swift), and neural networks (Networks.swift).
 
 public let MLModelErrorDomain = "com.apple.CoreML"
 public struct MLModelError: CustomNSError, LocalizedError, Hashable, Sendable {
@@ -14,6 +14,7 @@ public struct MLModelError: CustomNSError, LocalizedError, Hashable, Sendable {
     init(_ code: Code, _ text: String) { self.code = code; self.text = text }
     public static var errorDomain: String { MLModelErrorDomain }
     public var errorCode: Int { code.rawValue }
+    public var errorUserInfo: [String: Any] { [NSLocalizedDescriptionKey: text] }
     public var errorDescription: String? { text }
     public static var generic: Code { .generic }
     public static var featureType: Code { .featureType }
@@ -22,10 +23,10 @@ public struct MLModelError: CustomNSError, LocalizedError, Hashable, Sendable {
 
 public enum MLComputeUnits: Int, Sendable { case cpuOnly, cpuAndGPU, all, cpuAndNeuralEngine }
 open class MLModelConfiguration: NSObject, NSCopying, @unchecked Sendable {
-    open var computeUnits = MLComputeUnits.all, allowLowPrecisionAccumulationOnGPU = false, modelDisplayName: String?, functionName: String?
+    open var computeUnits = MLComputeUnits.all, allowLowPrecisionAccumulationOnGPU = false, modelDisplayName: String?, functionName: String?, parameters: [MLParameterKey: Any]?, preferredMetalDevice: (any MTLDevice)?, optimizationHints = MLOptimizationHints()
     open func copy(with zone: NSZone? = nil) -> Any {
         let new = MLModelConfiguration()
-        new.computeUnits = computeUnits; new.allowLowPrecisionAccumulationOnGPU = allowLowPrecisionAccumulationOnGPU; new.modelDisplayName = modelDisplayName; new.functionName = functionName
+        new.computeUnits = computeUnits; new.allowLowPrecisionAccumulationOnGPU = allowLowPrecisionAccumulationOnGPU; new.modelDisplayName = modelDisplayName; new.functionName = functionName; new.parameters = parameters; new.preferredMetalDevice = preferredMetalDevice; new.optimizationHints = optimizationHints
         return new
     }
 }
@@ -143,6 +144,8 @@ open class MLFeatureValue: NSObject, NSCopying, @unchecked Sendable {
     public convenience init(multiArray value: MLMultiArray) { self.init(.multiArray, value) }
     public convenience init(dictionary value: [AnyHashable: NSNumber]) throws { self.init(.dictionary, value) }
     public convenience init(undefined type: MLFeatureType) { self.init(type, nil) }
+    public convenience init(sequence value: MLSequence) { self.init(.sequence, value) }
+    convenience init(copyOf other: MLFeatureValue) { self.init(other.type, other.value) }
     open var isUndefined: Bool { value == nil }
     open var int64Value: Int64 { value as? Int64 ?? 0 }
     open var doubleValue: Double { value as? Double ?? 0 }
@@ -151,7 +154,7 @@ open class MLFeatureValue: NSObject, NSCopying, @unchecked Sendable {
     /// The picture stretched to the size that a model asks for
     public convenience init(cgImage: CGImage, pixelsWide w: Int, pixelsHigh h: Int, pixelFormatType: OSType, options: [ImageOption: Any]? = nil) throws {
         var b: CVPixelBuffer?, picture = cgImage
-        guard CVPixelBufferCreate(nil, w, h, pixelFormatType, nil, &b) == 0, let b, b._simReadable else { throw MLModelError(.generic) }
+        guard CVPixelBufferCreate(nil, w, h, pixelFormatType == 0 ? kCVPixelFormatType_32BGRA : pixelFormatType, nil, &b) == 0, let b, b._simReadable else { throw MLModelError(.generic) }
         if let turn = options?[.cropAndScale] as? NSNumber, turn == 0 { let k = min(Double(cgImage.width) / Double(w), Double(cgImage.height) / Double(h)), size = CGSize(width: Double(w) * k, height: Double(h) * k); picture = cgImage.cropping(to: CGRect(x: (CGFloat(cgImage.width) - size.width) / 2, y: (CGFloat(cgImage.height) - size.height) / 2, width: size.width, height: size.height)) ?? cgImage }
         var bytes = [UInt8](repeating: 0, count: w * h * 4)
         bytes.withUnsafeMutableBytes { CGContext(data: $0.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.draw(picture, in: CGRect(x: 0, y: 0, width: w, height: h)) }
@@ -161,14 +164,42 @@ open class MLFeatureValue: NSObject, NSCopying, @unchecked Sendable {
         guard let s = CGImageSourceCreateWithURL(url as NSURL, nil), let picture = CGImageSourceCreateImageAtIndex(s, 0, nil) else { throw MLModelError(.io) }
         try self.init(cgImage: picture, pixelsWide: pixelsWide, pixelsHigh: pixelsHigh, pixelFormatType: pixelFormatType, options: options)
     }
+    public convenience init(cgImage: CGImage, constraint: MLImageConstraint, options: [ImageOption: Any]? = nil) throws {
+        try self.init(cgImage: cgImage, pixelsWide: constraint.pixelsWide, pixelsHigh: constraint.pixelsHigh, pixelFormatType: constraint.pixelFormatType, options: options)
+    }
+    public convenience init(cgImage: CGImage, orientation: CGImagePropertyOrientation, constraint: MLImageConstraint, options: [ImageOption: Any]? = nil) throws {
+        try self.init(cgImage: Self.upright(cgImage, orientation), constraint: constraint, options: options)
+    }
+    public convenience init(cgImage: CGImage, orientation: CGImagePropertyOrientation, pixelsWide: Int, pixelsHigh: Int, pixelFormatType: OSType, options: [ImageOption: Any]? = nil) throws {
+        try self.init(cgImage: Self.upright(cgImage, orientation), pixelsWide: pixelsWide, pixelsHigh: pixelsHigh, pixelFormatType: pixelFormatType, options: options)
+    }
+    public convenience init(imageAt url: URL, constraint: MLImageConstraint, options: [ImageOption: Any]? = nil) throws {
+        try self.init(imageAt: url, pixelsWide: constraint.pixelsWide, pixelsHigh: constraint.pixelsHigh, pixelFormatType: constraint.pixelFormatType, options: options)
+    }
+    public convenience init(imageAt url: URL, orientation: CGImagePropertyOrientation, constraint: MLImageConstraint, options: [ImageOption: Any]? = nil) throws {
+        try self.init(imageAt: url, orientation: orientation, pixelsWide: constraint.pixelsWide, pixelsHigh: constraint.pixelsHigh, pixelFormatType: constraint.pixelFormatType, options: options)
+    }
+    public convenience init(imageAt url: URL, orientation: CGImagePropertyOrientation, pixelsWide: Int, pixelsHigh: Int, pixelFormatType: OSType, options: [ImageOption: Any]? = nil) throws {
+        guard let s = CGImageSourceCreateWithURL(url as NSURL, nil), let picture = CGImageSourceCreateImageAtIndex(s, 0, nil) else { throw MLModelError(.io) }
+        try self.init(cgImage: Self.upright(picture, orientation), pixelsWide: pixelsWide, pixelsHigh: pixelsHigh, pixelFormatType: pixelFormatType, options: options)
+    }
+    /// The picture as a person sees it, from pixels that lie the way a camera wrote them
+    private static func upright(_ picture: CGImage, _ way: CGImagePropertyOrientation) -> CGImage {
+        let w = CGFloat(picture.width), h = CGFloat(picture.height), isTurned = way.rawValue > 4, size = isTurned ? CGSize(width: h, height: w) : CGSize(width: w, height: h)
+        guard way != .up, let space = CGColorSpace(name: CGColorSpace.sRGB),
+            let c = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return picture }
+        c.concatenate(way._upright(picture.width, picture.height))
+        c.draw(picture, in: CGRect(x: 0, y: 0, width: w, height: h)); return c.makeImage() ?? picture
+    }
     public struct ImageOption: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }; public static let cropRect = Self(rawValue: "MLFeatureValueImageOptionCropRect"), cropAndScale = Self(rawValue: "MLFeatureValueImageOptionCropAndScale") }
     open var imageBufferValue: CVPixelBuffer? { value as? CVPixelBuffer }
+    open var sequenceValue: MLSequence? { value as? MLSequence }
     open var multiArrayValue: MLMultiArray? { value as? MLMultiArray }
     open var dictionaryValue: [AnyHashable: NSNumber] { value as? [AnyHashable: NSNumber] ?? [:] }
     open func copy(with zone: NSZone? = nil) -> Any { self }
     open override func isEqual(_ object: Any?) -> Bool {
         guard let other = object as? MLFeatureValue, other.type == type, other.isUndefined == isUndefined else { return false }
-        return other.int64Value == int64Value && other.doubleValue == doubleValue && other.stringValue == stringValue && other.multiArrayValue == multiArrayValue && other.imageBufferValue == imageBufferValue && other.dictionaryValue == dictionaryValue
+        return other.int64Value == int64Value && other.doubleValue == doubleValue && other.stringValue == stringValue && other.multiArrayValue == multiArrayValue && other.imageBufferValue == imageBufferValue && other.dictionaryValue == dictionaryValue && other.sequenceValue == sequenceValue
     }
     open override var hash: Int { type.rawValue }
 }
@@ -191,6 +222,8 @@ open class MLDictionaryFeatureProvider: NSObject, MLFeatureProvider, @unchecked 
             case let value as NSNumber: ["f", "d"].contains(String(cString: value.objCType)) ? MLFeatureValue(double: value.doubleValue) : MLFeatureValue(int64: value.int64Value)
             case let value as MLMultiArray: MLFeatureValue(multiArray: value)
             case let value as CVPixelBuffer: MLFeatureValue(pixelBuffer: value)
+            case let value as MLSequence: MLFeatureValue(sequence: value)
+            case let value as [String]: MLFeatureValue(sequence: MLSequence(strings: value))
             case let value as [AnyHashable: NSNumber]: try MLFeatureValue(dictionary: value)
             default: throw MLModelError(.featureType, "A \(Swift.type(of: value)) can't be a feature")
             }
@@ -218,8 +251,8 @@ open class MLFeatureDescription: NSObject, @unchecked Sendable {
     init(name: String, type: MLFeatureType, isOptional: Bool) { self.name = name; self.type = type; self.isOptional = isOptional }
 }
 open class MLModelDescription: NSObject, @unchecked Sendable {
-    let runner: Runner?
-    init(_ runner: Runner?) { self.runner = runner }
+    let runner: Runner?, source: [UInt8]?
+    init(_ runner: Runner?, _ source: [UInt8]? = nil) { self.runner = runner; self.source = source }
     private func named(_ all: [MLFeatureDescription]?) -> [String: MLFeatureDescription] { Dictionary((all ?? []).map { ($0.name, $0) }) { $1 } }
     open var inputDescriptionsByName: [String: MLFeatureDescription] { named(runner?.inputs) }
     open var outputDescriptionsByName: [String: MLFeatureDescription] { named(runner?.outputs) }
@@ -229,7 +262,8 @@ open class MLModelDescription: NSObject, @unchecked Sendable {
     open var classLabels: [Any]? { runner?.labels }
     open var metadata: [MLModelMetadataKey: Any] {
         guard let m = runner?.metadata else { return [:] }
-        return [.description: m.text(1), .versionString: m.text(2), .author: m.text(3), .license: m.text(4)]
+        let own = Dictionary((try? m.messages(100).map { ($0.text(1), $0.text(2)) }) ?? []) { $1 }
+        return [.description: m.text(1), .versionString: m.text(2), .author: m.text(3), .license: m.text(4), .creatorDefinedKey: own]
     }
 }
 public struct MLModelMetadataKey: RawRepresentable, Hashable, Sendable {
@@ -240,38 +274,61 @@ public struct MLModelMetadataKey: RawRepresentable, Hashable, Sendable {
 }
 open class MLModel: NSObject, @unchecked Sendable {
     public let configuration: MLModelConfiguration
-    private let runner: Runner
-    open var modelDescription: MLModelDescription { MLModelDescription(runner) }
+    let runner: Runner
+    /// The file, if it is one that says more than how to run the model
+    let source: [UInt8]?
+    open var modelDescription: MLModelDescription { MLModelDescription(runner, source) }
 
-    /// `url` is a compiled model. Here that is a folder with the model file as it was.
+    /// `url` is a compiled model. Here that is a folder with the model file as it was, or what Xcode has made of an ML Program.
     public init(contentsOf url: URL, configuration: MLModelConfiguration) throws {
+        _ = Self.filter
         self.configuration = configuration
-        guard let data = try? Data(contentsOf: url.appendingPathComponent(Self.file)) else {
-            throw FileManager.default.fileExists(atPath: url.path) ? MLModelError(.generic, "\(url.lastPathComponent) is not a compiled model") : MLModelError(.io, "There is no model at \(url.path)")
-        }
-        runner = try Runner(Message([UInt8](data)[...]))
+        if let data = Self.specification(in: url), case let bytes = try applied(configuration.parameters ?? [:], to: [UInt8](data)) {
+            let m = try Message(bytes[...]); source = m.has(502) ? nil : bytes; runner = try Runner(m, weights: weights(in: url), function: configuration.functionName)
+        } else { source = nil; runner = try Self.runner(url, configuration.functionName) }
     }
+    static func runner(_ url: URL, _ function: String?) throws -> Runner {
+        if let data = specification(in: url) { return try Runner(Message([UInt8](data)[...]), weights: weights(in: url), function: function) }
+        guard FileManager.default.fileExists(atPath: url.path) else { throw MLModelError(.io, "There is no model at \(url.path)") }
+        guard let model = Finished(url) else { throw MLModelError(.generic, "\(url.lastPathComponent) is not a compiled model") }
+        guard let text = try? Data(contentsOf: url.appendingPathComponent("model.mil")) else { throw MLModelError(.generic, "\(url.lastPathComponent) was compiled on a Mac. On Linux, such models run if they are ML Programs; for others, use the .mlmodel file") }
+        return try Runner(model.about, weights: weights(in: url), function: function, code: model.code(text, weights(in: url)))
+    }
+    init(_ runner: Runner, _ configuration: MLModelConfiguration, _ source: [UInt8]? = nil) { self.runner = runner; self.configuration = configuration; self.source = source }
     public convenience init(contentsOf url: URL) throws { try self.init(contentsOf: url, configuration: MLModelConfiguration()) }
     open class func load(contentsOf url: URL, configuration: MLModelConfiguration = MLModelConfiguration()) async throws -> MLModel { try MLModel(contentsOf: url, configuration: configuration) }
-    open class func load(contentsOf url: URL, configuration: MLModelConfiguration = MLModelConfiguration(), completionHandler handler: @escaping @Sendable (Result<MLModel, any Error>) -> Void) {
+    @preconcurrency open class func load(contentsOf url: URL, configuration: MLModelConfiguration = MLModelConfiguration(), completionHandler handler: @escaping @Sendable (Result<MLModel, any Error>) -> Void) {
         DispatchQueue.global().async { handler(Result { try MLModel(contentsOf: url, configuration: configuration) }) }
     }
 
-    private static let file = "model.mlmodel"
+    static let file = "model.mlmodel"
+    static func specification(in url: URL) -> Data? { try? Data(contentsOf: url.appendingPathComponent(file)) }
     private static func compile(_ url: URL) throws -> URL {
-        let inside = url.appendingPathComponent("Data/com.apple.CoreML/model.mlmodel"), files = FileManager.default
+        let files = FileManager.default, isPackage = url.pathExtension == "mlpackage", inside = isPackage ? try root(of: url) : url
         guard files.fileExists(atPath: url.path) else { throw MLModelError(.io, "There is no model at \(url.path)") }
         let folder = files.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathComponent(url.deletingPathExtension().lastPathComponent + ".mlmodelc")
-        let data = try Data(contentsOf: url.pathExtension == "mlpackage" ? inside : url)
+        let data = try Data(contentsOf: inside)
         _ = try Message([UInt8](data)[...])
         try files.createDirectory(at: folder, withIntermediateDirectories: true)
         try data.write(to: folder.appendingPathComponent(file))
+        let weights = inside.deletingLastPathComponent().appendingPathComponent("weights")
+        if isPackage, files.fileExists(atPath: weights.path) { try files.copyItem(at: weights, to: folder.appendingPathComponent("weights")) }
         return folder
     }
+    /// The model file in a package, which Manifest.json names
+    private static func root(of package: URL) throws -> URL {
+        struct Manifest: Decodable { struct Item: Decodable { let path: String }; let itemInfoEntries: [String: Item], rootModelIdentifier: String }
+        let data = package.appendingPathComponent("Data"), manifest = (try? Data(contentsOf: package.appendingPathComponent("Manifest.json"))).flatMap { try? JSONDecoder().decode(Manifest.self, from: $0) }
+        return data.appendingPathComponent(manifest.flatMap { $0.itemInfoEntries[$0.rootModelIdentifier]?.path } ?? "com.apple.CoreML/model.mlmodel")
+    }
     open class func compileModel(at modelURL: URL) throws -> URL { try compile(modelURL) }
+    open class func compileModel(at modelURL: URL, completionHandler: @escaping (Result<URL, any Error>) -> Void) {
+        nonisolated(unsafe) let handler = completionHandler; DispatchQueue.global().async { handler(Result { try compile(modelURL) }) }
+    }
     open class func compileModel(at modelURL: URL) async throws -> URL { try compile(modelURL) }
 
-    open func prediction(from input: any MLFeatureProvider) throws -> any MLFeatureProvider {
+    open func prediction(from input: any MLFeatureProvider) throws -> any MLFeatureProvider { try run(input, [:]) }
+    func run(_ input: any MLFeatureProvider, _ memories: Runner.Memories) throws -> any MLFeatureProvider {
         var given: [String: MLFeatureValue] = [:]
         for wanted in runner.inputs {
             guard let value = input.featureValue(for: wanted.name) else {
@@ -281,7 +338,7 @@ open class MLModel: NSObject, @unchecked Sendable {
             // A whole number may stand for another one, as on Apple.
             given[wanted.name] = wanted.type == .double && value.type == .int64 ? MLFeatureValue(double: Double(value.int64Value)) : value
         }
-        return try MLDictionaryFeatureProvider(dictionary: runner(given))
+        return try MLDictionaryFeatureProvider(dictionary: runner(given, memories))
     }
     open func prediction(from input: any MLFeatureProvider, options: MLPredictionOptions) throws -> any MLFeatureProvider { try prediction(from: input) }
     open func prediction(from input: any MLFeatureProvider, options: MLPredictionOptions = MLPredictionOptions()) async throws -> any MLFeatureProvider {
