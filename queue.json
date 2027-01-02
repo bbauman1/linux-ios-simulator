@@ -96,7 +96,8 @@
    "body": "When a row is added to a list, the rows that were there stay as they are. Each row's button usually holds the whole list in its action, so until now every new row ran every other row's button style and contents again.\n\n- A button's style runs again only when its label, role or style changes. Its action is always the newest one.\n- Modifiers that change the environment compare by the value they set, and so do `strikethrough`, `underline`, `italic`, `disabled` and `redacted`.\n\nIn a page that adds 12 rows one after the other, the last one updates 805 views instead of 1,377. A new test checks that only the new row's style runs, and that older buttons act on the newest list. All 799 SwiftUI tests and 12 test apps pass.",
    "since": 1798889819.8106058,
    "ok": "d6a9f0665385ed8f9ce263835964436050e11b68",
-   "on": "10ba5a480c1b4057d898ac20993b55cb46603d2a"
+   "on": "10ba5a480c1b4057d898ac20993b55cb46603d2a",
+   "pull": 794
   },
   {
    "pr": 1000405,
@@ -463,7 +464,6 @@
  ],
  "last": 1000410,
  "pulls": {
-  "1000083": 565,
   "1000088": 567,
   "1000087": 568,
   "1000084": 569,
@@ -662,7 +662,8 @@
   "1000390": 788,
   "1000391": 789,
   "1000395": 790,
-  "1000399": 793
+  "1000399": 793,
+  "1000403": 794
  },
  "clashed": [
   "mapkit/shared-names",
