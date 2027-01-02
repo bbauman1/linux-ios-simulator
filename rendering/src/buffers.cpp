@@ -2,10 +2,12 @@
 // drawing takes, so the last ones are kept. The linker sends Skia's own calls here (--wrap).
 #include "frame.h"
 
+#include <malloc.h>
 #include <sys/mman.h>
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <mutex>
@@ -108,4 +110,12 @@ extern "C" void *NAME(__wrap_, REALLOC)(void *p, size_t size) {
     if (to) std::memcpy(to, p, std::min(had, size));
     Buffers::shared().give(p);
     return to;
+}
+
+// Apps that make their own pixels (games, video filters) also ask for the same megabytes in every frame. The C library gives them back to the system
+// each time, and clearing new ones takes longer than filling them. So it keeps up to 64 MB. Settings from outside win.
+__attribute__((constructor)) static void keep_large_memory() {
+    if (std::getenv("MALLOC_TRIM_THRESHOLD_") || std::getenv("MALLOC_MMAP_THRESHOLD_") || std::getenv("GLIBC_TUNABLES")) return;
+    mallopt(M_MMAP_THRESHOLD, 32 << 20);
+    mallopt(M_TRIM_THRESHOLD, 64 << 20);
 }
