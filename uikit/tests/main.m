@@ -1664,6 +1664,7 @@ static void TestEffects(void) {
 // Font features by Apple's numbers: fractions are narrower than three signs, and turning a feature off brings the plain look back.
 // Measured on iOS 18.0 and 27.2 (label-probe).
 static void TestTallText(void) {
+  CHECK([[[UINavigationBar new] valueForKey:@"_backgroundView"] isKindOfClass:UIView.class] && NSUnderlinePatternDot == NSUnderlineStylePatternDot);
   UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, 200, 16)];
   l.font = [UIFont systemFontOfSize:17]; l.text = @"Hxpg";
   CGRect r = [l textRectForBounds:l.bounds limitedToNumberOfLines:1];
