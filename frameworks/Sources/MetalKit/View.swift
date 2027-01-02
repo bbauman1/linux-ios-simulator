@@ -23,7 +23,11 @@ public protocol MTKViewDelegate: NSObjectProtocol {
   @objc func setPaused(_ on: Bool) { isPaused = on }
   @objc func setEnableSetNeedsDisplay(_ on: Bool) { enableSetNeedsDisplay = on }
   @objc func setFramebufferOnly(_ on: Bool) { framebufferOnly = on }
-  private func prepare() { isOpaque = true; metal.isOpaque = true; metal.contentsScale = UIScreen.main.scale }
+  private func prepare() {
+    isOpaque = true; metal.isOpaque = true; metal.contentsScale = UIScreen.main.scale
+    // Apps make their own pictures of this size in their init.
+    metal.drawableSize = CGSize(width: bounds.width * metal.contentsScale, height: bounds.height * metal.contentsScale)
+  }
 
   open weak var delegate: (any MTKViewDelegate)? { didSet { told = nil; if window != nil { setNeedsLayout() } } }
   open var device: (any MTLDevice)? { didSet { metal.device = device; releaseDrawables(); if device != nil { expose() } } }

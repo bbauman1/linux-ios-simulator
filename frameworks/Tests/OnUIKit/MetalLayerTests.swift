@@ -33,6 +33,7 @@ final class DrawnView: LayerView {
 
     let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 300, height: 300)), scale = UIScreen.main.scale
     let plain = LayerView(), shown = ShownView(), drawn = DrawnView(), kit = MTKView(frame: .zero, device: l.device)
+    check(MTKView(frame: CGRect(x: 0, y: 0, width: 10, height: 20), device: l.device).drawableSize == CGSize(width: 10 * scale, height: 20 * scale), "an MTKView knows its size in init")
     for v in [plain, shown, drawn, kit] { v.frame = CGRect(origin: .zero, size: first); window.addSubview(v) }
     window.isHidden = false; window.layoutIfNeeded(); CATransaction.flush()
     check([plain, shown, drawn, kit].map(\.contentScaleFactor) == [1, 1, scale, scale], "the scale is 1 without a draw(_:)")
