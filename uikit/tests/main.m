@@ -1700,7 +1700,21 @@ static void TestEffects(void) {
 @implementation SIMGridReloadSeen
 - (void)reloadData { _reloads++; [super reloadData]; }
 @end
+static UILabel *SIMLabelSaying(UIView *v, NSString *text) {
+  if ([v isKindOfClass:[UILabel class]] && [((UILabel *)v).text isEqual:text]) return (UILabel *)v;
+  for (UIView *s in v.subviews) { UILabel *l = SIMLabelSaying(s, text); if (l) return l; }
+  return nil;
+}
 static void TestTallText(void) {
+  // A bar moves its small title by what the app asks for.
+  UINavigationBar *high = [[UINavigationBar alloc] initWithFrame:CGRectMake(0, 0, 393, 44)];
+  high.items = @[[[UINavigationItem alloc] initWithTitle:@"Moved"]]; [high layoutIfNeeded];
+  UILabel *said = SIMLabelSaying(high, @"Moved"); CHECK(said != nil);
+  CGFloat rest = [said convertRect:said.bounds toView:high].origin.y;
+  [high setTitleVerticalPositionAdjustment:-5 forBarMetrics:UIBarMetricsDefault]; [high layoutIfNeeded];
+  said = SIMLabelSaying(high, @"Moved");
+  CHECK(fabs([said convertRect:said.bounds toView:high].origin.y - (rest - 5)) < 0.01);
+  CHECK([high titleVerticalPositionAdjustmentForBarMetrics:UIBarMetricsDefault] == -5);
   // A new data source doesn't go through an app's own reloadData.
   SIMReloadSeen *list = [[SIMReloadSeen alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
   SIMGridReloadSeen *grid = [[SIMGridReloadSeen alloc] initWithFrame:CGRectMake(0, 0, 100, 100) collectionViewLayout:[UICollectionViewFlowLayout new]];
