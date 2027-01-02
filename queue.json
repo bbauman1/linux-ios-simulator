@@ -9,18 +9,6 @@
    "since": 1798872584.39734
   },
   {
-   "pr": 1000320,
-   "branch": "glass/layers",
-   "sha": "2b2497857edb698e6cdef7e12beea20c51bb4f2d",
-   "title": "Tilted and masked glass, own views and segments as glass in bars, and mesh gradients as on iOS",
-   "body": "## What changes\n- **Glass tilted in space** (SwiftUI `rotation3DEffect`, `projectionEffect`) shows the page behind it. It was flat gray before.\n- **An app's own views in navigation bars** are on glass in the iOS 27 look. They share it with the icons beside them, and stand where they stand on iOS 27.2 (measured with a probe).\n- **Mesh gradients** blend from row to row as on an iPhone. They no longer go past a color, which drew a pink band in an app.\n- **3D charts**: colors by height belong to places in the box, and the axes are always called X, Y and Z.\n- New test pages: `tilted`, `controls-on-glass`, `hero-under`, `own-views` (app 14) and `lone-spacers` (app 18).\n- `addrinfo`'s initializer has Apple's order.\n- **Glass and materials under a mask** (`.mask`, `verticalFadeMask`-like gradients around a scroll view) see the page behind them. They were black or gray.\n- **The bar that shrinks** no longer has a dent at its right end: a small piece of glass on a larger one of its group keeps the larger one's outline.\n- **Segmented controls in bars** are pieces of glass themselves in the iOS 27 look, 48 points high, on iPhones as on iPads, in SwiftUI and UIKit. A font weight from outside doesn't change their titles.\n- **Turned and tilted glass in UIKit** shows the page behind it. It was a flat fill.\n- **Status bar**: dark at first in light mode and light in dark mode over a page of medium brightness, as on iOS 27.\n- **The keyboard's search key** is gray while a search field is empty.\n- New test pages in app 14: `masked`, `bar-picker`, and `own-views -views segments`.\n- `tapsim play` says that an app may still have been building when it shows no picture in 30 seconds.\n\n## Checked\n- Renderer (10,711 checks), UIKit (iOS 18 and 27), SwiftUI (777 tests) and the bridge's keyboard tests pass.\n- Seen next to Apple's pictures: the 3D chart, and the gradient (within half a percent at 12 places).\n- Twelve more apps made for iOS 26 open unedited. Two were compared with their own pictures.\n\nNot measured on iOS 27.2 yet: own views in toolbars, and the new test pages. Segments were measured on an iPad.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
-   "since": 1798866856.9955256,
-   "hurry": false,
-   "ok": "2b2497857edb698e6cdef7e12beea20c51bb4f2d",
-   "on": "2a99e7502e2c1b959ba7c6031d0aac702ac9b432",
-   "pull": 739
-  },
-  {
    "pr": 1000327,
    "branch": "swiftui/third-apps",
    "sha": "0b0d079a978250ff252adb1754c3a8a2013c5774",
@@ -230,9 +218,6 @@
  ],
  "failed": [],
  "landed": [
-  1000130,
-  1000141,
-  1000130,
   1000141,
   1000144,
   1000145,
@@ -429,7 +414,10 @@
   1000318,
   1000324,
   1000325,
-  1000326
+  1000326,
+  1000325,
+  1000326,
+  1000320
  ],
  "last": 1000335,
  "pulls": {
