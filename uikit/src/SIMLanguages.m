@@ -1,7 +1,29 @@
 // Which of an app's languages fits the phone's. GNUstep only takes one that is spelled the same, so an app with "en" on a phone set to "en-US" got
 // the first language in its folder.
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE  // dladdr
+#endif
 #import "UIKitPrivate.h"
+#import <dlfcn.h>
 #import <objc/runtime.h>
+
+// GNUstep looks for its tables (names of languages, short names of time zones) in the folder it was built for. In a download that folder
+// doesn't exist, and a phone's language was "English" instead of "en". So tell it where its library is now.
+// Called before anything here asks GNUstep for a language or a time zone.
+void SIMFindGNUstep(void) {
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    @autoreleasepool {
+      Dl_info library;
+      if ([NSBundle bundleForLibrary:@"gnustep-base"] || !dladdr((void *)GNUstepConfig, &library) || !library.dli_fname) return;
+      NSString *folder = [@(library.dli_fname).stringByStandardizingPath.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"GNUstep"];
+      if (![NSFileManager.defaultManager fileExistsAtPath:[folder stringByAppendingPathComponent:@"Libraries/gnustep-base"]]) return;
+      NSMutableDictionary *settings = GNUstepConfig(nil);
+      settings[@"GNUSTEP_SYSTEM_LIBRARY"] = folder;
+      GNUstepConfig(settings);
+    }
+  });
+}
 
 // Language, script and region in lower case, such as "zh", "hans", "". Chinese has two scripts, which a region implies.
 static NSArray<NSString *> *Parts(NSString *code) {
@@ -45,15 +67,17 @@ static NSString *Match(NSArray<NSString *> *all, NSString *wanted) {
 }
 - (NSArray<NSString *> *)preferredLocalizations {
   NSMutableArray<NSString *> *all = [self.localizations mutableCopy], *wanted = [NSLocale.preferredLanguages mutableCopy] ?: [NSMutableArray new];
-  [all removeObject:@"Base"];
-  // Without any of the phone's languages an app runs in the one it was written in.
+  // Without any of the phone's languages an app runs in the one it was written in, whose files can be those in Base.lproj.
   NSString *own = self.infoDictionary[@"CFBundleDevelopmentRegion"];
+  if ([all containsObject:@"Base"] && [own isKindOfClass:NSString.class] && own.length && ![all containsObject:own]) [all addObject:own];
+  [all removeObject:@"Base"];
   if ([own isKindOfClass:NSString.class] && own.length) [wanted addObject:own];
   if (all.count) return [NSBundle preferredLocalizationsFromArray:all forPreferences:wanted];
   return [own isKindOfClass:NSString.class] && own.length ? @[ own ] : @[];
 }
 @end
 __attribute__((constructor)) static void FindLanguages(void) {
+  SIMFindGNUstep();
   Class own = SIMBundleLanguages.class, all = NSBundle.class;
   for (NSString *name in @[ @"preferredLocalizationsFromArray:", @"preferredLocalizationsFromArray:forPreferences:" ])
     method_setImplementation(class_getClassMethod(all, NSSelectorFromString(name)), method_getImplementation(class_getClassMethod(own, NSSelectorFromString(name))));

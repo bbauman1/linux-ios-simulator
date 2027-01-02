@@ -85,6 +85,7 @@ public final class CTRun: NSObject, _CFTyped, @unchecked Sendable {
     var glyphs: ContiguousArray<CGGlyph> = [], positions: ContiguousArray<CGPoint> = [], advances: ContiguousArray<CGSize> = [], indices: ContiguousArray<CFIndex> = []
     var range = CFRange(), isToken = false  // a token was added by truncation, so it is not part of the line's text
     var ascent: CGFloat, descent: CGFloat, leading: CGFloat
+    var ruby: [SmallLine] = []  // on the first run of the text that they belong to
     private(set) lazy var dictionary: NSDictionary = {
         var all: [String: Any] = [:]
         for (key, value) in attributes { all[key.rawValue] = value }
@@ -100,7 +101,7 @@ public final class CTRun: NSObject, _CFTyped, @unchecked Sendable {
         let run = CTRun(font, attributes, isRightToLeft)
         run.glyphs = glyphs; run.advances = advances; run.indices = indices; run.range = range; run.isToken = isToken || token
         run.positions = ContiguousArray(positions.map { CGPoint(x: $0.x + dx, y: $0.y) })
-        run.ascent = ascent; run.descent = descent; run.leading = leading
+        run.ascent = ascent; run.descent = descent; run.leading = leading; run.ruby = ruby
         return run
     }
     func width(_ part: Range<Int>? = nil) -> CGFloat { advances[part ?? 0..<advances.count].reduce(0) { $0 + $1.width } }
@@ -109,11 +110,18 @@ public final class CTRun: NSObject, _CFTyped, @unchecked Sendable {
 
     func box(_ part: Range<Int>) -> CGRect? {
         var all: CGRect?
+        for small in ruby where part.contains(0) { if let box = small.line.box()?.offsetBy(dx: positions[0].x + small.at.x, dy: small.at.y) { all = all.map { $0.union(box) } ?? box } }
         for i in part { if let box = font.box(glyphs[i])?.offsetBy(dx: positions[i].x, dy: positions[i].y) { all = all.map { $0.union(box) } ?? box } }
         return all
     }
     func draw(_ part: Range<Int>, _ context: CGContext) {
         guard !part.isEmpty else { return }
+        for small in ruby where part.contains(0) {
+            let old = context.textMatrix
+            context.textMatrix = old.translatedBy(x: positions[0].x + small.at.x, y: small.at.y)
+            for run in small.line.runs { run.draw(0..<run.glyphs.count, context) }
+            context.textMatrix = old
+        }
         context._simDrawText { pointer in
             let c = OpaquePointer(pointer)
             if let back = color(attributes[Key.background]) {
@@ -234,7 +242,7 @@ public final class CTLine: NSObject, _CFTyped, @unchecked Sendable {
     public static var _cfTypeID: CFTypeID { 1007 }
     let source: Source?  // nil for lines put together from others
     let range: Range<Int>
-    fileprivate(set) var runs: [CTRun] = []
+    var runs: [CTRun] = []
     fileprivate(set) var width: CGFloat = 0, trailing: CGFloat = 0, ascent: CGFloat = 0, descent: CGFloat = 0, leading: CGFloat = 0
     let isRightToLeft: Bool
 
@@ -310,6 +318,7 @@ public final class CTLine: NSObject, _CFTyped, @unchecked Sendable {
             run.range = CFRange(location: low, length: starts[starts.partitioningIndex { $0 > high }] - low)
             if let box = collector.styles[collector.owner[low - range.lowerBound]].box { run.ascent = box.up; run.descent = box.down; run.leading = 0 }
         }
+        addRuby()
         measure()
         let end = textEnd
         for run in runs { for (i, index) in run.indices.enumerated() where index >= end { trailing += run.advances[i].width } }

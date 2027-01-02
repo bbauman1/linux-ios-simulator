@@ -68,11 +68,3 @@ extension PrivateCloudComputeLanguageModel.Error { public struct ServiceUnavaila
   public init(debugDescription: String) {  }
   init() {}
 } }
-public struct ImageReference: @unchecked Sendable {
-  public var attachmentLabel: String = ""
-  init() {}
-  public func resolved(in a: some Sequence<Transcript.Entry>) -> Transcript.ImageAttachment? { _idle(); return nil }
-}
-extension ImageReference { public struct PartiallyGenerated: @unchecked Sendable {
-  init() {}
-} }

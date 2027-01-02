@@ -3,14 +3,11 @@
 typedef enum __attribute__((enum_extensibility(closed), swift_name("ComparisonResult"))) NSComparisonResult : long {
   NSOrderedAscending = -1L, NSOrderedSame, NSOrderedDescending
 } NSComparisonResult;
-#ifdef __cplusplus  // which takes no `A | B` for an enum
-typedef unsigned long NSStringCompareOptions;
-enum : unsigned long {
-  NSCaseInsensitiveSearch = 1, NSLiteralSearch = 2, NSBackwardsSearch = 4, NSAnchoredSearch = 8, NSNumericSearch = 64, NSDiacriticInsensitiveSearch = 128,
-  NSWidthInsensitiveSearch = 256, NSForcedOrderingSearch = 512, NSRegularExpressionSearch = 1024,
-};
+#ifdef __cplusplus  // where options are plain numbers, so that | and 0 work
+typedef unsigned long NSStringCompareOptions; enum : unsigned long {
 #else
 typedef enum __attribute__((flag_enum, enum_extensibility(open), swift_name("_StringCompareOptions"))) NSStringCompareOptions : unsigned long {
+#endif
   NSCaseInsensitiveSearch __attribute__((swift_name("caseInsensitive"))) = 1,
   NSLiteralSearch __attribute__((swift_name("literal"))) = 2,
   NSBackwardsSearch __attribute__((swift_name("backwards"))) = 4,
@@ -20,5 +17,8 @@ typedef enum __attribute__((flag_enum, enum_extensibility(open), swift_name("_St
   NSWidthInsensitiveSearch __attribute__((swift_name("widthInsensitive"))) = 256,
   NSForcedOrderingSearch __attribute__((swift_name("forcedOrdering"))) = 512,
   NSRegularExpressionSearch __attribute__((swift_name("regularExpression"))) = 1024,
-} NSStringCompareOptions;
+}
+#ifndef __cplusplus
+NSStringCompareOptions
 #endif
+;

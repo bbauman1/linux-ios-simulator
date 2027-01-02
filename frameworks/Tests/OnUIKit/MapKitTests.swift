@@ -196,6 +196,7 @@ nonisolated final class Hearing: MKPolylineRenderer {
     // UIKit makes any view with a frame alone
     final class Dot: MKAnnotationView { override init(annotation: (any MKAnnotation)?, reuseIdentifier: String?) { super.init(annotation: annotation, reuseIdentifier: reuseIdentifier); canShowCallout = true }; required init?(coder: NSCoder) { nil } }
     let bare = MKAnnotationView(frame: CGRect(x: 1, y: 2, width: 30, height: 40)); same(bare.frame, CGRect(x: 1, y: 2, width: 30, height: 40), "a frame alone"); check(bare.annotation == nil, "no place"); check(Dot(frame: .zero).canShowCallout, "through its own initializer")
+    let packed = NSValue(mkCoordinate: .init(latitude: 1.5, longitude: -2.25)).mkCoordinateValue; check(packed.latitude == 1.5 && packed.longitude == -2.25 && NSValue(mkCoordinateSpan: .init(latitudeDelta: 3, longitudeDelta: 4)).mkCoordinateSpanValue.longitudeDelta == 4, "places in values")
     finish("MapKitTests")
   }
 }

@@ -31,12 +31,17 @@ open class NameFormatter: PersonNameComponentsFormatter, @unchecked Sendable {}
 open class Term: NSExpression, @unchecked Sendable {}
 open class Comparison: NSComparisonPredicate, @unchecked Sendable {}
 
+// As in swift-http-types, which only sees what it imports itself (MemberImportVisibility). If a module under Foundation imports
+// RegexBuilder, the separator counts as a regex here, and the package doesn't build.
+func parts(_ text: String) -> [String] { Array(text.split(separator: "; ", omittingEmptySubsequences: false).lazy.map { String($0) }) }
+
 @main struct Tests {
   static func main() {
     var heard = 0
     let center = Foundation.NotificationCenter.default
     let observer = center.addObserver(forName: Foundation.Notification.Name("own"), object: nil, queue: nil) { _ in MainActor.assumeIsolated { heard += 1 } }
     center.post(name: Foundation.Notification.Name("own"), object: nil)
+    precondition(parts("a; b") == ["a", "b"])
     center.removeObserver(observer)
     precondition(heard == 1)
     precondition(String(format: "%.1f", 2.5) == "2.5" && String.localizedStringWithFormat("%d", 3) == "3")
@@ -62,6 +67,10 @@ open class Comparison: NSComparisonPredicate, @unchecked Sendable {}
     let progress = Progress(totalUnitCount: 4); progress.completedUnitCount = 1
     precondition(progress.localizedDescription == "25% completed" && progress.localizedAdditionalDescription == "1 of 4")
     progress.localizedDescription = "Working"; precondition(progress.localizedDescription == "Working"); progress.localizedDescription = nil; precondition(progress.localizedDescription == "25% completed")
+    var list: UnsafeMutablePointer<ifaddrs>?; precondition(getifaddrs(&list) == 0)
+    let names = Swift.Set(sequence(first: list!, next: { $0.pointee.ifa_next }).map { String(cString: $0.pointee.ifa_name) }); Glibc.freeifaddrs(list)
+    precondition(!names.contains("en0") || (if_nametoindex("en0") > 1 && !names.contains("eth0")), "\(names)"); precondition(if_nametoindex("lo") == 1 && if_nametoindex("none") == 0)
+    print("Interfaces: \(names.sorted().joined(separator: " "))")
     let begun = Foundation.Date(), due = Foundation.Timer(timeInterval: 0.2, repeats: false) { _ in hits.add() }
     Foundation.RunLoop.main.add(due, forMode: .default); Foundation.RunLoop.main.run(until: Foundation.Date(timeIntervalSinceNow: 0.05))
     precondition(hits.count == 2, "a timer is due after its interval")

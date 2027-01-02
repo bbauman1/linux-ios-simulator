@@ -96,8 +96,8 @@ public struct MIDI2DeviceRevisionLevel: @unchecked Sendable {
   public init(revisionLevel: (UInt8, UInt8, UInt8, UInt8)) { self.revisionLevel = revisionLevel }
 }
 public struct MIDICIProfileID: @unchecked Sendable {
-  private var _manufacturerSpecific: MIDICIProfileIDManufacturerSpecific?; public var manufacturerSpecific: MIDICIProfileIDManufacturerSpecific { get { _manufacturerSpecific ?? _missing() } set { _manufacturerSpecific = newValue } }
-  private var _standard: MIDICIProfileIDStandard?; public var standard: MIDICIProfileIDStandard { get { _standard ?? _missing() } set { _standard = newValue } }
+  private var _manufacturerSpecific: MIDICIProfileIDManufacturerSpecific?; public var manufacturerSpecific: MIDICIProfileIDManufacturerSpecific { get { _manufacturerSpecific ?? .init() } set { _manufacturerSpecific = newValue } }
+  private var _standard: MIDICIProfileIDStandard?; public var standard: MIDICIProfileIDStandard { get { _standard ?? .init() } set { _standard = newValue } }
   public init() {  }
   public init(manufacturerSpecific: MIDICIProfileIDManufacturerSpecific) { self.manufacturerSpecific = manufacturerSpecific }
   public init(standard: MIDICIProfileIDStandard) { self.standard = standard }
@@ -159,8 +159,8 @@ extension MIDIUMPEndpointManager { public struct DictionaryKey: RawRepresentable
   public static let functionBlockObject = DictionaryKey(rawValue: "functionBlockObject")
 } }
 open class MIDI2DeviceInfo: NSObject, @unchecked Sendable {
-  private var _manufacturerID: MIDI2DeviceManufacturer?; open var manufacturerID: MIDI2DeviceManufacturer { get { _manufacturerID ?? _missing() } set { _manufacturerID = newValue } }
-  private var _revisionLevel: MIDI2DeviceRevisionLevel?; open var revisionLevel: MIDI2DeviceRevisionLevel { get { _revisionLevel ?? _missing() } set { _revisionLevel = newValue } }
+  private var _manufacturerID: MIDI2DeviceManufacturer?; open var manufacturerID: MIDI2DeviceManufacturer { get { _manufacturerID ?? .init() } set { _manufacturerID = newValue } }
+  private var _revisionLevel: MIDI2DeviceRevisionLevel?; open var revisionLevel: MIDI2DeviceRevisionLevel { get { _revisionLevel ?? .init() } set { _revisionLevel = newValue } }
 }
 open class MIDICIDevice: NSObject, @unchecked Sendable {
   private var _deviceInfo: MIDI2DeviceInfo?; open var deviceInfo: MIDI2DeviceInfo { get { _deviceInfo ?? _missing() } set { _deviceInfo = newValue } }
@@ -184,7 +184,7 @@ open class MIDICIDeviceManager: NSObject, @unchecked Sendable {
 open class MIDIUMPCIProfile: NSObject, @unchecked Sendable {
   open var isEnabled: Bool = false
   open var name: String = ""
-  private var _profileID: MIDICIProfileID?; open var profileID: MIDICIProfileID { get { _profileID ?? _missing() } set { _profileID = newValue } }
+  private var _profileID: MIDICIProfileID?; open var profileID: MIDICIProfileID { get { _profileID ?? .init() } set { _profileID = newValue } }
   open var profileType: MIDICIProfileType = .functionBlock
 }
 open class MIDIUMPEndpoint: NSObject, @unchecked Sendable {

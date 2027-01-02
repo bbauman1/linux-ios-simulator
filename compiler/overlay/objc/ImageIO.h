@@ -4,3 +4,7 @@ typedef enum __attribute__((enum_extensibility(closed))) CGImagePropertyOrientat
   kCGImagePropertyOrientationUp = 1, kCGImagePropertyOrientationUpMirrored, kCGImagePropertyOrientationDown, kCGImagePropertyOrientationDownMirrored,
   kCGImagePropertyOrientationLeftMirrored, kCGImagePropertyOrientationRight, kCGImagePropertyOrientationRightMirrored, kCGImagePropertyOrientationLeft,
 } CGImagePropertyOrientation;
+// Image sources of C aren't the ones of Swift's module, so Swift sees these under other names.
+typedef struct CGImageSource *CGImageSourceRef __attribute__((swift_private));
+typedef struct CGImageDestination *CGImageDestinationRef __attribute__((swift_private));
+typedef const struct CGImageMetadata *CGImageMetadataRef __attribute__((swift_private));

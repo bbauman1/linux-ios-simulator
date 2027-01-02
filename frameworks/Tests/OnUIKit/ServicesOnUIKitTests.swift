@@ -74,6 +74,9 @@ func fails<T>(_ what: String, _ work: () async throws -> T) async { do { _ = try
     let tag = NFCNDEFPayload(format: .nfcWellKnown, type: Data("U".utf8), identifier: Data(), payload: Data([1])); same(tag.payload, Data([1]), "a payload"); let item = CPListItem(text: "Song", detailText: "Artist"); same(item.text, "Song", "a row for a car"); let list = CPListTemplate(title: "Music", sections: [CPListSection(items: [item])]); same(list.title, "Music", "a list for a car")
     let message = MSMessage(); message.url = URL(string: "a:b"); same(message.url?.absoluteString, "a:b", "a message"); let settings = ManagedSettingsStore(); settings.shield.applications = nil; check(settings.shield.applications == nil, "a shield"); same(MACaptionAppearanceGetRelativeCharacterSize(.user, nil), 1, "captions of the usual size")
     let anchor = ARAnchor(name: "here", transform: matrix_identity_float4x4); same(anchor.name, "here", "an anchor"); let film = Together().metadata; same(film.title, "Film", "an activity")
+    // Generic at Apple, and asked for with a protocol
+    let light = HMCharacteristicWriteAction(characteristic: HMCharacteristic(), targetValue: 3 as NSNumber), action: HMAction = light
+    same((action as? HMCharacteristicWriteAction<NSNumber>)?.targetValue, 3, "the value to write"); same(action as? HMCharacteristicWriteAction<NSCopying> == nil, true, "another type")
     finish("Services on UIKit")
   }
 }

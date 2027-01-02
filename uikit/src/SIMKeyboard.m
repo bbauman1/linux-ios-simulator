@@ -795,6 +795,7 @@ static BOOL Predicts(void) { static int on = -1; if (on < 0) { const char *e = g
 @interface _UIKBHost : UIView { @public UIView *_accessory, *_input, *_back; _UIKBSuggestions *_bar; _UIKBKeyboard *_keyboard; _UIKBTypingBar *_typing; }
 @end
 @implementation _UIKBHost
+- (BOOL)simPlacesSubviews { return YES; }
 @end
 @implementation UITextEffectsWindow
 // One that is sliding away takes no more touches.

@@ -2,6 +2,11 @@
 // Written from Apple's public documentation. AppleNames.m has the implementations.
 #pragma once
 #include <strings.h>  // bzero
+/// BOOL is a small number here, as on Apple's Intel machines, and no C bool.
+#ifndef OBJC_BOOL_IS_BOOL
+#define OBJC_BOOL_IS_BOOL 0
+#define OBJC_BOOL_IS_CHAR 1
+#endif
 #if __has_include(<os/base.h>)
 #include <os/base.h>  // OS_USED and the like
 #endif
@@ -65,14 +70,18 @@ typedef NSURL *CFURLRef;
 typedef NSError *CFErrorRef;
 typedef NSNumber *CFNumberRef, *CFBooleanRef;
 typedef NSDate *CFDateRef;
+typedef const void __attribute__((objc_bridge(id))) *CFTypeRef;  // Swift makes it AnyObject, and functions in headers can cast to it
 typedef NSUUID *CFUUIDRef;
-typedef id CFTypeRef;
 typedef long CFIndex;
 typedef double CFTimeInterval, CFAbsoluteTime;
 typedef unsigned long CFTypeID, CFOptionFlags;
 typedef unsigned int CFStringEncoding;
 #ifndef CF_RETURNS_RETAINED
+#ifdef __swift__  // Pixel buffers are objects for Swift.
+#define CF_RETURNS_RETAINED __attribute__((cf_returns_retained)) __attribute__((ns_returns_retained))
+#else
 #define CF_RETURNS_RETAINED __attribute__((cf_returns_retained))
+#endif
 #define CF_RETURNS_NOT_RETAINED __attribute__((cf_returns_not_retained))
 #endif
 @class CIImage, CIFilter, CIColor, CIContext;

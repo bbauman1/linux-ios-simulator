@@ -17,43 +17,11 @@ func _idle(_ what: String = #function) {
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 extension CIContext {
-  public convenience init(mtlDevice: any MTLDevice) { self.init() }
-  public convenience init(mtlCommandQueue: any MTLCommandQueue) { self.init() }
-  public convenience init?(forOfflineGPUAtIndex: UInt32) { self.init() }
-  public convenience init(CGContext: CGContext, options: [CIContextOption : Any]? = nil) { self.init() }
-  public convenience init(MTLCommandQueue: any MTLCommandQueue) { self.init() }
-  public convenience init(MTLCommandQueue: any MTLCommandQueue, options: [CIContextOption : Any]? = nil) { self.init() }
-  public convenience init(MTLDevice: any MTLDevice) { self.init() }
-  public convenience init(MTLDevice: any MTLDevice, options: [CIContextOption : Any]? = nil) { self.init() }
-  public convenience init?(forOfflineGPUAt: UInt32) { self.init() }
-  public func createCGImage(_ a: CIImage, from: CGRect, format: CIFormat, colorSpace: CGColorSpace? = nil, deferred: Bool) -> CGImage? { _idle(); return nil }
-  public func inputImageMaximumSize() -> CGSize { _idle(); return .zero }
-  public func outputImageMaximumSize() -> CGSize { _idle(); return .zero }
-  public func reclaimResources() { _idle() }
-  public static func offlineGPUCount() -> UInt32 { _idle(); return 0 }
-  public func tiffRepresentation(of: CIImage, format: CIFormat, colorSpace: CGColorSpace, options: [CIImageRepresentationOption : Any] = [:]) -> Data? { _idle(); return nil }
-  public func heifRepresentation(of: CIImage, format: CIFormat, colorSpace: CGColorSpace, options: [CIImageRepresentationOption : Any] = [:]) -> Data? { _idle(); return nil }
-  public func heif10Representation(of: CIImage, colorSpace: CGColorSpace, options: [CIImageRepresentationOption : Any] = [:]) throws -> Data { throw _unavailable() }
-  public func openEXRRepresentation(of: CIImage, options: [CIImageRepresentationOption : Any] = [:]) throws -> Data { throw _unavailable() }
-  public func writeTIFFRepresentation(of: CIImage, to: URL, format: CIFormat, colorSpace: CGColorSpace, options: [CIImageRepresentationOption : Any] = [:]) throws { throw _unavailable() }
-  public func writeHEIFRepresentation(of: CIImage, to: URL, format: CIFormat, colorSpace: CGColorSpace, options: [CIImageRepresentationOption : Any] = [:]) throws { throw _unavailable() }
-  public func writeHEIF10Representation(of: CIImage, to: URL, colorSpace: CGColorSpace, options: [CIImageRepresentationOption : Any] = [:]) throws { throw _unavailable() }
-  public func writeOpenEXRRepresentation(of: CIImage, to: URL, options: [CIImageRepresentationOption : Any] = [:]) throws { throw _unavailable() }
   public func depthBlurEffectFilter(for a: CIImage, disparityImage: CIImage, portraitEffectsMatte: CIImage? = nil, hairSemanticSegmentation: CIImage? = nil, glassesMatte: CIImage? = nil, gainMap: CIImage? = nil, orientation: CGImagePropertyOrientation, options: [AnyHashable : Any]? = nil) -> CIFilter? { _idle(); return nil }
   public func depthBlurEffectFilter(for a: CIImage, disparityImage: CIImage, portraitEffectsMatte: CIImage? = nil, hairSemanticSegmentation: CIImage? = nil, orientation: CGImagePropertyOrientation, options: [AnyHashable : Any]? = nil) -> CIFilter? { _idle(); return nil }
   public func depthBlurEffectFilter(for a: CIImage, disparityImage: CIImage, portraitEffectsMatte: CIImage? = nil, orientation: CGImagePropertyOrientation, options: [AnyHashable : Any]? = nil) -> CIFilter? { _idle(); return nil }
   public func depthBlurEffectFilter(forImageData: Data, options: [AnyHashable : Any]? = nil) -> CIFilter? { _idle(); return nil }
   public func depthBlurEffectFilter(forImageURL: URL, options: [AnyHashable : Any]? = nil) -> CIFilter? { _idle(); return nil }
-  public func createCGLayer(with: CGSize, info: CFDictionary? = nil) -> CGLayer? { _idle(); return nil }
-  public func draw(_ a: CIImage, at: CGPoint, from: CGRect) { _idle() }
-  public func calculateHDRStats(for a: CGImage) -> CGImage { _missing("calculateHDRStats") }
-  public func calculateHDRStats(for a: CVPixelBuffer) { _idle() }
-  public func calculateHDRStats(for a: CIImage) -> CIImage? { _idle(); return nil }
-  public func createCGImage(_ a: CIImage, from: CGRect, format: CIFormat, colorSpace: CGColorSpace? = nil, deferred: Bool, calculateHDRStats: Bool) -> CGImage? { _idle(); return nil }
-}
-extension CIImage {
-  public func matchedToWorkingSpace(from: CGColorSpace) -> CIImage? { _idle(); return nil }
-  public func matchedFromWorkingSpace(to: CGColorSpace) -> CIImage? { _idle(); return nil }
 }
 public struct CIImageAutoAdjustmentOption: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
@@ -69,13 +37,6 @@ extension CIFilter {
   public convenience init!(imageData: Data!, options: [CIRAWFilterOption : Any]!) { self.init() }
   public convenience init!(imageURL: URL!, options: [CIRAWFilterOption : Any]!) { self.init() }
   public convenience init!(cvPixelBuffer: CVPixelBuffer!, properties: [AnyHashable : Any]!, options: [CIRAWFilterOption : Any]!) { self.init() }
-  public static func coreMLModel() -> any CIFilter & CICoreMLModel { _missing("coreMLModel") }
-  public static func personSegmentation() -> any CIFilter & CIPersonSegmentation { _missing("personSegmentation") }
-  public static func saliencyMap() -> any CIFilter & CISaliencyMap { _missing("saliencyMap") }
-  public static func registerName(_ a: String, constructor: any CIFilterConstructor, classAttributes: [String : Any]) { _idle() }
-  public func apply(_ a: CIKernel, arguments: [Any]? = nil, options: [String : Any]? = nil) -> CIImage? { _idle(); return nil }
-  public static func localizedName(forFilterName: String) -> String? { _idle(); return nil }
-  public static func localizedName(forCategory: String) -> String { _idle(); return "" }
   public static func localizedReferenceDocumentation(forFilterName: String) -> URL? { _idle(); return nil }
   public static func serializedXMP(from: [CIFilter], inputImageExtent: CGRect) -> Data? { _idle(); return nil }
   public static func filterArray(fromSerializedXMP: Data, inputImageExtent: CGRect, error: UnsafeMutablePointer<NSError?>? = nil) -> [CIFilter] { _idle(); return [] }
@@ -83,33 +44,6 @@ extension CIFilter {
 }
 extension CIFilterProtocol {
   public static func customAttributes() -> [String : Any]? { nil }
-}
-extension CIPhotoEffect {
-  public var extrapolate: Bool { false }
-}
-public protocol CICoreMLModel: CIFilterProtocol {
-  var headIndex: Float { get }
-  var inputImage: CIImage? { get }
-  var softmaxNormalization: Bool { get }
-}
-extension CICoreMLModel {
-  public var headIndex: Float { 0 }
-  public var inputImage: CIImage? { nil }
-  public var softmaxNormalization: Bool { false }
-}
-public protocol CIPersonSegmentation: CIFilterProtocol {
-  var inputImage: CIImage? { get }
-  var qualityLevel: Int { get }
-}
-extension CIPersonSegmentation {
-  public var inputImage: CIImage? { nil }
-  public var qualityLevel: Int { 0 }
-}
-public protocol CISaliencyMap: CIFilterProtocol {
-  var inputImage: CIImage? { get }
-}
-extension CISaliencyMap {
-  public var inputImage: CIImage? { nil }
 }
 public struct CIDynamicRangeOption: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
@@ -219,108 +153,6 @@ public struct CIRAWDecoderVersion: RawRepresentable, Hashable, @unchecked Sendab
   public static let version8DNG = CIRAWDecoderVersion(rawValue: "8.dng")
   public static let version9 = CIRAWDecoderVersion(rawValue: "9")
   public static let version9DNG = CIRAWDecoderVersion(rawValue: "9.dng")
-}
-open class CIKernel: NSObject, @unchecked Sendable {
-  open var name: String = ""
-  public convenience init(functionName: String, fromMetalLibraryData: Data) throws { self.init() }
-  public convenience init(functionName: String, fromMetalLibraryData: Data, outputPixelFormat: CIFormat) throws { self.init() }
-  public convenience init?(source: String) { self.init() }
-  public convenience init?(string: String) { self.init() }
-  public static func kernelNames(fromMetalLibraryData: Data) -> [String] { _idle(); return [] }
-  public static func kernels(withMetalString: String) throws -> [CIKernel] { throw _unavailable() }
-  public static func makeKernels(source: String) -> [CIKernel]? { _idle(); return nil }
-}
-open class CIColorKernel: CIKernel, @unchecked Sendable {
-  public convenience init?(source: String) { self.init() }
-  open func apply(extent: CGRect, arguments: [Any]) -> CIImage? { _idle(); return nil }
-}
-open class CIWarpKernel: CIKernel, @unchecked Sendable {
-  public convenience init?(source: String) { self.init() }
-}
-open class CIBlendKernel: CIColorKernel, @unchecked Sendable {
-  public static let clear: CIBlendKernel = CIBlendKernel()
-  public static let color: CIBlendKernel = CIBlendKernel()
-  public static let colorBurn: CIBlendKernel = CIBlendKernel()
-  public static let colorDodge: CIBlendKernel = CIBlendKernel()
-  public static let componentAdd: CIBlendKernel = CIBlendKernel()
-  public static let componentMax: CIBlendKernel = CIBlendKernel()
-  public static let componentMin: CIBlendKernel = CIBlendKernel()
-  public static let componentMultiply: CIBlendKernel = CIBlendKernel()
-  public static let darken: CIBlendKernel = CIBlendKernel()
-  public static let darkerColor: CIBlendKernel = CIBlendKernel()
-  public static let destination: CIBlendKernel = CIBlendKernel()
-  public static let destinationAtop: CIBlendKernel = CIBlendKernel()
-  public static let destinationIn: CIBlendKernel = CIBlendKernel()
-  public static let destinationOut: CIBlendKernel = CIBlendKernel()
-  public static let destinationOver: CIBlendKernel = CIBlendKernel()
-  public static let difference: CIBlendKernel = CIBlendKernel()
-  public static let divide: CIBlendKernel = CIBlendKernel()
-  public static let exclusion: CIBlendKernel = CIBlendKernel()
-  public static let exclusiveOr: CIBlendKernel = CIBlendKernel()
-  public static let hardLight: CIBlendKernel = CIBlendKernel()
-  public static let hardMix: CIBlendKernel = CIBlendKernel()
-  public static let hue: CIBlendKernel = CIBlendKernel()
-  public static let lighten: CIBlendKernel = CIBlendKernel()
-  public static let lighterColor: CIBlendKernel = CIBlendKernel()
-  public static let linearBurn: CIBlendKernel = CIBlendKernel()
-  public static let linearDodge: CIBlendKernel = CIBlendKernel()
-  public static let linearLight: CIBlendKernel = CIBlendKernel()
-  public static let luminosity: CIBlendKernel = CIBlendKernel()
-  public static let multiply: CIBlendKernel = CIBlendKernel()
-  public static let overlay: CIBlendKernel = CIBlendKernel()
-  public static let pinLight: CIBlendKernel = CIBlendKernel()
-  public static let saturation: CIBlendKernel = CIBlendKernel()
-  public static let screen: CIBlendKernel = CIBlendKernel()
-  public static let softLight: CIBlendKernel = CIBlendKernel()
-  public static let source: CIBlendKernel = CIBlendKernel()
-  public static let sourceAtop: CIBlendKernel = CIBlendKernel()
-  public static let sourceIn: CIBlendKernel = CIBlendKernel()
-  public static let sourceOut: CIBlendKernel = CIBlendKernel()
-  public static let sourceOver: CIBlendKernel = CIBlendKernel()
-  public static let subtract: CIBlendKernel = CIBlendKernel()
-  public static let vividLight: CIBlendKernel = CIBlendKernel()
-  public convenience init?(source: String) { self.init() }
-  open func apply(foreground: CIImage, background: CIImage) -> CIImage? { _idle(); return nil }
-  open func apply(foreground: CIImage, background: CIImage, colorSpace: CGColorSpace) -> CIImage? { _idle(); return nil }
-}
-open class CISampler: NSObject, @unchecked Sendable {
-  private var _definition: CIFilterShape?; open var definition: CIFilterShape { get { if let it = _definition { return it }; let it: CIFilterShape = CIFilterShape(); _definition = it; return it } set { _definition = newValue } }
-  open var extent: CGRect = .zero
-  public convenience init(image: CIImage) { self.init() }
-  public convenience init(image: CIImage, options: [AnyHashable : Any]? = nil) { self.init() }
-}
-open class CIFilterShape: NSObject, @unchecked Sendable {
-  open var extent: CGRect = .zero
-  public convenience init(rect: CGRect) { self.init() }
-  open func insetBy(x: Int32, y: Int32) -> CIFilterShape { _idle(); return CIFilterShape() }
-  open func intersect(with: CIFilterShape) -> CIFilterShape { _idle(); return CIFilterShape() }
-  open func intersect(with: CGRect) -> CIFilterShape { _idle(); return CIFilterShape() }
-  open func transform(by: CGAffineTransform, interior: Bool) -> CIFilterShape { _idle(); return CIFilterShape() }
-  open func union(with: CIFilterShape) -> CIFilterShape { _idle(); return CIFilterShape() }
-  open func union(with: CGRect) -> CIFilterShape { _idle(); return CIFilterShape() }
-}
-extension CIImageProcessorKernel {
-  public static func roiTileArray(forInput: Int32, arguments: [String : Any]? = nil, outputRect: CGRect) -> [CIVector] { _idle(); return [] }
-  public static func apply(tiledExtent: [CIVector], inputs: [CIImage]? = nil, arguments: [String : Any]? = nil) throws -> CIImage { throw _unavailable() }
-  public static func apply(withExtents: [CIVector], inputs: [CIImage]? = nil, arguments: [String : Any]? = nil) throws -> [CIImage] { throw _unavailable() }
-  public static func process(with: [any CIImageProcessorInput]? = nil, arguments: [String : Any]? = nil, outputs: [any CIImageProcessorOutput]) throws { throw _unavailable() }
-}
-extension CIImageProcessorInput {
-  public var pixelBuffer: CVPixelBuffer? { nil }
-  public var digest: UInt64 { 0 }
-  public var roiTileCount: Int { 0 }
-  public var roiTileIndex: Int { 0 }
-}
-extension CIImageProcessorOutput {
-  public var pixelBuffer: CVPixelBuffer? { nil }
-  public var digest: UInt64 { 0 }
-  public func temporaryPixelBuffer(identifier: String, format: OSType, width: Int, height: Int, attributes: [AnyHashable : Any]?) -> CVPixelBuffer? { nil }
-}
-open class CIImageAccumulator: NSObject, @unchecked Sendable {
-  open var extent: CGRect = .zero
-  open func setImage(_ a: CIImage) { _idle() }
-  open func setImage(_ a: CIImage, dirtyRect: CGRect) { _idle() }
-  open func clear() { _idle() }
 }
 open class CIPlugIn: NSObject, @unchecked Sendable {
   public static func loadNonExecutablePlugIns() { _idle() }

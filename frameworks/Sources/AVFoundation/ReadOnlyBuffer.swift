@@ -4,6 +4,8 @@ import Foundation
 /// Sound that nobody changes any more, so that every thread may read it. New in iOS 27.
 public struct AVReadOnlyAudioPCMBuffer: @unchecked Sendable {
   private let buffer: AVAudioPCMBuffer
+  /// For this module, which only reads it
+  var _buffer: AVAudioPCMBuffer { buffer }
   public init(unsafeRetaining buffer: sending AVAudioPCMBuffer) { self.buffer = buffer }
   public init(copying buffer: AVAudioPCMBuffer) {
     let copy = AVAudioPCMBuffer(pcmFormat: buffer.format, frameCapacity: buffer.frameCapacity)!; copy.frameLength = buffer.frameLength
@@ -31,6 +33,28 @@ public struct AVReadOnlyAudioPCMBuffer: @unchecked Sendable {
     let span = Span(_unsafeStart: UnsafePointer(all[index]), count: count); return .int32(_overrideLifetime(span, borrowing: self))
   }
   public func withUnsafeAudioBufferList<R>(_ body: (UnsafePointer<AudioBufferList>) throws -> R) rethrows -> R { try withExtendedLifetime(buffer) { try body(buffer.audioBufferList) } }
+}
+extension AVAudioPCMBuffer {
+  /// A buffer of the app's own with the same sound
+  public convenience init(copying buffer: AVReadOnlyAudioPCMBuffer) {
+    self.init(pcmFormat: buffer.format, frameCapacity: AVAudioFrameCount(buffer.frameCapacity))!; frameLength = AVAudioFrameCount(buffer.frameLength)
+    buffer.withUnsafeAudioBufferList { list in
+      for (to, from) in zip(UnsafeMutableAudioBufferListPointer(mutableAudioBufferList), UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: list))) { if let to = to.mData, let data = from.mData { to.copyMemory(from: data, byteCount: Int(from.mDataByteSize)) } }
+    }
+  }
+}
+extension AVAudioFile {
+  public func write(from buffer: AVReadOnlyAudioPCMBuffer) throws { try write(from: buffer._buffer) }
+  /// At most that many frames from framePosition on
+  public func read(frameCount: AVAudioFrameCount) throws -> AVReadOnlyAudioPCMBuffer {
+    guard let new = AVAudioPCMBuffer(pcmFormat: processingFormat, frameCapacity: frameCount) else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(kAudio_ParamError)) }
+    try read(into: new, frameCount: frameCount); nonisolated(unsafe) let filled = new; return AVReadOnlyAudioPCMBuffer(unsafeRetaining: filled)
+  }
+}
+extension AVAudioPlayerNode {
+  public func scheduleBuffer(_ buffer: AVReadOnlyAudioPCMBuffer, atTime when: AVAudioTime? = nil, options: AVAudioPlayerNodeBufferOptions = [], completionCallbackType: AVAudioPlayerNodeCompletionCallbackType = .dataConsumed, completionHandler: (@Sendable () -> Void)? = nil) {
+    scheduleBuffer(buffer._buffer, at: when, options: options, completionCallbackType: completionCallbackType) { _ in completionHandler?() }
+  }
 }
 extension AVAudioNode {
   public func installAudioTap(onBus bus: AVAudioNodeBus, bufferSize: AVAudioFrameCount, format: AVAudioFormat?, tapProvider: @escaping @Sendable (AVReadOnlyAudioPCMBuffer, AVAudioTime) -> Void) throws {

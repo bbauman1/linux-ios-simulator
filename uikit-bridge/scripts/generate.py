@@ -487,7 +487,7 @@ class Generator:
         if not hasattr(self, "enum_names"):
             text = "\n".join(h.read_text() for h in self.stage.rglob("*.h"))
             self.enum_names = set()
-            for m in re.finditer(r"NS_(?:ENUM|OPTIONS)\(\w+,\s*\w+\)\s*\{(.*?)\}", text, re.S): self.enum_names |= set(re.findall(r"\b([A-Za-z_]\w+)\b", re.sub(r"//.*|/\*.*?\*/", "", m[1])))
+            for m in re.finditer(r"NS_(?:ENUM|OPTIONS)\([\w ]+,\s*\w+\)\s*\{(.*?)\}", text, re.S): self.enum_names |= set(re.findall(r"\b([A-Za-z_]\w+)\b", re.sub(r"//.*|/\*.*?\*/", "", m[1])))
         return name in self.enum_names
 
     def emit_types(self):

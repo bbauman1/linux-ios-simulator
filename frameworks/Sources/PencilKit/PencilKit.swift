@@ -151,6 +151,8 @@ public struct PKStroke: Identifiable, @unchecked Sendable {
     // pieces of about the same width go in one line
     var i = 0; while i < points.count - 1 { let width = wide(points[i]); context.move(to: points[i].location); var j = i + 1; context.addLine(to: points[j].location); while j < points.count - 1, abs(wide(points[j]) - width) < 0.08 * width { j += 1; context.addLine(to: points[j].location) }; context.setLineWidth(width); context.strokePath(); i = j }
   }
+  /// For PaperKit: whether some part comes this near
+  public func _touches(_ spot: CGPoint, _ radius: CGFloat) -> Bool { touches(spot, radius) }
   /// Whether some part comes this near
   func touches(_ spot: CGPoint, _ radius: CGFloat) -> Bool {
     guard renderBounds.insetBy(dx: -radius, dy: -radius).contains(spot) else { return false }
@@ -171,6 +173,8 @@ public struct PKDrawing: Equatable, Codable, @unchecked Sendable {
     guard !rect.isEmpty, !rect.isNull, !rect.isInfinite else { return UIImage() }; let format = UIGraphicsImageRendererFormat(), dark = UITraitCollection.current.userInterfaceStyle == .dark; format.scale = scale > 0 ? scale : 1; format.opaque = false
     return UIGraphicsImageRenderer(size: rect.size, format: format).image { $0.cgContext.translateBy(x: -rect.minX, y: -rect.minY); paint($0.cgContext, in: rect, dark: dark) }
   }
+  /// For PaperKit, which draws strokes between its shapes
+  public func _paint(_ context: CGContext, in rect: CGRect, dark: Bool) { paint(context, in: rect, dark: dark) }
   func paint(_ context: CGContext, in rect: CGRect, dark: Bool) { for stroke in strokes where stroke.renderBounds.insetBy(dx: -1, dy: -1).intersects(rect) { stroke.paint(context, dark: dark) } }
   public func draw(in context: CGContext, frame: CGRect, from rect: CGRect, darkUserInterfaceStyle: Bool) async { guard !rect.isEmpty else { return }; context.saveGState(); context.clip(to: frame); context.translateBy(x: frame.minX, y: frame.minY); context.scaleBy(x: frame.width / rect.width, y: frame.height / rect.height); context.translateBy(x: -rect.minX, y: -rect.minY); paint(context, in: rect, dark: darkUserInterfaceStyle); context.restoreGState() }
   public mutating func transform(using transform: CGAffineTransform) { for i in strokes.indices { strokes[i].transform = strokes[i].transform.concatenating(transform); if let mask = strokes[i].mask?.copy() as? UIBezierPath { mask.apply(transform); strokes[i].mask = mask } } }
@@ -180,6 +184,7 @@ public struct PKDrawing: Equatable, Codable, @unchecked Sendable {
   /// Takes away what is near the points of a path, half as far as each point is wide. Strokes fall into pieces.
   public mutating func erasePath(_ path: PKStrokePath, mask: UIBezierPath? = nil, transform: CGAffineTransform = .identity) { let spots = path.interpolatedPoints(by: .distance(3)).map { ($0.location.applying(transform), $0.size.width / 2) }.filter { mask?.contains($0.0) != false }; for spot in spots { erase(spot.0, spot.1) } }
   public func erasingPath(_ path: PKStrokePath, mask: UIBezierPath? = nil, transform: CGAffineTransform = .identity) -> PKDrawing { var new = self; new.erasePath(path, mask: mask, transform: transform); return new }
+  @discardableResult public mutating func _erase(_ spot: CGPoint, _ radius: CGFloat) -> Bool { erase(spot, radius) }
   @discardableResult mutating func erase(_ spot: CGPoint, _ radius: CGFloat) -> Bool {
     var changed = false
     strokes = strokes.flatMap { stroke -> [PKStroke] in

@@ -339,7 +339,7 @@ public enum ToolSteps {
 
     /// Whether the rewriter has something to do for the compiler that knows Objective-C: `FontCasts` in uikit-bridge/Sources/simrewrite.
     static func needsRewriterWithInterop(_ text: String) -> Bool {
-        ["CTFont", "mode_t", "off_t", "S_IF", "st_mode", "import WatchConnectivity", "NSMapTable<"].contains { text.contains($0) } || text.matches(of: #/self\.init\(/#).count > 1 || returnsOptionalPair(text)
+        ["CTFont", "mode_t", "off_t", "S_IF", "st_mode", "import WatchConnectivity", "NSMapTable<"].contains { text.contains($0) } || text.contains("self.init(") && text.matches(of: #/self\.init\(/#).count > 1 || returnsOptionalPair(text)
             || text.contains(#/\b(?:let|var) (\w+)(?: *:[^=\n]*)? *=[^\n]*?\{[^;]{0,400}?[^.\w]\1\(/#)  // a function called while a constant of its name is made
     }
 
@@ -395,7 +395,7 @@ public enum ToolSteps {
     /// The compiler only compiles files again that changed on disk, and does not see that the copy of another one did, as
     /// rewriting one file can depend on others. So the object file of each source with a new copy is deleted.
     public static func prepareSources(list: String, folder: String, overlay: String, outputMap: String = "", keepConditions: Bool = false, hasDarwin: Bool = true, hasCamera: Bool = false, separateNetworking: Bool = false, hasUIKit: Bool = false, checksMembers: Bool = false, isLenient: Bool = false, hideDarwin: Bool = false,
-                                      namesBindable: Bool = false, module: String = "", rewriter: [String] = []) throws {
+                                      namesBindable: Bool = false, asLinux: Bool = false, module: String = "", rewriter: [String] = []) throws {
         let paths = splitWords(readText(list) ?? "")
         var copies: [String: String] = [:]
         let hasOwnBundle = paths.contains { $0.lastPathComponent == "resource_bundle_accessor.swift" }
@@ -409,6 +409,10 @@ public enum ToolSteps {
             func keep(_ rewritten: String) {
                 let result = Result { try Files.writeIfChanged(rewritten, to: copy); return (path, copy) }
                 made.withLock { $0.append(result) }
+            }
+            if asLinux {
+                let failures = expectFailures(text)
+                return (hideApple(failures ?? text) ?? failures).map(keep) ?? ()
             }
             // The compiler answers most questions like one for iOS.
             let timers = holdTimers(text)
@@ -609,6 +613,7 @@ public enum ToolSteps {
     /// functions, stays as it is.
     static func showObjectiveC(_ text: String) -> String? {
         let question = "#if canImport(ObjectiveC)"
+        if let whole = expectFailures(text) { return whole }
         guard text.contains(question), !text.contains("import ObjectiveC"), !text.contains("#else"), !text.contains("import XCTest") else { return nil }
         let code = text.replacing(#/(?s)/\*.*?\*//#, with: "").split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty && !$0.hasPrefix("//") }
@@ -631,10 +636,28 @@ public enum ToolSteps {
         return result == text ? nil : result
     }
 
+    /// For a package that is built as on Linux, while the simulator's modules can be found too.
+    static func hideApple(_ text: String) -> String? {
+        let result = text.replacing(#/canImport\((?:Darwin|Network|Security|CryptoKit|CommonCrypto|os|OSLog|Combine|ObjectiveC|UIKit|SwiftUI|CoreFoundation|CoreServices|SystemConfiguration|Compression)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) }
+        return result == text ? nil : result
+    }
     /// One file of a module that needs Darwin makes it visible to the others, whose questions have to get the usual answer.
     static func hideDarwin(_ text: String) -> String? {
         guard text.contains("canImport(Darwin)"), !text.contains("import Darwin") else { return nil }
         return text.replacingOccurrences(of: "canImport(Darwin)", with: "false            ")
+    }
+
+    /// The stores of older versions of The Composable Architecture, which apps use too, call this for their tests.
+    static func expectFailures(_ text: String) -> String? {
+        guard text.contains("XCTExpectFailureWithOptionsInBlock"), text.contains("#if canImport(ObjectiveC)"), !text.contains("#else") else { return nil }
+        return text + """
+
+            #if !canImport(ObjectiveC)
+            @_disfavoredOverload public func XCTExpectFailure<R>(_ failureReason: String? = nil, enabled: Bool? = nil, strict: Bool? = nil, failingBlock: () throws -> R) rethrows -> R { try failingBlock() }
+            @_disfavoredOverload public func XCTExpectFailure(_ failureReason: String? = nil, enabled: Bool? = nil, strict: Bool? = nil) {}
+            #endif
+
+            """
     }
 
     /// Files that the compiler with interop would misread. There a module has both Darwin and Glibc once one of its files, or of its
@@ -653,7 +676,8 @@ public enum ToolSteps {
         // Core Graphics and UIKit bring Linux's versions of these types too, and only Foundation's name for them is clear.
         let files = (crypto.contains("mode_t") || crypto.contains("off_t")) && !crypto.contains("typealias mode_t"), found = files && crypto.contains(#/(?m)^\s*(?:import \w+; )*(?:\w+ )?import Foundation\b/#)
         let types = found ? crypto.replacing(#/(^|[^\w.])(mode_t|off_t)\b/#) { "\($0.1)Foundation.\($0.2)" } : crypto
-        let bindable = (namesBindable ? nameBindable(types) : nil) ?? types
+        let failures = expectFailures(types) ?? types
+        let bindable = (namesBindable ? nameBindable(failures) : nil) ?? failures
         // Most of Core Foundation's names are in Foundation here. A file may import only a few types of that by name.
         let single = bindable.contains(#/\b(?:kCF|CF)[A-Z]/#) && !bindable.contains(#/import Foundation\b(?!\.)/#) && bindable.contains(#/import \w+ Foundation\./#)
             ? bindable.replacing("import CoreFoundation", with: "import CoreFoundation; import Foundation", maxReplacements: 1) : bindable
@@ -675,7 +699,7 @@ public enum ToolSteps {
         guard text.contains("guard "), text.contains("({ ") else { return nil }
         var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init), changed = false
         for index in lines.indices {
-            guard let match = lines[index].wholeMatch(of: #/(\s+)(guard .*\(\{ )(.*)( \}\).*)/#) else { continue }
+            guard lines[index].contains("({ "), let match = lines[index].wholeMatch(of: #/(\s+)(guard .*\(\{ )(.*)( \}\).*)/#) else { continue }
             var inside = String(match.3)
             for next in lines[(index + 1)...].prefix(40) {
                 let text = next.drop { $0 == " " || $0 == "\t" }
@@ -926,7 +950,9 @@ public enum ToolSteps {
             changed = true
             // These parts are what connects the module with another one, and bring that along.
             if ["SceneKit.ModelIO", "MetalKit.ModelIO"].contains(match.2 + match.3) { return "\(match.1); import ModelIO" + line[match.range.upperBound...] }
-            return match.1 + String(repeating: " ", count: match.3.count) + line[match.range.upperBound...]
+            // A part may have another access level than the whole module has in the other files, but for Swift it is now the same module.
+            let start = String(match.1).replacing(#/\b(internal|fileprivate|private)(?=\s+import\b)/#) { "public" + String(repeating: " ", count: $0.1.count - 6) }
+            return start + String(repeating: " ", count: match.3.count) + line[match.range.upperBound...]
         }
         return changed ? lines.joined(separator: "\n") : nil
     }

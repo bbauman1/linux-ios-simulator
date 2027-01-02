@@ -565,6 +565,20 @@ final class Rewriter: SyntaxVisitor {
     }
     /// UIKit's classes that others derive from, which are asked last.
     private let general = ["UIScrollView", "UIControl", "UIView", "UIViewController", "UIResponder"]
+    /// `self.init()` in a class member that the app adds to one of UIKit's classes: an object of the class that is asked.
+    private func selfMade(_ n: some SyntaxProtocol) -> String? {
+        let here = path.joined(separator: ".")
+        guard isFramework(here), viewType(here + ".Type") != nil else { return nil }
+        var up = n.parent
+        while let p = up {
+            if let f = p.as(FunctionDeclSyntax.self) { return ofType(f.modifiers) ? "Self" : nil }
+            if let v = p.as(VariableDeclSyntax.self), v.parent?.is(MemberBlockItemSyntax.self) == true { return ofType(v.modifiers) ? "Self" : nil }
+            if p.is(InitializerDeclSyntax.self) { return nil }
+            up = p.parent
+        }
+        return nil
+    }
+    private func ofType(_ m: DeclModifierListSyntax) -> Bool { m.contains { $0.name.text == "class" || $0.name.text == "static" } }
     private func share(_ n: FunctionDeclSyntax) {
         guard !path.isEmpty, n.genericParameterClause == nil else { return }
         let base = n.name.text.trimmingCharacters(in: ["`"]), name = swiftName(base, labels(n.signature.parameterClause)), here = path.joined(separator: ".")
@@ -590,8 +604,10 @@ final class Rewriter: SyntaxVisitor {
                 return named
             })
             let start = n.positionAfterSkippingLeadingTrivia.utf8Offset, words = n.modifiers.map(\.trimmedDescription).filter { $0 != "dynamic" }.joined(separator: " ")
-            let asks = classes.filter { isFramework(here) || ancestors($0).contains(here) }.map { "if let o = self as? \($0) { return o.\(overridden([$0], base))(\(arguments.joined(separator: ", "))) }; " }.joined()
-            edits.append((start..<start, "\(words) func \(n.name.trimmedDescription)\(signature.trimmedDescription.replacingOccurrences(of: "\n", with: " ")) { \(asks)return \(original)\(base)(\(arguments.joined(separator: ", "))) }; "))
+            let meta = ofType(n.modifiers) ? ".Type" : "", effects = n.signature.effectSpecifiers
+            let go = (effects?.throwsClause == nil ? "" : "try ") + (effects?.asyncSpecifier == nil ? "" : "await ")
+            let asks = classes.filter { isFramework(here) || ancestors($0).contains(here) }.map { "if let o = self as? \($0)\(meta) { return \(go)o.\(overridden([$0], base))(\(arguments.joined(separator: ", "))) }; " }.joined()
+            edits.append((start..<start, "\(words) func \(n.name.trimmedDescription)\(signature.trimmedDescription.replacingOccurrences(of: "\n", with: " ")) { \(asks)return \(go)\(original)\(base)(\(arguments.joined(separator: ", "))) }; "))
             edits.append((range(n.name), original + base))
         } else if extensionAround(n) != nil, isFramework(here), isOverride(n.modifiers), classes.contains(here) {
             supers.append((n.id, base, original + base))  // rename() does the rest
@@ -616,8 +632,9 @@ final class Rewriter: SyntaxVisitor {
         } else if extensionAround(n) != nil, isFramework(here) || module[here]?.added.contains(name) == true, !isOverride(n.modifiers) {
             let start = n.positionAfterSkippingLeadingTrivia.utf8Offset, words = n.modifiers.map(\.trimmedDescription).filter { $0 != "dynamic" }.joined(separator: " ")
             let own = classes.filter { isFramework(here) || ancestors($0).contains(here) }
-            let get = own.map { "if let o = self as? \($0) { return o.\(overridden([$0], name)) }; " }.joined() + "return \(original)\(name)"
-            let set = own.map { "if let o = self as? \($0) { o.\(overridden([$0], name)) = newValue; return }; " }.joined() + "\(original)\(name) = newValue"
+            let meta = ofType(n.modifiers) ? ".Type" : ""
+            let get = own.map { "if let o = self as? \($0)\(meta) { return o.\(overridden([$0], name)) }; " }.joined() + "return \(original)\(name)"
+            let set = own.map { "if let o = self as? \($0)\(meta) { o.\(overridden([$0], name)) = newValue; return }; " }.joined() + "\(original)\(name) = newValue"
             edits.append((start..<start, "\(words) var \(id.trimmedDescription)\(type) { get { \(get) }\(settable ? " set { \(set) }" : "") }; "))
             edits.append((range(id), original + name))
         }
@@ -998,7 +1015,7 @@ final class Rewriter: SyntaxVisitor {
         }
         // Swift would make an object of the variable's type here, not of the class that is in it. Objective-C asks the class.
         if name == "init", let call = n.parent?.as(FunctionCallExprSyntax.self), call.trailingClosure == nil, genericParameter(text, of: n) == nil,
-           let type = viewParameter(text, of: n) ?? viewTypes[text] ?? text.firstIndex(of: "[").flatMap({ text.hasSuffix("]") ? viewTypes[text[...$0].description] : nil }) ?? (text.hasPrefix("(") ? viewType(text) : nil) {
+           let type = text == "self" ? selfMade(n) : viewParameter(text, of: n) ?? viewTypes[text] ?? text.firstIndex(of: "[").flatMap({ text.hasSuffix("]") ? viewTypes[text[...$0].description] : nil }) ?? (text.hasPrefix("(") ? viewType(text) : nil) {
             if call.arguments.isEmpty {
                 edits.append((range(n.declName).upperBound..<range(call).upperBound, ") as! \(type))"))
                 edits.append((range(base).upperBound..<range(n.declName).upperBound, ""))
@@ -1101,7 +1118,7 @@ final class Rewriter: SyntaxVisitor {
     private func converted(_ f: FunctionTypeSyntax) -> Bool {
         (f.parameters.map(\.type) + [f.returnClause.type]).contains { type in
             let text = type.trimmedDescription
-            return text.contains("[") || ["String", "Data", "Date", "URL", "Any", "JSValue", "NSNumber", "NSString", "NSArray", "NSDictionary", "NSData", "NSDate", "NSURL", "NSError", "Error"].contains(text.filter { !"?!() ".contains($0) })
+            return text.contains("[") || ["String", "Data", "Date", "URL", "Any", "UserDefaults", "JSValue", "NSNumber", "NSString", "NSArray", "NSDictionary", "NSData", "NSDate", "NSURL", "NSError", "Error"].contains(text.filter { !"?!() ".contains($0) })
         }
     }
     // A function pointer to a method takes Objective-C's types, which C functions can't have here. The cast of an IMP gives a closure.
@@ -1300,6 +1317,10 @@ final class Rewriter: SyntaxVisitor {
             if let cast = e[i].as(UnresolvedAsExprSyntax.self), cast.questionOrExclamationMark == nil, e[i + 1].trimmedDescription == "URLResourceKey", e[i - 1].trimmedDescription.hasPrefix("kCFURL") {
                 edits.append((range(e[i - 1]).lowerBound..<range(e[i + 1]).upperBound, "URLResourceKey(rawValue: \"\\(\(e[i - 1].trimmedDescription)!)\")")); continue
             }
+            // Image I/O's names as keys of Core Image
+            if let cast = e[i].as(UnresolvedAsExprSyntax.self), cast.questionOrExclamationMark == nil, e[i + 1].trimmedDescription == "CIImageRepresentationOption", e[i - 1].trimmedDescription.hasPrefix("kCG") {
+                edits.append((range(e[i - 1]).lowerBound..<range(e[i + 1]).upperBound, "CIImageRepresentationOption(rawValue: \"\\(\(e[i - 1].trimmedDescription))\")")); continue
+            }
             if let made = fontCast(e, i, imports) { edits += made; continue }
             guard let cast = e[i].as(UnresolvedAsExprSyntax.self), cast.questionOrExclamationMark == nil, ["NSCopying", "any NSCopying"].contains(e[i + 1].trimmedDescription) else { continue }
             edits.append((range(e[i - 1]).upperBound..<range(e[i + 1]).upperBound, "._asNSCopying"))
@@ -1396,6 +1417,7 @@ final class Rewriter: SyntaxVisitor {
             }
         }
         if let edit = callOfOwnName(n, in: module[path.joined(separator: ".")]?.names ?? []) { edits.append(edit) }
+        edits += webViewMade(n, withFrameOnly: false)
         if n.calledExpression.trimmedDescription == "ProcessInfo", n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "ProcessInfo.processInfo")) }
         // The members of an unknown class, by name
         if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "value", n.arguments.count == 1, let label = n.arguments.first?.label, label.text == "forKey",
@@ -1573,6 +1595,22 @@ func fontCast(_ e: [ExprSyntax], _ i: Int, _ imports: Set<String>) -> [(Range<In
     let from = range(e[i - 1])
     return [(from.lowerBound..<from.lowerBound, read + "("), (from.upperBound..<range(e[i + 1]).upperBound, ")" + (mark.text == "!" ? "!" : ""))]
 }
+/// `self.init(frame: f, configuration: c)` in a class member that the app adds to WKWebView, which isn't a class of Objective-C here:
+/// WebKit makes an object of the class that is asked. `self.init(frame: f)` needs this only with the compiler that knows Objective-C.
+func webViewMade(_ n: FunctionCallExprSyntax, withFrameOnly: Bool) -> [(Range<Int>, String)] {
+    let labels = n.arguments.map { $0.label?.text }
+    guard labels == ["frame", "configuration"] || withFrameOnly && labels == ["frame"], let open = n.leftParen, n.calledExpression.trimmedDescription == "self.init" else { return [] }
+    var p = n.parent, isClassMember = false
+    while let q = p {
+        if q.is(InitializerDeclSyntax.self) || q.is(ClassDeclSyntax.self) { return [] }
+        if let m = q.as(FunctionDeclSyntax.self)?.modifiers ?? q.as(VariableDeclSyntax.self)?.modifiers, m.contains(where: { ["class", "static"].contains($0.name.text) }) { isClassMember = true }
+        if let e = q.as(ExtensionDeclSyntax.self) {
+            return isClassMember && ["WKWebView", "WebKit.WKWebView"].contains(e.extendedType.trimmedDescription) ? [(range(n.calledExpression).lowerBound..<range(open).upperBound, "WKWebView._made(self, ")] : []
+        }
+        p = q.parent
+    }
+    return []
+}
 /// `let read = await Task.detached { read() }.value`: up to Swift 6.3 the call in the closure means the constant, not the function.
 /// `members` are those of the type around it.
 func callOfOwnName(_ n: FunctionCallExprSyntax, in members: Set<String>) -> (Range<Int>, String)? {
@@ -1635,6 +1673,36 @@ final class FontCasts: SyntaxVisitor {
     override func visit(_ n: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
         let e = Array(n.elements)
         for i in e.indices.dropFirst().dropLast() { edits += fontCast(e, i, imports) ?? [] }
+        if e.count > 2, e[1].is(AssignmentExprSyntax.self), holdsCTFont(e[0]) { convert(range(e[2]).lowerBound..<range(e.last!).upperBound, e[2]) }
+        return .visitChildren
+    }
+    /// Swift also takes a UIFont for a variable of the type CTFont.
+    private func convert(_ value: Range<Int>, _ first: ExprSyntax) {
+        if first.is(IfExprSyntax.self) || first.is(SwitchExprSyntax.self) || first.as(MemberAccessExprSyntax.self)?.base == nil && first.is(MemberAccessExprSyntax.self) || first.trimmedDescription.hasPrefix(".") { return }
+        // A cast at the same place comes first, so that its own edits stay inside
+        edits.insert((value.lowerBound..<value.lowerBound, "("), at: 0); edits.append((value.upperBound..<value.upperBound, ")._ctFont"))
+    }
+    /// Whether the nearest variable of that name says that it is a CTFont
+    private func holdsCTFont(_ target: ExprSyntax) -> Bool {
+        let member = target.as(MemberAccessExprSyntax.self), ofSelf = member?.base?.trimmedDescription == "self"
+        guard let name = ofSelf ? member?.declName.baseName.text : target.as(DeclReferenceExprSyntax.self)?.baseName.text else { return false }
+        func type(_ d: VariableDeclSyntax?) -> String? {
+            d?.bindings.first { $0.pattern.trimmedDescription == name }.map { $0.typeAnnotation?.type.trimmedDescription ?? "" }
+        }
+        var p = target.parent
+        while let q = p {
+            if !ofSelf {
+                if let t = q.as(CodeBlockItemListSyntax.self)?.lazy.compactMap({ type($0.item.as(VariableDeclSyntax.self)) }).first { return t == "CTFont" }
+                let parameters = q.as(FunctionDeclSyntax.self)?.signature.parameterClause ?? q.as(InitializerDeclSyntax.self)?.signature.parameterClause
+                if parameters?.parameters.contains(where: { ($0.secondName ?? $0.firstName).text == name }) == true { return false }
+            }
+            if let m = q.as(MemberBlockSyntax.self) { return m.members.lazy.compactMap { type($0.decl.as(VariableDeclSyntax.self)) }.first == "CTFont" }
+            p = q.parent
+        }
+        return false
+    }
+    override func visit(_ n: PatternBindingSyntax) -> SyntaxVisitorContinueKind {
+        if n.typeAnnotation?.type.trimmedDescription == "CTFont", let value = n.initializer?.value { convert(range(value), value) }
         return .visitChildren
     }
     override func visit(_ n: ReturnStmtSyntax) -> SyntaxVisitorContinueKind { edits += optionalPair(n); return .visitChildren }
@@ -1678,6 +1746,7 @@ final class FontCasts: SyntaxVisitor {
             p = q.parent
         }
         if let edit = callOfOwnName(n, in: all[path.joined(separator: ".")]?.names ?? []) { edits.append(edit) }
+        edits += webViewMade(n, withFrameOnly: true)
         if imports.contains("WatchConnectivity"), let c = n.calledExpression.as(OptionalChainingExprSyntax.self), let m = c.expression.as(MemberAccessExprSyntax.self), m.base != nil,
            ["sessionWatchStateDidChange", "sessionReachabilityDidChange", "session"].contains(m.declName.baseName.text) { edits.append((c.questionMark.positionAfterSkippingLeadingTrivia.utf8Offset..<c.questionMark.endPositionBeforeTrailingTrivia.utf8Offset, "")) }
         return .visitChildren
@@ -1967,6 +2036,7 @@ func isFromUIKit(_ name: String) -> Bool {
     while let next = all[at]?.parent, !next.isEmpty, seen.insert(at).inserted { at = next }
     return at != name && at.hasPrefix("UI") && isFramework(at)
 }
+let moduleHasUIKit = parsed.contains { String(decoding: $0.1, as: UTF8.self).contains(#/(?m)^[^\/\n]*\bimport UIKit\b/#) }
 let written = try spread(parsed) { (f, bytes, tree, types) -> (String, String)? in
     let r = Rewriter(all, declared, framework)
     r.usesErrorKeys = String(decoding: bytes, as: UTF8.self).contains("NSError.UserInfoKey")
@@ -1977,7 +2047,9 @@ let written = try spread(parsed) { (f, bytes, tree, types) -> (String, String)? 
     let wantsUIKit = r.usesUIKitNames && !r.imports.isDisjoint(with: ["SwiftUI", "StoreKit"]) || r.usesSelector && !r.imports.isDisjoint(with: ["Foundation", "ObjectiveC", "SwiftUI", "StoreKit"])
     // These bring UIKit with them, so their delegates can be written without importing it
     let bringUIKit: Set = ["AuthenticationServices", "AVFoundation", "AVKit", "MediaPlayer", "MessageUI", "MetalKit", "Photos", "PhotosUI", "QuartzCore", "QuickLook", "SafariServices", "WebKit"]
-    let usesUIKit = original.contains("import UIKit") || wantsUIKit || !r.imports.isDisjoint(with: bringUIKit) || types.contains { !$0.value.actions.isEmpty || !$0.value.extended.isEmpty && isFramework($0.key) || $0.value.isClass && isFromUIKit($0.key) }
+    // Swift also finds UIKit's delegate protocols when only another file of the module imports UIKit
+    let takesCalls = moduleHasUIKit && original.contains(#/(?m)^[^\/\n]*\b(?:class|extension)\b[^{\n]*:[^{]*?\bUI[A-Z]\w*(?:Delegate\w*|DataSource\w*|Updating|Responder)\b/#.wordBoundaryKind(.simple))
+    let usesUIKit = original.contains("import UIKit") || takesCalls || wantsUIKit || !r.imports.isDisjoint(with: bringUIKit) || types.contains { !$0.value.actions.isEmpty || !$0.value.extended.isEmpty && isFramework($0.key) || $0.value.isClass && isFromUIKit($0.key) }
     if usesUIKit {
         for (name, t) in types.sorted(by: { $0.key < $1.key }) where t.isClass {
             // See _SIMResponder. A subclass of it could not call its `super.init()`

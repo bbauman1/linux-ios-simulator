@@ -281,7 +281,7 @@ open class SCNPhysicsWorld: NSObject {
     let before = touching; touching = [:]; var news: [(Bool, SCNPhysicsContact)] = []
     for c in list.prefix(count) { if let one = contact(c), let a = c.a, let b = c.b { let p = Pair(a, b); touching[p] = one; news.append((before[p] == nil, one)) } }
     let gone = before.filter { touching[$0.key] == nil }
-    if let d = contactDelegate { for (new, c) in news { if new { d.physicsWorld(self, didBegin: c) } else { d.physicsWorld(self, didUpdate: c) } }; for c in gone.values { d.physicsWorld(self, didEnd: c) } }
+    if contactDelegate != nil { for (new, c) in news { if new { contactDelegate?.physicsWorld(self, didBegin: c) } else { contactDelegate?.physicsWorld(self, didUpdate: c) } }; for c in gone.values { contactDelegate?.physicsWorld(self, didEnd: c) } }
     return moving
   }
   private func pull(_ fields: [(SCNPhysicsField, simd_float4x4)]) {
@@ -399,6 +399,22 @@ open class SCNPhysicsConeTwistJoint: SCNPhysicsBehavior {
   fileprivate override var bodies: [SCNPhysicsBody] { [bodyA, bodyB].compactMap { $0 } }
   fileprivate override func make() -> OpaquePointer? { bulletConeTwist(bodyA.handle!, floats(simd_float4x4(frameA)), bodyB?.handle, floats(simd_float4x4(frameB))) }
   fileprivate override func adjust(_ j: OpaquePointer) { bulletConeTwistSet(j, Float(maximumAngularLimit1), Float(maximumAngularLimit2), Float(maximumTwistAngle)) }
+}
+/// For RealityKit's joints: two frames and what may move between them
+@_spi(USD) public final class SCNPhysicsFrameJoint: SCNPhysicsBehavior {
+  public enum Kind { case six(low: [Float], high: [Float]), cone(y: Float, z: Float), distance(ClosedRange<Float>) }
+  let a: SCNPhysicsBody, b: SCNPhysicsBody, frameA: simd_float4x4, frameB: simd_float4x4, kind: Kind, touch: Bool
+  public init(_ a: SCNPhysicsBody, _ frameA: simd_float4x4, _ b: SCNPhysicsBody, _ frameB: simd_float4x4, _ kind: Kind, touch: Bool) { (self.a, self.frameA, self.b, self.frameB, self.kind, self.touch) = (a, frameA, b, frameB, kind, touch) }
+  fileprivate override var bodies: [SCNPhysicsBody] { [a, b] }
+  fileprivate override func make() -> OpaquePointer? {
+    guard let x = a.handle, let y = b.handle else { return nil }; let made: OpaquePointer?
+    switch kind {
+    case .six(let low, let high): made = bulletSix(x, floats(frameA), y, floats(frameB), low, high)
+    case .cone(let swingY, let swingZ): made = bulletConeTwist(x, floats(frameA), y, floats(frameB)); if let made { bulletConeTwistSet(made, swingZ, swingY, 2 * .pi) }
+    case .distance(let range): made = bulletDistance(x, floats(frameA.columns.3.xyz), y, floats(frameB.columns.3.xyz), range.lowerBound, range.upperBound)
+    }
+    if let made, !touch { bulletJointApart(made) }; return made
+  }
 }
 open class SCNPhysicsVehicleWheel: NSObject, NSCopying {
   public let node: SCNNode

@@ -2,6 +2,8 @@
 
 // Laying a see-through layer over what is below is a large part of every page that fades. Skia does it four pixels at a time;
 // this is the same sum, to the last bit, for wider registers. It replaces Skia's through the linker.
+#include "internal.h"
+
 #include "include/core/SkBlendMode.h"
 #include "include/core/SkColorSpace.h"
 #include "include/core/SkPaint.h"
@@ -66,7 +68,68 @@ SR_CLONES static bool soft_light_16(uint32_t *__restrict to, const uint32_t *__r
     return true;
 }
 
+// What labels and colours on glass do with the glass: the sums of glass_blenders() in context.cpp.
+#define WITHIN(v, most) __builtin_elementwise_min(__builtin_elementwise_max((v), (Floats){}), (most))  // a function couldn't take such wide vectors
+SR_CLONES static void glass_16(uint32_t *__restrict to, const uint32_t *__restrict from, float alpha, int which) {
+    uint32_t any = 0;
+    for (int i = 0; i < 16; i++) any |= from[i];
+    if (!any) return;
+    Ints d, s;
+    std::copy_n((const int32_t *)to, 16, (int32_t *)&d);
+    std::copy_n((const int32_t *)from, 16, (int32_t *)&s);
+    const Floats sa = __builtin_convertvector(s >> 24 & 255, Floats) * (alpha / 255), da = __builtin_convertvector(d >> 24 & 255, Floats) * (1 / 255.f), zero = {};
+    const float *u = kGlassBlends[which];
+    const Floats a = sa * (u[4] + (1 - u[4]) * da) + da * (1 - sa);
+    Floats sc[3], dc[3], out[3];
+    for (int k = 0; k < 3; k++) sc[k] = __builtin_convertvector(s >> 8 * k & 255, Floats) * (alpha / 255), dc[k] = __builtin_convertvector(d >> 8 * k & 255, Floats) * (1 / 255.f);
+    if (which >= 2) {
+        const Floats more = (u[3] * (0.2126f * dc[0] + 0.7152f * dc[1] + 0.0722f * dc[2]) - u[2]) * sa, rest = 1 - u[1] * sa;
+        for (int k = 0; k < 3; k++) out[k] = WITHIN(sc[k] * u[0] + dc[k] * rest + more, a);
+    } else {
+        const Floats one = zero + 1, over = 1 / __builtin_elementwise_max(sa, zero + 0.001f), under = 1 / __builtin_elementwise_max(da, zero + 0.001f);
+        const bool dark = u[0] > 0;
+        Floats c[3], w[3], x[3];
+        for (int k = 0; k < 3; k++) {
+            const Floats below = dc[k] * under;
+            c[k] = sc[k] * over;
+            w[k] = dark ? c[k] : 1 - c[k], x[k] = dark ? below : 1 - below;
+        }
+        const Floats strong = __builtin_elementwise_max(c[0], __builtin_elementwise_max(c[1], c[2])) - __builtin_elementwise_min(c[0], __builtin_elementwise_min(c[1], c[2]));
+        const Floats own = (w[0] * x[0] + w[1] * x[1] + w[2] * x[2]) / __builtin_elementwise_max(w[0] + w[1] + w[2], zero + 0.001f);
+        const Floats all = 0.2126f * x[0] + 0.7152f * x[1] + 0.0722f * x[2];
+        const Floats gain = (0.483f + 0.113f * strong + 0.059f * c[0]) * (own + (all - own) * (0.285f * c[0]));
+        for (int k = 0; k < 3; k++) {
+            const Floats t = dark ? c[k] + gain : c[k] - (0.442f - 0.234f * strong + 0.128f * c[k]) * own;
+            out[k] = WITHIN(WITHIN(c[k] + (t - c[k]) * da, one) * sa + dc[k] * (1 - sa), a);
+        }
+    }
+    Ints result = __builtin_convertvector(a * 255 + .5f, Ints) << 24;
+    for (int k = 0; k < 3; k++) result |= __builtin_convertvector(out[k] * 255 + .5f, Ints) << 8 * k;
+    std::copy_n((const int32_t *)&result, 16, (int32_t *)to);
+}
+
 namespace {
+class GlassBlend final : public SkSpriteBlitter {
+public:
+    GlassBlend(const SkPixmap &source, int which, float alpha) : SkSpriteBlitter(source), which_(which), alpha_(alpha) {}
+    void blitRect(int x, int y, int width, int height) override {
+        for (int row = y; row < y + height; row++) {
+            uint32_t *d = fDst.writable_addr32(x, row);
+            const uint32_t *s = fSource.addr32(x - fLeft, row - fTop);
+            int i = 0;
+            for (; i + 16 <= width; i += 16) glass_16(d + i, s + i, alpha_, which_);
+            if (i == width) continue;
+            uint32_t ends[2][16] = {};
+            std::copy_n(d + i, width - i, ends[0]), std::copy_n(s + i, width - i, ends[1]);
+            glass_16(ends[0], ends[1], alpha_, which_);
+            std::copy_n(ends[0], width - i, d + i);
+        }
+    }
+
+private:
+    int which_;
+    float alpha_;
+};
 class Blend final : public SkSpriteBlitter {
 public:
     // `other` draws what isn't solid below.
@@ -99,9 +162,15 @@ SkBlitter *choose(const SkPixmap &dst, const SkPaint &paint, const SkPixmap &sou
     const bool plain = !clip;
     SkBlitter *b = choose_real(dst, paint, source, left, top, alloc, std::move(clip));
     const auto mode = paint.asBlendMode();
-    if (!b || !plain || !mode || (*mode != SkBlendMode::kSoftLight && *mode != SkBlendMode::kDstIn) || paint.getColorFilter() || paint.getMaskFilter() ||
+    const int glass = mode ? -1 : which_glass_blend(paint.getBlender());
+    if (!b || !plain || (!mode && glass < 0) || (mode && *mode != SkBlendMode::kSoftLight && *mode != SkBlendMode::kDstIn) || paint.getColorFilter() || paint.getMaskFilter() ||
         dst.colorType() != kRGBA_8888_SkColorType || source.colorType() != kRGBA_8888_SkColorType || source.alphaType() == kUnpremul_SkAlphaType ||
         !SkColorSpace::Equals(source.colorSpace() ? source.colorSpace() : sk_srgb_singleton(), dst.colorSpace() ? dst.colorSpace() : sk_srgb_singleton())) return b;
+    if (glass >= 0) {
+        auto *mine = alloc->make<GlassBlend>(source, glass, paint.getColor4f().fA);
+        mine->setup(dst, left, top, paint);
+        return mine;
+    }
     auto *mine = alloc->make<Blend>(source, b, *mode == SkBlendMode::kSoftLight, paint.getColor4f().fA);
     mine->setup(dst, left, top, paint);
     return mine;

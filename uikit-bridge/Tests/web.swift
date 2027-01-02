@@ -58,6 +58,9 @@ class Page: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessag
     func value(_ s: String) async -> String { do { return "\(try await web.evaluateJavaScript(s) ?? "nil")" } catch { return "error \(error)" } }
 
     func run() async {
+        for action in [#selector(WKWebView.reload), #selector(WKWebView.reloadFromOrigin), #selector(WKWebView.goBack), #selector(WKWebView.goForward), #selector(WKWebView.stopLoading)] {
+            check("a button for \(action)", web.responds(to: action) && UIApplication.shared.sendAction(action, to: web, from: nil, for: nil))
+        }
         let html = """
           <meta name=viewport content="width=device-width"><meta name=theme-color content="#ff0000"><title>First</title>
           <body style="margin:0"><div id=red style="height:100px;background:rgb(255,0,0)" onclick="document.title='tapped'"></div>

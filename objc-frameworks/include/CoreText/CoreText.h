@@ -21,6 +21,7 @@ typedef const struct __attribute__((objc_bridge(UIFontDescriptor))) __CTFontDesc
 typedef const struct SIM_BRIDGED __CTLine *CTLineRef;
 typedef const struct SIM_BRIDGED __CTRun *CTRunRef;
 typedef const struct SIM_BRIDGED __CTRunDelegate *CTRunDelegateRef;
+typedef const struct SIM_BRIDGED __CTRubyAnnotation *CTRubyAnnotationRef;
 typedef const struct SIM_BRIDGED __CTTypesetter *CTTypesetterRef;
 typedef const struct SIM_BRIDGED __CTFramesetter *CTFramesetterRef;
 typedef const struct SIM_BRIDGED __CTFrame *CTFrameRef;
@@ -32,7 +33,7 @@ CT_EXTERN const CFStringRef kCTFontAttributeName, kCTForegroundColorAttributeNam
     kCTBackgroundColorAttributeName, kCTKernAttributeName, kCTTrackingAttributeName, kCTLigatureAttributeName,
     kCTParagraphStyleAttributeName, kCTStrokeWidthAttributeName, kCTStrokeColorAttributeName, kCTUnderlineStyleAttributeName,
     kCTUnderlineColorAttributeName, kCTSuperscriptAttributeName, kCTBaselineOffsetAttributeName, kCTRunDelegateAttributeName,
-    kCTLanguageAttributeName, kCTWritingDirectionAttributeName;
+    kCTLanguageAttributeName, kCTWritingDirectionAttributeName, kCTRubyAnnotationAttributeName;
 typedef CF_OPTIONS(int32_t, CTUnderlineStyle) { kCTUnderlineStyleNone = 0, kCTUnderlineStyleSingle = 1, kCTUnderlineStyleThick = 2, kCTUnderlineStyleDouble = 9 };
 typedef CF_OPTIONS(int32_t, CTUnderlineStyleModifiers) {
   kCTUnderlinePatternSolid = 0, kCTUnderlinePatternDot = 0x100, kCTUnderlinePatternDash = 0x200, kCTUnderlinePatternDashDot = 0x300, kCTUnderlinePatternDashDotDot = 0x400,
@@ -155,6 +156,23 @@ typedef struct {
 enum { kCTRunDelegateVersion1 = 1, kCTRunDelegateCurrentVersion = kCTRunDelegateVersion1 };
 CT_EXTERN CTRunDelegateRef _Nullable CTRunDelegateCreate(const CTRunDelegateCallbacks *callbacks, void *_Nullable refCon);
 CT_EXTERN void *_Nullable CTRunDelegateGetRefCon(CTRunDelegateRef delegate);
+
+#pragma mark Ruby: small text beside other text that says how to read it
+typedef CF_ENUM(uint8_t, CTRubyAlignment) {
+  kCTRubyAlignmentInvalid = (uint8_t)-1, kCTRubyAlignmentAuto = 0, kCTRubyAlignmentStart = 1, kCTRubyAlignmentCenter = 2, kCTRubyAlignmentEnd = 3,
+  kCTRubyAlignmentDistributeLetter = 4, kCTRubyAlignmentDistributeSpace = 5, kCTRubyAlignmentLineEdge = 6,
+};
+typedef CF_ENUM(uint8_t, CTRubyOverhang) { kCTRubyOverhangInvalid = (uint8_t)-1, kCTRubyOverhangAuto = 0, kCTRubyOverhangStart = 1, kCTRubyOverhangEnd = 2, kCTRubyOverhangNone = 3 };
+typedef CF_ENUM(uint8_t, CTRubyPosition) { kCTRubyPositionBefore = 0, kCTRubyPositionAfter = 1, kCTRubyPositionInterCharacter = 2, kCTRubyPositionInline = 3, kCTRubyPositionCount };
+CT_EXTERN const CFStringRef kCTRubyAnnotationSizeFactorAttributeName, kCTRubyAnnotationScaleToFitAttributeName;
+/// `text` has room for one string for each position before kCTRubyPositionCount.
+CT_EXTERN CTRubyAnnotationRef CTRubyAnnotationCreate(CTRubyAlignment alignment, CTRubyOverhang overhang, CGFloat sizeFactor, CFStringRef _Nullable text[_Nonnull]);
+CT_EXTERN CTRubyAnnotationRef CTRubyAnnotationCreateWithAttributes(CTRubyAlignment alignment, CTRubyOverhang overhang, CTRubyPosition position, CFStringRef string, CFDictionaryRef attributes);
+CT_EXTERN CTRubyAnnotationRef CTRubyAnnotationCreateCopy(CTRubyAnnotationRef annotation);
+CT_EXTERN CTRubyAlignment CTRubyAnnotationGetAlignment(CTRubyAnnotationRef annotation);
+CT_EXTERN CTRubyOverhang CTRubyAnnotationGetOverhang(CTRubyAnnotationRef annotation);
+CT_EXTERN CGFloat CTRubyAnnotationGetSizeFactor(CTRubyAnnotationRef annotation);
+CT_EXTERN CFStringRef _Nullable CTRubyAnnotationGetTextForPosition(CTRubyAnnotationRef annotation, CTRubyPosition position);
 
 #pragma mark Runs
 typedef CF_OPTIONS(uint32_t, CTRunStatus) { kCTRunStatusNoStatus = 0, kCTRunStatusRightToLeft = 1 << 0, kCTRunStatusNonMonotonic = 1 << 1, kCTRunStatusHasNonIdentityMatrix = 1 << 2 };

@@ -22,7 +22,7 @@ enum { SIMTypeColor = 100, SIMTypeColorSpace, SIMTypePath, SIMTypeImage, SIMType
 @interface SIMCGPath : NSObject { @public SrPath *_p; }
 - (instancetype)initTaking:(SrPath *)p;
 @end
-@interface SIMCGImage : NSObject { @public SrImage *_i; BOOL _opaque; /* made without an alpha channel */ BOOL _mask; /* from CGImageMaskCreate; white is where it paints */ }
+@interface SIMCGImage : NSObject { @public SrImage *_i; BOOL _opaque; /* made without an alpha channel */ BOOL _mask; /* from CGImageMaskCreate; white is where it paints */ BOOL _drawn; /* by UIGraphics, whose pictures have blue first at Apple */ }
 - (instancetype)initTaking:(SrImage *)i;
 @end
 @class SIMPatternPaint;

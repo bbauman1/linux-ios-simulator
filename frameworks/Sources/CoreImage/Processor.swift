@@ -9,6 +9,11 @@ public protocol CIImageProcessorInput {
   var format: CIFormat { get }
   var baseAddress: UnsafeRawPointer { get }
   var metalTexture: (any MTLTexture)? { get }
+  var pixelBuffer: CVPixelBuffer? { get }
+  /// The same for the same pixels
+  var digest: UInt64 { get }
+  var roiTileIndex: Int { get }
+  var roiTileCount: Int { get }
 }
 public protocol CIImageProcessorOutput {
   var region: CGRect { get }
@@ -17,6 +22,10 @@ public protocol CIImageProcessorOutput {
   var baseAddress: UnsafeMutableRawPointer { get }
   var metalTexture: (any MTLTexture)? { get }
   var metalCommandBuffer: (any MTLCommandBuffer)? { get }
+  var pixelBuffer: CVPixelBuffer? { get }
+  var digest: UInt64 { get }
+  /// Memory for the kernel's own steps, kept under that name until it is done
+  func temporaryPixelBuffer(identifier: String, format: OSType, width: Int, height: Int, attributes: [AnyHashable: Any]?) -> CVPixelBuffer?
 }
 /// Belongs to a sheet and to its texture, whichever lives longer: commands run after a kernel has let go of its inputs.
 private final class Memory: @unchecked Sendable {
@@ -46,6 +55,26 @@ private final class Sheet: CIImageProcessorInput {
     d.usage = [.shaderRead, .shaderWrite, .renderTarget]; d.storageMode = .shared
     return MTLCreateSystemDefaultDevice()?.makeBuffer(bytesNoCopy: memory, length: bytesPerRow * area.height, options: .storageModeShared, deallocator: { [owner] _, _ in withExtendedLifetime(owner) {} })?.makeTexture(descriptor: d, offset: 0, bytesPerRow: bytesPerRow)
   }()
+  /// The same memory as a pixel buffer
+  private(set) lazy var pixelBuffer: CVPixelBuffer? = {
+    let pixel: OSType? = switch format {
+    case .RGBA8: kCVPixelFormatType_32RGBA; case .BGRA8: kCVPixelFormatType_32BGRA; case .ARGB8: kCVPixelFormatType_32ARGB; case .RGBAh: kCVPixelFormatType_64RGBAHalf; case .RGBAf: kCVPixelFormatType_128RGBAFloat
+    case .R8, .L8: kCVPixelFormatType_OneComponent8; case .Rh: kCVPixelFormatType_OneComponent16Half; case .Rf: kCVPixelFormatType_OneComponent32Float
+    case .RG8: kCVPixelFormatType_TwoComponent8; case .RGh: kCVPixelFormatType_TwoComponent16Half; case .RGf: kCVPixelFormatType_TwoComponent32Float
+    default: nil
+    }
+    guard let pixel else { return nil }
+    var made: CVPixelBuffer?
+    CVPixelBufferCreateWithBytes(nil, area.width, area.height, pixel, memory, bytesPerRow, { kept, _ in if let kept { Unmanaged<Memory>.fromOpaque(kept).release() } }, Unmanaged.passRetained(owner).toOpaque(), nil, &made)
+    return made
+  }()
+  var digest: UInt64 {
+    var h: UInt64 = 0xcbf2_9ce4_8422_2325
+    for y in 0..<area.height { let row = memory + y * bytesPerRow; for x in 0..<(area.width * format.size) { h = (h ^ UInt64(row.load(fromByteOffset: x, as: UInt8.self))) &* 0x100_0000_01b3 } }
+    return h
+  }
+  var roiTileIndex = 0, roiTileCount = 1
+  var temporary: [String: CVPixelBuffer] = [:]
   /// Made when a kernel asks for it, and run once the kernel is done
   private(set) lazy var commands: (any MTLCommandBuffer)? = { asked = true; return Sheet.queue?.makeCommandBuffer() }()
   private var asked = false
@@ -61,6 +90,12 @@ private struct Out: CIImageProcessorOutput {
   var baseAddress: UnsafeMutableRawPointer { sheet.memory }
   var metalTexture: (any MTLTexture)? { sheet.metalTexture }
   var metalCommandBuffer: (any MTLCommandBuffer)? { sheet.commands }
+  var pixelBuffer: CVPixelBuffer? { sheet.pixelBuffer }
+  var digest: UInt64 { sheet.digest }
+  func temporaryPixelBuffer(identifier: String, format: OSType, width: Int, height: Int, attributes: [AnyHashable: Any]?) -> CVPixelBuffer? {
+    if let known = sheet.temporary[identifier] { return known }
+    var made: CVPixelBuffer?; CVPixelBufferCreate(nil, width, height, format, attributes.map { $0 as NSDictionary }, &made); sheet.temporary[identifier] = made; return made
+  }
 }
 
 open class CIImageProcessorKernel: NSObject {
@@ -70,19 +105,45 @@ open class CIImageProcessorKernel: NSObject {
   open class var outputFormat: CIFormat { .RGBAh }
   open class var outputIsOpaque: Bool { false }
   open class var synchronizeInputs: Bool { true }
-  /// The kernel runs when a context draws the picture. If it throws then, that part stays clear.
-  open class func apply(withExtent extent: CGRect, inputs: [CIImage]?, arguments: [String: Any]?) throws -> CIImage {
-    CIImage(extent) { area in
-      let rect = CGRect(x: area.x, y: area.y, width: area.width, height: area.height)
-      let sources = (inputs ?? []).enumerated().map { i, image -> Sheet in
-        let part = Area(roi(forInput: Int32(i), arguments: arguments, outputRect: rect)), sheet = Sheet(part, formatForInput(at: Int32(i)))
+  open class func outputFormat(at index: Int32, arguments: [String: Any]?) -> CIFormat { outputFormat }
+  open class func process(with inputs: [any CIImageProcessorInput]?, arguments: [String: Any]?, outputs: [any CIImageProcessorOutput]) throws {}
+  /// The parts of an input that one part of the output needs. The kernel gets them one after the other, as inputs of their own.
+  open class func roiTileArray(forInput input: Int32, arguments: [String: Any]?, outputRect: CGRect) -> [CIVector] { [] }
+
+  private class func sources(_ inputs: [CIImage]?, _ arguments: [String: Any]?, _ rect: CGRect) -> [Sheet] {
+    (inputs ?? []).enumerated().flatMap { i, image -> [Sheet] in
+      let tiles = roiTileArray(forInput: Int32(i), arguments: arguments, outputRect: rect).map(\.cgRectValue)
+      let parts = tiles.isEmpty ? [roi(forInput: Int32(i), arguments: arguments, outputRect: rect)] : tiles
+      return parts.enumerated().map { n, part in
+        let part = Area(part), sheet = Sheet(part, formatForInput(at: Int32(i)))
         write(image.render(part), to: sheet.memory, rowBytes: sheet.bytesPerRow, format: sheet.format) { $0 }
-        return sheet
+        sheet.roiTileIndex = n; sheet.roiTileCount = parts.count; return sheet
       }
-      let out = Sheet(area, outputFormat)
-      do { try process(with: inputs == nil ? nil : sources, arguments: arguments, output: Out(sheet: out)); withExtendedLifetime(sources) { out.run() } } catch { return Pixels(area) }
-      return out.pixels
     }
+  }
+  private class func made(_ area: Area, _ inputs: [CIImage]?, _ arguments: [String: Any]?) -> Pixels {
+    let sources = sources(inputs, arguments, CGRect(x: area.x, y: area.y, width: area.width, height: area.height)), out = Sheet(area, outputFormat)
+    do { try process(with: inputs == nil ? nil : sources, arguments: arguments, output: Out(sheet: out)); withExtendedLifetime(sources) { out.run() } } catch { return Pixels(area) }
+    return out.pixels
+  }
+  /// The kernel runs when a context draws the picture. If it throws then, that part stays clear.
+  open class func apply(withExtent extent: CGRect, inputs: [CIImage]?, arguments: [String: Any]?) throws -> CIImage { CIImage(extent) { made($0, inputs, arguments) } }
+  /// The kernel makes one tile after the other, each of them whole.
+  open class func apply(tiledExtent tiles: [CIVector], inputs: [CIImage]?, arguments: [String: Any]?) throws -> CIImage {
+    let tiles = tiles.map(\.cgRectValue), known = tiles.map { tile in Cache { made(Area(tile), inputs, arguments) } }
+    return CIImage(tiles.reduce(.null) { $0.union($1) }) { area in
+      let rect = CGRect(x: area.x, y: area.y, width: area.width, height: area.height), wanted = tiles.indices.filter { tiles[$0].intersects(rect) }.map { known[$0].value }
+      return Pixels(area) { x, y in for one in wanted where x >= one.area.x && y >= one.area.y && x < one.area.x + one.area.width && y < one.area.y + one.area.height { return one.at(x, y) }; return .zero }
+    }
+  }
+  /// Several pictures that the kernel makes in one go
+  open class func apply(withExtents extents: [CIVector], inputs: [CIImage]?, arguments: [String: Any]?) throws -> [CIImage] {
+    let extents = extents.map(\.cgRectValue), all = Cache { () -> [Pixels] in
+      let sources = sources(inputs, arguments, extents.reduce(.null) { $0.union($1) }), out = extents.enumerated().map { Sheet(Area($1), outputFormat(at: Int32($0), arguments: arguments)) }
+      do { try process(with: inputs == nil ? nil : sources, arguments: arguments, outputs: out.map { Out(sheet: $0) }); withExtendedLifetime(sources) { out.forEach { $0.run() } } } catch { return out.map { Pixels($0.area) } }
+      return out.map(\.pixels)
+    }
+    return extents.enumerated().map { i, extent in CIImage(extent, lines: { area in let now = all.value[i]; return { y, to in for x in 0..<area.width { to[x] = now.at(area.x + x, y) } } }) }
   }
 }
 

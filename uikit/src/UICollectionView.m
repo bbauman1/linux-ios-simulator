@@ -157,7 +157,7 @@ void SIMAnimateRows(void (^changes)(void), void (^done)(BOOL)) {
   else if (was) { [was finalizeLayoutTransition]; [l finalizeLayoutTransition]; after(YES); }
   [self setNeedsLayout];
 }
-- (void)setDataSource:(id<UICollectionViewDataSource>)d { _dataSource = d; [self reloadData]; }
+- (void)setDataSource:(id<UICollectionViewDataSource>)d { _dataSource = d; [self simReloadData]; }
 - (void)setDelegate:(id<UICollectionViewDelegate>)d {
   [super setDelegate:d];
   if (!_held && ([d respondsToSelector:@selector(collectionView:contextMenuConfigurationForItemsAtIndexPaths:point:)] || [d respondsToSelector:@selector(collectionView:contextMenuConfigurationForItemAtIndexPath:point:)]))
@@ -262,8 +262,10 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
 }
 - (NSInteger)numberOfSections { [self simCount]; return (NSInteger)_counts.count; }
 - (NSInteger)numberOfItemsInSection:(NSInteger)s { [self simCount]; return _counts[s].integerValue; }
-- (void)simTextSizeChanged { [super simTextSizeChanged]; [self reloadData]; }
-- (void)reloadData {
+- (void)simTextSizeChanged { [super simTextSizeChanged]; [self simReloadData]; }
+- (void)reloadData { [self simReloadData]; }
+// What UIKit calls by itself: subclasses of apps that override reloadData and set a data source there would loop.
+- (void)simReloadData {
   _simPlaceholders = nil;
   _reloading = self.window != nil;
   if (!_leaving) _leaving = [NSMutableArray new];
@@ -709,6 +711,11 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
   for (UICollectionViewLayoutAttributes *a in [_collectionViewLayout layoutAttributesForElementsInRect:CGRectMake(q.x, q.y, 1, 1)])
     if (a.representedElementCategory == UICollectionElementCategoryCell && (!top || a.zIndex > top.zIndex) && CGRectContainsPoint(a.frame, CGPointMake(q.x + (a.simScroller >= 0 ? [self simSidewaysOffset:a.simScroller] : 0), q.y))) top = a;
   return top.indexPath;
+}
+// Right after new data came, the end to scroll to is that of the new content.
+- (void)scrollRectToVisible:(CGRect)r animated:(BOOL)animated {
+  [self layoutIfNeeded];
+  [super scrollRectToVisible:r animated:animated];
 }
 - (void)scrollToItemAtIndexPath:(NSIndexPath *)p atScrollPosition:(UICollectionViewScrollPosition)at animated:(BOOL)animated {
   [self layoutIfNeeded];

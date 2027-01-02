@@ -262,15 +262,41 @@ struct ChildrenReader<Content: View, Result: View>: View, PrimitiveView {
 struct ChildView: View, PrimitiveView, Identifiable {
     typealias Body = Never
     let item: LayoutItem
+    /// What read it, which knows where it comes from.
+    var reader: NodeLink?
     nonisolated var id: Int { item.id }
     /// Builds the view.
     var traits: ItemTraits { item.traits }
     /// Does not build the view.
     var section: SectionTrait? { item.section }
-    func makeNode(_ context: NodeContext) -> Node { LeafNode(context) { ($1 as! ChildView).item } }
+    func makeNode(_ context: NodeContext) -> Node { ChildNode(context) }
 }
-final class ChildrenReaderNode<Content: View, Result: View>: EvaluatingNode {
+/// Shows a view that belongs elsewhere in the tree. What is around it here hears of the preferences that the view sets, although
+/// only its real place counts for what is around the whole container.
+final class ChildNode: Node {
+    private var reader: (any ReadsChildren)? { (view as? ChildView)?.reader?.node as? any ReadsChildren }
+    override func update(_ view: any View, _ env: EnvironmentValues) {
+        let old = reader
+        super.update(view, env)
+        if let reader { if old !== reader { old?.shown[id] = nil; reader.shown[id] = link }; notePreferences(reader.preferencesInContent) }
+    }
+    override func willUnmount() { super.willUnmount(); reader?.shown[id] = nil }
+    override func makeItems() -> [LayoutItem] { (view as? ChildView).map { [$0.item] } ?? [] }
+    /// The containers that are looked into from outside, where the real place has been counted.
+    static var isSeenFromOutside = false
+    private var source: Node? { Self.isSeenFromOutside ? nil : (view as? ChildView).flatMap { reader?.source(of: $0.item) } }
+    override func preference<K: PreferenceKey>(_ key: K.Type) -> K.Value? { source?.preference(key) }
+    override func preferenceRevisions<K: PreferenceKey>(_ key: K.Type) -> [Int] { source?.preferenceRevisions(key) ?? [] }
+}
+@MainActor protocol ReadsChildren: AnyObject {
+    /// The nodes that show what it read, by id.
+    var shown: [Int: NodeLink] { get set }
+    var preferencesInContent: UInt64 { get }
+    func source(of item: LayoutItem) -> Node?
+}
+final class ChildrenReaderNode<Content: View, Result: View>: EvaluatingNode, ReadsChildren {
     private var content: Node?, result: Node?
+    var shown: [Int: NodeLink] = [:]
     /// What the result was made from.
     private var used: [LayoutItem]?
     override var children: [Node] { [content, result].compactMap { $0 } }
@@ -280,7 +306,7 @@ final class ChildrenReaderNode<Content: View, Result: View>: EvaluatingNode {
         reevaluate()
     }
     override func reevaluate() {
-        let items = content?.items ?? [], children = items.map(ChildView.init)
+        let items = content?.items ?? [], children = items.map { ChildView(item: $0, reader: link) }
         used = items
         let view: any View = apart { evaluate { (self.view as! ChildrenReader<Content, Result>).build(children) } }
         result = reconcile(result, view, env)
@@ -290,6 +316,40 @@ final class ChildrenReaderNode<Content: View, Result: View>: EvaluatingNode {
         // anew for that could go on forever: a tab's popover reports itself again whenever the bar with its button is made.
         if used?.elementsEqual(content?.items ?? [], by: ===) != true { reevaluate() }
         return result?.items ?? []
+    }
+
+    override var itemSources: [Node] { result.map { [$0] } ?? [] }
+    var preferencesInContent: UInt64 { content?.preferencesBelow ?? 0 }
+    override func noted(_ bits: UInt64, below child: Node) {
+        if child === content { for link in Array(shown.values) { link.node?.notePreferences(bits) } }
+    }
+    /// The outermost node that is only this item.
+    func source(of item: LayoutItem) -> Node? {
+        guard var node = content, var index = node.items.firstIndex(where: { $0.id == item.id }) else { return nil }
+        while node.items.count > 1 {
+            let parts = node.itemSources
+            guard parts.reduce(0, { $0 + $1.items.count }) == node.items.count else { return nil }
+            guard let part = parts.first(where: { if index < $0.items.count { return true }; index -= $0.items.count; return false }) else { return nil }
+            node = part
+        }
+        return node
+    }
+    private func fromOutside<T>(_ work: () -> T) -> T {
+        let was = ChildNode.isSeenFromOutside
+        ChildNode.isSeenFromOutside = true
+        defer { ChildNode.isSeenFromOutside = was }
+        return work()
+    }
+    override func preference<K: PreferenceKey>(_ key: K.Type) -> K.Value? {
+        let bit = preferenceBit(key)
+        let inside = content.flatMap { counts($0, bit) ? $0.preference(key) : nil }, around = result.flatMap { result in counts(result, bit) ? fromOutside { result.preference(key) } : nil }
+        guard var value = inside, let around else { return inside ?? around }
+        K.reduce(value: &value) { around }
+        return value
+    }
+    override func preferenceRevisions<K: PreferenceKey>(_ key: K.Type) -> [Int] {
+        let bit = preferenceBit(key)
+        return (content.map { counts($0, bit) ? $0.preferenceRevisions(key) : [] } ?? []) + (result.map { result in counts(result, bit) ? fromOutside { result.preferenceRevisions(key) } : [] } ?? [])
     }
 }
 /// Keeps a view and its state alive without drawing it.

@@ -312,7 +312,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
     // White, or black on a bright accent such as yellow. Measured on iOS 27.2 with blue, green, orange, pink and yellow.
     CGFloat r = 0, g = 0, b = 0;
     [[c.baseBackgroundColor ?: self.simAccent resolvedColorWithTraitCollection:self.traitCollection] getRed:&r green:&g blue:&b alpha:NULL];
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.7 ? UIColor.blackColor : UIColor.whiteColor;
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.765 ? UIColor.blackColor : UIColor.whiteColor;
   }
   return c.simLook == Filled || (self.selected && c.automaticallyUpdateForSelection && c.simLook != Plain) ? UIColor.whiteColor : c.simLook == Gray && SIMSystemVersion() >= 26 ? UIColor.labelColor : self.simAccent;
 }
@@ -347,6 +347,12 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   return s;
 }
 // The tint of a disabled prominent button is gray, and lighter for lighter colors, as in SwiftUI's disabledOnGlass.
+// Labels of prominent buttons in bars are black on light tints: measured on white and yellow, and white on orange. Where between them is a guess.
+UIColor *SIMLabelOnTintInBar(UIColor *tint, UITraitCollection *t) {
+  CGFloat r = 0, g = 0, b = 0, a = 1;
+  [[tint resolvedColorWithTraitCollection:t] getRed:&r green:&g blue:&b alpha:&a];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.765 ? UIColor.blackColor : UIColor.whiteColor;
+}
 UIColor *SIMOffOnGlass(UIColor *tint, UITraitCollection *t) {
   CGFloat r = 0, g = 0, b = 0, a = 1;
   [[tint resolvedColorWithTraitCollection:t] getRed:&r green:&g blue:&b alpha:&a];

@@ -209,6 +209,7 @@ final class ScrollItem: UnaryItem {
         targets?.frames = []
         let environment = env, origin = context.origin + rect.origin, behavior = behavior, targets = targets, paging = paging, page = page, margins = margins, pageSize = rect.size, isRTL = isRightToLeft
         interaction.scrollAxes = axes
+        interaction.pixel = 1 / env.displayScale
         (interaction.scrollPosition, interaction.scrollLimit, interaction.isRightToLeft, interaction.onStretch) = (position, limit, isRightToLeft, setStretch)
         // Content that fits doesn't move at all, if the app wants that.
         let isStill = !env.isScrollEnabled || (!axes.contains(.vertical) || env.verticalScrollBounceBehavior == .basedOnSize && limit.y == 0) && (!axes.contains(.horizontal) || env.horizontalScrollBounceBehavior == .basedOnSize && limit.x == 0)
@@ -523,6 +524,8 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     @State private var starts = ScrollPlaces()
     @State private var stuck = StuckHeaders()
     @State private var isBelowOther = false
+    /// How far a list on iOS 18 is narrower than a screen: 1 when its rows are at most 320 points wide, 2 when it is itself.
+    @State private var narrow = 0
     /// An empty list is white, as measured with the page `unavailable` of test-apps/29-used-swiftui.
     @State private var hasNoRows = false
     /// What the app animates with, while the rows move in their own way.
@@ -587,15 +590,15 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         // In the first column of a split view on an iPad, rows have no card, and the chosen one is on a box. The second column's rows have lines too.
         let isSidebar = columnKind == .sidebar && (style == .automatic || style == .sidebar), isMiddle = columnKind == .content && style == .automatic
         let isPlain = style == .plain || isMiddle, isInset = !isPlain && style != .grouped && !isSidebar
-        let edge: CGFloat = usesGlass && isSidebar ? 16 : usesGlass || !isWide ? 20 : isSidebar ? 8 : 16, look = RowLook(margin: edge, isBare: isSidebar || isMiddle, isMiddle: isMiddle, floats: columnFloats)
+        let edge: CGFloat = usesGlass && isSidebar ? 16 : usesGlass || !isWide ? (isInset && narrow > 0 ? 16 : 20) : isSidebar ? 8 : 16, look = RowLook(margin: edge, isBare: isSidebar || isMiddle, isMiddle: isMiddle, floats: columnFloats)
         // On iOS 18.0 a list that is below another view starts as it does without a bar.
         let isAway = isBelowOther && !usesGlass
-        let top: CGFloat = isPlain || hasSmallTitles || !isAway && title?.isLarge.get() == true && !(usesGlass && title?.isSearching.get() == true) ? 0 : 20
+        let top: CGFloat = isPlain || hasSmallTitles || title?.hasNoListMargin.get() == true || !isAway && title?.isLarge.get() == true && !(usesGlass && title?.isSearching.get() == true) ? 0 : 20
         let hasBar = !isAway && (title.map { !$0.hasNoBar.get() } ?? (isWide && !usesGlass)), hasCards = isInset && (rowSpacing ?? 0) > 0, radius: CGFloat = usesGlass ? 26 : 10
         // Above and below, the app's margins come on top of the list's own. At the sides they take their place (from memory).
         let around = EdgeInsets(top: margins.top, leading: isPlain ? margins.leading : 0, bottom: margins.bottom, trailing: isPlain ? margins.trailing : 0)
         ScrollContainer(margins: around, isBelowOther: usesGlass || isPlain ? nil : $isBelowOther, axes: .vertical, content: ChildrenReader(content.environment(\.scrollMargins, EdgeInsets()).environment(\.sidebarChosen, isSidebar && !(usesGlass && isFirstOfThree) ? selection?.chosen : nil).environment(\.isInList, true).environment(\.appearsWhenDrawn, true)) { children in
-            let groups = Self.groups(children), side: CGFloat = usesGlass && isRegular ? 20 : usesGlass || isWide ? 16 : 20
+            let groups = Self.groups(children), side: CGFloat = usesGlass && isRegular ? 20 : usesGlass || isWide || narrow > 1 ? 16 : 20
             // On iOS 27.2 a footer at the end has no margin below it.
             let endsLow = usesGlass && groups.last?.footers.isEmpty == false
             let extents = SectionExtent.chain(groups.map { ($0.id, !$0.headers.isEmpty) }, stuck)
@@ -648,6 +651,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         .frame(idealHeight: isWide ? 10 : nil).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(isBare || look.isBare && (columnFloats || usesGlass && isSidebar) || isOnPanel ? Color.clear : isPlain || hasNoRows ? Color.systemBackground : Color.groupedBackground)
         .transformPreference(BarKey.self) { $0.isGrouped = !isPlain && !hasNoRows }
+        .onGeometryChange(for: Int.self) { [isNever = usesGlass || isWide] in isNever || $0.size.width > 360 ? 0 : $0.size.width > 320 ? 1 : 2 } action: { narrow = $0 }
         .testDetails(.init(type: "collectionView"))
         .modifier(SplitSelection(selection: selection, column: isEditing ? nil : column))
     }
@@ -949,6 +953,8 @@ private final class RowItem: UnaryItem {
                 for node in nodes {
                     if node.accessibility?.role == "tabGroup" { continue }
                     if case .text = node.content { return node.frame.offsetBy(dx: x, dy: 0) }
+                    // A field's text may stand anywhere in it.
+                    if let role = node.accessibility?.role, role == "textField" || role == "secureTextField" { return node.frame.offsetBy(dx: x, dy: 0) }
                     if let found = firstText(node.children, x + node.frame.minX) { return found }
                 }
                 return nil

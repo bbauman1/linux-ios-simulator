@@ -782,7 +782,13 @@ open class HMActionSet: NSObject, @unchecked Sendable {
   open func addAction(_ a: HMAction) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in addAction(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
   open func removeAction(_ a: HMAction) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in removeAction(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
-open class HMCharacteristicWriteAction: HMAction, @unchecked Sendable {
+// At Apple the type has to be an NSCopying, which a protocol in Swift never is itself: apps write `as? HMCharacteristicWriteAction<NSCopying>`.
+open class HMCharacteristicWriteAction<TargetValueType>: HMAction, @unchecked Sendable {
+  private var target: TargetValueType?
+  public init(characteristic: HMCharacteristic, targetValue: TargetValueType) { target = targetValue; super.init(); self.characteristic = characteristic }
+  open var targetValue: TargetValueType { target! }
+  open func updateTargetValue(_ targetValue: TargetValueType, completionHandler: @escaping ((any Error)?) -> Void) { target = targetValue; completionHandler(nil) }
+  open func updateTargetValue(_ targetValue: TargetValueType) async throws { target = targetValue }
   private var _characteristic: HMCharacteristic?; open var characteristic: HMCharacteristic { get { if let it = _characteristic { return it }; let it: HMCharacteristic = HMCharacteristic(); _characteristic = it; return it } set { _characteristic = newValue } }
 }
 open class HMAction: NSObject, @unchecked Sendable {
@@ -882,7 +888,11 @@ open class HMDurationEvent: HMTimeEvent, @unchecked Sendable {
 }
 open class HMMutableDurationEvent: HMDurationEvent, @unchecked Sendable {
 }
-open class HMCharacteristicEvent: HMEvent, @unchecked Sendable {
+open class HMCharacteristicEvent<TriggerValueType>: HMEvent, @unchecked Sendable {
+  /// The value that sets it off. Nil for every change.
+  open var triggerValue: TriggerValueType?
+  public convenience init(characteristic: HMCharacteristic, triggerValue: TriggerValueType?) { self.init(); self.characteristic = characteristic; self.triggerValue = triggerValue }
+  open func updateTriggerValue(_ value: TriggerValueType?, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   private var _characteristic: HMCharacteristic?; open var characteristic: HMCharacteristic { get { if let it = _characteristic { return it }; let it: HMCharacteristic = HMCharacteristic(); _characteristic = it; return it } set { _characteristic = newValue } }
 }
 open class HMNumberRange: NSObject, @unchecked Sendable {

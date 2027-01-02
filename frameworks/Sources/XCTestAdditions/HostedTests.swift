@@ -33,7 +33,7 @@ public enum XCTestHost {
     typealias Pump = @convention(c) () -> Bool
     let pumps = (["SIMPump", "SIMSwiftUIPump"] as [String]).compactMap { dlsym(nil, $0).map { unsafeBitCast($0, to: Pump.self) } }
     // The app goes on while a test waits.
-    let timer = Timer(timeInterval: 1 / 60, repeats: true) { _ in for pump in pumps where pump() { break } }
+    let timer = Timer(fire: Date(timeIntervalSinceNow: 1 / 60), interval: 1 / 60, repeats: true) { _ in for pump in pumps where pump() { break } }
     RunLoop.main.add(timer, forMode: .common)
     print(didStart, terminator: "")
     fflush(stdout)

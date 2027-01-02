@@ -64,11 +64,6 @@ open class CKShare: CKRecord, @unchecked Sendable {
     fields[Self.people] = now; changed.insert(Self.people)
   }
 
-  /// The link that lets in this one person, once.
-  @available(iOS 18.0, *) open func oneTimeURL(for participantID: Participant.ID) -> URL? {
-    list.contains { $0.participantID == participantID } ? url.map { $0.appending(queryItems: [URLQueryItem(name: "participant", value: participantID)]) } : nil
-  }
-
   open class Participant: NSObject, NSCopying, Identifiable, @unchecked Sendable {
     public typealias ID = String
     /// Stays the same as long as the person is among the share's participants.
@@ -96,6 +91,12 @@ open class CKShare: CKRecord, @unchecked Sendable {
       let a = person, b = other.person; return a.email == b.email && a.phone == b.phone && a.record == b.record
     }
     open override var hash: Int { var h = Hasher(); let p = person; h.combine(p.email); h.combine(p.phone); h.combine(p.record); return h.finalize() }
+  }
+
+  /// The link that lets in one person whom oneTimeURLParticipant() made, once the share is saved.
+  public func oneTimeURL(for participantID: Participant.ID) -> URL? {
+    guard let url, let one = participants.first(where: { $0.participantID == participantID })?.person, participantID != owner.participantID, one.email == nil, one.phone == nil else { return nil }
+    return URL(string: url.absoluteString + "#" + participantID)
   }
 
   /// What a link leads to.
