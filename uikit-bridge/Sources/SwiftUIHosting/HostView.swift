@@ -83,7 +83,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in MainActor.assumeIsolated { self?.enter(phase) } }
         }
         for name in [UIAccessibility.reduceMotionStatusDidChangeNotification, UIAccessibility.reduceTransparencyStatusDidChangeNotification, UIAccessibility.darkerSystemColorsStatusDidChangeNotification,
-                     UIAccessibility.shouldDifferentiateWithoutColorDidChangeNotification, UIAccessibility.buttonShapesEnabledStatusDidChangeNotification,
+                     UIAccessibility.differentiateWithoutColorDidChangeNotification, UIAccessibility.buttonShapesEnabledStatusDidChangeNotification,
                      UIAccessibility.voiceOverStatusDidChangeNotification, UIAccessibility.boldTextStatusDidChangeNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in MainActor.assumeIsolated { self?.readTraits() } }
         }

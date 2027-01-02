@@ -231,6 +231,8 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(ToolSteps.adaptForInterop(crypto) == nil)
         #expect(ToolSteps.adaptForInterop("import Foundation\nfunc open(_ mode: mode_t, _ a: Darwin.mode_t)") == "import Darwin; import Foundation\nfunc open(_ mode: Foundation.mode_t, _ a: Darwin.mode_t)")
         #expect(ToolSteps.adaptForInterop("func open(_ mode: mode_t)") == nil)
+        #expect(ToolSteps.rewriteSubmoduleImports("import os\nlet a = dlsym(UnsafeMutableRawPointer(bitPattern: -2), \"a\")")
+            == "import os\nlet a = dlsym(UnsafeMutableRawPointer(bitPattern:  0), \"a\")")
         #expect(ToolSteps.adaptForInterop("import SwiftUI\n@Bindable var a: B", namesBindable: true) == "import SwiftUI\n@SwiftUI.Bindable var a: B")
         #expect(ToolSteps.adaptForInterop("import class Foundation.NSNumber\nimport CoreFoundation\nlet a = kCFBooleanTrue")
             == "import class Foundation.NSNumber\nimport CoreFoundation; import Foundation\nlet a = kCFBooleanTrue")
@@ -341,5 +343,16 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(MacTools.used(in: "\"${PROJECT_DIR}\"/stamp.sh\n", settings: settings) == ["PlistBuddy"])
         #expect(MacTools.used(in: "sh stamp.sh; python3 make.py", settings: settings) == ["PlistBuddy"])
         #expect(MacTools.used(in: "python3 make.py", settings: settings).isEmpty)
+    }
+    @Test func networkLibrariesStayOnSockets() {
+        let file = "#if canImport(Network)\nimport NIOTransportServices\n#endif\n"
+        #expect(ToolSteps.hideNetwork(file)?.hasPrefix("#if false ") == true && ToolSteps.adaptForInterop(file)?.hasPrefix("#if false ") == true)
+        #expect(ToolSteps.hideNetwork("#if canImport(Network)\nimport Network\n#endif\n") == nil)
+    }
+    @Test func foundationIsAsLenientAsTheFrameworkBesideIt() {
+        let file = "@preconcurrency import AVFoundation\nimport Foundation\nvar observer: NSObjectProtocol?\n"
+        #expect(ToolSteps.relaxFoundation(file) == "@preconcurrency import AVFoundation\n@preconcurrency import Foundation\nvar observer: NSObjectProtocol?\n")
+        #expect(ToolSteps.relaxFoundation("import AVFoundation\nimport Foundation\nvar observer: NSObjectProtocol?\n") == nil)
+        #expect(ToolSteps.relaxFoundation("@preconcurrency import OwnLibrary\nimport Foundation\nvar observer: NSObjectProtocol?\n") == nil)
     }
 }

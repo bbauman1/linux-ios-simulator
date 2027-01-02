@@ -1,7 +1,7 @@
 #pragma once
-// Files with one program for each kind of processor. Their numbers start with the highest byte.
-#include <stdint.h>
+// Files that hold a program for several processors. Their numbers have the highest byte first.
 #include <mach/machine.h>
+#include <libkern/OSByteOrder.h>
 #define FAT_MAGIC 0xcafebabeu
 #define FAT_CIGAM 0xbebafecau
 #define FAT_MAGIC_64 0xcafebabfu

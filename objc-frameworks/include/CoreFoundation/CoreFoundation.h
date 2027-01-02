@@ -207,6 +207,8 @@ CF_EXPORT void CFDataReplaceBytes(CFMutableDataRef d, CFRange range, const UInt8
 CF_EXPORT void CFDataDeleteBytes(CFMutableDataRef d, CFRange range);
 
 typedef const void *(*CFAllocatorRetainCallBack)(const void *);
+typedef void (*CFAllocatorReleaseCallBack)(const void *);
+typedef CFStringRef (*CFAllocatorCopyDescriptionCallBack)(const void *);
 typedef struct {
   CFIndex version; void *info; const void *(*retain)(const void *); void (*release)(const void *); CFStringRef (*copyDescription)(const void *);
   void *(*allocate)(CFIndex, CFOptionFlags, void *); void *(*reallocate)(void *, CFIndex, CFOptionFlags, void *);

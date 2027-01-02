@@ -1,4 +1,5 @@
 #pragma once
+#include <stdint.h>
 // Numbers for kinds of processors, as Apple's file formats and crash reports have them.
 typedef int cpu_type_t, cpu_subtype_t, cpu_threadtype_t;
 #define CPU_ARCH_MASK 0xff000000
@@ -14,6 +15,7 @@ typedef int cpu_type_t, cpu_subtype_t, cpu_threadtype_t;
 #define CPU_TYPE_POWERPC ((cpu_type_t)18)
 #define CPU_TYPE_POWERPC64 (CPU_TYPE_POWERPC | CPU_ARCH_ABI64)
 #define CPU_SUBTYPE_MASK 0xff000000
+#define CPU_SUBTYPE_LIB64 0x80000000
 #define CPU_SUBTYPE_ANY ((cpu_subtype_t)-1)
 #define CPU_SUBTYPE_I386_ALL ((cpu_subtype_t)3)
 #define CPU_SUBTYPE_X86_ALL ((cpu_subtype_t)3)

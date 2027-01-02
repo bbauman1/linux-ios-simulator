@@ -4594,6 +4594,24 @@ static void TestMenuAboveKeyboard(void) {
   CHECK(!SIMHostFindElement(@"Two"));
   [f resignFirstResponder]; SIMHostAdvance(1);
 }
+@interface UILabel (Shrinking)
+- (CGFloat)simShrinkFor:(CGSize)room lines:(NSInteger)n;
+@end
+// The sizes that iOS 18.0 and 27.2 draw with, from the heights of two lines: 48.33 and 42 points.
+// "Please be patient" is 26.25 there, because iOS keeps a last word company ("be patient"), which labels here don't do yet.
+static void TestShrinkingLines(void) {
+  struct { NSString *text; double size; } all[] = { { @"I didn't mean to say that", 20.25 }, { @"Extraordinarily long", 17.5 }, { @"Short", 28 } };
+  for (int i = 0; i < 3; i++) for (int n = 0; n <= 3; n++) {
+    if (n == 1) continue;
+    UILabel *l = [UILabel new];
+    l.font = [UIFont systemFontOfSize:28 weight:UIFontWeightBold]; l.numberOfLines = n; l.text = all[i].text; l.minimumScaleFactor = 0.5;
+    NEAR([l simShrinkFor:CGSizeMake(124, 72) lines:n], 1, 1e-9);
+    l.adjustsFontSizeToFitWidth = YES;
+    NEAR([l simShrinkFor:CGSizeMake(124, 72) lines:n] * 28, all[i].size, 0.26);
+    l.minimumScaleFactor = 0.9;
+    CHECK([l simShrinkFor:CGSizeMake(124, 72) lines:n] >= 0.9);
+  }
+}
 // Calls and their order as on iOS 18.0 and 27.2 (layout-questions/mask-view.swift).
 @interface MovingMask : UIView @end
 static NSMutableArray<NSString *> *gMoves;
@@ -13834,7 +13852,7 @@ int main(int argc, char **argv) {
       TestOrderActions();
       TestFreshAnimations();
       TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestLinks();
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestConstraintInWeakOutlet(); TestLabelSettingsByName(); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames(); TestMaskMoves();
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestConstraintInWeakOutlet(); TestLabelSettingsByName(); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames(); TestMaskMoves(); TestShrinkingLines();
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
