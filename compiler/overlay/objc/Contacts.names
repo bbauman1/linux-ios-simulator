@@ -1,0 +1,76 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+CNContact
+ areKeysAvailable(_:) areKeysAvailable:
+ comparator(forNameSortOrder:) comparatorForNameSortOrder:
+ descriptorForAllComparatorKeys() descriptorForAllComparatorKeys
+ isKeyAvailable(_:) isKeyAvailable:
+ isUnifiedWithContact(withIdentifier:) isUnifiedWithContactWithIdentifier:
+ localizedString(forKey:) localizedStringForKey:
+ predicateForContacts(inContainerWithIdentifier:) predicateForContactsInContainerWithIdentifier:
+ predicateForContacts(inGroupWithIdentifier:) predicateForContactsInGroupWithIdentifier:
+ predicateForContacts(matching:) predicateForContactsMatchingPhoneNumber:
+ predicateForContacts(matchingEmailAddress:) predicateForContactsMatchingEmailAddress:
+ predicateForContacts(matchingName:) predicateForContactsMatchingName:
+ predicateForContacts(withIdentifiers:) predicateForContactsWithIdentifiers:
+CNContactFetchRequest
+ init(keysToFetch:) initWithKeysToFetch:
+CNContactFormatter
+ attributedString(from:defaultAttributes:) attributedStringFromContact:defaultAttributes:
+ attributedString(from:style:defaultAttributes:) attributedStringFromContact:style:defaultAttributes:
+ delimiter(for:) delimiterForContact:
+ descriptorForRequiredKeys(for:) descriptorForRequiredKeysForStyle:
+ nameOrder(for:) nameOrderForContact:
+ string(from:) stringFromContact:
+ string(from:style:) stringFromContact:style:
+CNContactStore
+ authorizationStatus(for:) authorizationStatusForEntityType:
+ containers(matching:) containersMatchingPredicate:error:
+ defaultContainerIdentifier() defaultContainerIdentifier
+ enumerateContacts(with:usingBlock:) enumerateContactsWithFetchRequest:error:usingBlock:
+ execute(_:) executeSaveRequest:error:
+ groups(matching:) groupsMatchingPredicate:error:
+ requestAccess(for:completionHandler:) requestAccessForEntityType:completionHandler:
+ unifiedContact(withIdentifier:keysToFetch:) unifiedContactWithIdentifier:keysToFetch:error:
+ unifiedContacts(matching:keysToFetch:) unifiedContactsMatchingPredicate:keysToFetch:error:
+ unifiedMeContactWithKeys(toFetch:) unifiedMeContactWithKeysToFetch:error:
+CNContactVCardSerialization
+ contacts(with:) contactsWithData:error:
+ data(with:) dataWithContacts:error:
+ descriptorForRequiredKeys() descriptorForRequiredKeys
+CNContainer
+ predicateForContainerOfContact(withIdentifier:) predicateForContainerOfContactWithIdentifier:
+ predicateForContainerOfGroup(withIdentifier:) predicateForContainerOfGroupWithIdentifier:
+ predicateForContainers(withIdentifiers:) predicateForContainersWithIdentifiers:
+CNGroup
+ predicateForGroups(withIdentifiers:) predicateForGroupsWithIdentifiers:
+ predicateForGroupsInContainer(withIdentifier:) predicateForGroupsInContainerWithIdentifier:
+CNLabeledValue
+ init(label:value:) initWithLabel:value:
+ localizedString(forLabel:) localizedStringForLabel:
+ settingLabel(_:) labeledValueBySettingLabel:
+ settingLabel(_:value:) labeledValueBySettingLabel:value:
+ settingValue(_:) labeledValueBySettingValue:
+CNPhoneNumber
+ init(stringValue:) phoneNumberWithStringValue:
+CNPostalAddressFormatter
+ string(from:) stringFromPostalAddress:
+ string(from:style:) stringFromPostalAddress:style:
+CNSaveRequest
+ add(_:to:) addMember:toGroup:
+ add(_:toContainerWithIdentifier:)#CNMutableContact addContact:toContainerWithIdentifier:
+ add(_:toContainerWithIdentifier:)#CNMutableGroup addGroup:toContainerWithIdentifier:
+ addSubgroup(_:to:) addSubgroup:toGroup:
+ delete(_:)#CNMutableContact deleteContact:
+ delete(_:)#CNMutableGroup deleteGroup:
+ removeMember(_:from:) removeMember:fromGroup:
+ removeSubgroup(_:from:) removeSubgroup:fromGroup:
+ update(_:)#CNMutableContact updateContact:
+ update(_:)#CNMutableGroup updateGroup:
+CNChangeHistoryEventVisitor
+ visit(_:)#CNChangeHistoryAddContactEvent visitAddContactEvent:
+ visit(_:)#CNChangeHistoryUpdateContactEvent visitUpdateContactEvent:
+ visit(_:)#CNChangeHistoryDeleteContactEvent visitDeleteContactEvent:
+ visit(_:)#CNChangeHistoryAddGroupEvent visitAddGroupEvent:
+ visit(_:)#CNChangeHistoryUpdateGroupEvent visitUpdateGroupEvent:
+ visit(_:)#CNChangeHistoryDeleteGroupEvent visitDeleteGroupEvent:
+ visit(_:)#CNChangeHistoryDropEverythingEvent visitDropEverythingEvent:

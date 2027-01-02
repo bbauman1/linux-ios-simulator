@@ -1,0 +1,55 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+INFile
+ init(data:filename:typeIdentifier:) fileWithData:filename:typeIdentifier:
+ init(fileURL:filename:typeIdentifier:) fileWithFileURL:filename:typeIdentifier:
+INFocusStatusCenter
+ requestAuthorization(completionHandler:) requestAuthorizationWithCompletionHandler:
+INImage
+ init(imageData:) imageWithImageData:
+ init(named:) imageNamed:
+ init(uiImage:) imageWithUIImage:
+ init(url:) imageWithURL:
+ init(url:width:height:) imageWithURL:width:height:
+INInteraction
+ delete(with:completion:)#String deleteInteractionsWithGroupIdentifier:completion:
+ delete(with:completion:)#[String] deleteInteractionsWithIdentifiers:completion:
+ deleteAll(completion:) deleteAllInteractionsWithCompletion:
+ donate(completion:) donateInteractionWithCompletion:
+INParameter
+ index(forSubKeyPath:) indexForSubKeyPath:
+ init(for:keyPath:) parameterForClass:keyPath:
+ isEqual(to:) isEqualToParameter:
+ setIndex(_:forSubKeyPath:) setIndex:forSubKeyPath:
+INPreferences
+ requestSiriAuthorization(_:) requestSiriAuthorization:
+INVocabulary
+ removeAllVocabularyStrings() removeAllVocabularyStrings
+ setVocabulary(_:of:) setVocabulary:ofType:
+ setVocabularyStrings(_:of:) setVocabularyStrings:ofType:
+ shared() sharedVocabulary
+INVoiceShortcutCenter
+ getAllVoiceShortcuts(completion:) getAllVoiceShortcutsWithCompletion:
+ getVoiceShortcut(with:completion:) getVoiceShortcutWithIdentifier:completion:
+ setShortcutSuggestions(_:) setShortcutSuggestions:
+ shared sharedCenter
+INSpeakableString
+ init(identifier:spokenPhrase:pronunciationHint:) initWithIdentifier:spokenPhrase:pronunciationHint:
+ init(vocabularyIdentifier:spokenPhrase:pronunciationHint:) initWithVocabularyIdentifier:spokenPhrase:pronunciationHint:
+INObjectResolutionResult
+ confirmationRequired(with:) confirmationRequiredWithObjectToConfirm:
+ disambiguation(with:) disambiguationWithObjectsToDisambiguate:
+ success(with:) successWithResolvedObject:
+INStringResolutionResult
+ confirmationRequired(with:) confirmationRequiredWithStringToConfirm:
+ disambiguation(with:) disambiguationWithStringsToDisambiguate:
+ success(with:) successWithResolvedString:
+INIntentResolutionResult
+ unsupported() unsupported
+ unsupported(withReason:) unsupportedWithReason:
+INPersonResolutionResult
+ confirmationRequired(with:) confirmationRequiredWithPersonToConfirm:
+ disambiguation(with:) disambiguationWithPeopleToDisambiguate:
+ success(with:) successWithResolvedPerson:
+INMediaItemResolutionResult
+ successes(with:) successesWithResolvedMediaItems:
+ success(with:) successWithResolvedMediaItem:

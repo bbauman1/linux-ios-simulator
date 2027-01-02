@@ -1,10 +1,19 @@
 @_exported import Foundation
 
 /// Names a property to fetch. Property names are strings, as in Apple's framework.
+#if !SIM_OBJC_RUNTIME
 public protocol CNKeyDescriptor {}
 extension String: CNKeyDescriptor {}
 extension NSString: CNKeyDescriptor {}
-struct KeyList: CNKeyDescriptor { let keys: [String] }
+#endif
+final class KeyList: NSObject, CNKeyDescriptor, NSCopying, NSSecureCoding, @unchecked Sendable {
+    let keys: [String]
+    init(keys: [String]) { self.keys = keys }
+    static var supportsSecureCoding: Bool { true }
+    func encode(with coder: NSCoder) { coder.encode(keys.map { $0 as NSString } as NSArray, forKey: "keys") }
+    init?(coder: NSCoder) { keys = coder.decodeObject(of: [NSArray.self, NSString.self], forKey: "keys") as? [String] ?? [] }
+    func copy(with zone: NSZone? = nil) -> Any { self }
+}
 
 func names(_ keys: [any CNKeyDescriptor]) -> Set<String> {
     keys.reduce(into: [CNContactIdentifierKey, CNContactTypeKey]) { set, key in
@@ -172,6 +181,7 @@ public final class CNInstantMessageAddress: NSObject, NSCopying, NSSecureCoding,
     public override var hash: Int { username.hashValue }
 }
 
+#if !SIM_OBJC_RUNTIME   // There it is a class of Objective-C: compiler/overlay/objc/Contacts.h
 public final class CNLabeledValue<ValueType: NSCopying>: NSObject, NSCopying, @unchecked Sendable {
     public let identifier: String
     public let label: String?
@@ -195,6 +205,8 @@ public final class CNLabeledValue<ValueType: NSCopying>: NSObject, NSCopying, @u
     }
     public override var hash: Int { (value as? NSObject)?.hash ?? 0 }
 }
+func listed<T: NSObject>(_ value: Any, _: T.Type) -> [CNLabeledValue<T>]? { value as? [CNLabeledValue<T>] }
+#endif
 
 public class CNContact: NSObject, NSCopying, NSMutableCopying, NSSecureCoding, @unchecked Sendable {
     /// What is set, by property name. Properties that were never set have their empty value.
@@ -384,14 +396,14 @@ private func packed(_ contact: CNContact) throws -> Data {
         case let v as Data: p.data[key] = v
         case let v as DateComponents: p.dates[key] = v
         case let v as CNContactType: p.type = v.rawValue
-        case let v as [CNLabeledValue<NSString>]: add(key, v, "text", { [$0 as String] })
-        case let v as [CNLabeledValue<CNPhoneNumber>]: add(key, v, "phone", { [$0.stringValue] })
-        case let v as [CNLabeledValue<CNPostalAddress>]: add(key, v, "address", { $0.fields.flatMap { [$0.key, $0.value] } })
-        case let v as [CNLabeledValue<CNContactRelation>]: add(key, v, "relation", { [$0.name] })
-        case let v as [CNLabeledValue<CNSocialProfile>]: add(key, v, "social", { [$0.urlString, $0.username, $0.userIdentifier, $0.service] })
-        case let v as [CNLabeledValue<CNInstantMessageAddress>]: add(key, v, "message", { [$0.username, $0.service] })
-        case let v as [CNLabeledValue<NSDateComponents>]: add(key, v, "date", { _ in [] }, { $0 as DateComponents })
-        default: break
+        case let other:
+            if let v = listed(other, NSString.self) { add(key, v, "text", { [$0 as String] }) }
+            else if let v = listed(other, CNPhoneNumber.self) { add(key, v, "phone", { [$0.stringValue] }) }
+            else if let v = listed(other, CNPostalAddress.self) { add(key, v, "address", { $0.fields.flatMap { [$0.key, $0.value] } }) }
+            else if let v = listed(other, CNContactRelation.self) { add(key, v, "relation", { [$0.name] }) }
+            else if let v = listed(other, CNSocialProfile.self) { add(key, v, "social", { [$0.urlString, $0.username, $0.userIdentifier, $0.service] }) }
+            else if let v = listed(other, CNInstantMessageAddress.self) { add(key, v, "message", { [$0.username, $0.service] }) }
+            else if let v = listed(other, NSDateComponents.self) { add(key, v, "date", { _ in [] }, { $0 as DateComponents }) }
         }
     }
     let encoder = PropertyListEncoder(); encoder.outputFormat = .binary; return try encoder.encode(p)

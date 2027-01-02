@@ -81,7 +81,7 @@ import Security
     // A load that was asked for just before is dropped, or its page would come into the list as one more
     set { if let d = newValue as? Data, let page = backForwardList.restore(d) { stops += 1; _watchers.tell(); go(to: page) } }
   }
-  open class func handlesURLScheme(_ scheme: String) -> Bool { ["http", "https", "file", "about", "data", "blob"].contains(scheme.lowercased()) }
+  /*@objc(handlesURLScheme:)*/ open class func handlesURLScheme(_ scheme: String) -> Bool { ["http", "https", "file", "about", "data", "blob"].contains(scheme.lowercased()) }
 
   private let scroller = Scroller(), picture = PageView(), note = UILabel()
   private var edges: [UIScreenEdgePanGestureRecognizer] = []

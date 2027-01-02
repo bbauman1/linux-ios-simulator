@@ -87,8 +87,7 @@ extension CNContactPickerDelegate {
 #endif
 /// A contact's card, or a form for a new one.
 /*@objc(CNContactViewController)*/ /*@objcMembers*/ @preconcurrency @MainActor open class CNContactViewController: UIViewController, UITableViewDataSource, UITableViewDelegate {
-  open class func descriptorForRequiredKeys() -> any CNKeyDescriptor { Keys() }
-  private final class Keys: NSObject, CNKeyDescriptor {}
+  open class func descriptorForRequiredKeys() -> any CNKeyDescriptor { CNContactVCardSerialization.descriptorForRequiredKeys() }
   public let contact: CNContact
   open weak var delegate: (any CNContactViewControllerDelegate)?
   open var displayedPropertyKeys: [Any]?, allowsEditing = true, allowsActions = true, shouldShowLinkedContacts = false, contactStore: CNContactStore?, parentContainer: CNContainer?, alternateName: String?, message: String?

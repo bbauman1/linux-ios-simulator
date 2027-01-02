@@ -1,6 +1,7 @@
 // Names of WidgetKit that the other files here lack, from Apple's public documentation. They let apps build. Functions do nothing yet,
 // and say so once.
 @_exported import Foundation
+import Intents
 
 func _missing<T>(_ what: String = #function) -> T { fatalError("WidgetKit: \(what) does not work on Linux yet") }
 private nonisolated(unsafe) var _idleNames: Set<String> = []
@@ -13,6 +14,8 @@ func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 extension WidgetInfo {
   public func widgetConfigurationIntent<Intent>(of: Intent.Type) -> Intent? { _idle(); return nil }
+  /// What the person chose for a widget that is set up with Siri's intents. Nobody can choose yet.
+  public var configuration: INIntent? { nil }
 }
 extension WidgetCenter {
   public func invalidateRelevance(ofKind: String) { _idle() }

@@ -43,7 +43,7 @@ public final class CNContainer: NSObject, @unchecked Sendable {
     static let local = CNContainer()
 }
 
-/*@objc(CNContactsUserDefaults)*/ /*@objcMembers*/ public final class CNContactsUserDefaults: NSObject, @unchecked Sendable {
+public final class CNContactsUserDefaults: NSObject, @unchecked Sendable {
     private static let instance = CNContactsUserDefaults()
     /*@objc(sharedDefaults)*/ public class func shared() -> CNContactsUserDefaults { instance }
     public var sortOrder: CNContactSortOrder { .familyName }

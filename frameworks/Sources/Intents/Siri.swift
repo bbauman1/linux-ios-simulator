@@ -60,7 +60,7 @@ open class INAddMediaMediaDestinationResolutionResult: INMediaDestinationResolut
 }
 public enum INAddMediaMediaDestinationUnsupportedReason: Int, Hashable, Sendable, CaseIterable { case playlistNameNotFound, playlistNotEditable }
 open class INAddMediaMediaItemResolutionResult: INMediaItemResolutionResult, @unchecked Sendable {
-  open class func successes(with value: [INMediaItem]) -> [INAddMediaMediaItemResolutionResult] { value.map { INAddMediaMediaItemResolutionResult.make(.success, $0) } }
+  /*@nonobjc*/ open class func successes(with value: [INMediaItem]) -> [INAddMediaMediaItemResolutionResult] { value.map { INAddMediaMediaItemResolutionResult.make(.success, $0) } }
   public convenience init(mediaItemResolutionResult result: INMediaItemResolutionResult) { self.init(result) }
   open class func unsupported(forReason reason: INAddMediaMediaItemUnsupportedReason) -> Self { make(.unsupported, reason: reason) }
 }
@@ -907,7 +907,7 @@ open class INMediaItem: _INRecord, @unchecked Sendable {
 }
 open class INMediaItemResolutionResult: INIntentResolutionResult, @unchecked Sendable {
   open class func success(with value: INMediaItem) -> Self { make(.success, value) }
-  open class func successes(with value: [INMediaItem]) -> [INMediaItemResolutionResult] { value.map { INMediaItemResolutionResult.make(.success, $0) } }
+  open class func successes(with value: [INMediaItem]) -> [INMediaItemResolutionResult] { value.map { make(.success, $0) } }
   open class func confirmationRequired(with value: INMediaItem?) -> Self { make(.confirmationRequired, value) }
   open class func disambiguation(with value: [INMediaItem]) -> Self { make(.disambiguation, value) }
 }
@@ -1190,7 +1190,7 @@ open class INPlayMediaIntentResponse: INIntentResponse, @unchecked Sendable {
 public enum INPlayMediaIntentResponseCode: Int, Hashable, Sendable, CaseIterable { case unspecified, ready, continueInApp, handleInApp, inProgress, success, failure, failureNoUnplayedContent, failureRequiringAppLaunch, failureRestrictedContent, failureUnknownMediaType, failureMaxStreamLimitReached }
 open class INPlayMediaMediaItemResolutionResult: INMediaItemResolutionResult, @unchecked Sendable {
   public convenience init(mediaItemResolutionResult result: INMediaItemResolutionResult) { self.init(result) }
-  open class func successes(with value: [INMediaItem]) -> [INPlayMediaMediaItemResolutionResult] { value.map { INPlayMediaMediaItemResolutionResult.make(.success, $0) } }
+  /*@nonobjc*/ open class func successes(with value: [INMediaItem]) -> [INPlayMediaMediaItemResolutionResult] { value.map { INPlayMediaMediaItemResolutionResult.make(.success, $0) } }
   open class func unsupported(forReason reason: INPlayMediaMediaItemUnsupportedReason) -> Self { make(.unsupported, reason: reason) }
 }
 public enum INPlayMediaMediaItemUnsupportedReason: Int, Hashable, Sendable, CaseIterable { case loginRequired, subscriptionRequired, unsupportedMediaType, explicitContentSettings, cellularDataSettings, restrictedContent, regionRestriction, serviceUnavailable }
@@ -1640,7 +1640,7 @@ open class INSearchForMediaIntentResponse: INIntentResponse, @unchecked Sendable
 public enum INSearchForMediaIntentResponseCode: Int, Hashable, Sendable, CaseIterable { case unspecified, ready, continueInApp, inProgress, success, failure, failureRequiringAppLaunch }
 open class INSearchForMediaMediaItemResolutionResult: INMediaItemResolutionResult, @unchecked Sendable {
   public convenience init(mediaItemResolutionResult result: INMediaItemResolutionResult) { self.init(result) }
-  open class func successes(with value: [INMediaItem]) -> [INSearchForMediaMediaItemResolutionResult] { value.map { INSearchForMediaMediaItemResolutionResult.make(.success, $0) } }
+  /*@nonobjc*/ open class func successes(with value: [INMediaItem]) -> [INSearchForMediaMediaItemResolutionResult] { value.map { INSearchForMediaMediaItemResolutionResult.make(.success, $0) } }
   open class func unsupported(forReason reason: INSearchForMediaMediaItemUnsupportedReason) -> Self { make(.unsupported, reason: reason) }
 }
 public enum INSearchForMediaMediaItemUnsupportedReason: Int, Hashable, Sendable, CaseIterable { case loginRequired, subscriptionRequired, unsupportedMediaType, explicitContentSettings, cellularDataSettings, restrictedContent, regionRestriction, serviceUnavailable }
@@ -2601,7 +2601,7 @@ open class INUpdateMediaAffinityIntentResponse: INIntentResponse, @unchecked Sen
 public enum INUpdateMediaAffinityIntentResponseCode: Int, Hashable, Sendable, CaseIterable { case unspecified, ready, inProgress, success, failure, failureRequiringAppLaunch }
 open class INUpdateMediaAffinityMediaItemResolutionResult: INMediaItemResolutionResult, @unchecked Sendable {
   public convenience init(mediaItemResolutionResult result: INMediaItemResolutionResult) { self.init(result) }
-  open class func successes(with value: [INMediaItem]) -> [INUpdateMediaAffinityMediaItemResolutionResult] { value.map { INUpdateMediaAffinityMediaItemResolutionResult.make(.success, $0) } }
+  /*@nonobjc*/ open class func successes(with value: [INMediaItem]) -> [INUpdateMediaAffinityMediaItemResolutionResult] { value.map { INUpdateMediaAffinityMediaItemResolutionResult.make(.success, $0) } }
   open class func unsupported(forReason reason: INUpdateMediaAffinityMediaItemUnsupportedReason) -> Self { make(.unsupported, reason: reason) }
 }
 public enum INUpdateMediaAffinityMediaItemUnsupportedReason: Int, Hashable, Sendable, CaseIterable { case loginRequired, subscriptionRequired, unsupportedMediaType, explicitContentSettings, cellularDataSettings, restrictedContent, regionRestriction, serviceUnavailable }

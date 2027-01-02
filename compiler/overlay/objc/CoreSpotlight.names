@@ -1,0 +1,19 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+CSSearchableIndex
+ default() defaultSearchableIndex
+ deleteAllSearchableItems(completionHandler:) deleteAllSearchableItemsWithCompletionHandler:
+ deleteSearchableItems(withDomainIdentifiers:completionHandler:) deleteSearchableItemsWithDomainIdentifiers:completionHandler:
+ deleteSearchableItems(withIdentifiers:completionHandler:) deleteSearchableItemsWithIdentifiers:completionHandler:
+ beginBatch() beginIndexBatch
+ endBatch(withClientState:completionHandler:) endIndexBatchWithClientState:completionHandler:
+ fetchLastClientState(completionHandler:) fetchLastClientStateWithCompletionHandler:
+ indexSearchableItems(_:completionHandler:) indexSearchableItems:completionHandler:
+ init(name:) initWithName:
+ init(name:protectionClass:) initWithName:protectionClass:
+CSSearchableItem
+ init(uniqueIdentifier:domainIdentifier:attributeSet:) initWithUniqueIdentifier:domainIdentifier:attributeSet:
+CSSearchableItemAttributeSet
+ init(itemContentType:) initWithItemContentType:
+ init(contentType:) initWithContentType:
+CSSearchQuery
+ isCancelled cancelled

@@ -8,11 +8,11 @@ extension NSString {
   @objc(localizedStandardCompare:) public func localizedStandardCompare(_ other: String) -> ComparisonResult {
     compare(other, options: [.caseInsensitive, .numeric, .widthInsensitive], range: everything, locale: Locale.current as NSLocale)
   }
-  public func localizedStandardRange(of other: String) -> NSRange {
+  @objc(localizedStandardRangeOfString:) public func localizedStandardRange(of other: String) -> NSRange {
     foldedRange(of: other, options: [.caseInsensitive, .diacriticInsensitive], range: everything)
   }
-  public func localizedStandardContains(_ other: String) -> Bool { localizedStandardRange(of: other).length > 0 }
-  public func localizedCaseInsensitiveContains(_ other: String) -> Bool {
+  @objc(localizedStandardContainsString:) public func localizedStandardContains(_ other: String) -> Bool { localizedStandardRange(of: other).length > 0 }
+  @objc(localizedCaseInsensitiveContainsString:) public func localizedCaseInsensitiveContains(_ other: String) -> Bool {
     range(of: other, options: .caseInsensitive, range: everything, locale: Locale.current).length > 0
   }
   /// Drops the differences that `options` ignore: case, accents and full width letters.

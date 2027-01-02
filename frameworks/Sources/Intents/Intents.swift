@@ -87,16 +87,15 @@ public struct INPersonHandleLabel: RawRepresentable, Hashable, Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
   public init(_ rawValue: String) { self.rawValue = rawValue }
-  public static let home = Self("_$!<Home>!$_"), work = Self("_$!<Work>!$_"), iPhone = Self("iPhone"), mobile = Self("_$!<Mobile>!$_"), main = Self("_$!<Main>!$_"), homeFax = Self("_$!<HomeFAX>!$_"),
-    workFax = Self("_$!<WorkFAX>!$_"), pager = Self("_$!<Pager>!$_"), other = Self("_$!<Other>!$_"), school = Self("_$!<School>!$_")
+  public static let home = Self("_$!<Home>!$_"), work = Self("_$!<Work>!$_"), iPhone = Self("iPhone"), mobile = Self("_$!<Mobile>!$_"), main = Self("_$!<Main>!$_"), homeFax = Self("_$!<HomeFAX>!$_")
+  public static let workFax = Self("_$!<WorkFAX>!$_"), pager = Self("_$!<Pager>!$_"), other = Self("_$!<Other>!$_"), school = Self("_$!<School>!$_")
 }
 public struct INPersonRelationship: RawRepresentable, Hashable, Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
   public init(_ rawValue: String) { self.rawValue = rawValue }
-  private init(contacts name: String) { rawValue = "_$!<\(name)>!$_" }
-  public static let father = Self(contacts: "Father"), mother = Self(contacts: "Mother"), parent = Self(contacts: "Parent"), brother = Self(contacts: "Brother"), sister = Self(contacts: "Sister"), child = Self(contacts: "Child"),
-    son = Self(contacts: "Son"), daughter = Self(contacts: "Daughter"), friend = Self(contacts: "Friend"), spouse = Self(contacts: "Spouse"), partner = Self(contacts: "Partner"), assistant = Self(contacts: "Assistant"), manager = Self(contacts: "Manager")
+  public static let father = Self("_$!<Father>!$_"), mother = Self("_$!<Mother>!$_"), parent = Self("_$!<Parent>!$_"), brother = Self("_$!<Brother>!$_"), sister = Self("_$!<Sister>!$_"), child = Self("_$!<Child>!$_")
+  public static let son = Self("_$!<Son>!$_"), daughter = Self("_$!<Daughter>!$_"), friend = Self("_$!<Friend>!$_"), spouse = Self("_$!<Spouse>!$_"), partner = Self("_$!<Partner>!$_"), assistant = Self("_$!<Assistant>!$_"), manager = Self("_$!<Manager>!$_")
 }
 open class INPersonHandle: _INRecord, @unchecked Sendable {
   open var value: String? { self.value("value") }
@@ -153,7 +152,7 @@ open class INObject: _INRecord, INSpeakable, @unchecked Sendable {
   open var pronunciationHint: String? { value("pronunciationHint") }
   open var subtitleString: String? { get { value("subtitleString") } set { set(newValue, "subtitleString") } }
   open var displayImage: INImage? { get { value("displayImage") } set { set(newValue, "displayImage") } }
-  open var alternativeSpeakableMatches: [INSpeakableString]? { get { value("alternativeSpeakableMatches") } set { set(newValue, "alternativeSpeakableMatches") } }
+  open var alternativeSpeakableMatches: [any INSpeakable]? { get { value("alternativeSpeakableMatches") } set { set(newValue, "alternativeSpeakableMatches") } }
   open var spokenPhrase: String { displayString }
   open var vocabularyIdentifier: String? { identifier }
   public convenience init(identifier: String?, display displayString: String, pronunciationHint: String?, subtitle: String?, image: INImage?) {
@@ -183,8 +182,8 @@ open class INEnumResolutionResult: INIntentResolutionResult, @unchecked Sendable
 
 public struct INShortcutAvailabilityOptions: OptionSet, Hashable, Sendable {
   public let rawValue: UInt; public init(rawValue: UInt) { self.rawValue = rawValue }
-  public static let sleepMindfulness = Self(rawValue: 1), sleepJournaling = Self(rawValue: 2), sleepMusic = Self(rawValue: 4), sleepPodcasts = Self(rawValue: 8), sleepReading = Self(rawValue: 16),
-    sleepWrapUpYourDay = Self(rawValue: 32), sleepYogaAndStretching = Self(rawValue: 64)
+  public static let sleepMindfulness = Self(rawValue: 1), sleepJournaling = Self(rawValue: 2), sleepMusic = Self(rawValue: 4), sleepPodcasts = Self(rawValue: 8), sleepReading = Self(rawValue: 16)
+  public static let sleepWrapUpYourDay = Self(rawValue: 32), sleepYogaAndStretching = Self(rawValue: 64)
 }
 /// Its initializer stays required, so that a widget can make the intent that its provider names.
 open class INIntent: _INRecord, @unchecked Sendable {
@@ -457,9 +456,9 @@ extension INMediaDestinationReference {
 }
 public struct INWorkoutNameIdentifier: RawRepresentable, Hashable, Sendable {
   public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }; public init(_ rawValue: String) { self.rawValue = rawValue }
-  public static let run = Self("run"), sit = Self("sit"), steps = Self("steps"), stand = Self("stand"), move = Self("move"), walk = Self("walk"), yoga = Self("yoga"), dance = Self("dance"), crosstraining = Self("crosstraining"), elliptical = Self("elliptical"),
-    rower = Self("rower"), cycle = Self("cycle"), stairs = Self("stairs"), other = Self("other"), indoorrun = Self("indoorrun"), indoorcycle = Self("indoorcycle"), indoorwalk = Self("indoorwalk"), exercise = Self("exercise"), hike = Self("hike"),
-    highIntensityIntervalTraining = Self("highIntensityIntervalTraining"), swim = Self("swim")
+  public static let run = Self("run"), sit = Self("sit"), steps = Self("steps"), stand = Self("stand"), move = Self("move"), walk = Self("walk"), yoga = Self("yoga"), dance = Self("dance"), crosstraining = Self("crosstraining"), elliptical = Self("elliptical")
+  public static let rower = Self("rower"), cycle = Self("cycle"), stairs = Self("stairs"), other = Self("other"), indoorrun = Self("indoorrun"), indoorcycle = Self("indoorcycle"), indoorwalk = Self("indoorwalk"), exercise = Self("exercise"), hike = Self("hike")
+  public static let highIntensityIntervalTraining = Self("highIntensityIntervalTraining"), swim = Self("swim")
 }
 extension INSendMessageAttachment { public class func attachment(withAudioMessageFile audioMessageFile: INFile) -> Self { Self.init().with(["audioMessageFile": audioMessageFile]) } }
 

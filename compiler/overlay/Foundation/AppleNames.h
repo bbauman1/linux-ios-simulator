@@ -116,6 +116,9 @@ typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
 @end
 @interface NSString (AppleNames)
 - (NSComparisonResult)localizedStandardCompare:(NSString *)string;
+- (NSRange)localizedStandardRangeOfString:(NSString *)string;
+- (BOOL)localizedStandardContainsString:(NSString *)string;
+- (BOOL)localizedCaseInsensitiveContainsString:(NSString *)string;
 - (NSString *)uppercaseStringWithLocale:(nullable NSLocale *)locale;
 - (NSString *)lowercaseStringWithLocale:(nullable NSLocale *)locale;
 - (NSString *)capitalizedStringWithLocale:(nullable NSLocale *)locale;

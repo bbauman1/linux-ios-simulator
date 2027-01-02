@@ -117,14 +117,14 @@ def audiotoolbox():   # C's functions, and a header for them under each of the n
 # Modules that Objective-C code imports too. The compiler writes a header with their classes, whose Swift side says what
 # is in it: /*@objc(name:)*/ becomes the attribute here, which stock Swift on Linux doesn't take.
 # compiler/overlay/objc/NAME.h has what such a header can't: structures, sets of choices and delegates, for Swift too. NAME.swift is compiled along.
-OBJC = {'AuthenticationServices', 'Contacts', 'ContactsUI', 'DeviceCheck', 'LocalAuthentication', 'MapKit', 'SafariServices', 'StoreKit', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WatchConnectivity', 'WebKit'}
+OBJC = {'AuthenticationServices', 'ContactsUI', 'DeviceCheck', 'LocalAuthentication', 'MapKit', 'SafariServices', 'StoreKit', 'CoreLocation', 'UserNotifications', 'WatchConnectivity', 'WebKit'}
 # Of these, Objective-C gets everything that it can express, under the names in objc/NAME.names. share.py says how. objc/NAME.more.h has what comes after the classes.
-SHARED = {'_StoreKit_UIKit': [], 'GameKit': [], 'CoreMotion': [], 'SceneKit': ['SpriteKit', 'CoreImage', 'CoreVideo', 'ModelIO', 'Metal', 'IOSurface'], 'SpriteKit': ['Metal', 'IOSurface'], 'IOSurface': [], 'Metal': ['IOSurface'], 'CoreVideo': ['Metal', 'IOSurface'], 'CoreImage': ['CoreVideo', 'Metal', 'IOSurface'], 'ModelIO': [], 'MetalPerformanceShaders': ['Metal'], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
+SHARED = {'_StoreKit_UIKit': [], 'Contacts': [], 'CoreSpotlight': [], 'Intents': [], 'GameKit': [], 'CoreMotion': [], 'SceneKit': ['SpriteKit', 'CoreImage', 'CoreVideo', 'ModelIO', 'Metal', 'IOSurface'], 'SpriteKit': ['Metal', 'IOSurface'], 'IOSurface': [], 'Metal': ['IOSurface'], 'CoreVideo': ['Metal', 'IOSurface'], 'CoreImage': ['CoreVideo', 'Metal', 'IOSurface'], 'ModelIO': [], 'MetalPerformanceShaders': ['Metal'], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
 # The same for whole families: these classes with all of their children. share.py's opened() prepares them.
 FAMILIES = {'SpriteKit': ['SKNode', 'SKView'], 'SceneKit': ['SCNNode', 'SCNView', 'SCNScene']}
 def shared(n, files=None):
     read = lambda p: open(p).read() if os.path.exists(p) else ''
-    s = share.Shared({f: refs.prepare(n, re.sub(r'^#if !canImport\(\w+\)\n(?:(?!#(?:else|if|endif)).*\n)*#endif\n', '', open(f).read(), flags=re.M)) for f in files or swift_files(folder(n))}, read(f'{here}/objc/{n}.names'), read(own(n)), [shared(o) for o in SHARED[n]], n == 'Metal')
+    s = share.Shared({f: refs.prepare(n, re.sub(r'^#if !(?:canImport\(\w+\)|SIM_OBJC_RUNTIME).*\n(?:(?!#(?:else|if|endif)).*\n)*#endif\n', '', open(f).read(), flags=re.M)) for f in files or swift_files(folder(n))}, read(f'{here}/objc/{n}.names'), read(own(n)), [shared(o) for o in SHARED[n]], n == 'Metal')
     s.roots = FAMILIES.get(n, []); return s
 OBJC |= set(SHARED)
 # Headers that code also imports by themselves. Each brings the whole framework.
@@ -177,11 +177,23 @@ def objc_flags(): return ['-O2', '-fPIC', '-fobjc-runtime=gnustep-2.0', '-fblock
 def header(n, files):
     d = f'{inc}/{n}'
     if n not in OBJC | IN_C:
-        # The header that Swift writes for an app says @import for each module that its classes use. Objective-C finds it, without names in it.
+        # The header that Swift writes for an app says @import for each module that its classes use. Objective-C finds it, with the names of its classes.
         with open(f'{inc}/module.modulemap') as f: common = re.search(rf'^module {n}\b', f.read(), re.M)
         if not common and not os.path.exists(d) and not os.path.exists(f'{here}/../../objc-frameworks/include/{n}'):
             os.makedirs(d)
-            with open(f'{d}/module.modulemap', 'w') as f: f.write(f'module {n} [system] {{\n  link "swift{n}"\n}}\n')
+            # An app's class can be a child of one of these. Its header then wants to know the parent, no more than that.
+            parents = dict(re.findall(r'^(?:@\w+(?:\([^)]*\))? )*open class (\w+)(?:: (\w+))?', '\n'.join(re.sub(r'/\*.*?\*/ ?', '', open(f).read(), flags=re.S) for f in files), re.M)); done = []
+            def declare(c):
+                if c in done: return
+                p = parents[c] or 'NSObject'
+                if p in parents: declare(p)
+                elif not re.match('UI[A-Z]|NSObject$', p): p = 'NSObject'
+                done.append(c); lines.append(f'@interface {c} : {p}\n@end')
+            lines = ['#import <Foundation/Foundation.h>', '#ifndef __swift__']
+            if any((p or '').startswith('UI') for p in parents.values()): lines.append('#import <UIKit/UIKit.h>')
+            for c in parents: declare(c)
+            with open(f'{d}/{n}Classes.h', 'w') as f: f.write('\n'.join([*lines, '#endif']) + '\n')
+            with open(f'{d}/module.modulemap', 'w') as f: f.write(f'module {n} [system] {{\n  header "{n}Classes.h"\n  export *\n  link "swift{n}"\n}}\n')
         return [], lambda: None
     os.makedirs(d, exist_ok=True); types = own(n); more = f'{here}/objc/{n}.more.h'
     if n in SHARED:

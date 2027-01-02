@@ -101,6 +101,8 @@ if [ -e "$ov/include/WebKit/WebKit.h" ] && [ -n "${UIKIT_LIB:-}" ] && [ -n "${OB
   HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/objc_frameworks"
   quiet "${C[@]}" -c mapkit.m -o "$O/mapkit.o"; quiet "$SWIFTC" "${F[@]}" "$O/mapkit.o" "${L[@]}" -lswiftMapKit -lswiftCoreLocation -lswiftUserNotifications -ldispatch -lm -o "$O/mapkit"
   HOME=$O/home SIM_NETWORK=none SIM_LOCATION=1,1 SIM_NOTIFICATIONS=allow LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/mapkit"
+  quiet "${C[@]}" -c contacts.m -o "$O/contacts.o"; quiet "$SWIFTC" "${F[@]}" "$O/contacts.o" "${L[@]}" -lswiftContacts -lswiftContactsUI -lswiftIntents -lswiftCoreSpotlight -ldispatch -lm -o "$O/contacts"
+  HOME=$O/home SIM_CONTACTS=allow LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/contacts"
   quiet clang++ -std=gnu++17 -fblocks -include SIMAppleCxx.h -DF_FULLFSYNC=F_GETOWN -DF_BARRIERFSYNC=F_GETOWN -I../../objc-frameworks/include -I../../uikit/include -I"$ov/include" -I"$ov/essentials" -c apple_cxx.cpp -o "$O/apple_cxx.o"
   quiet "$SWIFTC" "${F[@]}" "$O/apple_cxx.o" "${L[@]}" -lstdc++ -o "$O/apple_cxx"
   LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/apple_cxx"

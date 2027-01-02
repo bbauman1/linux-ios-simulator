@@ -117,7 +117,9 @@ NUMBERS = {'Int': 'NSInteger', 'UInt': 'NSUInteger', 'Bool': 'BOOL', 'Float': 'f
            'Int32': 'int32_t', 'UInt32': 'uint32_t', 'Int64': 'int64_t', 'UInt64': 'uint64_t', 'CGFloat': 'CGFloat'}
 FIELDS = {'Int': 'NSUInteger', 'UInt': 'unsigned long', 'ObjCBool': 'BOOL', 'SIMD2<Float>': 'simd_float2', 'SIMD4<Float>': 'simd_float4'}  # of structures
 VALUES = {'NSRange', 'CGAffineTransform', 'CGImagePropertyOrientation', 'CGVector', 'CGSize', 'CGPoint', 'CGRect', 'TimeInterval', 'CFTimeInterval', 'Void', 'simd_float2', 'simd_float3', 'simd_float4', 'simd_float3x3', 'simd_float4x4', 'simd_quatf'}
-OBJECTS = {'String', 'Data', 'URL', 'Error', 'Any', 'AnyObject', 'NSObject', 'NSNumber', 'NSError', 'Date', 'Bundle', 'NSObjectProtocol', 'DispatchQueue', 'IOSurfaceRef', 'NSZone', 'CGImage', 'CGColorSpace', 'UIView', 'UIImage', 'CALayer', 'RunLoop', 'RunLoop.Mode', 'NSCoder', 'AnyHashable', 'AnyClass', 'CGContext', 'CGColor', 'NSValue', 'CGPath', 'UIColor', 'NSAttributedString', 'NSMutableDictionary', 'NSMutableData', 'UITouch', 'UIEvent', 'Selector', 'ObjCBool', 'Self', 'URLRequest', 'UIBezierPath', 'OperationQueue', 'UIViewController', 'UIWindow', 'UIFont', 'CAAnimation', 'CAMediaTimingFunction'}
+OBJECTS = {'String', 'Data', 'URL', 'Error', 'Any', 'AnyObject', 'NSObject', 'NSNumber', 'NSError', 'Date', 'Bundle', 'NSObjectProtocol', 'DispatchQueue', 'IOSurfaceRef', 'NSZone', 'CGImage', 'CGColorSpace', 'UIView', 'UIImage', 'CALayer', 'RunLoop', 'RunLoop.Mode', 'NSCoder', 'AnyHashable', 'AnyClass', 'CGContext', 'CGColor', 'NSValue', 'CGPath', 'UIColor', 'NSAttributedString', 'NSMutableDictionary', 'NSMutableData', 'UITouch', 'UIEvent', 'Selector', 'ObjCBool', 'Self', 'URLRequest', 'UIBezierPath', 'OperationQueue', 'UIViewController', 'UIWindow', 'UIFont', 'CAAnimation', 'CAMediaTimingFunction',
+           'NSPredicate', 'NSSortDescriptor', 'NSString', 'NSArray', 'NSDictionary', 'NSSet', 'NSData', 'NSURL', 'NSDate', 'NSDateComponents', 'NSMutableArray', 'NSUserActivity', 'NSItemProvider', 'DateComponents', 'DateInterval', 'Calendar', 'TimeZone',
+           'Locale', 'UUID', 'PersonNameComponents', 'IndexPath', 'IndexSet', 'Progress', 'Notification', 'Operation', 'InputStream', 'OutputStream', 'URLSession', 'UIBarButtonItem', 'UIScene', 'UIWindowScene'}
 POINTERS = {'UnsafeRawPointer', 'UnsafeMutableRawPointer', 'OpaquePointer'}
 
 class Shared:
@@ -141,6 +143,7 @@ class Shared:
         for o in others:
             for mine, theirs in ((s.aliases, o.aliases), (s.protocols, o.protocols), (s.classes, o.classes)):
                 for k, v in theirs.items(): mine.setdefault(k, v)
+        s.given = set(re.findall(r'^@(?:interface|protocol) (\w+)[^;\n]*$', given, re.M))   # written in Objective-C
         values = {p for d in s.all if d.kind in ('struct', 'enum') for p in d.parents}
         for _ in s.protocols: values |= {q for p in values if p in s.protocols for q in s.protocols[p].parents}
         s.choices = {}
@@ -194,14 +197,14 @@ class Shared:
     def typed(s):
         """Keys and kinds that are texts or numbers of their own type, with a name for each one. s.constants: where they are defined."""
         def read(m, type):
-            values = [re.fullmatch(rf'\s*`?(\w+)`?(?:: (?:Self|{type}))? = (?:Self|\.init|{type})\(rawValue: ("[^"\\]*"|-?\d+)\)\s*', v) for v in split(m.code.split(' let ', 1)[1], ',')] if 'static' in m.modifiers and m.kind == 'let' else [None]
+            values = [re.fullmatch(rf'\s*`?(\w+)`?(?:: (?:Self|{type}))? = (?:Self|\.init|{type})\((?:rawValue: )?("[^"\\]*"|-?\d+)\)\s*', v) for v in split(m.code.split(' let ', 1)[1], ',')] if 'static' in m.modifiers and m.kind == 'let' else [None]
             return [(s.named(type, v[1]), v[1], v[2]) for v in values] if all(values) else None
         for d in s.all:
             raw = next((m.type for m in d.members if m.name == 'rawValue'), None) if d.kind == 'struct' and d.public and 'RawRepresentable' in d.parents else None
             if raw not in ('String', 'Int32'): continue
             rest, out = [], []; c = 'NSString *' if raw == 'String' else 'int32_t '
             for m in d.members:
-                if m.name == 'rawValue' or m.kind == 'init' and m.key == 'init(rawValue:)': continue
+                if m.name == 'rawValue' or m.kind == 'init' and m.key in ('init(rawValue:)', 'init(_:)'): continue
                 found = read(m, d.name)
                 if found: out += found
                 elif m.kind: rest.append(m)
@@ -253,7 +256,7 @@ class Shared:
     def object(s, t):
         if ' & ' in t and (m := re.fullmatch(r'\(?any (.*?)\)?', t.strip())): return all(s.object('any ' + p) for p in m[1].split(' & '))
         t = re.sub(r'^any ', '', t.strip().strip('()') if not t.strip().startswith('(any') else t.strip()[1:-1]); t = s.aliases.get(t, t)
-        return t in OBJECTS or t in s.words or f'{s.inside}{t}' in s.words or t in s.protocols and s.protocols[t].public or t in s.classes and s.classes[t].public
+        return re.sub(r'<.*>$', '', t) in s.given or t in OBJECTS or t in s.words or f'{s.inside}{t}' in s.words or t in s.protocols and s.protocols[t].public or t in s.classes and s.classes[t].public
     def fits(s, t):
         t = re.sub(r'@(escaping|Sendable|autoclosure)\s+|\binout |\bSwift\.', '', t.strip()).strip(); t = s.aliases.get(f'{s.inside}.{t}') or s.aliases.get(t, t); t = re.sub(r'^@Sendable |\bSwift\.', '', t)
         if t in ('', 'Void', '()') or t in NUMBERS or t in VALUES or t in POINTERS or t in s.plain: return True
@@ -279,7 +282,7 @@ class Shared:
     def keeps(s, type, m):
         """Whether Objective-C can call the member as it is."""
         if m.name.startswith('_') or m.key == 'zone' or m.isasync or getattr(m, 'generic', False) or not all(s.fits(p[2]) and '...' not in p[2] for p in m.params) or m.kind != 'init' and not s.fits(m.type): return False
-        if m.throws and m.type and not (m.type[-1] == ')' or s.object(m.type)): return False
+        if m.throws and m.type and not (m.type[-1] == ')' or m.type[0] == '[' or s.object(m.type)): return False
         n = s.selector(type, m); return not n or m.kind in ('var', 'let', 'subscript') or n.count(':') == len(m.params) + m.throws
     def attribute(s, type, m):
         n = s.selector(type, m); return f'@objc({n})' if n and m.kind != 'subscript' else '@objc'
@@ -366,7 +369,7 @@ class Shared:
         return {f: (ask.sub(r'\1?', t) if ask else t) for f, l in s.files.items() for t in ['\n'.join(s.changed(d) for d in l) + '\n']}
     def changed(s, d):
         if d.kind in ('enum', 'struct') and d.name in s.plain:
-            conform = [p for p in d.parents[d.kind == 'enum':] if p not in ('Sendable', 'OptionSet') and not (d.name in s.keys and p in ('RawRepresentable', 'Hashable', 'Equatable'))]; rest = s.plain[d.name]
+            conform = [p for p in d.parents[d.kind == 'enum':] if p not in ('Sendable', 'OptionSet', 'CaseIterable') and not (d.name in s.keys and p in ('RawRepresentable', 'Hashable', 'Equatable'))]; rest = s.plain[d.name]
             return d.lead + (f'extension {d.name}{": " + ", ".join(conform) if conform else ""} {{\n' + '\n'.join(m.text.strip('\n') for m in rest) + '\n}' if rest or conform else '')
         if d.kind == 'protocol' and d.public: return s.protocol(d)
         if d.kind == 'class': return s.kind(d)
@@ -444,6 +447,7 @@ class Shared:
                 if n.lower() in used: text = text.replace(m.text, m.text[:m.at] + '@nonobjc ' + m.text[m.at:], 1); continue
                 used.add(n.lower())
             n = s.selector(d.name, m)
+            if '@nonobjc' in m.text: continue
             if s.keeps(d.name, m) or m.kind in ('var', 'let') and not m.type:
                 if n and n != m.name and not (m.kind in ('var', 'let') and m.several):
                     text = text.replace(m.text, m.text[:m.at] + f'@objc({n}) ' + m.text[m.at:], 1)

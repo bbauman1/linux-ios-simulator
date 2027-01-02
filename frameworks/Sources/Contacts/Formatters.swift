@@ -74,7 +74,7 @@ open class CNPostalAddressFormatter: Formatter, @unchecked Sendable {
 /// Reads and writes vCard 3.0.
 open class CNContactVCardSerialization: NSObject {
     static let keys = nameKeys + [CNContactPreviousFamilyNameKey, CNContactDepartmentNameKey, CNContactJobTitleKey, CNContactNoteKey, CNContactBirthdayKey, CNContactImageDataKey,
-                                  CNContactPhoneNumbersKey, CNContactEmailAddressesKey, CNContactPostalAddressesKey, CNContactUrlAddressesKey]
+                                  CNContactPhoneNumbersKey, CNContactEmailAddressesKey, CNContactPostalAddressesKey, CNContactUrlAddressesKey, CNContactDatesKey, CNContactRelationsKey]
     open class func descriptorForRequiredKeys() -> any CNKeyDescriptor { KeyList(keys: keys) }
 
     open class func data(with contacts: [CNContact]) throws -> Data {
@@ -117,6 +117,8 @@ open class CNContactVCardSerialization: NSObject {
             labeled("ADR", entry.label, placeTypes, ";;" + [a.street, a.city, a.state, a.postalCode, a.country].map(escape).joined(separator: ";"),
                     a.isoCountryCode.isEmpty ? [] : ["X-ABADR:\(escape(a.isoCountryCode))"])
         }
+        for entry in contact.isKeyAvailable(CNContactRelationsKey) ? contact.contactRelations : [] { labeled("X-ABRELATEDNAMES", entry.label ?? "", [:], escape(entry.value.name)) }
+        for entry in contact.isKeyAvailable(CNContactDatesKey) ? contact.dates : [] { let d = entry.value as DateComponents; if let month = d.month, let day = d.day { labeled("X-ABDATE", entry.label ?? "", [:], String(format: "%04d-%02d-%02d", d.year ?? 1604, month, day)) } }
         if let day = contact.birthday, let month = day.month, let date = day.day {
             lines.append(String(format: "BDAY:%04d-%02d-%02d", day.year ?? 1604, month, date))
         }
@@ -173,6 +175,13 @@ open class CNContactVCardSerialization: NSObject {
             }
             return line.types.contains("HOME") ? CNLabelHome : line.types.contains("WORK") ? CNLabelWork : nil
         }
+        func day(_ text: String) -> DateComponents? {
+            let digits = text.prefix(10).filter(\.isNumber)
+            guard digits.count == 8, let year = Int(digits.prefix(4)), let month = Int(digits.dropFirst(4).prefix(2)), let day = Int(digits.suffix(2)) else { return nil }
+            var date = DateComponents(calendar: Calendar(identifier: .gregorian)); date.month = month; date.day = day
+            if year != 1604 { date.year = year }   // the year that stands for "no year"
+            return date
+        }
         for line in lines {
             let parts = fields(line.value), all = parts.joined(separator: ";")
             func part(_ i: Int) -> String { i < parts.count ? parts[i] : "" }
@@ -196,13 +205,9 @@ open class CNContactVCardSerialization: NSObject {
                 (address.street, address.city, address.state, address.postalCode, address.country) = (part(2), part(3), part(4), part(5), part(6))
                 if !line.group.isEmpty, let code = lines.first(where: { $0.group == line.group && $0.name == "X-ABADR" }) { address.isoCountryCode = code.value }
                 contact.postalAddresses.append(CNLabeledValue(label: label(line), value: address.copy() as! CNPostalAddress))
-            case "BDAY":
-                let digits = all.prefix(10).filter(\.isNumber)
-                if digits.count == 8, let year = Int(digits.prefix(4)), let month = Int(digits.dropFirst(4).prefix(2)), let day = Int(digits.suffix(2)) {
-                    var date = DateComponents(calendar: Calendar(identifier: .gregorian)); date.month = month; date.day = day
-                    if year != 1604 { date.year = year }   // the year that stands for "no year"
-                    contact.birthday = date
-                }
+            case "BDAY": if let date = day(all) { contact.birthday = date }
+            case "X-ABDATE": if let date = day(all) { contact.dates.append(CNLabeledValue(label: label(line), value: date as NSDateComponents)) }
+            case "X-ABRELATEDNAMES": contact.contactRelations.append(CNLabeledValue(label: label(line), value: CNContactRelation(name: all)))
             case "X-ABSHOWAS": if all == "COMPANY" { contact.contactType = .organization }
             case "PHOTO": contact.imageData = Data(base64Encoded: line.value, options: .ignoreUnknownCharacters)
             default: break
