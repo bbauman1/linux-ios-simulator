@@ -103,6 +103,14 @@
    "title": "Released windows, reloaded rows and number casts as on iOS",
    "body": "Fixes found by running the examples of SwiftEntryKit and SkeletonView page by page.\n\n- **Numbers from UIKit** reach Swift as `NSNumber`, as on iOS, so they can be cast to any number type. Apps that read the keyboard's animation curve with `as! UInt` crashed before.\n- **Windows that are released** tell their page that it disappears. Banner libraries give the status bar back there. Measured on iOS 18.0 and 27.2: hiding a window, or taking its scene, says nothing.\n- **Closed windows leave memory.** UIKit kept the last key window alive by mistake (`__weak A *a, *b` makes only the first one weak).\n- **reloadData** leaves the old rows, headers and items in the view until the next layout, and they hear `prepareForReuse` while still inside. A table's `visibleCells` are the new rows at once. All measured on both versions.\n\nTests: 2875 checks in Objective-C and 89 Swift programs pass, with new ones for each point.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
    "since": 1798861827.5414493
+  },
+  {
+   "pr": 1000289,
+   "branch": "compiler/interop",
+   "sha": "fc36bb90288fcf1caddd640754c6579f378b017b",
+   "title": "Dates, numbers, progress, undo and sockets for the Objective-C compiler, without its self-check",
+   "body": "For apps that contain Objective-C:\n\n- The compiler no longer checks its own intermediate code, as Apple's doesn't either. The check stopped at the Composable Architecture's macro for optional fields and at async functions with typed errors.\n- A date formatter keeps an app's own words for months, days, am and pm, also after its format changes and in copies. `veryShortWeekdaySymbols` are single letters.\n- A number formatter reads the number at the start of a text and tells its range, also as a decimal.\n- `Progress` describes how far it is, until the app sets a text.\n- Undo takes up changes that an observer still held back, as Core Data's undo needs.\n- Sockets have Apple's constants, `SO_NOSIGPIPE` and `SO_NREAD` included. Text with unknown bytes can be read with a stand-in.\n- `#keyPath(AVPlayerItem.status)` and its neighbors, and `@objc` methods that answer a play or pause button, compile.\n- CloudKit's sorting by distance keeps its place, and network services are the ones that stock Swift already uses.\n\nTwo lines in AVFoundation and MapKit now name their types, because Swift 6.4 reads them differently.\n\nThe repairs in GNUstep's Foundation reach apps with the next compiler release. The others work with the published compiler too.\n\nTested with the newest compiler build: 653 language checks, 44 test apps, all framework modules.",
+   "since": 1798861841.2284708
   }
  ],
  "refused": {
@@ -129,8 +137,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798861837.025989,
-  "beat": 1798861837.0259893
+  "since": 1798861843.8901973,
+  "beat": 1798861843.8901975
  },
  "limit": 8,
  "runs": [
@@ -446,7 +454,7 @@
   1000276,
   1000279
  ],
- "last": 1000288,
+ "last": 1000289,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
