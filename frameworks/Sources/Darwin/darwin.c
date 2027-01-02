@@ -166,11 +166,12 @@ static long processor_ticks(unsigned int *to, long first, long most) {
   return found;
 }
 static size_t whole_pages(vm_size_t size) { return (size + vm_page_size - 1) & ~(vm_page_size - 1); }
+// Shared, because vm_remap can show only such memory at a second address.
 kern_return_t vm_allocate(vm_map_t task, vm_address_t *address, vm_size_t size, int flags) {
   if (task != mach_task_self_ || !address) return KERN_INVALID_ARGUMENT;
   if (!size) { *address = 0; return KERN_SUCCESS; }
   bool anywhere = flags & VM_FLAGS_ANYWHERE;
-  void *at = mmap(anywhere ? NULL : (void *)*address, whole_pages(size), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | (anywhere ? 0 : MAP_FIXED_NOREPLACE), -1, 0);
+  void *at = mmap(anywhere ? NULL : (void *)*address, whole_pages(size), PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS | (anywhere ? 0 : MAP_FIXED_NOREPLACE), -1, 0);
   if (at == MAP_FAILED) return 3;   // KERN_NO_SPACE
   *address = (vm_address_t)at;
   return KERN_SUCCESS;
