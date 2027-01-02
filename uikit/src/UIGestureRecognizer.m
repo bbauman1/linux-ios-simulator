@@ -372,4 +372,7 @@ static const NSTimeInterval kSwipeTime = 0.5;
 @implementation UIHoverGestureRecognizer
 - (CGFloat)zOffset { return 0; }
 - (CGFloat)altitudeAngle { return M_PI_2; }
+- (CGFloat)rollAngle { return 0; }
+- (CGFloat)azimuthAngleInView:(UIView *)v { return 0; }
+- (CGVector)azimuthUnitVectorInView:(UIView *)v { return CGVectorMake(1, 0); }
 @end

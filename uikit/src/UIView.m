@@ -877,8 +877,13 @@ ASSOCIATED(NSString *, accessibilityIdentifier, setAccessibilityIdentifier)
 
 @implementation UIViewReservedRegion
 @end
+@implementation UIViewReservedRegionKind
++ (UIViewReservedRegionKind *)occlusionRegionKind { static UIViewReservedRegionKind *k; return k ?: (k = [self new]); }
++ (UIViewReservedRegionKind *)divisionRegionKind { static UIViewReservedRegionKind *k; return k ?: (k = [self new]); }
+@end
 @implementation UIView (UIReservedRegions)
-- (NSArray *)reservedRegionsWithKind:(UIViewReservedRegionKind)k { return @[]; }
+- (NSArray *)reservedRegionsOfKind:(UIViewReservedRegionKind *)k { return @[]; }
+- (NSArray *)reservedRegionsOfKind:(UIViewReservedRegionKind *)k options:(UIViewReservedRegionQueryOptions)o { return @[]; }
 @end
 
 // iOS 27 has a colour of its own for the cursor, unless the app chose a tint. Measured on iOS 27.2.

@@ -304,7 +304,7 @@ static SrParagraphFormat Format(NSParagraphStyle *p, NSTextAlignment align, CGFl
   if (!p) return f;
   if (p.alignment != NSTextAlignmentNatural) f.align = (SrTextAlign)p.alignment;
   f.direction = p.baseWritingDirection == NSWritingDirectionRightToLeft ? SR_DIRECTION_RTL : p.baseWritingDirection == NSWritingDirectionLeftToRight ? SR_DIRECTION_LTR : SR_DIRECTION_NATURAL;
-  f.line_spacing += p.lineSpacing; f.line_height_multiple = p.lineHeightMultiple;
+  f.line_spacing += MAX(0, p.lineSpacing); f.line_height_multiple = p.lineHeightMultiple;
   f.min_line_height = p.minimumLineHeight; f.max_line_height = p.maximumLineHeight;
   f.paragraph_spacing = p.paragraphSpacing; f.paragraph_spacing_before = p.paragraphSpacingBefore;
   f.first_line_indent = p.firstLineHeadIndent; f.head_indent = p.headIndent; f.tail_indent = p.tailIndent;

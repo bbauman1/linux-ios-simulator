@@ -287,13 +287,12 @@ static BOOL SetVariable(id object, NSString *key, id value) {
   NSMethodSignature *signature = [object methodSignatureForSelector:setter];
   if (value == [NSNull null]) value = nil;
   if (!signature) {
+    if (SetVariable(object, path, value)) return;
     // Apps may take any key they like; UIKit's own keys are only absent when UIKit is incomplete.
-    if (class_getMethodImplementation([object class], @selector(setValue:forUndefinedKey:)) !=
-        class_getMethodImplementation([NSObject class], @selector(setValue:forUndefinedKey:))) {
-      [object setValue:value forKey:path];
-    } else if (!SetVariable(object, path, value)) {
-      Missing(@"%@ has no property %@", [object class], path);
-    }
+    SEL undefined = @selector(setValue:forUndefinedKey:);
+    IMP own = class_getMethodImplementation([object class], undefined);
+    if (own != class_getMethodImplementation([NSObject class], undefined) && own != class_getMethodImplementation([UIResponder class], undefined)) [object setValue:value forKey:path];
+    else Missing(@"%@ has no property %@", [object class], path);
     return;
   }
   if ([value isEqual:@"automatic"] && [path isEqualToString:@"estimatedItemSize"]) value = [NSValue valueWithBytes:&UICollectionViewFlowLayoutAutomaticSize objCType:@encode(CGSize)];

@@ -638,3 +638,58 @@ uint16_t *sim_transform(const uint16_t *name, int32_t nameLength, int32_t revers
   return YES;
 }
 @end
+
+// Callers that don't ask for the encoding give nil, where GNUstep writes it all the same.
+__attribute__((constructor)) static void SIMEncodingNotAskedFor(void) {
+  for (NSString *name in @[@"initWithContentsOfFile:usedEncoding:error:", @"initWithContentsOfURL:usedEncoding:error:"]) {
+    SEL s = NSSelectorFromString(name);
+    Method m = class_getInstanceMethod(NSString.class, s);
+    // The receiver is used up, as by every initializer.
+    void *(*was)(void *, SEL, void *, NSStringEncoding *, NSError **) = (void *)method_getImplementation(m);
+    method_setImplementation(m, imp_implementationWithBlock(^void *(void *me, void *place, NSStringEncoding *used, NSError **error) {
+      NSStringEncoding mine = 0;
+      return was(me, s, place, used ?: &mine, error);
+    }));
+  }
+}
+
+@implementation NSURL (FileSystemRepresentation)
+- (const char *)fileSystemRepresentation {
+  static char kPath;
+  NSData *kept = objc_getAssociatedObject(self, &kPath);
+  if (!kept) {
+    const char *path = self.path.fileSystemRepresentation ?: "";
+    objc_setAssociatedObject(self, &kPath, kept = [NSData dataWithBytes:path length:strlen(path) + 1], OBJC_ASSOCIATION_RETAIN);
+  }
+  return kept.bytes;
+}
+- (BOOL)getFileSystemRepresentation:(char *)buffer maxLength:(NSUInteger)length { return [self.path getFileSystemRepresentation:buffer maxLength:length]; }
+@end
+
+#pragma mark - Version checks
+
+/// Follows SIM_IOS, as Swift's checks do (versionDeclaration in xcode-build's ToolSteps.swift): 18 stands for 18.0, and 27 for 27.2.
+static int SIMVersionHere(void) {
+  static int version;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    int major = 0, minor = -1;
+    const char *set = getenv("SIM_IOS");
+    if (set) sscanf(set, "%d.%d", &major, &minor);
+    if (!major) {  // without the setting, UIKit goes by the size of the screen
+      int (*asked)(void) = (int (*)(void))dlsym(RTLD_DEFAULT, "SIMSystemVersion");
+      major = asked ? asked() : 18;
+    }
+    version = major * 100 + (minor >= 0 ? minor : major == 27 ? 2 : 0);
+  });
+  return version;
+}
+@implementation NSString (SIMVersionCheck)
+- (BOOL)simRunsHere {
+  const char *s = self.UTF8String, *at = s;
+  while ((at = strstr(at, "iOS")) && at > s && (isalnum(at[-1]) || at[-1] == '_')) at += 3;  // not watchOS or macOS, and no iOSMac
+  int major = 0, minor = 0;
+  if (!at || sscanf(at + 3, "%d.%d", &major, &minor) < 1) return YES;  // the star speaks for iOS
+  return major * 100 + minor <= 1800 || major * 100 + minor <= SIMVersionHere();
+}
+@end

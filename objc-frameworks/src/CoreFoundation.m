@@ -536,7 +536,51 @@ Boolean CFStringTransform(CFMutableStringRef string, CFRange *range, CFStringRef
   return l;
 }
 @end
+/// A date, an address or a flight that an app has found itself.
+@interface SIMFactResult : NSTextCheckingResult {
+@public
+  NSRange found;
+  NSTextCheckingType kind;
+  NSDate *day;
+  NSTimeZone *zone;
+  NSTimeInterval length;
+  NSDictionary *facts;
+}
+@end
+@implementation SIMFactResult
+- (void)dealloc { [day release]; [zone release]; [facts release]; [super dealloc]; }
+- (NSRange)range { return found; }
+- (NSUInteger)numberOfRanges { return 1; }
+- (NSRange)rangeAtIndex:(NSUInteger)i { return i ? NSMakeRange(NSNotFound, 0) : found; }
+- (NSTextCheckingType)resultType { return kind; }
+- (NSDate *)date { return day; }
+- (NSTimeZone *)timeZone { return zone; }
+- (NSTimeInterval)duration { return length; }
+- (NSDictionary *)components { return facts; }
+- (NSDictionary *)addressComponents { return kind == NSTextCheckingTypeAddress ? facts : nil; }
+- (NSTextCheckingResult *)resultByAdjustingRangesWithOffset:(NSInteger)o {
+  SIMFactResult *f = [[SIMFactResult new] autorelease];
+  f->found = NSMakeRange(found.location + o, found.length), f->kind = kind, f->day = [day retain], f->zone = [zone retain], f->length = length, f->facts = [facts retain];
+  return f;
+}
+@end
 @implementation NSTextCheckingResult (SIMFoundation)
++ (NSTextCheckingResult *)dateCheckingResultWithRange:(NSRange)r date:(NSDate *)d { return [self dateCheckingResultWithRange:r date:d timeZone:nil duration:0]; }
++ (NSTextCheckingResult *)dateCheckingResultWithRange:(NSRange)r date:(NSDate *)d timeZone:(NSTimeZone *)z duration:(NSTimeInterval)length {
+  SIMFactResult *f = [[SIMFactResult new] autorelease];
+  f->found = r, f->kind = NSTextCheckingTypeDate, f->day = [d retain], f->zone = [z retain], f->length = length;
+  return f;
+}
++ (NSTextCheckingResult *)addressCheckingResultWithRange:(NSRange)r components:(NSDictionary *)c {
+  SIMFactResult *f = [[SIMFactResult new] autorelease];
+  f->found = r, f->kind = NSTextCheckingTypeAddress, f->facts = [c copy];
+  return f;
+}
++ (NSTextCheckingResult *)transitInformationCheckingResultWithRange:(NSRange)r components:(NSDictionary *)c {
+  SIMFactResult *f = [[SIMFactResult new] autorelease];
+  f->found = r, f->kind = NSTextCheckingTypeTransitInformation, f->facts = [c copy];
+  return f;
+}
 + (NSTextCheckingResult *)linkCheckingResultWithRange:(NSRange)r URL:(NSURL *)u {
   SIMLinkResult *l = [[SIMLinkResult new] autorelease];
   l->found = r, l->link = [u retain];

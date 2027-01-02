@@ -4,7 +4,15 @@
 
 static char kParent;
 static void SetParent(id child, id parent) { if (!child) return; __weak id w = parent; objc_setAssociatedObject(child, &kParent, ^id { return w; }, OBJC_ASSOCIATION_COPY_NONATOMIC); }
+// Who is told of changes, a name of Apple's that libraries with bars of their own use (LNPopupController).
+static char kObserver;
+@interface NSObject (SIMAppearanceObserver)
+- (void)appearance:(UIBarAppearance *)appearance categoriesChanged:(NSInteger)categories;
+@end
 static void Changed(id part) {
+  id (^who)(void) = objc_getAssociatedObject(part, &kObserver);
+  id observer = who ? who() : nil;
+  if ([observer respondsToSelector:@selector(appearance:categoriesChanged:)]) [observer appearance:part categoriesChanged:-1];
   id (^up)(void) = objc_getAssociatedObject(part, &kParent);
   id p = up ? up() : nil;
   if ([p respondsToSelector:@selector(simAppearanceChanged)]) [p simAppearanceChanged]; else if (p) Changed(p);
@@ -40,6 +48,11 @@ KEEP(UIImage *, setBackgroundImage, _backgroundImage, v)
 KEEP(UIViewContentMode, setBackgroundImageContentMode, _backgroundImageContentMode, v)
 KEEP(UIColor *, setShadowColor, _shadowColor, v)
 KEEP(UIImage *, setShadowImage, _shadowImage, v)
+@end
+
+@implementation UIBarAppearance (SIMAppearanceObserver)
+- (id)changeObserver { id (^who)(void) = objc_getAssociatedObject(self, &kObserver); return who ? who() : nil; }
+- (void)setChangeObserver:(id)o { __weak id w = o; objc_setAssociatedObject(self, &kObserver, ^id { return w; }, OBJC_ASSOCIATION_COPY_NONATOMIC); }
 @end
 
 @implementation UIBarButtonItemStateAppearance

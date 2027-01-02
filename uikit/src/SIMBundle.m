@@ -35,7 +35,14 @@ static void Wrap(Class c, SEL s, id (^make)(IMP original)) {
       Dl_info image;
       if (cls && dladdr((__bridge void *)cls, &image) && image.dli_fname) {
         NSString *folder = [@(image.dli_fname) stringByDeletingLastPathComponent];
-        if ([folder.pathExtension isEqual:@"framework"]) { NSBundle *b = [NSBundle bundleWithPath:folder.stringByStandardizingPath]; if (b) return b; }
+        if ([folder.pathExtension isEqual:@"framework"]) {
+          // A static framework is a library of its own here and stays beside the app. On iOS its classes are part of the app.
+          NSBundle *b = NSBundle.mainBundle;
+          NSString *own = b.bundlePath.stringByResolvingSymlinksInPath, *path = folder.stringByResolvingSymlinksInPath;
+          if ([own.pathExtension isEqual:@"app"] && ![path hasPrefix:[own stringByAppendingString:@"/"]] &&
+              [path hasPrefix:[own.stringByDeletingLastPathComponent stringByAppendingString:@"/"]]) return b;
+          if ((b = [NSBundle bundleWithPath:folder.stringByStandardizingPath])) return b;
+        }
       }
       return ((id (*)(id, SEL, Class))old)(meta, c, cls);
     };

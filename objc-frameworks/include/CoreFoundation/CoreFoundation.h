@@ -341,6 +341,14 @@ CF_EXPORT void CFRunLoopSourceInvalidate(CFRunLoopSourceRef s);
 CF_EXPORT Boolean CFRunLoopSourceIsValid(CFRunLoopSourceRef s);
 /// iOS 18.0's.
 CF_EXPORT const double kCFCoreFoundationVersionNumber;
+#define kCFCoreFoundationVersionNumber_iOS_7_0 847.20
+#define kCFCoreFoundationVersionNumber_iOS_7_1 847.24
+#define kCFCoreFoundationVersionNumber_iOS_8_0 1140.1
+#define kCFCoreFoundationVersionNumber_iOS_8_1 1141.14
+#define kCFCoreFoundationVersionNumber_iOS_8_2 1142.16
+#define kCFCoreFoundationVersionNumber_iOS_8_3 1144.17
+#define kCFCoreFoundationVersionNumber_iOS_8_4 1145.15
+#define kCFCoreFoundationVersionNumber_iOS_9_0 1240.1
 #define kCFCoreFoundationVersionNumber_iOS_10_0 1348
 #define kCFCoreFoundationVersionNumber_iOS_11_0 1443.00
 

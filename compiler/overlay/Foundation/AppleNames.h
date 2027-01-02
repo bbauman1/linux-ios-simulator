@@ -33,6 +33,16 @@
 #import <Foundation/NSTimer.h>
 #import <Foundation/NSUndoManager.h>
 
+// On Linux clang takes every `@available(iOS 27, *)` as true. Here it becomes `@"iOS 27, *".simRunsHere`, which asks which iOS the app
+// runs as, so that an app with the look of iOS 18 takes the way that it takes there. A call without arguments stays as it is.
+#if defined(__OBJC__) && !defined(available)
+@interface NSString (SIMVersionCheck)
+@property(nonatomic, readonly) BOOL simRunsHere;
+@end
+#define SIM_VERSION_TEXT(...) #__VA_ARGS__
+#define available(...) SIM_VERSION_TEXT(__VA_ARGS__).simRunsHere
+#endif
+
 // Which iOS versions have a name. Everything here is new enough.
 #ifndef NS_EXTENSION_UNAVAILABLE_IOS
 #define NS_AVAILABLE_IOS(...)
@@ -417,3 +427,8 @@ FOUNDATION_EXPORT NSStringEncodingDetectionOptionsKey const NSStringEncodingDete
 @end
 // Writes the settings of the app and of its groups to disk, for its widgets and extensions, which are programs of their own.
 FOUNDATION_EXPORT void _saveDefaults(void);
+@interface NSURL (FileSystemRepresentation)
+/// The file's path as C functions take it. It lives as long as the address.
+@property (readonly, nonnull) const char *fileSystemRepresentation __attribute__((objc_returns_inner_pointer));
+- (BOOL)getFileSystemRepresentation:(nonnull char *)buffer maxLength:(NSUInteger)maxBufferLength;
+@end

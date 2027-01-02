@@ -12,6 +12,7 @@ NAME(kCGImagePropertyFileSize, "FileSize") NAME(kCGImagePropertyPixelWidth, "Pix
 NAME(kCGImagePropertyDPIWidth, "DPIWidth") NAME(kCGImagePropertyDPIHeight, "DPIHeight") NAME(kCGImagePropertyDepth, "Depth")
 NAME(kCGImagePropertyOrientation, "Orientation") NAME(kCGImagePropertyHasAlpha, "HasAlpha") NAME(kCGImagePropertyColorModel, "ColorModel")
 NAME(kCGImagePropertyColorModelRGB, "RGB") NAME(kCGImagePropertyColorModelGray, "Gray") NAME(kCGImagePropertyProfileName, "ProfileName")
+NAME(kCGImagePropertyJFIFVersion, "JFIFVersion") NAME(kCGImagePropertyJFIFXDensity, "XDensity") NAME(kCGImagePropertyJFIFYDensity, "YDensity") NAME(kCGImagePropertyJFIFDensityUnit, "DensityUnit") NAME(kCGImagePropertyJFIFIsProgressive, "IsProgressive")
 NAME(kCGImagePropertyTIFFDictionary, "{TIFF}") NAME(kCGImagePropertyGIFDictionary, "{GIF}") NAME(kCGImagePropertyJFIFDictionary, "{JFIF}")
 NAME(kCGImagePropertyExifDictionary, "{Exif}") NAME(kCGImagePropertyPNGDictionary, "{PNG}") NAME(kCGImagePropertyIPTCDictionary, "{IPTC}")
 NAME(kCGImagePropertyGPSDictionary, "{GPS}") NAME(kCGImagePropertyMakerAppleDictionary, "{MakerApple}") NAME(kCGImagePropertyHEICSDictionary, "{HEICS}")

@@ -66,6 +66,37 @@ extern UIView *SIMViewOfTab(id tab);
 - (BOOL)prefersHomeIndicatorAutoHidden { return self.hidesHome; }
 @end
 static NSString *BarNow(void) { SIMHostAdvance(0.05); SIMRender(); return SIMHostStatusBar(); }
+// Parts that a view draws itself and names with accessibility elements are in the tree.
+static void TestOfferedElements(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  UIView *chart = [[UIView alloc] initWithFrame:CGRectMake(20, 100, 200, 100)];
+  w.hidden = NO; [w addSubview:chart];
+  UIAccessibilityElement *bar = [[UIAccessibilityElement alloc] initWithAccessibilityContainer:chart];
+  bar.accessibilityLabel = @"March"; bar.accessibilityValue = @"12"; bar.accessibilityIdentifier = @"offered bar";
+  bar.accessibilityTraits = UIAccessibilityTraitButton;
+  bar.accessibilityFrameInContainerSpace = CGRectMake(10, 20, 30, 40);
+  chart.accessibilityElements = @[ bar ];
+  NSDictionary *d = SIMHostFindElement(@"offered bar");
+  CHECK([d[@"label"] isEqual:@"March"] && [d[@"value"] isEqual:@"12"] && [d[@"role"] isEqual:@"button"]);
+  CHECK(CGRectEqualToRect(FrameOf(@"offered bar"), CGRectMake(30, 120, 30, 40)));
+  chart.isAccessibilityElement = YES;  // then the view speaks for itself
+  CHECK(!SIMHostFindElement(@"offered bar"));
+  w.hidden = YES;
+}
+// Libraries set a line spacing below zero, which counts as none. Keys that only iOS has are left alone.
+static void TestSmallLeniencies(void) {
+  NSMutableParagraphStyle *p = [NSMutableParagraphStyle new];
+  CGFloat (^high)(CGFloat) = ^CGFloat(CGFloat spacing) {
+    p.lineSpacing = spacing;
+    return [[[NSAttributedString alloc] initWithString:@"one\u2028two\u2028three" attributes:@{NSFontAttributeName : [UIFont systemFontOfSize:17], NSParagraphStyleAttributeName : p}]
+        boundingRectWithSize:CGSizeMake(300, 1000) options:NSStringDrawingUsesLineFragmentOrigin context:nil].size.height;
+  };
+  CHECK(high(-100) == high(0) && high(10) > high(0) + 15);
+  CHECK([[UIView new] valueForKey:@"_aKeyOfAppleAlone"] == nil);
+  UIVisualEffectView *e = [UIVisualEffectView new];
+  [e setValue:@"bars" forKey:@"groupName"];
+  CHECK([[e valueForKey:@"groupName"] isEqual:@"bars"]);
+}
 static void TestStatusBar(NSString *dir) {
   BarPage *page = [BarPage new];
   page.view.backgroundColor = UIColor.whiteColor;
@@ -79,6 +110,20 @@ static void TestStatusBar(NSString *dir) {
   page.view.backgroundColor = UIColor.blackColor;
   CHECK([BarNow() isEqual:@"light"], "%@", SIMHostStatusBar());
   WriteOutput(dir, @"status-light");
+  {  // No window of an app covers the bar, whatever its level.
+    UIWindow *high = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+    high.windowLevel = UIWindowLevelAlert + 1;
+    high.rootViewController = [UIViewController new];
+    high.rootViewController.view.backgroundColor = UIColor.blackColor;
+    high.hidden = NO;
+    SIMHostAdvance(0.05);
+    SIMRender();
+    int64_t row; const uint8_t *p = sr_surface_pixels(SIMScreenSurface(), &row);
+    int lit = 0;
+    for (int y = 60; y < 110; y++) for (int x = 100; x < 300; x++) lit += p[y * row + x * 4] > 200;
+    CHECK(lit > 300, "%d", lit);
+    high.hidden = YES;
+  }
   // The home indicator, which a page can hide.
   __auto_type low = ^{ SIMHostAdvance(0.05); SIMRender(); int64_t row; const uint8_t *p = sr_surface_pixels(SIMScreenSurface(), &row); return (int)p[(852 * 3 - 32) * row + 590 * 4]; };
   if (SIMSystemVersion() < 27) {
@@ -13921,7 +13966,7 @@ int main(int argc, char **argv) {
     TestPeeking(dir);
     TestControlMenus();
     TestLayerKinds(dir);
-    TestStatusBar(dir);
+    TestOfferedElements(); TestSmallLeniencies(); TestStatusBar(dir);
     TestTextExtras(); TestCorners(); TestVibrancy(); TestDrawingExtras(); TestBanners(dir); TestQuestions(dir); TestReview(dir); TestPromptAndBubble(dir);
     TestTextLists();
     TestListMarkers(dir);

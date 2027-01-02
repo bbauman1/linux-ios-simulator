@@ -342,7 +342,12 @@ static void Tell(NSNotificationName n, UIScene *s) { [NSNotificationCenter.defau
 - (instancetype)init { return [self initWithInterfaceOrientations:UIInterfaceOrientationMaskAllButUpsideDown]; }
 - (instancetype)initWithInterfaceOrientations:(UIInterfaceOrientationMask)o { if ((self = [super init])) _interfaceOrientations = o; return self; }
 @end
-@implementation UIWindowSceneGeometry { @package UIInterfaceOrientation _was; }
+@implementation UISceneWindowingBehaviors
+- (instancetype)init { if ((self = [super init])) _closable = _miniaturizable = YES; return self; }
+@end
+@implementation UIWindowSceneGeometry { @package UIInterfaceOrientation _was; BOOL _locked; id<UICoordinateSpace> _space; }
+- (BOOL)isInterfaceOrientationLocked { return _locked; }
+- (id<UICoordinateSpace>)coordinateSpace { return _space ?: UIScreen.mainScreen.coordinateSpace; }
 - (BOOL)isInteractivelyResizing { return NO; }
 - (UIInterfaceOrientation)interfaceOrientation { return _was ?: gGeometryNow ?: SIMOrientation(); }
 - (id)copyWithZone:(NSZone *)z { return self; }
@@ -359,10 +364,16 @@ static void Tell(NSNotificationName n, UIScene *s) { [NSNotificationCenter.defau
 - (UIResponder *)nextResponder { return UIApplication.sharedApplication; }
 @end
 @implementation UIWindowScene
+- (UISceneWindowingBehaviors *)windowingBehaviors {
+  static char kBehaviors;
+  UISceneWindowingBehaviors *b = objc_getAssociatedObject(self, &kBehaviors);
+  if (!b) objc_setAssociatedObject(self, &kBehaviors, b = [UISceneWindowingBehaviors new], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  return b;
+}
 - (void)traitCollectionDidChange:(UITraitCollection *)previous {}
 - (BOOL)isFullScreen { return YES; }
 - (UIInterfaceOrientation)interfaceOrientation { return SIMSceneOrientation(); }
-- (UIWindowSceneGeometry *)effectiveGeometry { UIWindowSceneGeometry *g = [UIWindowSceneGeometry new]; g->_was = SIMOrientation(); return g; }
+- (UIWindowSceneGeometry *)effectiveGeometry { UIWindowSceneGeometry *g = [UIWindowSceneGeometry new]; g->_was = SIMOrientation(); g->_space = self.coordinateSpace; g->_locked = self.keyWindow.rootViewController.prefersInterfaceOrientationLocked; return g; }
 - (UITraitCollection *)traitCollection {
   UITraitCollection *t = self.screen.traitCollection;
   return SIMAnyOverrides ? [t simWith:SIMOverridesOf(self, NO).simValues] : t;
@@ -1269,6 +1280,28 @@ static NSHashTable<UIView *> *Covered(void) {
   while (--i >= 0) add(all[(NSUInteger)i]);
   return covered;
 }
+// Elements that aren't views, as charts and labels with links offer them for what they draw themselves.
+static void AddOffered(NSMutableArray *kids, UIView *v, UIWindow *w) {
+  NSInteger count = MIN(v.accessibilityElementCount, 500);
+  if (count <= 0 || count == NSNotFound) return;
+  id none = NSNull.null;
+  for (NSInteger i = 0; i < count; i++) {
+    NSObject *e = [v accessibilityElementAtIndex:i];
+    if (!e || [e isKindOfClass:[UIView class]] || !e.isAccessibilityElement) continue;
+    UIAccessibilityTraits t = e.accessibilityTraits;
+    CGRect f = [w convertRect:e.accessibilityFrame fromView:nil];
+    NSMutableDictionary *d = [@{
+      @"role" : t & UIAccessibilityTraitHeader ? @"heading" : t & UIAccessibilityTraitLink ? @"link" : t & UIAccessibilityTraitButton ? @"button" : t & UIAccessibilityTraitImage ? @"image"
+              : t & UIAccessibilityTraitAdjustable ? @"slider" : t & UIAccessibilityTraitStaticText ? @"staticText" : @"genericElement",
+      @"label" : e.accessibilityLabel ?: none, @"value" : e.accessibilityValue ?: none,
+      @"identifier" : ([e respondsToSelector:@selector(accessibilityIdentifier)] ? [(id)e accessibilityIdentifier] : nil) ?: none,
+      @"frame" : @[ Rounded(f.origin.x), Rounded(f.origin.y), Rounded(f.size.width), Rounded(f.size.height) ], @"children" : @[],
+    } mutableCopy];
+    if (t & UIAccessibilityTraitNotEnabled) d[@"enabled"] = @NO;
+    if (gFull && t & UIAccessibilityTraitSelected) d[@"selected"] = @YES;
+    [kids addObject:d];
+  }
+}
 static NSDictionary *Element(UIView *v, UIWindow *w) {
   NSMutableArray *kids = [NSMutableArray new];
   // An element speaks for what is inside it, except that a control's parts stay visible.
@@ -1290,6 +1323,7 @@ static NSDictionary *Element(UIView *v, UIWindow *w) {
   BOOL tab = gFull && [v isKindOfClass:NSClassFromString(@"_UITabBarButton")];
   for (UIView *s in shown) if (!tab || ![s isKindOfClass:[UILabel class]]) [kids addObject:Element(s, w)];
   if (gFull && [v isKindOfClass:[UITableView class]]) AddRows(kids, (UITableView *)v, w);
+  if (!fixed && !v.isAccessibilityElement) AddOffered(kids, v, w);
   CGRect f = [v convertRect:v.simAccessibilityRect toView:w];
   if (gFull) f = CGRectMake(Exact(CGRectGetMinX(f)), Exact(CGRectGetMinY(f)), Exact(CGRectGetMaxX(f)) - Exact(CGRectGetMinX(f)), Exact(CGRectGetMaxY(f)) - Exact(CGRectGetMinY(f)));
   id none = [NSNull null];

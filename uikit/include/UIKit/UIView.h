@@ -263,12 +263,20 @@ UIKIT_EXTERN CGContextRef _Nullable UIGraphicsGetCurrentContext(void) __attribut
 UIKIT_EXTERN void UIGraphicsPushContext(CGContextRef context);
 UIKIT_EXTERN void UIGraphicsPopContext(void);
 /// Parts of a view that a fold or a camera takes; there are none here.
-typedef NS_ENUM(NSInteger, UIViewReservedRegionKind) { UIViewReservedRegionKindOcclusion, UIViewReservedRegionKindDivision };
+#ifndef __swift__  // Swift's are structs: ReservedRegions.swift
+@interface UIViewReservedRegionKind : NSObject
+@property(class, nonatomic, readonly) UIViewReservedRegionKind *occlusionRegionKind, *divisionRegionKind;
+@end
+typedef NS_OPTIONS(NSUInteger, UIViewReservedRegionQueryOptions) { UIViewReservedRegionQueryOptionsIncludeInactive = 1 << 0 };
 @interface UIViewReservedRegion : NSObject
+@property(nonatomic, readonly) UIViewReservedRegionKind *kind;
 @property(nonatomic, readonly) CGRect frame;
+@property(nonatomic, readonly) UIEdgeInsets margins;
 @property(nonatomic, readonly, getter=isActive) BOOL active;
 @end
 @interface UIView (UIReservedRegions)
-- (NSArray<UIViewReservedRegion *> *)reservedRegionsWithKind:(UIViewReservedRegionKind)kind NS_SWIFT_NAME(reservedRegions(kind:));
+- (NSArray<UIViewReservedRegion *> *)reservedRegionsOfKind:(UIViewReservedRegionKind *)kind;
+- (NSArray<UIViewReservedRegion *> *)reservedRegionsOfKind:(UIViewReservedRegionKind *)kind options:(UIViewReservedRegionQueryOptions)options;
 @end
+#endif
 NS_ASSUME_NONNULL_END

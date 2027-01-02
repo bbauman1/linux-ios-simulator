@@ -1037,7 +1037,7 @@ static SIMCTFrame *Fill(SIMCTTypesetter *t, CFRange range, CGSize box) {
     [f->_lines addObject:l];
     widest = MAX(widest, indent + l->_width - l->_trailing);
     used = top + tall;
-    y = used + l->_leading + p.lineSpacing + (last ? p.paragraphSpacing : 0);
+    y = used + l->_leading + MAX(0, p.lineSpacing) + (last ? p.paragraphSpacing : 0);
     i += n;
   }
   f->_visible = CFRangeMake(range.location, i - range.location);

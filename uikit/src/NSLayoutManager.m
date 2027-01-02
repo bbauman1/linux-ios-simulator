@@ -391,7 +391,7 @@ static NSAttributedString *Rest(NSAttributedString *s, NSUInteger from, NSRange 
       double extra = 0;
       if (at + length < n) {
         UIFont *f = [s attribute:NSFontAttributeName atIndex:at effectiveRange:NULL];
-        extra = between ? [d layoutManager:self lineSpacingAfterGlyphAtIndex:at + length - 1 withProposedLineFragmentRect:fragment] : style.lineSpacing + f.simLineGap;
+        extra = between ? [d layoutManager:self lineSpacingAfterGlyphAtIndex:at + length - 1 withProposedLineFragmentRect:fragment] : MAX(0, style.lineSpacing) + f.simLineGap;
         if (ends) extra += after ? [d layoutManager:self paragraphSpacingAfterGlyphAtIndex:at + length - 1 withProposedLineFragmentRect:fragment] : style.paragraphSpacing;
       }
       CGRect used = CGRectMake(box.origin.x + t.rect.origin.x, y, t.rect.size.width + 2 * pad, t.rect.size.height);

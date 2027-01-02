@@ -105,6 +105,14 @@ typedef NS_ENUM(NSInteger, UISceneErrorCode) { UISceneErrorCodeMultipleScenesNot
 @property(nonatomic, readonly) UIInterfaceOrientation interfaceOrientation;
 /// Always NO: nobody drags a window's corner here.
 @property(nonatomic, readonly, getter=isInteractivelyResizing) BOOL interactivelyResizing;
+/// Whether the page in front asked that turning the phone changes nothing.
+@property(nonatomic, readonly, getter=isInterfaceOrientationLocked) BOOL interfaceOrientationLocked;
+@property(nonatomic, readonly) id<UICoordinateSpace> coordinateSpace;
+@end
+/// Whether someone may close a window or put it away. Kept: windows here have no such buttons of an app's own.
+@interface UISceneWindowingBehaviors : NSObject
+@property(nonatomic, getter=isClosable) BOOL closable;
+@property(nonatomic, getter=isMiniaturizable) BOOL miniaturizable;
 @end
 /// How the buttons that close and move a window look. There are none here, so it is only kept.
 @interface UIWindowSceneWindowingControlStyle : NSObject
@@ -123,6 +131,7 @@ typedef NS_ENUM(NSInteger, UISceneErrorCode) { UISceneErrorCodeMultipleScenesNot
 /// The screen stays upright.
 @property(nonatomic, readonly) UIInterfaceOrientation interfaceOrientation;
 @property(nonatomic, readonly) UIWindowSceneGeometry *effectiveGeometry;
+@property(nonatomic, readonly, nullable) UISceneWindowingBehaviors *windowingBehaviors;
 /// Reports an error unless upright is among the orientations asked for.
 - (void)requestGeometryUpdateWithPreferences:(UIWindowSceneGeometryPreferences *)geometryPreferences errorHandler:(void (^_Nullable)(NSError *error))errorHandler;
 @property(nonatomic, readonly) UITraitCollection *traitCollection;

@@ -129,6 +129,12 @@ enum { NSDataReadingMappedIfSafe = 1, NSDataReadingUncached = 2, NSDataReadingMa
 @interface NSTextCheckingResult (SIMFoundation)
 + (nonnull NSTextCheckingResult *)linkCheckingResultWithRange:(NSRange)range URL:(nonnull NSURL *)url;
 + (nonnull NSTextCheckingResult *)phoneNumberCheckingResultWithRange:(NSRange)range phoneNumber:(nonnull NSString *)number;
+#ifndef __swift__  // Swift's Foundation has its own
++ (nonnull NSTextCheckingResult *)dateCheckingResultWithRange:(NSRange)range date:(nonnull NSDate *)date;
++ (nonnull NSTextCheckingResult *)dateCheckingResultWithRange:(NSRange)range date:(nonnull NSDate *)date timeZone:(nonnull NSTimeZone *)timeZone duration:(NSTimeInterval)duration;
++ (nonnull NSTextCheckingResult *)addressCheckingResultWithRange:(NSRange)range components:(nonnull NSDictionary<NSString *, NSString *> *)components;
++ (nonnull NSTextCheckingResult *)transitInformationCheckingResultWithRange:(NSRange)range components:(nonnull NSDictionary<NSString *, NSString *> *)components;
+#endif
 @end
 #ifndef __swift__  // Swift's Foundation has a detector of its own
 /// Finds web addresses and phone numbers by their form. Dates, places and flights are never found.

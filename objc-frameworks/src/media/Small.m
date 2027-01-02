@@ -142,6 +142,30 @@ K(CTRadioAccessTechnologyHSUPA) K(CTRadioAccessTechnologyLTE) K(CTRadioAccessTec
 
 @implementation AVPictureInPictureVideoCallViewController
 @end
+@implementation AVRoutePickerView {
+  UIImageView *_icon;
+}
+- (instancetype)initWithFrame:(CGRect)f {
+  if ((self = [super initWithFrame:f])) [self setUp];
+  return self;
+}
+- (instancetype)initWithCoder:(NSCoder *)c {
+  if ((self = [super initWithCoder:c])) [self setUp];
+  return self;
+}
+- (void)setUp {
+  _icon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"airplayaudio"]];
+  _icon.contentMode = UIViewContentModeCenter;
+  [self addSubview:_icon];
+  self.isAccessibilityElement = YES;
+  self.accessibilityLabel = @"AirPlay";
+}
+- (UIColor *)activeTintColor { return _activeTintColor ?: self.tintColor; }
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  _icon.frame = self.bounds;
+}
+@end
 @implementation AVPictureInPictureControllerContentSource
 - (instancetype)initWithPlayerLayer:(AVPlayerLayer *)l { if (self = [super init]) _playerLayer = l; return self; }
 - (instancetype)initWithSampleBufferDisplayLayer:(AVSampleBufferDisplayLayer *)l playbackDelegate:(id)d { if (self = [super init]) _sampleBufferDisplayLayer = l; return self; }

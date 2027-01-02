@@ -156,3 +156,27 @@ void SIMEndTypingSteps(void) { gSaves++; }
   return out.count ? out : nil;
 }
 @end
+
+#pragma mark - Apple's private parts
+// Libraries read parts of Apple's views by their private names, and take nil for "not in this version". Here the names don't exist, and an
+// exception would end the app.
+static id PrivatePart(id me, NSString *key) {
+  for (Class c = [me class]; c; c = class_getSuperclass(c)) {
+    if (![NSStringFromClass(c) hasPrefix:@"UI"]) continue;
+    static NSMutableSet *told;
+    NSString *what = [NSString stringWithFormat:@"%@.%@", NSStringFromClass(c), key];
+    if (![told containsObject:what]) { [(told = told ?: [NSMutableSet new]) addObject:what]; NSLog(@"tapsim: the app uses %@, which UIKit doesn't have here.", what); }
+    return nil;
+  }
+  return nil;
+}
+@implementation UIResponder (SIMPrivateParts)
+- (id)valueForUndefinedKey:(NSString *)key { return PrivatePart(self, key); }
+// Setting one is ignored in UIKit's own classes. In an app's class it stays the error that a wrong outlet is.
+- (void)setValue:(id)value forUndefinedKey:(NSString *)key {
+  if ([NSStringFromClass([self class]) hasPrefix:@"UI"]) PrivatePart(self, key); else [super setValue:value forUndefinedKey:key];
+}
+@end
+@implementation UIBarItem (SIMPrivateParts)
+- (id)valueForUndefinedKey:(NSString *)key { return PrivatePart(self, key); }
+@end
