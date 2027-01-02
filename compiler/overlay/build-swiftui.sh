@@ -39,9 +39,7 @@ build _SwiftUI_UIKit "$host" -D SIM_OBJC_RUNTIME -Xfrontend -disable-cross-impor
 mkdir "$inc/SwiftUI.swiftcrossimport"
 for m in UIKit Foundation; do printf 'version: 1\nmodules:\n- name: _SwiftUI_UIKit\n' > "$inc/SwiftUI.swiftcrossimport/$m.swiftoverlay"; done
 
-# Charts in space. What `import UIKit` brings along may have built simd already.
-need=(Spatial); [ -e "$inc/simd.swiftmodule" ] || need+=(simd)
-"$here/build-frameworks.py" "$out" "${need[@]}"
+build Spatial "$root/frameworks/Sources/Spatial"  # Charts in space need it. simd came with UIKit.
 build Charts "$root/frameworks/Sources/Charts" -lUIKit
 # @FetchRequest and the rest of what a file gets that imports both. Needs build-coredata.sh to have run.
 if [ -e "$inc/CoreData.swiftmodule" ]; then
