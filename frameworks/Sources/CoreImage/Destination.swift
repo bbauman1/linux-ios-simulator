@@ -15,6 +15,7 @@ public final class CIRenderDestination: NSObject, @unchecked Sendable {
   public var isClamped = true, isDithered = false, blendsInDestinationColorSpace = false, blendKernel: CIBlendKernel?, captureTraceURL: URL?
   private init(_ target: Target, _ width: Int, _ height: Int) { self.target = target; self.width = width; self.height = height }
   public convenience init(pixelBuffer: CVPixelBuffer) { self.init(.buffer(pixelBuffer), CVPixelBufferGetWidth(pixelBuffer), CVPixelBufferGetHeight(pixelBuffer)) }
+  public convenience init(ioSurface surface: IOSurfaceRef) { self.init(pixelBuffer: CIImage.buffer(of: surface)) }
   public convenience init(mtlTexture texture: any MTLTexture, commandBuffer: (any MTLCommandBuffer)? = nil) { self.init(.texture({ texture }, commandBuffer), texture.width, texture.height) }
   /// The texture is asked for only when it's drawn into, which lets a view wait for its next one.
   public convenience init(width: Int, height: Int, pixelFormat: MTLPixelFormat, commandBuffer: (any MTLCommandBuffer)? = nil, mtlTextureProvider: (() -> any MTLTexture)? = nil) {

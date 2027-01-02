@@ -1,3 +1,4 @@
+#import <CoreImage/CoreImage.h>
 #import <SpriteKit/SpriteKit.h>
 #import <SceneKit/SceneKit.h>
 #import <GameKit/GameKit.h>
@@ -27,6 +28,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) double points;
 @end
 BOOL SIMPlayKinds(void);
+BOOL SIMPictureKinds(void);
 /// Tile maps, lights and shaders, made with the methods of their classes
 @interface Board : SKTileMapNode
 @end

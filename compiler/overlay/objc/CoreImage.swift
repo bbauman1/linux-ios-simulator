@@ -1,6 +1,7 @@
 // Objective-C code makes these with class methods, which Swift has as init().
 import CoreVideo
 import Foundation
+import IOSurface
 import Metal
 import CoreGraphics
 
@@ -21,6 +22,8 @@ extension CIImage {
   @objc(imageWithContentsOfURL:) public class func _objc_make(_ u: URL) -> CIImage? { CIImage(contentsOf: u) }
   @objc(imageWithContentsOfURL:options:) public class func _objc_make(_ u: URL, _ o: [CIImageOption: Any]?) -> CIImage? { CIImage(contentsOf: u, options: o) }
   @objc(initWithContentsOfURL:) public convenience init?(_objc u: URL) { self.init(contentsOf: u) }
+  @objc(imageWithIOSurface:) public class func _objc_make(surface s: IOSurfaceRef) -> CIImage { CIImage(ioSurface: s) }
+  @objc(initWithIOSurface:) public convenience init(_objcSurface s: IOSurfaceRef) { self.init(ioSurface: s) }
   @objc(imageWithColor:) public class func _objc_make(_ c: CIColor) -> CIImage { CIImage(color: c) }
   @objc(imageByApplyingFilter:) public func _objc_filter(_ name: String) -> CIImage { applyingFilter(name) }
 }
@@ -28,6 +31,8 @@ extension CIColor {
   @objc(colorWithRed:green:blue:) public class func _objc_make(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat) -> CIColor { CIColor(red: r, green: g, blue: b) }
   @objc(colorWithRed:green:blue:alpha:) public class func _objc_make(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat) -> CIColor { CIColor(red: r, green: g, blue: b, alpha: a) }
   @objc(initWithRed:green:blue:) public convenience init(_objc r: CGFloat, _ g: CGFloat, _ b: CGFloat) { self.init(red: r, green: g, blue: b, alpha: 1) }
+  @objc(colorWithRed:green:blue:colorSpace:) public class func _objc_make(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ s: CGColorSpace) -> CIColor? { CIColor(red: r, green: g, blue: b, colorSpace: s) }
+  @objc(initWithRed:green:blue:colorSpace:) public convenience init?(_objc r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ s: CGColorSpace) { self.init(red: r, green: g, blue: b, alpha: 1, colorSpace: s) }
   @objc(colorWithCGColor:) public class func _objc_make(_ c: CGColor) -> CIColor { CIColor(cgColor: c) }
 }
 extension CIVector {
@@ -49,8 +54,6 @@ extension CIContext {
 extension CIFilter {
   @objc(filterWithName:) public class func _objc_make(_ n: String) -> CIFilter? { CIFilter(name: n) }
   @objc(filterWithName:withInputParameters:) public class func _objc_make(_ n: String, _ p: [String: Any]?) -> CIFilter? { CIFilter(name: n, parameters: p) }
-}
-extension CIDetector {
 }
 // For a filter written in Objective-C. See MetalKit.swift.
 @_silgen_name("SIMMakeObject") private func make(_ type: AnyClass) -> Unmanaged<AnyObject>

@@ -75,7 +75,9 @@ public final class CIImage: NSObject, NSCopying, @unchecked Sendable {
   private var written: (picture: CGImage, way: CGImagePropertyOrientation)?
   public internal(set) var pixelBuffer: CVPixelBuffer?
   var texture: AnyObject?
-  public private(set) var properties: [String: Any] = [:]
+  public internal(set) var properties: [String: Any] = [:]
+  /// How much brighter than white it gets, and how bright it is on average. 0 is not known.
+  public internal(set) var contentHeadroom: Float = 0, contentAverageLightLevel: Float = 0
   public var url: URL? { nil }
   public var colorSpace: CGColorSpace? { cgImage?.colorSpace }
   init(_ extent: CGRect, _ render: @escaping (Area) -> Pixels) {

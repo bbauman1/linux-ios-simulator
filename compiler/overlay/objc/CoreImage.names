@@ -6,6 +6,8 @@ CIBlendKernel
  apply(foreground:background:colorSpace:) applyWithForeground:background:colorSpace:
  init(source:) kernelWithString:
 CIColor
+ init(string:) initWithString: colorWithString:
+ init(red:green:blue:alpha:colorSpace:) initWithRed:green:blue:alpha:colorSpace: colorWithRed:green:blue:alpha:colorSpace:
  black blackColor
  white whiteColor
  clear clearColor
@@ -380,6 +382,17 @@ CIFormat
  rgbXf kCIFormatRGBXf
  rgbXh kCIFormatRGBXh
 CIImage
+ init(ioSurface:options:) initWithIOSurface:options: imageWithIOSurface:options:
+ settingProperties(_:) imageBySettingProperties:
+ insertingIntermediate() imageByInsertingIntermediate
+ insertingIntermediate(cache:) imageByInsertingIntermediate:
+ insertingTiledIntermediate() imageByInsertingTiledIntermediate
+ convertingWorkingSpaceToLab() imageByConvertingWorkingSpaceToLab
+ convertingLabToWorkingSpace() imageByConvertingLabToWorkingSpace
+ settingContentHeadroom(_:) imageBySettingContentHeadroom:
+ settingContentAverageLightLevel(_:) imageBySettingContentAverageLightLevel:
+ applyingGainMap(_:) imageByApplyingGainMap:
+ applyingGainMap(_:headroom:) imageByApplyingGainMap:headroom:
  applyingFilter(_:parameters:) imageByApplyingFilter:withInputParameters:
  applyingGaussianBlur(sigma:) imageByApplyingGaussianBlurWithSigma:
  autoAdjustmentFilters(options:) autoAdjustmentFiltersWithOptions:
@@ -423,6 +436,8 @@ CIImage
  transformed(by:highQualityDownsample:) imageByApplyingTransform:highQualityDownsample:
  unpremultiplyingAlpha() imageByUnpremultiplyingAlpha
 CIImageAccumulator
+ init(extent:format:) initWithExtent:format: imageAccumulatorWithExtent:format:
+ init(extent:format:colorSpace:) initWithExtent:format:colorSpace: imageAccumulatorWithExtent:format:colorSpace:
  setImage(_:) setImage:
  setImage(_:dirtyRect:) setImage:dirtyRect:
 CIImageAutoAdjustmentOption
@@ -567,6 +582,7 @@ CIRAWFilterOption
  scaleFactor kCIInputScaleFactorKey
  supportedDecoderVersions kCISupportedDecoderVersionsKey
 CIRenderDestination
+ init(ioSurface:) initWithIOSurface:
  init(bitmapData:width:height:bytesPerRow:format:) initWithBitmapData:width:height:bytesPerRow:format:
  init(mtlTexture:commandBuffer:) initWithMTLTexture:commandBuffer:
  init(pixelBuffer:) initWithPixelBuffer:
@@ -580,6 +596,8 @@ CISampler
  init(image:) initWithImage: samplerWithImage:
  init(image:options:) initWithImage:options: samplerWithImage:options:
 CIVector
+ init(string:) initWithString: vectorWithString:
+ init(cgAffineTransform:) initWithCGAffineTransform: vectorWithCGAffineTransform:
  cgAffineTransformValue CGAffineTransformValue
  cgPointValue CGPointValue
  cgRectValue CGRectValue

@@ -33,9 +33,6 @@ extension CIContextOption {
 }
 extension CIImage {
   public var definition: CIFilterShape { CIFilterShape(rect: extent) }
-  public var contentHeadroom: Float { get { _simKept(self, "contentHeadroom") ?? 0 } set { _simKeep(self, "contentHeadroom", newValue) } }
-  public var isOpaque: Bool { get { _simKept(self, "isOpaque") ?? false } set { _simKeep(self, "isOpaque", newValue) } }
-  public var contentAverageLightLevel: Float { get { _simKept(self, "contentAverageLightLevel") ?? 0 } set { _simKeep(self, "contentAverageLightLevel", newValue) } }
 }
 extension CIImageOption {
   public static let auxiliaryDepth = CIImageOption(rawValue: "kCIImageAuxiliaryDepth")
@@ -60,18 +57,11 @@ extension CIImageOption {
   public static let useHardwareAcceleration = CIImageOption(rawValue: "kCIImageUseHardwareAcceleration")
 }
 extension CIFilter {
-  public var isEnabled: Bool { get { _simKept(self, "isEnabled") ?? false } set { _simKeep(self, "isEnabled", newValue) } }
+  public var isEnabled: Bool { get { _simKept(self, "isEnabled") ?? true } set { _simKeep(self, "isEnabled", newValue) } }
 }
 extension CIRAWFilter {
   @discardableResult public func downloadResources(timeout: TimeInterval, completionHandler: @escaping ((any Error)?) -> Void) -> Progress { completionHandler(_unavailable()); return Progress(totalUnitCount: 0) }
   @discardableResult public static func downloadAllResources(timeout: TimeInterval, completionHandler: @escaping ((any Error)?) -> Void) -> Progress { completionHandler(_unavailable()); return Progress(totalUnitCount: 0) }
-}
-extension CIColor {
-  public var stringRepresentation: String { get { _simKept(self, "stringRepresentation") ?? "" } set { _simKeep(self, "stringRepresentation", newValue) } }
-}
-extension CIVector {
-  public var stringRepresentation: String { get { _simKept(self, "stringRepresentation") ?? "" } set { _simKeep(self, "stringRepresentation", newValue) } }
-  public var cgAffineTransformValue: CGAffineTransform { get { _simKept(self, "cgAffineTransformValue") ?? .identity } set { _simKeep(self, "cgAffineTransformValue", newValue) } }
 }
 extension CIFormat {
   public static let RGB10 = CIFormat(rawValue: 1 << 11)
@@ -97,9 +87,4 @@ extension CITextFeature {
   public var bottomRight: CGPoint { get { _simKept(self, "bottomRight") ?? .zero } set { _simKeep(self, "bottomRight", newValue) } }
   public var topLeft: CGPoint { get { _simKept(self, "topLeft") ?? .zero } set { _simKeep(self, "topLeft", newValue) } }
   public var topRight: CGPoint { get { _simKept(self, "topRight") ?? .zero } set { _simKeep(self, "topRight", newValue) } }
-}
-extension CIQRCodeFeature {
-  public var symbolDescriptor: CIQRCodeDescriptor? { get { _simKept(self, "symbolDescriptor") ?? nil } set { _simKeep(self, "symbolDescriptor", newValue) } }
-}
-extension CIFilterGenerator {
 }

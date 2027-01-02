@@ -170,3 +170,15 @@ BOOL SIMOldScene(NSString *path) {
   SKScene *scene = [reader decodeObjectForKey:NSKeyedArchiveRootObjectKey]; [reader finishDecoding];
   return [scene isKindOfClass:GameScene.class] && [scene childNodeWithName:@"ship"] && [[NSKeyedUnarchiver unarchiveObjectWithFile:path] isKindOfClass:SKScene.class];
 }
+
+BOOL SIMPictureKinds(void) {
+  // Core Image as older Objective-C code calls it
+  CIImage *red = [[CIImage imageWithColor:[CIColor colorWithString:@"1 0 0"]] imageByCroppingToRect:CGRectMake(0, 0, 4, 4)];
+  CIFilter *turn = [CIFilter filterWithName:@"CIHueAdjust" keysAndValues:kCIInputImageKey, red, kCIInputAngleKey, @2, nil];
+  if ([[turn valueForKey:kCIInputAngleKey] doubleValue] != 2 || turn.outputImage.extent.size.width != 4 || [CIFilter filterWithName:@"Nothing" keysAndValues:nil]) return NO;
+  CIVector *v = [CIVector vectorWithString:@"[1 2.5]"]; if (v.Y != 2.5 || ![v.stringRepresentation isEqualToString:@"[1 2.5]"]) return NO;
+  if ([CIVector vectorWithCGAffineTransform:CGAffineTransformMakeTranslation(3, 4)].CGAffineTransformValue.ty != 4) return NO;
+  if (![[red imageBySettingProperties:@{@"a": @1}].properties[@"a"] isEqual:@1] || [red imageByInsertingIntermediate].extent.size.height != 4) return NO;
+  CISampler *near = [CISampler samplerWithImage:red keysAndValues:kCISamplerFilterMode, kCISamplerFilterNearest, nil]; if (near.extent.size.width != 4) return NO;
+  CIImageAccumulator *sum = [CIImageAccumulator imageAccumulatorWithExtent:CGRectMake(0, 0, 4, 4) format:kCIFormatRGBA8]; [sum setImage:red]; return sum.image.extent.size.width == 4;
+}

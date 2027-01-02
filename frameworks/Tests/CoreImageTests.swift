@@ -6,6 +6,12 @@ import Accelerate.vImage
 import MetalPerformanceShaders
 import Foundation
 
+/// Counts how often its pixels are worked out
+final class Counting: CIImageProcessorKernel {
+  nonisolated(unsafe) static var tell: () -> Void = {}
+  override class var outputFormat: CIFormat { .RGBA8 }
+  override class func process(with inputs: [any CIImageProcessorInput]?, arguments: [String: Any]?, output: any CIImageProcessorOutput) throws { tell() }
+}
 final class Halve: CIImageProcessorKernel {
   override class var outputFormat: CIFormat { .RGBAf }
   override class func formatForInput(at input: Int32) -> CIFormat { .RGBAf }
@@ -178,6 +184,23 @@ func near(_ a: [UInt8], _ b: [UInt8], _ by: Int = 1) -> Bool { zip(a, b).allSati
       try plain.startTask(toRender: four, from: CGRect(x: 0, y: 0, width: 1, height: 1), to: place, at: .zero)
     }
     same(pixel(0, 0), [0, 0, 255, 255], "flipped, the origin is on top"); same(pixel(1, 0), [255, 0, 0, 255], "the rest stays as it was")
+    // Colors and vectors as texts
+    same(CIColor(red: 0.2, green: 0.4, blue: 0.6).stringRepresentation, "0.2 0.4 0.6 1", "a color's text"); same(CIColor(string: "0.5 0.7 0.3"), CIColor(red: 0.5, green: 0.7, blue: 0.3), "a color from a text without alpha")
+    same(CIColor(string: "none").alpha, 0, "a text without numbers is clear"); same(CIVector(x: 1, y: 0.5, z: 0.3).stringRepresentation, "[1 0.5 0.3]", "a vector's text")
+    same(CIVector(string: "[1 0.5 -3]").z, -3, "a vector from a text"); let turn = CGAffineTransform(a: 1, b: 2, c: 3, d: 4, tx: 5, ty: 6); same(CIVector(cgAffineTransform: turn).cgAffineTransformValue, turn, "a vector as a transform")
+    // Surfaces, other properties, pixels that are worked out once, and colors by lightness
+    let surface = IOSurface(properties: [.width: 4, .height: 2, .bytesPerElement: 4, .pixelFormat: kCVPixelFormatType_32BGRA])!, onto = CIRenderDestination(ioSurface: surface)
+    same([onto.width, onto.height], [4, 2], "a surface to draw into")
+    plain.render(CIImage(color: CIColor(red: 1, green: 0, blue: 0)).cropped(to: CGRect(x: 0, y: 0, width: 4, height: 2)), to: surface, bounds: CGRect(x: 0, y: 0, width: 4, height: 2), colorSpace: nil)
+    let painted = CIImage(ioSurface: surface); same(painted.extent.size, CGSize(width: 4, height: 2), "a picture of a surface")
+    func firstPixel(_ i: CIImage) -> [UInt8] { var b = [UInt8](repeating: 0, count: 4); plain.render(i, toBitmap: &b, rowBytes: 4, bounds: CGRect(x: 1, y: 1, width: 1, height: 1), format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)); return b }
+    same(firstPixel(painted), [255, 0, 0, 255], "its color"); let told = painted.settingProperties(["Author": "me"]).settingContentHeadroom(2)
+    same(told.properties["Author"] as? String, "me", "other properties"); same(told.contentHeadroom, 2, "its headroom"); same(firstPixel(told), [255, 0, 0, 255], "the same pixels"); check(painted.properties["Author"] == nil, "the first one is as it was")
+    var times = 0; Counting.tell = { times += 1 }; let counted = try! Counting.apply(withExtent: CGRect(x: 0, y: 0, width: 4, height: 4), inputs: nil, arguments: nil).insertingIntermediate(); _ = firstPixel(counted); _ = firstPixel(counted); same(times, 1, "kept pixels")
+    let back = firstPixel(painted.convertingWorkingSpaceToLab().convertingLabToWorkingSpace()); check(back[0] >= 254 && back[1] <= 1 && back[2] <= 1, "there and back by lightness: \(back)")
+    let sign = CIFilter(name: "CIQRCodeGenerator")!; sign.setValue(Data("tap".utf8), forKey: "inputMessage"); sign.setValue("H", forKey: "inputCorrectionLevel")
+    let seen = CIDetector(ofType: CIDetectorTypeQRCode, context: nil)!.features(in: sign.outputImage!.transformed(by: CGAffineTransform(scaleX: 8, y: 8))).first as? CIQRCodeFeature
+    same(seen?.symbolDescriptor?.errorCorrectionLevel, .levelH, "what a code is made of"); check(CIFilter(name: "CIBloom")!.isEnabled, "filters are on")
     finish("CoreImage")
   }
 }

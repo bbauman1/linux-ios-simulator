@@ -12,10 +12,10 @@ open class CIFeature: NSObject, @unchecked Sendable {
   init(type: String, bounds: CGRect) { self.type = type; self.bounds = bounds }
 }
 public final class CIQRCodeFeature: CIFeature, @unchecked Sendable {
-  public let messageString: String?
+  public let messageString: String?, symbolDescriptor: CIQRCodeDescriptor?
   public let topLeft: CGPoint, topRight: CGPoint, bottomLeft: CGPoint, bottomRight: CGPoint
   init(_ code: _QRCode) {
-    messageString = code.text; topLeft = code.topLeft; topRight = code.topRight; bottomLeft = code.bottomLeft; bottomRight = code.bottomRight
+    messageString = code.text; symbolDescriptor = code.descriptor; topLeft = code.topLeft; topRight = code.topRight; bottomLeft = code.bottomLeft; bottomRight = code.bottomRight
     super.init(type: CIFeatureTypeQRCode, bounds: code.bounds)
   }
 }
