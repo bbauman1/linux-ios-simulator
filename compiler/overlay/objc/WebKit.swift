@@ -56,4 +56,11 @@ protocol _SIMAccessibilityRole: UIView { var _role: String { get } }
 // A private name that browsers set by key. They stop without it.
 extension WKWebView {
   @objc var _viewScale: CGFloat { @objc(_viewScale) get { viewScale } @objc(_setViewScale:) set { viewScale = newValue } }
+  @objc var _observedRenderingProgressEvents: UInt { @objc(_observedRenderingProgressEvents) get { observedRendering } @objc(_setObservedRenderingProgressEvents:) set { observedRendering = newValue } }
+  /// The page has been laid out and drawn with its text. Chromium doesn't tell these apart from the first drawing.
+  func tellRendered() {
+    let name = Selector("_webView:renderingProgressDidChange:"), events = observedRendering & (1 << 1 | 1 << 6 | 1 << 7 | 1 << 8)
+    guard events != 0, let d = navigationDelegate, let m = class_getInstanceMethod(object_getClass(d), name) else { return }
+    unsafeBitCast(method_getImplementation(m), to: (@convention(c) (AnyObject, Selector, WKWebView, UInt) -> Void).self)(d, name, self, events)
+  }
 }

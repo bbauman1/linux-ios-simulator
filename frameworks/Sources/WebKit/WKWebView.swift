@@ -57,6 +57,8 @@ import Security
   open var pageZoom: CGFloat = 1 { didSet { applyZoom() } }
   /// What browsers set as "viewScale", for larger text
   var viewScale: CGFloat = 1 { didSet { if viewScale != oldValue { applyZoom() } } }
+  /// The steps of showing a page that the app wants to hear of, by WebKit's numbers for them
+  var observedRendering: UInt = 0
   private func applyZoom() { run("document.documentElement.style.zoom = \(pageZoom * viewScale)") }
   open var mediaType: String?
   open var allowsLinkPreview = true, isInspectable = false, isFindInteractionEnabled = false
@@ -187,6 +189,7 @@ import Security
   }
   /// The browser sends pictures only while the view is in a window. Apps load pages ahead of time, and every picture costs time.
   private var isStreaming = false
+  private var snapshots = 0  // that are being taken
   private func stream() {
     guard !mainFrame.isEmpty, isStreaming != (window != nil) else { return }
     isStreaming.toggle()
@@ -210,7 +213,7 @@ import Security
   private func look() { send("Emulation.setEmulatedMedia", ["features": [["name": "prefers-color-scheme", "value": traitCollection.userInterfaceStyle == .dark ? "dark" : "light"]]]) }
   open override func traitCollectionDidChange(_ previous: UITraitCollection?) { super.traitCollectionDidChange(previous); look() }
   private func show(_ image: CGImage) {
-    guard !hidesPicture else { return }
+    guard !hidesPicture, snapshots == 0 else { return }
     hasFrame = true
     CATransaction.begin(); CATransaction.setDisableActions(true)
     picture.shown.contents = image; picture.shown.frame = CGRect(x: 0, y: 0, width: CGFloat(image.width) / UIScreen.main.scale, height: CGFloat(image.height) / UIScreen.main.scale)
@@ -220,7 +223,7 @@ import Security
 
   // MARK: Loading
 
-  private var current: WKNavigation?, isCommitted = false, isAllowed = false, pending: URLRequest?, pages: [String: (Data, String)] = [:], folders: [String: URL] = [:], count = 0
+  private var current: WKNavigation?, isCommitted = false, isAllowed = false, pending: URLRequest?, stops = 0, pages: [String: (Data, String)] = [:], folders: [String: URL] = [:], count = 0
   private var kind = WKNavigationType.other, loader: String?
 
   /*@objc(loadRequest:)*/ @discardableResult open func load(_ request: URLRequest) -> WKNavigation? {
@@ -253,6 +256,7 @@ import Security
   @discardableResult open func goForward() -> WKNavigation? { backForwardList.forwardItem.flatMap { go(to: $0) } }
   /*@objc(goToBackForwardListItem:)*/ @discardableResult open func go(to item: WKBackForwardListItem) -> WKNavigation? { begin(URLRequest(url: item.url), .backForward) { self.send("Page.navigateToHistoryEntry", ["entryId": item.id]) } }
   open func stopLoading() {
+    stops += 1
     send("Page.stopLoading")
     if isLoading { fail(NSError(domain: NSURLErrorDomain, code: NSURLErrorCancelled, userInfo: [NSLocalizedDescriptionKey: "cancelled"])) }
   }
@@ -303,13 +307,16 @@ import Security
       return n
     }
     isLoading = true
-    ready {
+    let stop = stops
+    // The app hears of the page only after load returns, as its first question goes through another program in WebKit
+    ready { DispatchQueue.main.async {
+      guard stop == self.stops else { return }
       self.ask(WKNavigationAction(source: frame, target: frame, type: type, request: request)) { allowed in
         guard allowed else { self.isLoading = false; self._refused?(n, NSError(domain: "WebKitErrorDomain", code: 102, userInfo: [NSLocalizedDescriptionKey: "Frame load interrupted", NSURLErrorFailingURLErrorKey: request.url as Any])); return }
         self.isAllowed = true; self.pending = request
         self.start(n); work()
       }
-    }
+    } }
     return n
   }
   /// Navigation delegates don't hear of a page that they refused before it started. SwiftUI's WebPage has someone waiting for it.
@@ -386,7 +393,11 @@ import Security
       // A page that Chromium has kept as it was is there at once, and doesn't load
       if p["type"] as? String == "BackForwardCacheRestore" { loaded() }
     case "Page.navigatedWithinDocument": if isMain { url = outside(p["url"] as? String ?? ""); history() }
-    case "Page.domContentEventFired": estimatedProgress = max(estimatedProgress, 0.8)
+    case "Page.domContentEventFired":
+      estimatedProgress = max(estimatedProgress, 0.8)
+      #if SIM_OBJC_RUNTIME
+      if observedRendering != 0 { evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(1))))", waits: true) { [weak self] _, e in if e == nil { self?.tellRendered() } } }
+      #endif
     case "Page.loadEventFired": loaded()
     case "Network.loadingFailed": if p["type"] as? String == "Document" { lostBy = p["errorText"] as? String }
     case "Page.windowOpen":
@@ -638,7 +649,11 @@ import Security
     ready { [self] in
       let r = (configuration?.rect).flatMap { $0.isNull ? nil : $0 } ?? CGRect(origin: .zero, size: viewport.size), scale = (configuration?.snapshotWidth).map { $0.doubleValue / r.width } ?? 1
       let at = scroller.pageOffset
+      snapshots += 1
       send("Page.captureScreenshot", ["format": "png", "clip": ["x": r.minX + at.x, "y": r.minY + at.y, "width": r.width, "height": r.height, "scale": scale]]) { a, error in
+        self.snapshots -= 1
+        // Chromium draws the whole page for a snapshot in the snapshot's size, and sends that as the page's picture. This asks for the real one.
+        if self.snapshots == 0, self.isStreaming { self.send("Page.stopScreencast"); self.isStreaming = false; self.stream() }
         let image = (a["data"] as? String).flatMap { Data(base64Encoded: $0) }.flatMap { UIImage(data: $0, scale: UIScreen.main.scale) }
         completionHandler(image, image == nil ? WKError(.unknown, error ?? "No picture") : nil)
       }
