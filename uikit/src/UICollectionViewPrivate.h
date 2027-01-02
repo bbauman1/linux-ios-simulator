@@ -2,7 +2,7 @@
 #import "UIKitPrivate.h"
 #import "SIMSwipe.h"
 /// How a list shows one of its rows.
-typedef struct { BOOL on, first, last, separator, topSeparator, header, footer; UICollectionLayoutListAppearance look; } SIMListRow;
+typedef struct { BOOL on, first, last, separator, topSeparator, header, footer, headed; UICollectionLayoutListAppearance look; } SIMListRow;
 @interface UICollectionViewLayoutAttributes ()
 @property(nonatomic) BOOL simSelfWidth, simSelfHeight;  // the view decides
 @property(nonatomic) BOOL simPinned;                   // held at an edge, away from its own place
@@ -66,6 +66,7 @@ typedef struct { BOOL on, first, last, separator, topSeparator, header, footer; 
 - (void)simToggle;
 @end
 @interface UICollectionView ()
+- (void)simFoundSidebar;
 /// Placeholders for what was dropped; nil unless there are some. See UIDropPlaceholder.m.
 @property(nonatomic, strong, nullable) SIMPlaceholders *simPlaceholders;
 /// Makes room for a dragged item that starts at `path`; `simGapTo:` gives where it would land.

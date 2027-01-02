@@ -799,7 +799,7 @@ extension RenderNode {
         case .group: isInside = false
         case .shape(let path, _, let drawing): isInside = drawing.stroke == nil && path.contains(local, eoFill: drawing.evenOdd)
         case .text, .image: isInside = bounds.contains(local)
-        case .glass(let glass): isInside = glass.shapes.contains { $0.rect.contains(local) }
+        case .glass(let glass): isInside = glass.shapes.contains { $0.rect.contains(local) && $0.placedOutline?.contains(local) != false }
         }
         return isInside || contentShape?.contains(local) == true ? mine() : nil
     }

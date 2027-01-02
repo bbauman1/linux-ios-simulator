@@ -154,6 +154,8 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(ToolSteps.enumerateAtOnce("e.enumerateMatches(in: s, range: r) { }") == "e._simEnumerateMatches(in: s, range: r) { }")
         #expect(ToolSteps.enumerateAtOnce("Self.enumerateMatches(pattern, in: s)") == nil)
         #expect(ToolSteps.showDarwin("import Foundation\nlet t = s.st_mtimespec") == "import Darwin; import Foundation\nlet t = s.st_mtimespec")
+        #expect(ToolSteps.showDarwin("import Foundation\nlet t = Darwin.close(3)") == "import Darwin; import Foundation\nlet t = Darwin.close(3)")
+        #expect(ToolSteps.showDarwin("import Foundation\n// Darwin.close(3)") == nil)
         #expect(ToolSteps.showDarwin("import Foundation\nlet n = _dyld_image_count()") == "import MachO; import Foundation\nlet n = _dyld_image_count()")
         #expect(ToolSteps.showDarwin("import StoreKit\nlet s: UIWindowScene") == "import StoreKit; import UIKit\nlet s: UIWindowScene")
         #expect(ToolSteps.showDarwin("import StoreKit\nimport SwiftUI\nlet s: UIWindowScene") == nil)
@@ -170,6 +172,9 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(ToolSteps.showDarwin(choice)?.contains("#if false           \nlet other") == true)
         #expect(ToolSteps.adaptForInterop("#if canImport(Darwin)\n#endif\n#if canImport(Glibc) || canImport(Musl)\n#endif") == "#if canImport(Darwin)\n#endif\n#if false            || false          \n#endif")
         #expect(ToolSteps.adaptForInterop("#if canImport(Glibc)\n#endif") == nil)
+        #expect(ToolSteps.adaptForInterop("import Foundation\nlet t = Darwin.close(3)") == "import Darwin; import Foundation\nlet t = Darwin.close(3)")
+        #expect(ToolSteps.adaptForInterop("import StoreKit\nfunc a(_ b: UIScene) {}") == "import StoreKit; import UIKit\nfunc a(_ b: UIScene) {}")
+        #expect(ToolSteps.adaptForInterop("import StoreKit\nlet a = Product.self") == nil)
         // Foundation brings Darwin's C library along.
         #expect(ToolSteps.adaptForInterop("import Foundation\n#if canImport(Glibc)\n#endif") == "import Foundation\n#if false           \n#endif")
         #expect(ToolSteps.needsRewriterWithInterop("self.init()\nself.init(size: a)") && !ToolSteps.needsRewriterWithInterop("self.init()"))

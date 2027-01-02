@@ -172,6 +172,9 @@ open class NSExpression: NSObject, @unchecked Sendable {
   public init(forVariable name: String) { node = .variable(name) }
   public init(forFunction name: String, arguments: [Any]) { node = .function(name, arguments.map { $0 as? NSExpression ?? NSExpression(forConstantValue: $0) }) }
   public init(forAggregate items: [Any]) { node = .list(items.map { $0 as? NSExpression ?? NSExpression(forConstantValue: $0) }) }
+  public init(forConditional predicate: Foundation.NSPredicate, trueExpression yes: NSExpression, falseExpression no: NSExpression) {
+    node = .block({ object, _, _ in (predicate.evaluate(with: object) ? yes : no).expressionValue(with: object, context: nil) as Any }, [])
+  }
   public init(block: @escaping (Any?, [NSExpression], NSMutableDictionary?) -> Any, arguments: [NSExpression]?) { node = .block(block, arguments ?? []) }
   public convenience init(format: String, _ arguments: Any?...) { self.init(format: format, argumentArray: arguments.map { $0 as Any }) }
   public convenience init(format: String, argumentArray: [Any]) { var parser = PredicateParser(format, argumentArray); let read = parser.expression(); parser.end(); self.init(read.node) }
@@ -571,6 +574,13 @@ extension NSSortDescriptor {
   public var key: String? { objc_getAssociatedObject(self, Self.nameKey) as? String }
   public convenience init(key: String?, ascending: Bool, comparator: Comparator? = nil) {
     self.init(keyPath: whole(Any.self), ascending: ascending, comparator: Self._comparator(key: key, comparator)); _name(key)
+  }
+  /// The values are compared as the typed descriptor does, direction included.
+  public convenience init<Compared>(_ sortDescriptor: SortDescriptor<Compared>) {
+    self.init(keyPath: whole(Any.self), ascending: true) { a, b in
+      guard let a = a as? Compared, let b = b as? Compared else { return .orderedSame }
+      return sortDescriptor.compare(a, b)
+    }
   }
   /// For subclasses in other modules, which can't call the initializer above.
   public static func _comparator(key: String?, _ comparator: Comparator? = nil) -> Comparator {

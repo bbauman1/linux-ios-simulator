@@ -100,7 +100,8 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         fill(&values)
         if isLaunching, values.scenePhase == .active {
             values.scenePhase = .inactive
-            DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { if UIApplication.shared.applicationState == .active { self?.enter(.active) } } }
+            // As in ViewHost.entersActiveNext
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { [weak self] in MainActor.assumeIsolated { if UIApplication.shared.applicationState == .active { self?.enter(.active) } } }
         }
         _ = Shared.drawing(isDark: isDark)
         // The real size from the start: a GeometryReader may hand its first size to something that keeps it, such as a UIKit view.
@@ -373,6 +374,11 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     var _textBeforeCaret: String { host.textBeforeCaret }
     var _wantsKeyboard: Bool { host.isEditingText }
     func insertText(_ text: String) { _ = host.type(text) }
+    func _pressKey(_ name: String) -> Bool {
+        guard isMade, host.pressKey(name) else { return false }
+        followFocus()
+        return true
+    }
     func deleteBackward() { _ = host.type("\u{8}") }
     // UIKit sends Command and a letter as these.
     override func selectAll(_ sender: Any?) { _ = host.pressKey("command+a") }
@@ -410,6 +416,9 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
             // `preferredColorScheme` and `environment(\.colorScheme, …)` count for the UIKit views inside too
             let scheme = environments[p.id]?.colorScheme, style: UIUserInterfaceStyle = scheme == nil || (scheme == .dark) == isDark ? .unspecified : scheme == .dark ? .dark : .light
             if view.overrideUserInterfaceStyle != style { view.overrideUserInterfaceStyle = style }
+            // A UIKit page in SwiftUI's sheet lies above the others too: its bar keeps away from the sheet's top.
+            let isRaised = environments[p.id]?.isInSheet == true && traitCollection.userInterfaceLevel != .elevated
+            if view.isRaised != isRaised { view.isRaised = isRaised }
             view.move(to: p); order += view.shadowViews; order.append(view)
             guard i < above.count else { continue }
             let layer = layerViews[i], area = above[i].drawnArea.intersection(bounds).integral

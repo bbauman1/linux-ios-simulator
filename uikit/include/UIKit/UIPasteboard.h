@@ -6,6 +6,8 @@ NS_ASSUME_NONNULL_BEGIN
 typedef NSString *UIPasteboardOption NS_TYPED_ENUM NS_SWIFT_NAME(UIPasteboard.OptionsKey);
 /// When the items go away (a date), and whether they stay on this device (a number).
 UIKIT_EXTERN UIPasteboardOption const UIPasteboardOptionExpirationDate, UIPasteboardOptionLocalOnly;
+/// Stands for the type that fits the value.
+UIKIT_EXTERN NSString *const UIPasteboardTypeAutomatic NS_SWIFT_NAME(UIPasteboard.typeAutomatic);
 @interface UIPasteboard : NSObject
 /// The options change nothing: items stay until others replace them, and never leave the device.
 - (void)setItems:(NSArray<NSDictionary<NSString *, id> *> *)items options:(NSDictionary<UIPasteboardOption, id> *)options;
@@ -50,6 +52,9 @@ UIKIT_EXTERN NSString *const UIApplicationOpenSettingsURLString;
 /// There is no other app to open it, so it is written to the log and kept for the host: SIMHostOpenedURLs().
 - (void)openURL:(NSURL *)url options:(NSDictionary<UIApplicationOpenExternalURLOptionsKey, id> *)options completionHandler:(void (^_Nullable __attribute__((swift_attr("@MainActor"))))(BOOL success))completion;
 - (BOOL)canOpenURL:(NSURL *)url;
+#ifndef __swift__  // Swift has its own
+- (BOOL)openURL:(NSURL *)url;
+#endif
 @end
 UIKIT_EXTERN NSArray<NSURL *> *SIMHostOpenedURLs(void);
 NS_ASSUME_NONNULL_END

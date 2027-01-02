@@ -260,6 +260,7 @@ final class ColumnItem: UnaryItem {
         var node = RenderNode(id: id, frame: rect)
         let window = inner.container.offsetBy(dx: -inner.origin.x, dy: -inner.origin.y)
         node.clip = Path(window)
+        node.barElement = .column
         node.children = base.render(in: node.bounds, p, inner)
         if let edge {
             let line = CGRect(x: isRightToLeft ? 0 : rect.width - pixel, y: window.minY, width: pixel, height: window.height)

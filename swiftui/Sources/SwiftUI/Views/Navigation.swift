@@ -402,6 +402,7 @@ public struct NavigationStack<Data, Root: View>: View {
             BottomBar(bar: bar, title: title).zIndex(1)
         }
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)  // also without any content
+        .modifyItems { PageBottomItem($0, id: $1, env: $2, edge: title.bottom) }
         .background(Color.systemBackground.opacity(columnFloats ? 0 : 1 - sheetFloat).animation(.sheetTurnsSolid, value: sheetFloat))
         .interactive { if previous != nil { $0.goBack = swipe.handler(pop) } }
         .transformEnvironment(\.dismiss) { if previous != nil { $0 = dismissal } }
@@ -454,24 +455,25 @@ struct SearchRow: View {
     /// In place of an iPad's tabs on iOS 27, without a button to end it. It ends with the keyboard, unless it has text.
     var isAlone = false
     @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.layoutDirection) private var direction
     var body: some View {
-        let title = title, search = search, _ = title.search = search
+        let title = title, search = search, _ = title.search = search, pace = Animation.search(onGlass: usesGlass)
         HStack(spacing: floats ? 12 : 11) {
             SearchField(search: search, look: floats ? .floating : title.foldsSearch.get() && !isSearching ? .folding(fold) : .bar)
-                .environment(\.focusBinding, Binding(identity: .init(object: title, path: ["focus"]), get: { title.isSearching.get() }, set: { [weak title, isAlone] value, _ in if isAlone, !value { if search.text.wrappedValue.isEmpty { title?.isSearching.set(false, transaction: .current); search.isPresented?.wrappedValue = false } } else if value, let title { search.wasUsed?.set(true, transaction: .current); title.isSearching.set(true, transaction: .current); title.search?.isPresented?.wrappedValue = true } }))
+                .environment(\.focusBinding, Binding(identity: .init(object: title, path: ["focus"]), get: { title.isSearching.get() }, set: { [weak title, isAlone] value, _ in if isAlone, !value { if search.text.wrappedValue.isEmpty { title?.isSearching.set(false, transaction: .current); search.isPresented?.wrappedValue = false } } else if value, let title { search.wasUsed?.set(true, transaction: .current); withAnimation(pace) { title.isSearching.set(true, transaction: .current) }; title.search?.isPresented?.wrappedValue = true } }))
             if isSearching, !isAlone {
-                let cancel: @MainActor () -> Void = { search.text.wrappedValue = ""; title.isSearching.set(false, transaction: .current); search.isPresented?.wrappedValue = false }
+                let cancel: @MainActor () -> Void = { search.text.wrappedValue = ""; withAnimation(pace) { title.isSearching.set(false, transaction: .current) }; search.isPresented?.wrappedValue = false }
                 if usesGlass {
                     Button(action: cancel) { Image(systemName: "xmark").font(.system(size: 20, weight: .semibold)).accessibilityLabel(floats ? "close" : "Close") }.tint(Color.primary)
                         .frame(width: floats ? 48 : 44, height: floats ? 48 : 44).barButtonGlass()
-                } else { Button(action: cancel) { Text(verbatim: "Cancel") } }
+                } else { Button(action: cancel) { Text(verbatim: "Cancel") }.transition(.offset(x: direction == .rightToLeft ? -64 : 64).combined(with: .opacity)) }
             }
         }
         // An app can start and end the search too.
         .onChange(of: search.isPresented?.wrappedValue, initial: true) { _, wanted in
             guard let wanted, wanted != title.isSearching.current else { return }
             if wanted { search.wasUsed?.set(true, transaction: .current) }
-            withAnimation(.spring(response: 0.35, dampingFraction: 1)) { title.isSearching.set(wanted, transaction: .current) }
+            withAnimation(pace) { title.isSearching.set(wanted, transaction: .current) }
         }
     }
 }
@@ -606,10 +608,13 @@ private struct NavigationBarHost: View {
                 .testContainer("navigationBar", identifier: content.title)
                 .background(isOverContent ? content.background ?? (usesGlass ? content.hasPinnedHeaders || isSoft || isUnderTabs ? AnyShapeStyle(Color.clear) : AnyShapeStyle(ScrollEdgeStyle(isGrouped: content.isGrouped)) : AnyShapeStyle(Material.bar)) : AnyShapeStyle(Color.clear))
                 .overlay(alignment: .bottom) { if isOverContent { if usesGlass { if !content.hasPinnedHeaders, !isSoft, !isUnderTabs { Color.primary.opacity(0.1).frame(height: 1 / 3).ignoresSafeArea(edges: .horizontal) } } else { Divider().ignoresSafeArea(edges: .horizontal) } } }
-                .barScheme(isOverContent ? content.scheme : nil)
-                .transformPreference(StatusBarKey.self) { if isOverContent, let scheme = content.scheme { $0.scheme = scheme } }
+                // On glass it counts without a background too.
+                .barScheme(isOverContent || usesGlass ? content.scheme : nil)
+                .transformPreference(StatusBarKey.self) { if isOverContent || usesGlass, let scheme = content.scheme { $0.scheme = scheme } }
                 // On iPhones with a Dynamic Island the bar starts a little above the safe area.
                 .padding(.top, isInSheet || usesGlass || hasSmallTitles || isWide || isBelowBar ? 0 : -5 - 1 / 3)
+                // With the field at the bottom, a search takes the whole bar away.
+                .transition(floats ? .besideSearch(onGlass: usesGlass) : .opacity)
         } else if !content.isHidden, let search = content.search, let scopes = content.scopes {
             // The field is at the bottom, and the choice stays at the top.
             ScopeBar(scopes: scopes, search: search).padding(.top, 8)
@@ -906,11 +911,13 @@ struct NavigationBar: View {
             .frame(height: isInSheet && !usesGlass ? 56 : isPad ? 50 : 44)
             .frame(height: topTabsHeight > 0 && !usesGlass ? topTabsHeight : nil, alignment: .top)
             .padding(EdgeInsets(top: usesGlass && isInSheet ? (isWide || hasWindowButtons ? 10 : 16) : 0, leading: 0, bottom: usesGlass ? 10 : 0, trailing: 0))
+            .transition(.besideSearch(onGlass: usesGlass))
             }
             if !isSearching, hasTitleRow {
                 titleView.modifier(BarButtonLook()).tint(usesGlass ? Color.primary : nil).fontWeight(usesGlass ? .medium : nil).dynamicTypeSize(...DynamicTypeSize.xxLarge)
                     .frame(maxWidth: .infinity).padding(.horizontal, margin)
                     .frame(height: usesGlass ? 44 : 27).padding(.bottom, usesGlass ? 10 : 13.5)
+                    .transition(.besideSearch(onGlass: usesGlass))
             }
             if isLarge, collapsed < titleHeight - 1, let title = bar.title {
                 // Measured on iOS 27.2. The subtitle reaches into the title's line.
@@ -929,10 +936,12 @@ struct NavigationBar: View {
                     .frame(height: collapsed > 0 ? titleHeight - collapsed : (isWide || hasWindowButtons) && !typeSize.isAccessibilitySize ? titleHeight : nil, alignment: .bottom).clipped()
                     // It comes down with a page that is pulled down.
                     .offset(y: search.pull.get())
+                    .transition(.aboveSearch(onGlass: usesGlass))
             }
             if let content = bar.search, !floats, !hasInlineSearch, fold < search.searchHeight {
                 // Searching replaces the title and buttons until Cancel.
                 SearchRow(search: content, title: search, isSearching: isSearching, fold: fold)
+                .geometryGroup()  // The button that comes in stays level with the field.
                 .padding(usesGlass ? EdgeInsets(top: 0, leading: 16, bottom: min(10, search.searchHeight - fold), trailing: 16) : EdgeInsets(top: isSearching ? isWide ? 7 : 8 + 2 / 3 : 1, leading: isWide ? margin : 16, bottom: isSearching ? 7 + 1 / 3 : 15, trailing: isWide ? margin : 16))
                 .offset(y: isSearching ? 0 : search.pull.get())
                 .barElement(isSearching ? nil : .search)
@@ -983,7 +992,13 @@ private struct SearchSymbolLook: ViewModifier {
     func body(content: Content) -> some View { if usesGlass { content.barButtonGlass() } else { content } }
 }
 private struct BarButtonLook: ViewModifier {
-    func body(content: Content) -> some View { content.environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)).environment(\.isInBar, true).imageScale(.large) }
+    @Environment(\.editMode) private var mode
+    @Environment(\.usesGlass) private var usesGlass
+    func body(content: Content) -> some View {
+        content.environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)).environment(\.isInBar, true).imageScale(.large)
+            // On iOS 18.0 "Edit" turns into "Done" at once, while the list still moves.
+            .transaction(value: !usesGlass && mode?.wrappedValue.isEditing == true) { $0.animation = nil }
+    }
 }
 /// Bar buttons next to each other without glass. Each has room on both sides, measured on iOS 18.0, except at the ends of the bar.
 /// Buttons without glass take touches in the bar's whole height and a little beside them, however small their symbol is.
@@ -1920,7 +1935,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
                 }
                 .avoidsKeyboard()
                 if !isWide { pages.modifyItems { [edge] in ContentBottomItem($0, id: $1, env: $2, edge: edge) } }
-                if isWide { TopTabs(labels: labels, current: current, isHidden: isBarHidden, showsSidebar: showsSidebar, covers: isSideways != true, setSidebar: setSidebar, select: select, pages: pages).environment(\.roomBesideTabs, roomBesideTabs).environment(\.tabsAreAway, tabsAreAway) } else if isBarHidden {} else { let (labels, current, select) = inBar(current, select); if usesGlass { GlassTabBar(labels: labels, current: current, edge: edge, select: select).testContainer("tabBar", label: Text(verbatim: "Tab Bar")).zIndex(1) } else { HStack(spacing: 0) {
+                if isWide { TopTabs(labels: labels, current: current, isHidden: isBarHidden, showsSidebar: showsSidebar, covers: isSideways != true, setSidebar: setSidebar, select: select, pages: pages).environment(\.roomBesideTabs, roomBesideTabs).environment(\.tabsAreAway, tabsAreAway) } else if isBarHidden {} else { let (labels, current, select) = inBar(current, select); if usesGlass { GlassTabBar(labels: labels, current: current, edge: edge, select: select).testContainer("tabBar", label: Text(verbatim: "Tab Bar")).barScheme(look.scheme).zIndex(1) } else { HStack(spacing: 0) {
                     ForEach(Array(labels.enumerated()), id: \.offset) { offset, item in
                         Button { select(offset) } label: {
                             TabLabel(content: item.label).foregroundStyle(offset == current ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.gray))
@@ -1949,6 +1964,8 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
 extension TabView where SelectionValue == Int { public init(@ViewBuilder content: () -> Content) { (selection, self.content) = (nil, content()) } }
 /// Whether the scroll view above the tab bar has more content under it. Without any, the bar is clear.
 final class TabBarEdge { let isOverContent = StateLocation(false); nonisolated(unsafe) var contentBottom: CGFloat = 0
+    /// Where a page ends that stops above the edge of the safe area, as above an app's own tab bar.
+    nonisolated(unsafe) var innerPageBottom: CGFloat?
     /// What the scroll views say while the content is being placed.
     nonisolated(unsafe) var found = false
     let isMinimized = StateLocation(false)
@@ -1981,11 +1998,21 @@ private final class ContentBottomItem: UnaryItem {
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         edge.contentBottom = context.origin.y + rect.maxY
         var context = context
-        context.safeArea.size.height = max(min(context.safeArea.maxY, edge.contentBottom) - context.safeArea.minY, 0)
+        // Without a bar below, such a page has nothing to go on under.
+        if edge.innerPageBottom.map({ edge.contentBottom < $0 - 0.5 }) ?? true { context.safeArea.size.height = max(min(context.safeArea.maxY, edge.contentBottom) - context.safeArea.minY, 0) }
         edge.found = false
         let nodes = super.render(in: rect, p, context), isOver = edge.found
         if edge.isOverContent.current != isOver { context.host.scheduleAfterLayout { [edge] in edge.isOverContent.set(isOver, transaction: .current) } }
         return nodes
+    }
+}
+private final class PageBottomItem: UnaryItem {
+    let edge: TabBarEdge
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, edge: TabBarEdge) { self.edge = edge; super.init(base, id: id, env: env) }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        let bottom = context.origin.y + rect.maxY
+        edge.innerPageBottom = bottom < context.safeArea.maxY - 0.5 ? bottom : nil
+        return super.render(in: rect, p, context)
     }
 }
 private struct TabBarEdgeKey: EnvironmentKey { static var defaultValue: TabBarEdge? { nil } }

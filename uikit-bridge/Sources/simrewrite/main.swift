@@ -834,6 +834,11 @@ final class Rewriter: SyntaxVisitor {
     override func visit(_ n: OptionalBindingConditionSyntax) -> SyntaxVisitorContinueKind {
         // `guard let window = delegate?.window` leaves one of the two.
         if let id = n.pattern.as(IdentifierPatternSyntax.self)?.identifier, let value = n.initializer?.value { keepOptionalTwice(value, id.text, ["?.", "!."], n) }
+        // Apple's DateFormatter may have none of these. The one for Linux always has them, and then there is nothing to unwrap.
+        if n.typeAnnotation == nil, let value = n.initializer?.value, let member = value.as(MemberAccessExprSyntax.self), member.declName.baseName.text.contains(#/^(very)?(short)?(standalone)?(month|weekday|quarter|era)Symbols$/#.ignoresCase()) {
+            let end = range(value).upperBound
+            edits.append((end..<end, " as [String]?"))
+        }
         note(n.pattern, n.typeAnnotation, n.initializer); return .visitChildren
     }
     /// Objective-C asks any object for its items: `table["error"]?["code"]`, where the table holds AnyObject.
@@ -986,10 +991,20 @@ final class Rewriter: SyntaxVisitor {
         let start = name + "(" + given.map { $0 + ":" }.joined()
         return optionals.keys.sorted().first { $0.hasPrefix(start) && $0.dropFirst(start.count).filter { $0 == ":" }.count == 1 + n.additionalTrailingClosures.count }
     }
+    private func converted(_ f: FunctionTypeSyntax) -> Bool {
+        (f.parameters.map(\.type) + [f.returnClause.type]).contains { type in
+            let text = type.trimmedDescription
+            return text.contains("[") || ["String", "Data", "Date", "URL", "Any", "JSValue", "NSNumber", "NSString", "NSArray", "NSDictionary", "NSData", "NSDate", "NSURL", "NSError", "Error"].contains(text.filter { !"?!() ".contains($0) })
+        }
+    }
     // A function pointer to a method takes Objective-C's types, which C functions can't have here. The cast of an IMP gives a closure.
     override func visit(_ n: AttributedTypeSyntax) -> SyntaxVisitorContinueKind {
         if let f = n.baseType.as(FunctionTypeSyntax.self), f.parameters.count > 1, f.parameters.first!.trimmedDescription.contains("AnyObject"), f.parameters.trimmedDescription.contains("Selector") {
             for case .attribute(let a) in n.attributes where a.attributeName.trimmedDescription == "convention" { blank(a) }
+        }
+        // Blocks with Swift's own types need Objective-C's conversions. JavaScriptCore takes a closure as well.
+        if let f = n.baseType.as(FunctionTypeSyntax.self), converted(f) {
+            for case .attribute(let a) in n.attributes where a.trimmedDescription.filter({ !$0.isWhitespace }) == "@convention(block)" { blank(a) }
         }
         return .visitChildren
     }
@@ -1469,6 +1484,33 @@ final class FontCasts: SyntaxVisitor {
         for i in e.indices.dropFirst().dropLast() { edits += fontCast(e, i, imports) ?? [] }
         return .visitChildren
     }
+    /// A struct that Swift gives an initializer, with a CTFont in it: a second initializer takes a UIFont too.
+    override func visit(_ n: StructDeclSyntax) -> SyntaxVisitorContinueKind {
+        var given: [String] = [], set: [String] = [], hasFont = false
+        for m in n.memberBlock.members {
+            if m.decl.is(InitializerDeclSyntax.self) || m.decl.is(IfConfigDeclSyntax.self) { return .visitChildren }
+            guard let v = m.decl.as(VariableDeclSyntax.self), !v.modifiers.contains(where: { ["static", "lazy"].contains($0.name.text) }) else { continue }
+            for b in v.bindings where b.accessorBlock == nil {
+                if v.bindingSpecifier.text == "let", b.initializer != nil { continue }
+                guard v.attributes.isEmpty, !v.modifiers.contains(where: { ["private", "fileprivate"].contains($0.name.text) && $0.detail == nil }), v.bindings.count == 1,
+                      let id = b.pattern.as(IdentifierPatternSyntax.self)?.identifier.text, let type = b.typeAnnotation?.type, !"\(type)".contains("->") else { return .visitChildren }
+                let t = type.trimmedDescription, isFont = t == "CTFont" && b.initializer == nil
+                hasFont = hasFont || isFont
+                given.append("\(id): \(isFont ? "any _CTFontConvertible" : t)\(b.initializer.map { " = " + $0.value.trimmedDescription } ?? (v.bindingSpecifier.text == "var" && t.hasSuffix("?") ? " = nil" : ""))")
+                set.append("self.\(id) = \(id)\(isFont ? "._ctFont" : "")")
+            }
+        }
+        var path = [n.name.text], at = n.parent
+        while let up = at {
+            if up.is(FunctionDeclSyntax.self) || up.is(IfConfigDeclSyntax.self) || up.is(AccessorDeclSyntax.self) { return .visitChildren }
+            if let outer = up.as(ExtensionDeclSyntax.self)?.extendedType.trimmedDescription ?? (up.asProtocol(DeclGroupSyntax.self) as? any NamedDeclSyntax)?.name.text { path.insert(outer, at: 0) }
+            at = up.parent
+        }
+        if hasFont { added += "extension \(path.joined(separator: ".")) { @_disfavoredOverload init(\(given.joined(separator: ", "))) { \(set.joined(separator: "; ")) } }\n" }
+        return .visitChildren
+    }
+    /// What goes after the end of the file
+    var added = ""
     override func visit(_ n: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
         if !isOverride(n.modifiers), argument(of: n.attributes, "objc") == nil { edits += bothFonts(n.name.text, n.signature, n.body) }
         return .visitChildren
@@ -1711,8 +1753,8 @@ if onlyCasts {
     for case let (f, copy)? in try spread(parsed, { (f, bytes, tree, _) -> (String, String)? in
         let v = FontCasts(tree)
         v.walk(tree)
-        if v.edits.isEmpty && !map.isEmpty { return nil }
-        try save(String(decoding: applying(v.edits, to: bytes), as: UTF8.self), copyName(f))
+        if v.edits.isEmpty && v.added.isEmpty && !map.isEmpty { return nil }
+        try save(String(decoding: applying(v.edits, to: bytes), as: UTF8.self) + (v.added.isEmpty ? "" : "\n" + v.added), copyName(f))
         return (f, output + "/" + copyName(f))
     }) { copies[f] = copy }
     if !map.isEmpty { try JSONEncoder().encode(copies).write(to: URL(fileURLWithPath: map)) }

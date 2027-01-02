@@ -295,6 +295,7 @@ EMPTY(WKNavigationResponse) EMPTY(WKWindowFeatures) EMPTY(WKOpenPanelParameters)
 - (void)closeAllMediaPresentationsWithCompletionHandler:(void (^)(void))handler { later(handler); }
 - (void)pauseAllMediaPlaybackWithCompletionHandler:(void (^)(void))handler { later(handler); }
 - (void)setAllMediaPlaybackSuspended:(BOOL)suspended completionHandler:(void (^)(void))handler { later(handler); }
+- (void)requestMediaPlaybackStateWithCompletionHandler:(void (^)(WKMediaPlaybackState))handler { later(^{ handler(WKMediaPlaybackStateNone); }); }
 - (void)setCameraCaptureState:(WKMediaCaptureState)state completionHandler:(void (^)(void))handler { later(handler); }
 - (void)setMicrophoneCaptureState:(WKMediaCaptureState)state completionHandler:(void (^)(void))handler { later(handler); }
 + (BOOL)handlesURLScheme:(NSString *)scheme { return [@[@"http", @"https", @"file", @"about", @"data", @"blob", @"ws", @"wss", @"javascript"] containsObject:scheme.lowercaseString]; }

@@ -222,6 +222,13 @@ public struct AppIntentError: Error, Sendable, CustomLocalizedStringResourceConv
     requestDisambiguationDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior = .default, optionsProvider: P) { self.init(title, description, defaultValue, options: { try await optionsProvider.results() }) }
   public convenience init<Q: EntityQuery>(title: LocalizedStringResource, description: LocalizedStringResource? = nil, default defaultValue: Value? = nil, requestValueDialog: IntentDialog? = nil, requestDisambiguationDialog: IntentDialog? = nil,
     inputConnectionBehavior: InputConnectionBehavior = .default, query: Q) { self.init(title, description, defaultValue, options: { try await query.suggestedEntities() }) }
+  // Without a title, as intents that follow one of Apple's schemas have them
+  public convenience init<P: DynamicOptionsProvider>(description: LocalizedStringResource? = nil, default defaultValue: Value? = nil, requestValueDialog: IntentDialog? = nil, optionsProvider: P) {
+    self.init(nil, description, defaultValue, options: { try await optionsProvider.results() })
+  }
+  public convenience init<Q: EntityQuery>(description: LocalizedStringResource? = nil, default defaultValue: Value? = nil, requestValueDialog: IntentDialog? = nil, query: Q) {
+    self.init(nil, description, defaultValue, options: { try await query.suggestedEntities() })
+  }
 
   public enum ControlStyle: Sendable { case field, slider, stepper }
   public enum DateKind: Sendable { case date, time, dateTime }
@@ -237,7 +244,12 @@ public struct AppIntentError: Error, Sendable, CustomLocalizedStringResourceConv
 extension String {
   public struct IntentInputOptions: Sendable {
     public enum CapitalizationType: Sendable { case none, words, sentences, allCharacters }
-    public init(keyboardType: Int = 0, capitalizationType: CapitalizationType = .sentences, multiline: Bool = false, autocorrect: Bool = true, smartQuotes: Bool = true, smartDashes: Bool = true) {}
+    /// UIKeyboardType's names. UIKit isn't imported here, and no keyboard is shown, because nobody is asked for a value.
+    public enum _KeyboardType: Sendable {
+      case `default`, asciiCapable, numbersAndPunctuation, URL, numberPad, phonePad, namePhonePad, emailAddress, decimalPad, twitter, webSearch, asciiCapableNumberPad
+    }
+    public init<K: RawRepresentable>(keyboardType: K, capitalizationType: CapitalizationType = .sentences, multiline: Bool = false, autocorrect: Bool = true, smartQuotes: Bool = true, smartDashes: Bool = true) where K.RawValue == Int {}
+    public init(keyboardType: _KeyboardType = .default, capitalizationType: CapitalizationType = .sentences, multiline: Bool = false, autocorrect: Bool = true, smartQuotes: Bool = true, smartDashes: Bool = true) {}
   }
 }
 public enum InputConnectionBehavior: Sendable { case `default`, never, connectToPreviousIntentResult }
