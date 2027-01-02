@@ -185,6 +185,27 @@ center.addObserver(ear, selector: #selector(Ear.hear(_:)), name: any, object: ni
 center.post(name: Notification.Name("one"), object: nil); center.post(name: Notification.Name("two"), object: nil)
 center.removeObserver(ear, name: any, object: nil); center.post(name: Notification.Name("three"), object: nil)
 check(ear.heard == 2, "an observer of every name: \(ear.heard)")
+// Names that OneBusAway and its packages use
+final class Described: NSObject {
+  override var debugDescription: String { "for debugging" }
+  override func forwardingTarget(for aSelector: Selector!) -> Any? { nil }
+}
+check(String(reflecting: Described()) == "for debugging" && String(reflecting: NSString("a")) == "a", "debugDescription: \(String(reflecting: Described())) \(String(reflecting: NSString("a")))")
+let span = DateIntervalFormatter(); span.dateStyle = .none; span.timeStyle = .short; check(span.timeStyle == .short && span.dateStyle != .medium, "styles")
+var small: UInt32 = 0, large: UInt64 = 0
+check(Scanner(string: "ff8800").scanHexInt32(&small) && small == 0xff8800 && Scanner(string: "0x1ffffffff").scanHexInt64(&large) && large == 0x1ffffffff, "hexadecimal: \(small) \(large)")
+check(NSDecimalNumber(value: Int64.max).stringValue == "9223372036854775807" && NSDecimalNumber(value: UInt64.max).stringValue == "18446744073709551615" && NSDecimalNumber(value: true) == 1, "whole numbers")
+check(["9223372036854775807", "-12.5", "1E3", "0.00000000001", "-1234567890123.25"].map { NSDecimalNumber(string: $0).stringValue } == ["9223372036854775807", "-12.5", "1000", "0.00000000001", "-1234567890123.25"], "decimals as text: \(["9223372036854775807", "-12.5", "1E3", "0.00000000001", "-1234567890123.25"].map { NSDecimalNumber(string: $0).stringValue })")
+check(NSDecimalNumber(value: Int64.max).int64Value == .max && NSDecimalNumber(value: Int64.min).int64Value == .min && NSDecimalNumber(string: "-12.9").intValue == -12, "whole numbers out of decimals")
+let clock = DateFormatter(); var days = Calendar.current; clock.timeZone = TimeZone(identifier: "Asia/Tokyo"); days.timeZone = clock.timeZone
+check(days.timeZone.identifier == "Asia/Tokyo", "a formatter's time zone needs no unwrapping")
+let sixteen = [UInt8](0..<16), id: NSUUID = sixteen.withUnsafeBytes { NSUUID(uuidBytes: $0.bindMemory(to: UInt8.self).baseAddress) }
+check(id.uuidString == "00010203-0405-0607-0809-0A0B0C0D0E0F" && NSURL(string: "https://example.com/a")?.absoluteString?.count == 21, "bytes of a UUID, text of an address")
+check(NSURLErrorAppTransportSecurityRequiresSecureConnection == -1022 && URLError(.timedOut).networkUnavailableReason == nil && Bundle._simOwn(#dsohandle) == .main, "network errors and a bundle")
+var walked: [String] = []; for case let s as String in NSArray(array: ["a", "b"]).objectEnumerator() { walked.append(s) }
+check(walked == ["a", "b"] && Measurement(value: 1.5, unit: UnitDuration.seconds).converted(to: .milliseconds).value == 1500, "walking an enumerator, milliseconds")
+let eight = Date(timeIntervalSince1970: 0)..<Date(timeIntervalSince1970: 500), spanStyle = Date._ComponentsFormatStyle(style: .narrow, locale: Locale(identifier: "en_US"), fields: [.minute])
+check(spanStyle.format(eight) == "8m" && Date._ComponentsFormatStyle(style: .wide, locale: Locale(identifier: "en_US"), fields: [.minute, .second]).format(eight) == "8 minutes, 20 seconds", "a span: \(spanStyle.format(eight))")
 // Marks of a request, for protocols that load addresses
 let marked = NSMutableURLRequest(url: URL(string: "https://example.com")!)
 URLProtocol.setProperty(true, forKey: "seen", in: marked); URLProtocol.setProperty(2, forKey: "times", in: marked)
