@@ -8,7 +8,6 @@ UIApplicationExtensionPointIdentifier const UIApplicationKeyboardExtensionPointI
 NSString *const UIPasteboardTypeAutomatic = @"com.apple.uikit.type-automatic";
 UIPasteboardOption const UIPasteboardOptionExpirationDate = @"UIPasteboardOptionExpirationDate", UIPasteboardOptionLocalOnly = @"UIPasteboardOptionLocalOnly";
 UIApplicationOpenExternalURLOptionsKey const UIApplicationOpenURLOptionUniversalLinksOnly = @"UIApplicationOpenURLOptionUniversalLinksOnly";
-NSString *const UIPasteboardTypeAutomatic = @"com.apple.uikit.type-automatic";
 static NSDictionary *Typed(NSDictionary *d) {
   id v = d[UIPasteboardTypeAutomatic];
   if (!v) return d;
