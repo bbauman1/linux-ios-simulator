@@ -354,6 +354,9 @@ static SrAnimation *Build(CAPropertyAnimation *p, CALayer *layer, CFTimeInterval
       BOOL own = f.keyTimes.count >= count;
       for (NSUInteger i = 0; i < count; i++) {
         double t = own ? [f.keyTimes[i] doubleValue] : discrete ? (double)i / count : count > 1 ? (double)i / (count - 1) : 0;
+        // With one more time than values, each value has a start and an end. One that ends as it starts at the very end is never
+        // shown, also not while the animation stays on its last frame. Lottie writes when a layer hides this way.
+        if (discrete && keys && f.keyTimes.count > count && t >= 1) continue;
         double v[kMax]; int c = 0;
         if (k.key == SR_KEY_PATH) { sr_animation_add_path(a, t, SIMPath((__bridge CGPathRef)f.values[i])); keys++; }
         else if (Value(f.values[i], k, model, v, &c)) { sr_animation_add_keyframe(a, t, v, c); keys++; }
