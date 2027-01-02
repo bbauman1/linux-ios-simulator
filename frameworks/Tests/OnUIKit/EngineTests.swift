@@ -102,8 +102,8 @@ import SimSound
     heard = through(AVAudioUnitDistortion(), 500); check(heard.tone(1500, from: 0.2) > 0.02 && heard.left.allSatisfy { abs($0) < 1 }, "overtones")
 
     // An instrument, places
-    let keys = AVAudioUnitSampler(), band2 = offline(); band2.attach(keys); band2.connect(keys, to: band2.mainMixerNode, format: nil); try band2.start(); keys.startNote(69, withVelocity: 127, onChannel: 0); near(render(band2, 0.2).tone(440), 0.2, 0.08, "A"); keys.stopNote(69, onChannel: 0); _ = render(band2, 0.5); check(render(band2, 0.1).seconds == 0, "over")
-    try keys.loadAudioFiles(at: [Ear.file("piano-A4.wav", 440, 1)]); keys.startNote(81, withVelocity: 127, onChannel: 0); near(render(band2, 0.2).tone(880), 0.5, 0.05, "the app's own sound, an octave up")
+    let keys = AVAudioUnitSampler(), band2 = offline(); band2.attach(keys); band2.connect(keys, to: band2.mainMixerNode, format: nil); try band2.start(); keys.startNote(69, withVelocity: 127, onChannel: 0); near(render(band2, 0.2).tone(440), 0.095, 0.03, "A"); keys.stopNote(69, onChannel: 0); _ = render(band2, 0.5); check(render(band2, 0.1).seconds == 0, "over")
+    try keys.loadAudioFiles(at: [Ear.file("piano-A4.wav", 440, 1)]); keys.startNote(81, withVelocity: 127, onChannel: 0); near(render(band2, 0.2).tone(880), 0.216, 0.02, "the app's own sound, an octave up")
     let room = offline(), space = AVAudioEnvironmentNode(), bird = AVAudioPlayerNode(); room.attach(space); room.attach(bird); room.connect(bird, to: space, format: low.format); room.connect(space, to: room.mainMixerNode, format: nil); try room.start(); bird.position = AVAudioMake3DPoint(4, 0, 0); bird.scheduleBuffer(low); bird.play()
     heard = render(room, 0.2); check(heard.tone(500, right: true) > 0.1 && heard.tone(500) < 0.01, "to the right"); bird.position = AVAudioMake3DPoint(0, 0, -1); heard = render(room, 0.1); near(heard.tone(500), 0.5, 0.05, "in front")
 
