@@ -14,6 +14,8 @@ import Foundation
     public let corrects: Bool
     /// The keys take the field's look, also where the app chose another than the system's.
     public let isDark: Bool
+    /// Whether the return key is off as long as the field is empty, as in search fields.
+    public let needsText: Bool
 }
 struct KeyboardTraits: Hashable {
     var kind = KeyboardKind.text, returnKey = SubmitLabel.return, capitalization = TextInputAutocapitalization.sentences

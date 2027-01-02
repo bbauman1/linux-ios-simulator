@@ -173,3 +173,7 @@ static char kGrows;
 - (UIBarButtonItemAxisBehavior)axisBehavior { return [objc_getAssociatedObject(self, @selector(axisBehavior)) integerValue]; }
 - (void)setAxisBehavior:(UIBarButtonItemAxisBehavior)b { objc_setAssociatedObject(self, @selector(axisBehavior), @(b), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 @end
+
+@implementation UITextInputContext
++ (instancetype)currentInputContext { return [UIApplication.sharedApplication.simFirstResponder conformsToProtocol:@protocol(UIKeyInput)] ? [self new] : nil; }
+@end

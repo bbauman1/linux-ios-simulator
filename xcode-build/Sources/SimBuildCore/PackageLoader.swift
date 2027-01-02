@@ -201,6 +201,39 @@ final class PackageLoader {
             return try resolve(package: local[0], scratch: options.locations.packages.appending(path: "root-build"), changed: false)
         }
         let directory = options.locations.packages
+        let file = directory.appending(path: "unreachable.json")
+        if options.updatePackages { try? FileManager.default.removeItem(atPath: file) }
+        var unreachable = UnreachablePackages(file: file)
+        while true {
+            let used = remote.compactMap { package -> RemotePackage? in
+                switch unreachable.ways[package.url] {
+                case .missing: return nil
+                case .address(let other): return RemotePackage(url: other, requirement: package.requirement)
+                case nil: return package
+                }
+            }
+            (failedClones, failure) = ([], nil)
+            let found = try resolve(local: local, reachable: used, resolvedFiles: resolvedFiles)
+            // Only those that the project names itself can be left out here.
+            let canGoOn = try !failedClones.isEmpty && Set(failedClones).isSubset(of: used.map(\.url)) && unreachable.add(failedClones)
+            if !canGoOn {
+                if let failure { graph.diagnostics.error(failure) }
+                for package in remote where unreachable.ways[package.url] == .missing {
+                    graph.diagnostics.warn("the package \(package.url) is private, so the app is built without it")
+                    missing.insert(packageIdentity(package.url))
+                }
+                return found
+            }
+            try unreachable.save()
+        }
+    }
+    /// The packages that were left out, by identity.
+    private(set) var missing: Set<String> = []
+    /// The repositories that SwiftPM could not clone the last time, and what it said.
+    private var failedClones: [String] = [], failure: String?
+
+    private func resolve(local: [String], reachable remote: [RemotePackage], resolvedFiles: [String]) throws -> [(identity: String, path: String)] {
+        let directory = options.locations.packages
         var lines: [String] = []
         var seen: Set<String> = []
         for path in local where seen.insert(packageIdentity(path)).inserted {
@@ -260,8 +293,9 @@ final class PackageLoader {
                 }
                 try? FileManager.default.removeItem(atPath: manifest)
                 let reason = (result.errors + result.output).split(separator: "\n").filter { $0.contains("error:") }
-                graph.diagnostics.error("package resolution failed: " + (reason.isEmpty ? result.errors.trimmed
-                    : reason.joined(separator: "; ")))
+                let message = "package resolution failed: " + (reason.isEmpty ? result.errors.trimmed : reason.joined(separator: "; "))
+                failedClones = UnreachablePackages.addresses(in: result.errors)
+                if failedClones.isEmpty || package != options.locations.packages { graph.diagnostics.error(message) } else { failure = message }
                 return []
             }
         }
@@ -420,8 +454,9 @@ final class PackageLoader {
     }
 
     private func addTarget(_ json: [String: Any], identity: String, packageName: String, directory: String,
-                           package: [String: Any], traits: Set<String>) {
+                           package: [String: Any], traits: Set<String>, isPackage: Bool = true) {
         guard let name = json["name"] as? String, let type = json["type"] as? String else { return }
+        if type == "binary", addPublicSource(of: name, json, identity: identity, directory: directory) { return }
         if type == "binary", let own = librarySource(json) {
             return addTarget(["name": name, "type": "regular", "path": own.sources], identity: identity, packageName: packageName, directory: own.folder, package: package, traits: traits)
         }
@@ -458,8 +493,8 @@ final class PackageLoader {
             return
         }
         var values: [String: [String]] = [
-            "SWIFT_ACTIVE_COMPILATION_CONDITIONS": ["SWIFT_PACKAGE"] + traits.sorted(),
-            "GCC_PREPROCESSOR_DEFINITIONS": ["SWIFT_PACKAGE=1"],
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS": (isPackage ? ["SWIFT_PACKAGE"] : []) + traits.sorted(),
+            "GCC_PREPROCESSOR_DEFINITIONS": isPackage ? ["SWIFT_PACKAGE=1"] : [],
         ]
         if buildConfiguration == "debug" {
             values["SWIFT_ACTIVE_COMPILATION_CONDITIONS"]?.append("DEBUG")
@@ -591,6 +626,42 @@ final class PackageLoader {
             if let found = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted().first(where: { ["xcframework", "artifactbundle"].contains($0.pathExtension) }) { return folder.appending(path: found) }
         }
         return nil
+    }
+
+    /// Takes a library's public source when its compiled form can't be converted. False if there is none.
+    private func addPublicSource(of name: String, _ json: [String: Any], identity: String, directory: String) -> Bool {
+        guard options.toolchain.modulePathsWhenImported[name] == nil, OwnLibrary.path(for: name) == nil, let address = json["url"] as? String,
+              let path = compiledLibrary(name, json, directory: directory), path.pathExtension == "xcframework" else { return false }
+        let reason: String
+        do {
+            let library = try BinaryLibrary.find(in: path)
+            try library.check()
+            guard try library.needsAppleCxx() else { return false }
+            reason = "for Apple's C++ library"
+        } catch { reason = "\(error)" }
+        do {
+            var made: [(targets: [[String: Any]], folder: String, manifest: [String: Any], part: PublicSource)] = []
+            for part in PublicSource.parts(of: name, address: address) {
+                let folder = try part.repository.download(), manifest = try manifest(at: folder)
+                guard let targets = part.targets(in: manifest) else { return false }
+                made.append((targets, folder, manifest, part))
+            }
+            guard !made.isEmpty else { return false }
+            for (targets, folder, manifest, part) in made {
+                for target in targets where graph.targets[targetID(identity, target["name"] as? String ?? "")] == nil {
+                    addTarget(target, identity: identity, packageName: manifest["name"] as? String ?? identity, directory: folder, package: manifest,
+                              traits: part.traits ?? enabledTraits(manifest), isPackage: part.isPackage)
+                    // The compiled library is a framework, and code that uses it may be written for one.
+                    graph.targets[targetID(identity, target["name"] as? String ?? "")]?.package?.headersAsFramework = true
+                }
+            }
+            let places = made.map { "github.com/\($0.part.repository.owner)/\($0.part.repository.repository) \($0.part.repository.version)" }
+            FileHandle.standardError.write(Data(("note: package target '\(name)' is only available compiled (\(reason)), so it is built from \(places.joined(separator: " and "))" + "\n").utf8))
+            return true
+        } catch {
+            graph.diagnostics.warn("the source of '\(name)' could not be used: \(error)", path: directory)
+            return false
+        }
     }
 
     /// Compiled libraries that their makers also give out as source, in a repository with the same tags: its folder of sources by name.

@@ -76,7 +76,8 @@ clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -c Sources/CLocalized/
  mkdir -p "$out/objectivec/include"
  swift_module NaturalLanguage Sources/NaturalLanguage -swift-version 5
  swift_module Translation Sources/Translation -swift-version 6
- swift_module ObjectiveC Sources/ObjectiveC -swift-version 5 && [ ! -f "$out/ObjectiveC.swiftmodule" ] || mv "$out"/ObjectiveC.swift* "$out/objectivec/include/"
+ # Its module is written there at once: seen beside the others for a moment, it would change what those ask.
+ swift_module ObjectiveC Sources/ObjectiveC -swift-version 5 -emit-module-path "$out/objectivec/include/ObjectiveC.swiftmodule"
  # Macros run inside the compiler, which has swift-syntax loaded already. So the plugins name no folder, and Swift can be anywhere.
  host=$(dirname "$(command -v swiftc)")/../lib/swift/host; mkdir -p "$out/plugins"
  for name in SwiftData CoreData TipKit FoundationModels AppIntents; do

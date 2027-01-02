@@ -163,7 +163,10 @@ open class PHAssetChangeRequest: PHChangeRequest, @unchecked Sendable {
 }
 
 public enum PHAssetResourceType: Int, Sendable { case photo = 1, video, audio, alternatePhoto, fullSizePhoto, fullSizeVideo, adjustmentData, adjustmentBasePhoto, pairedVideo, fullSizePairedVideo, adjustmentBasePairedVideo, adjustmentBaseVideo, photoProxy = 19 }
-open class PHAssetResourceCreationOptions: NSObject, @unchecked Sendable { open var originalFilename: String?, uniformTypeIdentifier: String?, shouldMoveFile = false }
+open class PHAssetResourceCreationOptions: NSObject, @unchecked Sendable {
+  open var contentType: UTType? { get { uniformTypeIdentifier.flatMap { UTType($0) } } set { uniformTypeIdentifier = newValue?.identifier } }
+  open var originalFilename: String?, uniformTypeIdentifier: String?, shouldMoveFile = false
+}
 open class PHAssetCreationRequest: PHAssetChangeRequest, @unchecked Sendable {
   private var final: String?
   open class func forAsset() -> Self { unsafeDowncast(PHAssetCreationRequest(id: "IMG_\(UUID().uuidString.prefix(8))", isNew: true), to: Self.self) }

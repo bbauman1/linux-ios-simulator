@@ -250,6 +250,8 @@ NSDecimalMultiplyByPowerOf10(&answer, &six, -2, .plain); check("\(answer)" == "0
 let wait = Measurement(value: 1500, unit: UnitDuration.milliseconds); check(wait.converted(to: .seconds).value == 1.5 && wait.unit.symbol == "ms" && Measurement(value: 2, unit: UnitDuration.seconds).converted(to: .microseconds).value.rounded() == 2e6, "parts of a second")
 let allowed = NSMutableCharacterSet.alphanumeric(); allowed.addCharacters(in: "*-")
 check("a *".addingPercentEncoding(withAllowedCharacters: allowed as CharacterSet) == "a%20*" && !CharacterSet.alphanumerics.contains("*") && NSMutableCharacterSet.whitespaceAndNewline().characterIsMember(10), "sets of characters that change")
+UserDefaults.standard.set("kept", forKey: "saved-now"); _saveDefaults()
+check(UserDefaults.standard.string(forKey: "saved-now") == "kept", "defaults are written when widgets look"); UserDefaults.standard.removeObject(forKey: "saved-now")
 // Collections that Objective-C's loops can walk
 do {
   var many = NSFastEnumerationIterator(NSArray(array: Array(0..<40)) as any NSFastEnumeration), all: [Int] = []

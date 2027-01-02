@@ -72,6 +72,16 @@ extension URLResourceValues {
   public var ubiquitousItemDownloadingError: NSError? { nil }
   public var ubiquitousItemUploadingError: NSError? { nil }
 }
+public let NSHelpAnchorErrorKey = "NSHelpAnchor"
+public let NSURLErrorFailingURLPeerTrustErrorKey = "NSURLErrorFailingURLPeerTrustErrorKey"
+extension UserDefaults {
+  public class var argumentDomain: String { NSArgumentDomain }
+  public class var globalDomain: String { NSGlobalDomain }
+  public class var registrationDomain: String { NSRegistrationDomain }
+}
+// Apple's standard library has these without a promise that they stay, but `set.flatMap(Set<Page>.init)` finds them.
+extension Set { public init(_immutableCocoaSet set: __owned AnyObject) { self = set as! Set<Element> } }
+extension Dictionary { public init(_immutableCocoaDictionary dictionary: __owned AnyObject) { self = dictionary as! [Key: Value] } }
 extension NSDecimalNumber {
   public convenience init(value: Double) { self.init(string: "\(value)") }
   public convenience init(value: Float) { self.init(string: "\(value)") }
@@ -258,3 +268,5 @@ extension NSCoder {
 }
 extension Locale { public static var isoCurrencyCodes: [String] { NSLocale.isoCurrencyCodes } }
 public let MAXFLOAT = Float.greatestFiniteMagnitude
+/// WidgetKit calls it before widgets look. The same function is in FoundationAdditions for stock Swift.
+public func _saveDefaults() { SIMSaveDefaults() }
