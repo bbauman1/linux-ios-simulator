@@ -123,6 +123,14 @@
    "title": "SwiftUI: colors set with appearance(), lines of UIKit fonts, dark sheets",
    "body": "SwiftUI, found by comparing the picture tests of open source packages and new captures of iOS.\n\n- Tab bars, navigation bars, segmented pickers and page dots take the colors that an app sets with `UITabBar.appearance()` and the like, also when it sets them later. UIKit's appearance proxy always has a `standardAppearance`, and no longer crashes Swift code that reads it.\n- Text in `Font(uiFont)` keeps the line distance of the text style that the font was made for. `UIFontDescriptor` tells that style.\n- A sheet in dark mode is raised dark gray, also if its content has no background of its own.\n- The background of a bar or view ends at the keyboard. Only views with `ignoresSafeArea()` go on behind it. New reference pictures: `keyboard-fills`.\n- Xcode projects: `#if os (iOS)` with a space, and files that use `Font(CTFont)` without importing UIKit.\n\nTested with new unit tests and the SwiftUI test apps.",
    "since": 1798891422.0023117
+  },
+  {
+   "pr": 1000411,
+   "branch": "xcode-build/more-apps-3",
+   "sha": "291b1e4a24a1e7dfaacf553dcaa22da2c14b3a96",
+   "title": "Named colors in UIKit pages, and what Kingfisher's and SDWebImage's newest versions need",
+   "body": "Fixes found with Off Day, a calendar app, and EhPanda, a large app built on the newest Kingfisher and the Composable Architecture. Off Day builds from its unedited source and opens; its first screen was looked at, not compared with Apple's simulator. EhPanda needs Swift 6.4 and doesn't build yet.\n\nSwiftUI and UIKit\n- `UIColor(Color(\"Name\"))` finds the app's named color also when a UIKit page asks before there is any SwiftUI view. It was gray before\n\nUIKit in Swift, for apps with Objective-C\n- `setOverrideTraitCollection(_:forChild:)` by its Swift name, and resolved colors of list configurations\n- `CGContext(... bitmapInfo: CGBitmapInfo)`, which iOS 26 has\n- `AttributedString` can be written and read with `Codable`, as it already could on the other route\n\nObjective-C\n- `CGColorSpaceCopyICCData`, which SDWebImage's WebP encoder calls\n- VoiceOver's members are marked for the main actor once instead of twice, which filled build logs with warnings\n\nsimbuild\n- A package that ships one compiled library in several variants (Sentry) no longer gives Objective-C the same module several times\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
+   "since": 1798891885.180901
   }
  ],
  "refused": {
@@ -150,8 +158,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798891886.722054,
-  "beat": 1798891886.7220542
+  "since": 1798891891.7591975,
+  "beat": 1798891891.7591977
  },
  "limit": 8,
  "runs": [
@@ -427,7 +435,7 @@
   1000399,
   1000403
  ],
- "last": 1000410,
+ "last": 1000411,
  "pulls": {
   "1000088": 567,
   "1000087": 568,
