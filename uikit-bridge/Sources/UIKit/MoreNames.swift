@@ -395,17 +395,6 @@ extension UIViewController.Transition {
     public static func zoom(sourceViewProvider: @escaping (ZoomSourceViewProviderContext) -> UIView?) -> UIViewController.Transition { zoom(options: nil, sourceViewProvider: sourceViewProvider) }
 }
 
-extension UIButton {
-    public typealias PointerStyleProvider = (UIButton, UIPointerEffect, UIPointerShape) -> UIPointerStyle?
-    /// Kept, but never asked: there is no pointer.
-    public var pointerStyleProvider: PointerStyleProvider? {
-        get { pointerStyles[ObjectIdentifier(self)].flatMap { $0.button === self ? $0.style : nil } }
-        set { pointerStyles = pointerStyles.filter { $0.value.button != nil }; pointerStyles[ObjectIdentifier(self)] = newValue.map { PointerStyle(button: self, style: $0) } }
-    }
-}
-@MainActor private var pointerStyles: [ObjectIdentifier: PointerStyle] = [:]
-private struct PointerStyle { weak var button: UIButton?; var style: UIButton.PointerStyleProvider }
-
 extension UIControl {
   /// With a target and its selector as a pair, as Apple's Swift interface has it.
   public func enumerateEventHandlers(_ iterator: (UIAction?, (Any?, Selector)?, UIControl.Event, inout Bool) -> Void) {

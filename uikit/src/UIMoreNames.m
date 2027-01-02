@@ -215,15 +215,3 @@ static char kGrows;
 @implementation UITextInputContext
 + (instancetype)currentInputContext { return [UIApplication.sharedApplication.simFirstResponder conformsToProtocol:@protocol(UIKeyInput)] ? [self new] : nil; }
 @end
-
-// Without an implementation of the category, a class doesn't know at run time that it follows the protocol. The property itself is NSObject's.
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wincomplete-implementation"
-#define NAMED(type) @implementation type (UIAccessibilityIdentification) @dynamic accessibilityIdentifier; @end
-NAMED(UIView)
-NAMED(UIBarItem)
-NAMED(UIAlertAction)
-NAMED(UIMenuElement)
-NAMED(UIAccessibilityElement)
-NAMED(UIImage)
-#pragma clang diagnostic pop
