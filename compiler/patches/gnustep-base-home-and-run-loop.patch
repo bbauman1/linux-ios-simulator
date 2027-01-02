@@ -5342,7 +5342,7 @@ index 522563e..df18727 100644
  }
  
 diff --git a/Source/NSPathUtilities.m b/Source/NSPathUtilities.m
-index 77f84ad..7c0fbd3 100644
+index 77f84ad..4af1a27 100644
 --- a/Source/NSPathUtilities.m
 +++ b/Source/NSPathUtilities.m
 @@ -535,8 +535,8 @@ static void ExtractValuesFromConfig(NSDictionary *config)
@@ -5356,7 +5356,39 @@ index 77f84ad..7c0fbd3 100644
    ASSIGN_USER(gnustepUserDirLibraries, c,
      @"GNUSTEP_USER_DIR_LIBRARIES");
    TEST_ASSIGN(gnustepUserDirLibraries,
-@@ -1740,6 +1740,12 @@ NSHomeDirectoryForUser(NSString *loginName)
+@@ -698,6 +698,31 @@ static void ExtractValuesFromConfig(NSDictionary *config)
+ 	}
+     }
+ 
++  /*
++   * Without a config file the resources are looked for beside the library,
++   * which may have moved since it was built.
++   */
++  if (gnustepSystemLibrary == nil)
++    {
++      NSString	*path = GSPrivateSymbolPath([NSProcessInfo class]);
++
++      path = [[path stringByDeletingLastPathComponent]
++	stringByAppendingPathComponent: @"GNUstep"];
++      if ([path isAbsolutePath] && [[NSFileManager defaultManager]
++	fileExistsAtPath: [path stringByAppendingPathComponent: @"Libraries"]])
++	{
++	  ASSIGN(gnustepSystemLibrary, path);
++	  if (gnustepNetworkLibrary == nil)
++	    {
++	      ASSIGN(gnustepNetworkLibrary, path);
++	    }
++	  if (gnustepLocalLibrary == nil)
++	    {
++	      ASSIGN(gnustepLocalLibrary, path);
++	    }
++	}
++    }
++
+   /*
+    * Finally set default locations for the essential paths if required.
+    */
+@@ -1740,6 +1765,12 @@ NSHomeDirectoryForUser(NSString *loginName)
  #ifdef __ANDROID__
    s = [[NSProcessInfo processInfo] androidFilesDir];
  #elif !defined(_WIN32)
@@ -5369,7 +5401,7 @@ index 77f84ad..7c0fbd3 100644
  #if     defined(HAVE_GETPWNAM_R)
    struct passwd pw;
    struct passwd *p;
-@@ -1952,6 +1958,16 @@ NSTemporaryDirectory(void)
+@@ -1952,6 +1983,16 @@ NSTemporaryDirectory(void)
  #if !defined(__ANDROID__)
    int		uid;
  #endif

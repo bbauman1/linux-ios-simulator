@@ -160,7 +160,10 @@ private extension RenderNode {
 }
 private struct BarIconStyleKey: EnvironmentKey { static var defaultValue: AnyShapeStyle? { nil } }
 extension EnvironmentValues { var barIconStyle: AnyShapeStyle? { get { self[BarIconStyleKey.self] } set { self[BarIconStyleKey.self] = newValue } } }
-public typealias DefaultButtonStyle = BorderlessButtonStyle
+public struct DefaultButtonStyle: PrimitiveButtonStyle {
+    public init() {}
+    public func makeBody(configuration: Configuration) -> some View { BorderlessButtonStyle().makeBody(configuration: configuration) }
+}
 public enum ControlSize: Hashable, CaseIterable, Sendable { case mini, small, regular, large, extraLarge }
 private struct ControlSizeKey: EnvironmentKey { static var defaultValue: ControlSize { .regular } }
 extension EnvironmentValues { public var controlSize: ControlSize { get { self[ControlSizeKey.self] } set { self[ControlSizeKey.self] = newValue } } }

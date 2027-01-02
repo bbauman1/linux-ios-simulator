@@ -446,6 +446,10 @@ public final class Planner {
             for name in toolchain.modulePathsWhenImported.keys where !isLinuxPackage(target) && swift.contains(where: { notes.isTrue("needs \(name) with \(asked)", about: $0) { ImportReport.requires(name, $0, conditions: Set(active)) } || name == "Darwin" && asksTheSystem($0) }) {
                 output.extraModules.insert(name)
             }
+            // Swift reads the headers of an app's own Objective-C too, through its bridging header.
+            if toolchain.objcInterop, !swift.isEmpty, target.headers.contains(where: { notes.isTrue("a header that imports Darwin", about: $0.path) { $0.contains("@import Darwin") } }) {
+                output.extraModules.insert("Darwin")
+            }
             // Code for UIKit that can also be built on Linux: next to Foundation, which brings Darwin's C library along, it can't have Linux's.
             if toolchain.nativePlatformConditions, toolchain.modulePathsWhenImported["Darwin"] != nil, !isLinuxPackage(target), !output.extraModules.contains("Darwin"),
                swift.contains(where: { importedModules($0).contains("UIKit") }), swift.contains(where: { notes.isTrue("chooses a C library", about: $0) { $0.contains("import Darwin") && $0.contains("import Glibc") } }) {
@@ -503,7 +507,7 @@ public final class Planner {
                 for name in try FileManager.default.contentsOfDirectory(atPath: folder) where name != "module.modulemap" && !Files.exists(whole.appending(path: name)) {
                     try FileManager.default.createSymbolicLink(atPath: whole.appending(path: name), withDestinationPath: folder.appending(path: name))
                 }
-                output.clangFlags = ["-I" + whole, "-fmodule-map-file=" + map]
+                output.clangFlags = ["-I" + whole, "-fmodule-map-file=" + map, "-D\(ForwardEnums.macro(target.moduleName))=1"]
                 output.interface.append(header)
             }
             if let header = result.header, target.package != nil, !key.host, clang.isEmpty {
@@ -950,7 +954,7 @@ public final class Planner {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UserNotifications"]
                 }
                 // Foundation brings CFNetwork along.
-                if sources.contains(where: { notes.isTrue("needs CFNetwork", about: $0) { $0.contains("CFNetworkCopy") || $0.contains("CFHTTP") && $0.contains(#/\bCFHTTP(?:Message|Authentication)/#) } }), simulatorModules.contains(where: { $0.contains("/CFNetwork.swiftmodule") }) {
+                if sources.contains(where: { notes.isTrue("needs CFNetwork", about: $0) { $0.contains("CFNetworkCopy") || $0.contains("kCFErrorDomainCFNetwork") || $0.contains("CFHTTP") && $0.contains(#/\bCFHTTP(?:Message|Authentication)/#) } }), simulatorModules.contains(where: { $0.contains("/CFNetwork.swiftmodule") }) {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "CFNetwork"]
                 }
                 // What Linux's XCTest lacks, such as XCTAttachment
@@ -964,6 +968,10 @@ public final class Planner {
             }
             let hasCamera = ToolSteps.cameraFile != nil && sources.contains { readText($0).map(ToolSteps.isAboutCamera) == true }
             let hasUIKit = simulatorModules.contains { $0.contains("/UIKit.swiftmodule") }
+            // C's names come from other modules than on a Mac, so a package that imports the right one for Linux or Darwin can still miss it.
+            if toolchain.objcInterop, target.package != nil, let index = arguments.firstIndex(of: "MemberImportVisibility"), index > 0, arguments[index - 1] == "-enable-upcoming-feature" {
+                arguments.removeSubrange(index - 1 ... index)
+            }
             let checksMembers = arguments.contains { $0.hasPrefix("MemberImportVisibility") }
             if simulated, !toolchain.nativePlatformConditions || rewrites || hasCamera || sources.contains(where: {
                 let text = readText($0) ?? ""
@@ -1100,9 +1108,9 @@ public final class Planner {
     }
 
     private static let cLibraryHeaders: Set<String> = Set("""
-        aio complex cpio ctype dirent dlfcn errno fcntl features fenv float fmtmsg fnmatch ftw glob grp iconv ifaddrs inttypes iso646 langinfo \
-        libgen libutil limits link locale math monetary netdb nl_types poll pthread pthread_np pty pwd regex sched search semaphore setjmp \
-        signal spawn stdarg stdbool stddef stdint stdio stdlib string strings syslog tar termios tgmath time ulimit unistd util utime utmp \
+        aio alloca assert byteswap complex cpio ctype dirent dlfcn endian err errno error execinfo fcntl features fenv float fmtmsg fnmatch ftw glob grp iconv ifaddrs inttypes iso646 langinfo \
+        libgen libutil limits link locale malloc math memory monetary netdb nl_types poll pthread pthread_np pty pwd regex sched search semaphore setjmp \
+        signal spawn stdalign stdarg stdatomic stdbool stddef stdint stdio stdlib stdnoreturn string strings syslog tar termios tgmath threads time uchar ulimit unistd util utime utmp \
         wait wchar wctype wordexp
         """.split(separator: " ").map { $0 + ".h" })
 
@@ -1244,8 +1252,8 @@ public final class Planner {
             if settings.bool("CLANG_ENABLE_OBJC_WEAK") { arguments.append("-fobjc-weak") }
             // Without the compiler that knows Objective-C, these files are C and C++ with blocks, such as an audio unit's signal
             // processing. They get the headers of Apple's kernel, and Dispatch as Linux has it: its queues are no objects.
+            if !host { arguments += (toolchain.modulePathsWhenImported["Darwin"] ?? []).map { "-I" + $0 } }
             if !host, !toolchain.objcInterop {
-                arguments += (toolchain.modulePathsWhenImported["Darwin"] ?? []).map { "-I" + $0 }
                 arguments += ["-I" + toolchain.swiftc.deletingLastPathComponent.deletingLastPathComponent.appending(path: "lib/swift"), "-DOS_OBJECT_USE_OBJC=0"]
             }
             // Clang reads the changed text in place of the file, so paths, lines and what it includes stay the same.
@@ -1305,7 +1313,7 @@ public final class Planner {
             switch word {
             // Which framework to link is recorded in the module that was imported.
             case "-framework", "-weak_framework", "-force_load", "-weak-lx", "-Xlinker": _ = words.popFirst()
-            default: if word.hasPrefix("-l") { result.append(word) }
+            default: if word.hasPrefix("-l") || LinuxLibrary.isPlace(word) { result.append(word) }
             }
         }
         for name in target.systemFrameworks where name.hasPrefix("lib") { result.append("-l" + name.dropFirst(3)) }
@@ -1434,6 +1442,7 @@ public final class Planner {
             // Apple's linker finds these in libSystem. Swift's objects ask for them by themselves, but an app in Objective-C has none.
             if toolchain.objcInterop { arguments += ["-ldispatch", "-lm"] }
         }
+        for place in Set(flags.filter(LinuxLibrary.isPlace)).sorted() { arguments += ["-Xlinker", "-rpath", "-Xlinker", String(place.dropFirst(2))] }
         // A module can name a library that a framework here already holds. Apple's linker shrugs when it can't find one; ours has to find it.
         flags += allLibraries.flatMap { linkClosure(of: $0).statics }.flatMap { outputs[$0]?.linkFlags.filter { $0.hasPrefix("-L") } ?? [] }
         var seen: Set<String> = []

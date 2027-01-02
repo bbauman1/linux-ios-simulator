@@ -35,6 +35,9 @@ static int loaded;
 static void load(void) {
   void *library = dlopen("libssl.so.3", RTLD_NOW | RTLD_LOCAL);
   if (!library) return;
+  // Connections still close on other threads while the app ends, so OpenSSL has to keep what they use. 0x80000: no cleanup at the end.
+  int (*start)(uint64_t, const void *) = (int (*)(uint64_t, const void *))dlsym(library, "OPENSSL_init_crypto");
+  if (start) start(0x80000, NULL);
   loaded = 1;  // libcrypto's functions are found through libssl, which depends on it
 #define LOOK(type, name, parameters) if (!(p_##name = (type (*) parameters)dlsym(library, #name))) loaded = 0;
   FUNCTIONS(LOOK)
