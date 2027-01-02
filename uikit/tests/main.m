@@ -4642,6 +4642,29 @@ static NSArray<UIControl *> *ButtonsIn(UIView *v) {
   for (UIView *x in v.subviews) { if ([x isKindOfClass:[UIControl class]] && ![x isKindOfClass:[UITextField class]]) [a addObject:x]; [a addObjectsFromArray:ButtonsIn(x)]; }
   return a;
 }
+// setValue(bar, forKey: "tabBar"), before and after the page is open.
+static void TestOwnBars(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  UITabBarController *tabs = [UITabBarController new];
+  UIViewController *a = [UIViewController new], *b = [UIViewController new];
+  a.title = @"One"; b.title = @"Two";
+  UITabBar *early = [UITabBar new], *late = [UITabBar new];
+  [tabs setValue:early forKey:@"tabBar"];
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:a];
+  tabs.viewControllers = @[ n, b ];
+  w.rootViewController = tabs; [w makeKeyAndVisible]; SIMHostAdvance(0.1);
+  CHECK(tabs.tabBar == early && early.window && early.items.count == 2);
+  [tabs setValue:late forKey:@"tabBar"]; SIMHostAdvance(0.1);
+  CHECK(!early.window && late.window && late.items.count == 2 && late.selectedItem == n.tabBarItem && CGRectEqualToRect(early.frame, late.frame));
+  SIMHostTap(Center(@"Two")); SIMHostAdvance(0.1);
+  CHECK(tabs.selectedIndex == 1);
+  tabs.selectedIndex = 0;
+  UINavigationBar *bar = [UINavigationBar new];
+  [n setValue:bar forKey:@"navigationBar"]; SIMHostAdvance(0.1);
+  CHECK(bar.window && bar.topItem == a.navigationItem && bar.frame.size.height > 40);
+  [n pushViewController:[UIViewController new] animated:NO]; SIMHostAdvance(0.1);
+  CHECK(bar.items.count == 2);
+}
 static void TestLateAlertActions(void) {
   for (int style = 0; style < 2; style++) {
     LateAlert *c = [LateAlert alertControllerWithTitle:@"Pick" message:nil preferredStyle:style];
@@ -12670,7 +12693,7 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestOwnBars(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);

@@ -1469,12 +1469,34 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured
   if ((self = [super initWithNibName:n bundle:b])) [self simSetUp];
   return self;
 }
-- (void)simSetUp { _stack = [NSMutableArray new]; _navigationBar = [UINavigationBar new]; _navigationBar.simOwner = self; _toolbarHidden = YES; _toolbar = [UIToolbar new]; }
+- (void)simSetUp { _stack = [NSMutableArray new]; self.navigationBar = [UINavigationBar new]; _toolbarHidden = YES; _toolbar = [UIToolbar new]; }
+// Read-only for apps, but storyboards name classes for the bars, and apps set them with setValue(_:forKey:).
+- (void)setNavigationBar:(UINavigationBar *)b {
+  UINavigationBar *old = _navigationBar;
+  if (b == old || !b) return;
+  _navigationBar = b; old.simOwner = nil; b.simOwner = self;
+  if (old.items.count) [b simShow:old.items direction:0 animated:NO];
+  [self simPut:b for:old];
+}
+- (void)setToolbar:(UIToolbar *)b {
+  UIToolbar *old = _toolbar;
+  if (b == old || !b) return;
+  _toolbar = b;
+  if (old.items.count) b.items = old.items;
+  [self simPut:b for:old];
+}
+- (void)simPut:(UIView *)b for:(UIView *)old {
+  if (!old.superview) return;
+  b.frame = old.frame; b.hidden = old.hidden;
+  [old.superview insertSubview:b aboveSubview:old];
+  [old removeFromSuperview];
+  [self.view setNeedsLayout];
+}
 - (instancetype)initWithNavigationBarClass:(Class)n toolbarClass:(Class)t {
   if ((self = [super initWithNibName:nil bundle:nil])) {
     [self simSetUp];
-    if (n) { _navigationBar = [n new]; _navigationBar.simOwner = self; }
-    if (t) _toolbar = [t new];
+    if (n) self.navigationBar = [n new];
+    if (t) self.toolbar = [t new];
   }
   return self;
 }

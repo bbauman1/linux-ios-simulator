@@ -148,15 +148,15 @@ static Class SwiftClassNamed(NSString *module, NSString *name) {
   return c ? ready(c) : Nil;
 }
 
-// The one that takes an unwind in `c` or anywhere below it, such as a page of a navigation controller inside a tab bar.
+// The one that takes an unwind in `c` or anywhere below it, such as a page of a navigation controller inside a tab bar. What `c` holds
+// is asked first, the front page before the ones under it, so an action that every controller has reaches the page before.
 static UIViewController *UnwindTarget(UIViewController *c, SEL action, UIViewController *source, id sender) {
   if (c == source) return nil;
-  if ([c canPerformUnwindSegueAction:action fromViewController:source sender:sender]) return c;
   for (UIViewController *child in c.childViewControllers.reverseObjectEnumerator) {
     UIViewController *found = UnwindTarget(child, action, source, sender);
     if (found) return found;
   }
-  return nil;
+  return [c canPerformUnwindSegueAction:action fromViewController:source sender:sender] ? c : nil;
 }
 
 /// Text that is set to Attributed in Interface Builder. Its attributes have the names that NSAttributedString uses.
@@ -347,7 +347,9 @@ static NSAttributedString *Styled(SIMNibContext *nib, NSArray *fragments) {
     id v = properties[key];
     if ([v isKindOfClass:[NSDictionary class]] && v[@"configure"]) {
       id part = [object respondsToSelector:NSSelectorFromString(key)] ? [object valueForKey:key] : nil;
-      if (part) [self decode:v[@"configure"] into:part]; else Missing(@"%@ has no %@", [object class], key);
+      id own = part && v[@"configure"][@"customClass"] && [@[ @"navigationBar", @"toolbar", @"tabBar" ] containsObject:key] ? [self make:v[@"configure"]] : nil;
+      if ([own isKindOfClass:[UIView class]]) [object setValue:own forKey:key];  // a bar of the app's own class
+      else if (part) [self decode:v[@"configure"] into:part]; else Missing(@"%@ has no %@", [object class], key);
     } else if ([key isEqualToString:@"spacing"] && [v isEqual:@"system"]) {
       [self set:key of:object to:@(FLT_MIN)];  // UIStackViewSpacingUseSystem
     } else if ([key isEqualToString:@"view"] && [object isKindOfClass:[UIViewController class]]) {

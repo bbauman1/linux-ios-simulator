@@ -35,6 +35,17 @@ static NSMutableArray *gLog;
 - (IBAction)unwindHome:(UIStoryboardSegue *)s { [gLog addObject:s.identifier]; }
 - (void)prepareForSegue:(UIStoryboardSegue *)s sender:(id)x { [gLog addObject:s.identifier]; }
 @end
+@interface OwnBar : UINavigationBar
+@end
+@implementation OwnBar
+@end
+// An action that every controller has, as IBAnimatable and many apps write it.
+@interface UIViewController (Back)
+- (IBAction)goBack:(UIStoryboardSegue *)s;
+@end
+@implementation UIViewController (Back)
+- (IBAction)goBack:(UIStoryboardSegue *)s { [gLog addObject:[NSString stringWithFormat:@"to %@", self.title]]; }
+@end
 @interface RowCell : UITableViewCell
 @property(nonatomic, weak) IBOutlet UILabel *rowLabel;
 @end
@@ -96,8 +107,11 @@ int main(int argc, char **argv) {
     SIMHostSwipe(CGPointMake(200, 700), CGPointMake(200, 200), 0.3);
     SIMHostAdvance(2);
     CHECK(!SIMHostFindElement(@"Row 0"));
-    [n popViewControllerAnimated:NO];
-    SIMHostAdvance(0.1);
+    // Every controller has the action, the navigation controller too. The page before is the one that gets it.
+    n.viewControllers[0].title = @"Home"; n.title = @"Bars";
+    [n.topViewController performSegueWithIdentifier:@"up" sender:nil];
+    SIMHostAdvance(1);
+    CHECK([gLog.lastObject isEqual:@"to Home"] && n.viewControllers.count == 1);
 
     Tap(@"Add");
     CHECK([n.presentedViewController isKindOfClass:[SheetController class]]);
@@ -107,6 +121,7 @@ int main(int argc, char **argv) {
     CHECK([gLog.lastObject isEqual:@"back"] && !n.presentedViewController);
     // The same where the page that takes the unwind is two levels down, in a navigation controller inside a tab bar.
     [gLog removeAllObjects];
+    CHECK([n.navigationBar isKindOfClass:[OwnBar class]] && n.navigationBar.window && n.navigationBar.items.count == 1);
     UITabBarController *tabs = [UITabBarController new];
     w.rootViewController = tabs;
     tabs.viewControllers = @[ n ];
