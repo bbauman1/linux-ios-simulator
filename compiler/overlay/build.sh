@@ -64,7 +64,7 @@ sed -e 's/header "Darwin.h"/header "empty.h"/' -e '/link "Darwin"/d' "$D/modules
 build CoreFoundation "$here"/CoreFoundation/*.swift
 # NSItemProvider needs UTType, so Foundation holds the uniform types too, and the module of that name passes them on.
 A=$here/../../frameworks/Sources; mkdir -p "$out/tmp/types"; rm -f "$out"/tmp/types/*.swift
-for f in "$A"/UniformTypeIdentifiers/*.swift "$A"/FoundationAdditions/{AddressFormat,Concurrency,ErrorTexts,LinguisticTagger,MetadataQuery,NetServices,ExtraValues,MeasurementStyle,StringComparators,Questions,DiffableSnapshots,Sharing,AttributedRanges,TextBreaks,PredicateText,DateFormatters,OtherFormatters,ValueTransformer,Files,AppleFoundation,DataDetector,Threads,Atomics,Sendable,Networking,WebSocket,Locks,Streams,NotificationSequence,AttributedStrings,Bookmarks,CFunctions,Limits,Coding,Sockets}.swift; do
+for f in "$A"/UniformTypeIdentifiers/*.swift "$A"/FoundationAdditions/{AddressFormat,Concurrency,Decimals,ErrorTexts,LinguisticTagger,MetadataQuery,NetServices,ExtraValues,MeasurementStyle,StringComparators,Questions,DiffableSnapshots,Sharing,AttributedRanges,TextBreaks,PredicateText,DateFormatters,OtherFormatters,ValueTransformer,Files,AppleFoundation,DataDetector,Threads,Atomics,Sendable,Networking,WebSocket,Locks,Streams,NotificationSequence,AttributedStrings,Bookmarks,CFunctions,Limits,Coding,Sockets}.swift; do
   sed -E '/^(@_exported )?import (Foundation|CoreFoundation|UniformTypeIdentifiers|FoundationNetworking)$/d; s:/\*\?\*/:?:g; s:/\*(@objc\([A-Za-z\:]*\))\*/:\1:g; 1i import CoreFoundation' "$f" > "$out/tmp/types/Shared$(basename "$f")"
 done
 # On Apple's systems, Foundation brings Core Foundation's types and functions along. Its run
@@ -100,7 +100,7 @@ build Foundation -D SIM_OBJC_RUNTIME -enable-bare-slash-regex "${own[@]}" "$out"
 touch "$out/include/Foundation.swiftmodule"  # also when only its headers changed, so that simbuild builds apps again
 cp -r "$here/../../frameworks/modules/UniformTypeIdentifiers" "$out/include/"
 cp "$here/objc/UniformTypeIdentifiers.h" "$out/include/UniformTypeIdentifiers/"; sed -i 's/^module .*{$/&\n  header "UniformTypeIdentifiers.h"\n  export */' "$out/include/UniformTypeIdentifiers/module.modulemap"
-printf '%s\n' '@_exported import UniformTypeIdentifiers' '@_exported import CoreFoundation' 'import Foundation' \
+printf '%s\n' '@_exported import UniformTypeIdentifiers' '@_exported import CoreFoundation' '@_exported import Foundation' \
   '@_exported import struct Foundation.UTType' '@_exported import struct Foundation.UTTagClass' > "$out/tmp/UniformTypes.swift"
 build UniformTypeIdentifiers -import-underlying-module "$out/tmp/UniformTypes.swift"
 printf '#!/bin/bash\nmapfile -t F < %q\nexec %q "${F[@]}" "$@"\n' "$out/flags" "$SWIFTC" > "$out/swiftc-os"; chmod +x "$out/swiftc-os"

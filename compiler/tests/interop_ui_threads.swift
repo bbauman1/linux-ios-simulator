@@ -44,7 +44,7 @@ do {
 final class Stand: UIView, _SIMAccessibilityRole { var _role = "button", _activation: CGPoint?, _testDetails: String? }
 do {
   // UIView answers the same question, so the class has to get an answer of its own.
-  let stand = Stand(); _simUseRole(stand)
+  let stand = Stand(); MainActor.assumeIsolated { _simUseRole(stand) }
   let role = stand.perform(Selector(("simAccessibilityRole")))?.takeUnretainedValue() as? String
   print(role == "button" ? "ok  " : "FAIL", "views that stand for elements say their role", role ?? "none")
 }

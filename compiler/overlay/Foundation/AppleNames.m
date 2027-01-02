@@ -42,6 +42,9 @@ static const char kProperties;
 static NSDictionary *SIMProperties(id request) { return objc_getAssociatedObject(request, &kProperties); }
 static void SIMSetProperties(id request, NSDictionary *all) { objc_setAssociatedObject(request, &kProperties, all, OBJC_ASSOCIATION_COPY); }
 static void SIMSwap(Class c, SEL a, SEL b) { method_exchangeImplementations(class_getInstanceMethod(c, a), class_getInstanceMethod(c, b)); }
+/// NSDictionary and NSSet copy their keys. iOS never copies those of a Swift dictionary that is passed on, so there any Swift object can be a key, such as a key path. Here it is its own copy.
+static id SIMSameObject(id self, SEL _cmd, NSZone *z) __attribute__((ns_returns_retained)) { return self; }
+__attribute__((constructor)) static void SIMLetSwiftObjectsBeKeys(void) { class_addMethod(objc_getClass("_TtCs12_SwiftObject"), @selector(copyWithZone:), (IMP)SIMSameObject, "@@:^v"); }
 @implementation NSURLProtocol (AppleNames)
 + (void)load {
   Class meta = object_getClass([NSURLProtocol class]);
@@ -485,6 +488,10 @@ static NSDictionary *SIMOwnValues(NSUserDefaults *of) {
   return self;
 }
 @end
+void _saveDefaults(void) {
+  NSArray<NSUserDefaults *> *suites; @synchronized (NSUserDefaults.class) { suites = SIMSuites.allValues; }
+  [NSUserDefaults.standardUserDefaults synchronize]; for (NSUserDefaults *suite in suites) [suite synchronize];
+}
 __attribute__((constructor)) static void SIMSuiteDefaults(void) {
   Class c = NSUserDefaults.class; SEL get = @selector(persistentDomainForName:), set = @selector(setPersistentDomain:forName:), clear = @selector(removePersistentDomainForName:);
   method_exchangeImplementations(class_getInstanceMethod(c, @selector(initWithSuiteName:)), class_getInstanceMethod(c, @selector(initSIMSuite:)));
@@ -504,4 +511,27 @@ __attribute__((constructor)) static void SIMSuiteDefaults(void) {
     for (NSString *key in SIMOwnValues(owner)) if (!values[key]) [owner removeObjectForKey:key];
     for (NSString *key in values) [owner setObject:values[key] forKey:key];
   }));
+}
+
+// Apps no longer call synchronize, and GNUstep only writes every 30 seconds. So what changed is saved here a moment later, and before the app ends.
+static NSMutableSet<NSUserDefaults *> *SIMChangedDefaults;
+static _Thread_local BOOL SIMSavesDefaults;
+/// FoundationAdditions has a function of this name for stock Swift.
+void sim_save_defaults(void) {
+  NSSet *all;
+  @synchronized (SIMChangedDefaults) { all = [SIMChangedDefaults copy]; [SIMChangedDefaults removeAllObjects]; }
+  BOOL was = SIMSavesDefaults; SIMSavesDefaults = YES;
+  for (NSUserDefaults *each in all) [each synchronize];
+  SIMSavesDefaults = was;
+}
+__attribute__((constructor)) static void SIMSaveChangedDefaults(void) {
+  SIMChangedDefaults = [NSMutableSet new];
+  dispatch_queue_t queue = dispatch_queue_create("sim.defaults", DISPATCH_QUEUE_SERIAL);
+  [NSNotificationCenter.defaultCenter addObserverForName:NSUserDefaultsDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *n) {
+    if (SIMSavesDefaults || ![n.object isKindOfClass:NSUserDefaults.class]) return;
+    BOOL first;
+    @synchronized (SIMChangedDefaults) { first = !SIMChangedDefaults.count; [SIMChangedDefaults addObject:n.object]; }
+    if (first) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 10), queue, ^{ sim_save_defaults(); });
+  }];
+  atexit(sim_save_defaults);
 }

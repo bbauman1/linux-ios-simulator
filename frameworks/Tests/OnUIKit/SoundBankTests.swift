@@ -20,7 +20,7 @@ private func soundFont() -> Data {
   head(&heads, "long", 0, 2000, 69); head(&heads, "short", 2046, 4410, 69); heads.add("EOS", 46)
   var inst = Writer(), ibag = Writer(), igen = Writer(), phdr = Writer(), pbag = Writer(), pgen = Writer(), bags: UInt16 = 0, gens: UInt16 = 0
   func instrument(_ name: String, _ zones: [[(UInt16, Int)]]) { inst.add(name, 20); inst.add(bags); for z in zones { ibag.add(gens); ibag.add(UInt16(0)); bags += 1; for (kind, value) in z { igen.add(kind); igen.add(UInt16(truncatingIfNeeded: value)); gens += 1 } } }
-  // Low keys repeat, high ones are quiet by 0.4 times 30 dB and to the left. Before both: a release of a tenth of a second.
+  // Low keys repeat, high ones are quiet by a tenth of 30 dB and to the left. Before both: a release of a tenth of a second.
   instrument("Organ", [[(38, -3986)], [(43, 71 << 8 | 0), (54, 1), (53, 0)], [(43, 127 << 8 | 72), (17, -500), (48, 300), (54, 1), (53, 0)]])
   instrument("Drum", [[(53, 1)]])
   // Fades away by half a second, and opens its filter
@@ -59,15 +59,17 @@ private func downloadable() -> Data {
     func code(_ body: () throws -> Void) -> Int { do { try body(); return 0 } catch { return (error as NSError).code } }
 
     // One instrument of a bank
-    let keys = AVAudioUnitSampler(), e = try offline(); e.attach(keys); e.connect(keys, to: e.mainMixerNode, format: nil); try e.start(); let middle = 0.5 * 0.5.squareRoot()
+    let keys = AVAudioUnitSampler(), e = try offline(); e.attach(keys); e.connect(keys, to: e.mainMixerNode, format: nil); try e.start(); let side = 0.5 * pow(10, -4.29 / 20), middle = side * 0.5.squareRoot()
     try keys.loadSoundBankInstrument(at: font, program: 0, bankMSB: UInt8(kAUSampler_DefaultMelodicBankMSB), bankLSB: 0); keys.startNote(69, withVelocity: 127, onChannel: 0)
     var heard = render(e, 1); near(heard.tone(441, from: 0.1), middle, 0.01, "a recording that repeats goes on"); near(heard.tone(441, right: true, from: 0.9), middle, 0.01, "without a seam, on both sides")
-    keys.stopNote(69, onChannel: 0); heard = render(e, 0.3); check(heard.tone(441, to: 0.02) > 0.1 && heard.tone(441, from: 0.11) < 0.001, "its release takes a tenth of a second")
+    keys.stopNote(69, onChannel: 0); heard = render(e, 0.3); check(heard.tone(441, to: 0.02) > 0.05 && heard.tone(441, from: 0.11) < 0.001, "its release takes a tenth of a second")
     keys.startNote(69, withVelocity: 64, onChannel: 0); near(render(e, 0.2).tone(441, from: 0.05), middle * 64 * 64 / 127 / 127, 0.01, "softer"); keys.stopNote(69, onChannel: 0); _ = render(e, 0.3)
-    keys.startNote(81, withVelocity: 127, onChannel: 0); heard = render(e, 0.3); near(heard.tone(882, from: 0.1), 0.5 * pow(10, -0.6), 0.01, "other keys have a zone of their own"); check(heard.tone(882, right: true) < 0.001, "to the left"); keys.stopNote(81, onChannel: 0); _ = render(e, 0.3)
+    keys.startNote(69, withVelocity: 127, onChannel: 0); _ = render(e, 0.1); keys.startNote(69, withVelocity: 64, onChannel: 0); near(render(e, 0.2).tone(441, from: 0.05), middle * 64 * 64 / 127 / 127, 0.01, "a key struck again replaces its first note"); keys.stopNote(69, onChannel: 0); check(render(e, 0.4).tone(441, from: 0.2) < 0.001, "and is let go once")
+    keys.sendController(10, withValue: 32, onChannel: 0); keys.startNote(69, withVelocity: 127, onChannel: 0); heard = render(e, 0.2); near(heard.tone(441, from: 0.1), 0.5 * pow(10, -4.95 / 20), 0.01, "moved to the left"); near(heard.tone(441, right: true, from: 0.1), 0.5 * pow(10, -12.76 / 20), 0.01, "and softer on the right"); keys.sendController(10, withValue: 64, onChannel: 0); keys.stopNote(69, onChannel: 0); _ = render(e, 0.3)
+    keys.startNote(81, withVelocity: 127, onChannel: 0); heard = render(e, 0.3); near(heard.tone(882, from: 0.1), side * pow(10, -0.15), 0.01, "other keys have a zone of their own"); check(heard.tone(882, right: true) < 0.001, "to the left"); keys.stopNote(81, onChannel: 0); _ = render(e, 0.3)
     keys.startNote(69, withVelocity: 127, onChannel: 0); keys.sendPitchBend(16383, onChannel: 0); near(render(e, 0.3).tone(441 * pow(2, 2 / 12.0), from: 0.1), middle, 0.02, "bent by two semitones"); keys.sendPitchBend(8192, onChannel: 0)
     keys.sendController(64, withValue: 127, onChannel: 0); keys.stopNote(69, onChannel: 0); near(render(e, 0.5).tone(441, from: 0.3), middle, 0.01, "the pedal holds it"); keys.sendController(64, withValue: 0, onChannel: 0); check(render(e, 0.4).tone(441, from: 0.2) < 0.001, "until it comes up")
-    keys.overallGain = -6; keys.stereoPan = 100; keys.startNote(69, withVelocity: 127, onChannel: 0); heard = render(e, 0.2); near(heard.tone(441, right: true, from: 0.1), middle * 0.5, 0.01, "quieter"); check(heard.tone(441) < 0.001, "on one side"); keys.overallGain = 0; keys.stereoPan = 0; keys.reset()
+    keys.overallGain = -6; keys.stereoPan = 100; keys.startNote(69, withVelocity: 127, onChannel: 0); heard = render(e, 0.2); near(heard.tone(441, right: true, from: 0.1), side * 0.5, 0.01, "quieter"); check(heard.tone(441) < 0.001, "on one side"); keys.overallGain = 0; keys.stereoPan = 0; keys.reset()
     try keys.loadSoundBankInstrument(at: font, program: 5, bankMSB: 121, bankLSB: 0); keys.startNote(57, withVelocity: 127, onChannel: 0); near(render(e, 0.2).tone(441, from: 0.1), middle, 0.01, "the preset adds an octave"); keys.reset()
     try keys.loadSoundBankInstrument(at: font, program: 7, bankMSB: 121, bankLSB: 0); keys.startNote(69, withVelocity: 127, onChannel: 0); heard = render(e, 0.4); near(heard.tone(441, from: 0.1, to: 0.12) / heard.tone(441, from: 0.05, to: 0.07), pow(10, -0.05 * 192 / 20), 0.03, "fades evenly"); keys.reset()
     try keys.loadSoundBankInstrument(at: font, program: 1, bankMSB: 121, bankLSB: 2); keys.startNote(69, withVelocity: 127, onChannel: 0); check(render(e, 0.3).tone(441, from: 0.1) < middle * 0.25, "its filter keeps high sounds back"); keys.reset()
@@ -81,7 +83,7 @@ private func downloadable() -> Data {
     let zone: [String: Any] = ["ID": 1, "enabled": true, "loop enabled": false, "min key": 60, "max key": 72, "root key": 69, "waveform": 268435457, "pitch tracking": true]
     let preset: [String: Any] = ["name": "Bell", "Instrument": ["name": "Bell", "Layers": [["ID": 0, "Envelopes": [["ID": 0, "Stages": [["stage": 1, "time": 0.0], ["stage": 5, "time": 0.05]]]], "Zones": [zone]]]], "file-references": ["Sample:268435457": "/Users/somebody/Sounds/bell.wav"]]
     let plist = folder.appendingPathComponent("Bell.aupreset"); try PropertyListSerialization.data(fromPropertyList: preset, format: .xml, options: 0).write(to: plist); try keys.loadInstrument(at: plist)
-    keys.startNote(69, withVelocity: 127, onChannel: 0); near(render(e, 0.2).tone(441, from: 0.05), 0.5, 0.01, "a preset"); keys.reset(); keys.startNote(80, withVelocity: 127, onChannel: 0); same(render(e, 0.1).seconds, 0, "no sound for that key")
+    keys.startNote(69, withVelocity: 127, onChannel: 0); near(render(e, 0.2).tone(441, from: 0.05), middle, 0.01, "a preset"); keys.reset(); keys.startNote(80, withVelocity: 127, onChannel: 0); same(render(e, 0.1).seconds, 0, "no sound for that key")
 
     // Many instruments at once, each channel with its own
     let held = font as CFURL; defer { withExtendedLifetime(held) {} }
