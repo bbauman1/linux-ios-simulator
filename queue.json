@@ -142,7 +142,9 @@
    "sha": "3de6da87e14c98e04d13602ad7aa20bc7ceaf583",
    "title": "Class members in extensions, delegates in files without UIKit, and tall date pickers",
    "body": "Swift code that extends UIKit's classes behaves as on iOS in more cases, found by running example apps of UIKit libraries.\n\n- **Class members in extensions**: a class method or property that an app adds to a UIKit class and a subclass overrides is found, and `self.init` in one makes an object of the subclass.\n- **Delegates in files that don't import UIKit**: a class with UIKit's delegate or data source methods is called also when its file sees UIKit only through another file of the module. HGPlaceholders' pages were empty before.\n- **Web views made from their class**, as `static func make() -> Self` in an extension of `WKWebView`, with both Swift compilers.\n- **Data sources**: setting one doesn't call an app's own `reloadData`.\n- **Objective-C compiler**: `UIOffset`, `NSDirectionalEdgeInsets` and `CATransform3D` turn into `NSValue` and back, classes answer `hash()` and `superclass()`, and `OBJC_BOOL_IS_BOOL` is there.\n- **Compact date picker**: in a picker that is taller than it needs, the fields stay 36 high in the middle, and the pop-up opens beside them (measured on iOS 18).\n- Smaller names: more data detector types, the page curl bar button, `indexDisplayMode`, title adjustments of navigation bars.\n- Tests of `uikit-bridge` can have more than one file, in a folder of the test's name.\n\nChecked: all Objective-C tests of `uikit/` (4,482 checks), all 100 Swift tests of `uikit-bridge/`, and the Objective-C compiler's struct tests.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
-   "since": 1798885807.88351
+   "since": 1798885807.88351,
+   "ok": "3de6da87e14c98e04d13602ad7aa20bc7ceaf583",
+   "on": "30f63496a1451436cb10369cca21275bb03ceaa4"
   },
   {
    "pr": 1000390,
@@ -185,8 +187,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798886684.8349123,
-  "beat": 1798886684.8349123
+  "since": 1798886689.527178,
+  "beat": 1798886689.527178
  },
  "limit": 8,
  "runs": [
@@ -243,18 +245,6 @@
    ],
    "since": 1798885619.3775647,
    "beat": 1798886497.5398538
-  },
-  {
-   "by": "c325ec8a",
-   "kind": "check",
-   "prs": [
-    1000389
-   ],
-   "shas": [
-    "3de6da87e14c98e04d13602ad7aa20bc7ceaf583"
-   ],
-   "since": 1798885820.7725637,
-   "beat": 1798886584.9830735
   },
   {
    "by": "a96884e8",
