@@ -187,7 +187,7 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
   instead of making room, a row can be dropped only on another row, and nothing comes from or goes to other apps.
 - Text is looked up in `Localizable.strings` and plural tables, and Markdown in it is drawn. Links open on a tap, which here
   prints where they lead unless the app sets its own `openURL`. How high the background of a text run is follows the line, which is a guess.
-- The curves and color blending of `MeshGradient` follow Apple's description, but have not been compared with iOS.
+- How `MeshGradient` blends from row to row was measured on an iPhone with iOS 26. Its bent lines and the perceptual color space have not been compared with iOS.
 - Lists are not UIKit tables, so packages that look for a `UITableView` behind them, such as Introspect, find nothing.
 - Text in a gradient uses its first color.
 - Named colors are read only from a compiled `Assets.simassets`, not from an `.xcassets` folder. This has not been run with a

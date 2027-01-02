@@ -23,6 +23,8 @@ static const CGFloat kTouchSlop = 70;  // how far a finger may stray and stay "i
   [self addInteraction:_menuInteraction = [[UIContextMenuInteraction alloc] initWithDelegate:self]];
 }
 - (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)i configurationForMenuAtLocation:(CGPoint)p { return nil; }
+- (UITargetedPreview *)contextMenuInteraction:(UIContextMenuInteraction *)i configuration:(UIContextMenuConfiguration *)c highlightPreviewForItemWithIdentifier:(id<NSCopying>)n { return nil; }
+- (UITargetedPreview *)contextMenuInteraction:(UIContextMenuInteraction *)i configuration:(UIContextMenuConfiguration *)c dismissalPreviewForItemWithIdentifier:(id<NSCopying>)n { return nil; }
 - (UITargetedPreview *)contextMenuInteraction:(UIContextMenuInteraction *)i previewForHighlightingMenuWithConfiguration:(UIContextMenuConfiguration *)c { return nil; }
 - (UITargetedPreview *)contextMenuInteraction:(UIContextMenuInteraction *)i previewForDismissingMenuWithConfiguration:(UIContextMenuConfiguration *)c { return nil; }
 - (CGPoint)menuAttachmentPointForConfiguration:(UIContextMenuConfiguration *)c { return CGPointMake(CGRectGetMidX(self.bounds), CGRectGetMaxY(self.bounds)); }

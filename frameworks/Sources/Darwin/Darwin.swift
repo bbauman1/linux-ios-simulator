@@ -39,7 +39,7 @@ public func flistxattr(_ fd: Int32, _ names: UnsafeMutablePointer<CChar>!, _ siz
 public func pthread_setname_np(_ name: UnsafePointer<CChar>) -> Int32 { sim_setthreadname(name) }
 /// What `dladdr` finds out about an address. Glibc's module leaves it out.
 public struct Dl_info {
-  public var dli_fname: UnsafePointer<CChar>?, dli_fbase: UnsafeMutableRawPointer?, dli_sname: UnsafePointer<CChar>?, dli_saddr: UnsafeMutableRawPointer?
+  public var dli_fname: UnsafePointer<CChar>!, dli_fbase: UnsafeMutableRawPointer!, dli_sname: UnsafePointer<CChar>!, dli_saddr: UnsafeMutableRawPointer!
   public init() {}
 }
 public func dladdr(_ address: UnsafeRawPointer!, _ info: UnsafeMutablePointer<Dl_info>!) -> Int32 { _dladdr(address, info) }
@@ -58,6 +58,13 @@ extension stat {
   /// Linux's stat does not tell when a file was made, so this is the earliest time it does tell.
   public var st_birthtimespec: timespec {
     [st_atim, st_mtim, st_ctim].min { ($0.tv_sec, $0.tv_nsec) < ($1.tv_sec, $1.tv_nsec) }!
+  }
+}
+extension addrinfo {
+  /// Apple's has the name before the address.
+  public init(ai_flags: Int32, ai_family: Int32, ai_socktype: Int32, ai_protocol: Int32, ai_addrlen: socklen_t, ai_canonname: UnsafeMutablePointer<CChar>!, ai_addr: UnsafeMutablePointer<sockaddr>!,
+              ai_next: UnsafeMutablePointer<addrinfo>!) {
+    self.init(ai_flags: ai_flags, ai_family: ai_family, ai_socktype: ai_socktype, ai_protocol: ai_protocol, ai_addrlen: ai_addrlen, ai_addr: ai_addr, ai_canonname: ai_canonname, ai_next: ai_next)
   }
 }
 extension dirent {
@@ -80,3 +87,20 @@ public func localtime(_ time: UnsafePointer<time_t>!) -> UnsafeMutablePointer<tm
 public func gmtime(_ time: UnsafePointer<time_t>!) -> UnsafeMutablePointer<tm>! { Glibc.gmtime(time) }
 @discardableResult public func strftime(_ text: UnsafeMutablePointer<CChar>!, _ size: Int, _ format: UnsafePointer<CChar>!, _ time: UnsafePointer<tm>!) -> Int { Glibc.strftime(text, size, format, time) }
 @discardableResult public func mktime(_ time: UnsafeMutablePointer<tm>!) -> time_t { Glibc.mktime(time) }
+
+/// The header of an IP packet, with the names that BSD gives its fields
+public struct ip {
+  private var first: UInt8 = 0
+  public var ip_tos: UInt8 = 0, ip_len: UInt16 = 0, ip_id: UInt16 = 0, ip_off: UInt16 = 0, ip_ttl: UInt8 = 0, ip_p: UInt8 = 0, ip_sum: UInt16 = 0
+  public var ip_src = in_addr(), ip_dst = in_addr()
+  public var ip_hl: UInt32 { get { UInt32(first & 15) } set { first = first & 0xf0 | UInt8(newValue & 15) } }
+  public var ip_v: UInt32 { get { UInt32(first >> 4) } set { first = first & 15 | UInt8(newValue & 15) << 4 } }
+  public init() {}
+}
+
+/// Apple's microseconds are an Int32. A function, because the compiler sometimes misses an initializer added to a type of C.
+@_disfavoredOverload @_alwaysEmitIntoClient public func timeval(tv_sec: Int, tv_usec: Int32) -> Glibc.timeval {
+  var t = Glibc.timeval()
+  t.tv_sec = tv_sec; t.tv_usec = Int(tv_usec)
+  return t
+}
