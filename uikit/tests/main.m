@@ -1668,6 +1668,19 @@ static void TestEffects(void) {
 - (UIBarPosition)positionForBar:(id<UIBarPositioning>)bar { return UIBarPositionTopAttached; }
 @end
 static void TestTallText(void) {
+  // A view in a scroll view that is pinned to something outside of it stays in place while the content moves.
+  UIView *frame = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 200, 100)];
+  UIScrollView *moving = [[UIScrollView alloc] initWithFrame:frame.bounds]; moving.contentSize = CGSizeMake(600, 100);
+  UIView *floats = [UIView new], *goes = [UIView new];
+  floats.translatesAutoresizingMaskIntoConstraints = goes.translatesAutoresizingMaskIntoConstraints = NO;
+  [frame addSubview:moving]; [moving addSubview:floats]; [moving addSubview:goes];
+  [NSLayoutConstraint activateConstraints:@[[floats.rightAnchor constraintEqualToAnchor:frame.rightAnchor], [floats.topAnchor constraintEqualToAnchor:frame.topAnchor], [floats.widthAnchor constraintEqualToConstant:50], [floats.heightAnchor constraintEqualToConstant:40],
+    [goes.leftAnchor constraintEqualToAnchor:moving.leftAnchor constant:10], [goes.topAnchor constraintEqualToAnchor:moving.topAnchor], [goes.widthAnchor constraintEqualToAnchor:frame.widthAnchor], [goes.heightAnchor constraintEqualToConstant:40]]];
+  [gWindow.rootViewController.view addSubview:frame]; [frame layoutIfNeeded];
+  CHECK(floats.frame.origin.x == 150 && goes.frame.origin.x == 10 && goes.frame.size.width == 200);
+  moving.contentOffset = CGPointMake(120, 0); [frame layoutIfNeeded];
+  CHECK(floats.frame.origin.x == 270 && goes.frame.origin.x == 10 && CGPointEqualToPoint([floats convertPoint:CGPointZero toView:frame], CGPointMake(150, 0)));
+  [frame removeFromSuperview];
   // A new cell has only its content view, as libraries expect that move its subviews.
   UITableViewCell *fresh = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
   CHECK(fresh.subviews.count == 1 && fresh.subviews[0] == fresh.contentView && [NSStringFromClass(fresh.contentView.class) isEqual:@"UITableViewCellContentView"]);
