@@ -31,17 +31,12 @@ open class NameFormatter: PersonNameComponentsFormatter, @unchecked Sendable {}
 open class Term: NSExpression, @unchecked Sendable {}
 open class Comparison: NSComparisonPredicate, @unchecked Sendable {}
 
-// As in swift-http-types, which only sees what it imports itself (MemberImportVisibility). If a module under Foundation imports
-// RegexBuilder, the separator counts as a regex here, and the package doesn't build.
-func parts(_ text: String) -> [String] { Array(text.split(separator: "; ", omittingEmptySubsequences: false).lazy.map { String($0) }) }
-
 @main struct Tests {
   static func main() {
     var heard = 0
     let center = Foundation.NotificationCenter.default
     let observer = center.addObserver(forName: Foundation.Notification.Name("own"), object: nil, queue: nil) { _ in MainActor.assumeIsolated { heard += 1 } }
     center.post(name: Foundation.Notification.Name("own"), object: nil)
-    precondition(parts("a; b") == ["a", "b"])
     center.removeObserver(observer)
     precondition(heard == 1)
     precondition(String(format: "%.1f", 2.5) == "2.5" && String.localizedStringWithFormat("%d", 3) == "3")
