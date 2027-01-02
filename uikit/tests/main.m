@@ -4206,6 +4206,44 @@ static void TestFontMatrix(void) {
   CHECK([leaning.postscriptName isEqual:plain.postscriptName]);
   CHECK(CGAffineTransformEqualToTransform([[plain fontDescriptorWithMatrix:lean] fontDescriptorWithSize:9].matrix, lean));
 }
+/// Takes its sizes from the collection view after calling super, as many libraries do.
+@interface LateSizes : UICollectionViewFlowLayout
+@property(nonatomic) int prepared;
+@end
+@implementation LateSizes
+- (void)prepareLayout {
+  [super prepareLayout]; _prepared++;
+  CGSize s = self.collectionView.bounds.size;
+  self.itemSize = CGSizeMake(s.width / 2, s.height);
+}
+@end
+static void TestSizesWhilePreparing(void) {
+  UIView *root = FreshRoot();
+  LateSizes *l = [LateSizes new];
+  l.scrollDirection = UICollectionViewScrollDirectionHorizontal; l.itemSize = CGSizeMake(1, 1); l.minimumLineSpacing = l.minimumInteritemSpacing = 0;
+  GridSource *data = [GridSource new]; data.rows = [NSMutableArray arrayWithObject:[@[ @"a", @"b", @"c", @"d" ] mutableCopy]];
+  UICollectionView *c = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 100, 300, 40) collectionViewLayout:l];
+  [c registerClass:[UICollectionViewCell class] forCellWithReuseIdentifier:@"c"];
+  c.dataSource = data;
+  [root addSubview:c]; [root layoutIfNeeded];
+  CHECK(c.visibleCells.count == 2); CHECK([c layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:1 inSection:0]].frame.origin.x == 150);
+  int before = l.prepared;
+  for (int k = 0; k < 5; k++) { SIMHostAdvance(1 / 60.0); [root layoutIfNeeded]; }
+  CHECK(l.prepared == before);
+}
+static void TestKeptPaths(void) {
+  @autoreleasepool {
+    CAShapeLayer *l = [CAShapeLayer layer];
+    CGPathRef p; CGColorRef c;
+    { p = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, 0, 30, 30) cornerRadius:15].CGPath; c = [UIColor colorWithRed:0.1 green:0.2 blue:0.3 alpha:1].CGColor; }
+    for (int k = 0; k < 20; k++) (void)[UIBezierPath bezierPathWithRect:CGRectMake(0, 0, k, k)];
+    l.path = p; l.fillColor = c;
+    CHECK(CGPathGetBoundingBox(l.path).size.width == 30); CHECK(CGColorGetComponents(l.fillColor)[2] > 0.29);
+    UIBezierPath *b = [UIBezierPath bezierPathWithRect:CGRectMake(0, 0, 10, 10)];
+    CGPathRef was = b.CGPath; [b addLineToPoint:CGPointMake(50, 50)];
+    CHECK(CGPathGetBoundingBox(was).size.width == 10);
+  }
+}
 static void TestMaskLeavesTree(void) {
   UIView *page = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)], *fade = [[UIView alloc] initWithFrame:page.bounds], *other = [UIView new];
   [page addSubview:fade]; [page addSubview:other];
@@ -11672,7 +11710,7 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestMaskLeavesTree(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);

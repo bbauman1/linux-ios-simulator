@@ -65,7 +65,11 @@ UIColor *SIMAccentColor(void) {
   if (![*slot isEqual:c]) *slot = c;
   return *slot;
 }
-- (CGColorRef)CGColor { return _provider ? [self resolvedColorWithTraitCollection:UITraitCollection.currentTraitCollection]->_c : _c; }
+- (CGColorRef)CGColor {
+  CGColorRef c = _provider ? [self resolvedColorWithTraitCollection:UITraitCollection.currentTraitCollection]->_c : _c;
+  __autoreleasing id kept = (__bridge id)(void *)c;  // outlives this color, as in `[UIColor colorWithWhite:1 alpha:1].CGColor` kept in a variable
+  return (CGColorRef)(__bridge void *)kept;
+}
 - (BOOL)isEqual:(id)o {
   if (o == self) return YES;
   if (![o isKindOfClass:[UIColor class]]) return NO;
