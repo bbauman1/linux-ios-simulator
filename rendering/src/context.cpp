@@ -929,14 +929,19 @@ public:
 private:
     WithoutMasks(const SkIRect &all, SkCanvas *to) : SkNWayCanvas(1, 1), to_(to) { this->resetCanvas(all); this->addCanvas(to); }
     SaveLayerStrategy getSaveLayerStrategy(const SaveLayerRec &rec) override {
-        if (!rec.fPaint || !only_inside(*rec.fPaint)) return SkNWayCanvas::getSaveLayerStrategy(rec);
+        if (mask_ || !rec.fPaint || !only_inside(*rec.fPaint)) return SkNWayCanvas::getSaveLayerStrategy(rec);
+        mask_ = this->getSaveCount() + 1;
         to_->save();
-        to_->clipRect(SkRect::MakeEmpty());
+        this->removeCanvas(to_);
         return kNoLayer_SaveLayerStrategy;
+    }
+    void didRestore() override {
+        if (mask_ && this->getSaveCount() < mask_) mask_ = 0, to_->restore(), this->addCanvas(to_);
     }
     void onDrawRect(const SkRect &r, const SkPaint &p) override { if (!only_inside(p)) SkNWayCanvas::onDrawRect(r, p); }
     void onDrawPath(const SkPath &r, const SkPaint &p) override { if (!only_inside(p)) SkNWayCanvas::onDrawPath(r, p); }
     SkCanvas *to_;
+    int mask_ = 0;  // the save count in a layer that is a mask: nothing in it counts
 };
 // Whether a mask is only one rectangle, usually with a gradient, that fills all of it. Then it needs no layer.
 class OneCover final : public SkNWayCanvas {
@@ -1346,6 +1351,14 @@ struct SrContext : SrObject {
         }
         // For Skia, a mask fills everything.
         if (g.masked) box = WithoutMasks::bounds(box, [&](SkCanvas *c) { if (drawable) drawable->draw(c); else picture->playback(c); });
+        if (g.masked && picture && !box.isEmpty()) {
+            // The same without what the masks don't show, or a gradient in a text makes the layers around it as large as the screen.
+            const SkRect seen = SkRect::Make(box.roundOut()).makeOutset(1, 1);
+            SkPictureRecorder less;
+            SkCanvas *c = less.beginRecording(seen);
+            c->clipRect(seen), c->drawPicture(picture);
+            picture = less.finishRecordingAsPicture();
+        }
         auto inverse = canvas->getLocalToDeviceAs3x3().invert();
         if (g.shader && !box.isEmpty()) shader_filter_add(g.shader, inverse->mapRect(box));
         box.join(g.least);

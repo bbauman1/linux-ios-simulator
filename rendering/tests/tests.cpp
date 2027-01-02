@@ -2199,6 +2199,44 @@ static void turned_effects() {
     }
 }
 
+// A gradient on turned letters, in a layer with a shadow. What comes before and after the gradient in its layer stays whole.
+static void turned_gradient() {
+    std::vector<uint8_t> now(600 * 700 * 4);
+    SrContext *c = sr_context_create_later_on(now.data(), 600, 700, 600 * 4, 1);
+    sr_context_set_fill_color(c, sr_rgba(1, 1, 1, 1));
+    sr_context_fill_rect(c, {{0, 0}, {600, 700}});
+    sr_context_translate(c, 300, 350);
+    sr_context_rotate(c, .1);
+    sr_context_set_shadow(c, {0, 0}, 6, sr_rgba(0, 0, 0, .5));
+    sr_context_begin_layer(c);
+    sr_context_begin_layer(c);
+    sr_context_set_fill_color(c, sr_rgba(0, 0, 0, 1));
+    sr_context_fill_rect(c, {{-200, -20}, {400, 40}});
+    sr_context_save(c);
+    sr_context_set_blend_mode(c, SR_BLEND_SOURCE_IN);
+    sr_context_begin_layer(c);
+    const SrColor colors[] = {sr_rgba(1, 0, 0, 1), sr_rgba(0, 0, 1, 1)};
+    sr_context_draw_gradient(c, SR_GRADIENT_LINEAR, colors, nullptr, 2, {-10, 0}, 0, {10, 0}, 0, 3);
+    sr_context_end_layer(c);
+    sr_context_restore(c);
+    sr_context_set_fill_color(c, sr_rgba(0, 1, 0, 1));
+    sr_context_fill_rect(c, {{-20, 200}, {40, 40}});
+    sr_context_end_layer(c);
+    sr_context_end_layer(c);
+    sr_context_draw_start(c, nullptr, nullptr);
+    sr_release(c);
+    sr_drawing_wait();
+    auto at = [&](double x, double y, int r, int g, int b, bool is = true) {
+        const uint8_t *p = &now[((size_t)std::lround(350 + x * std::sin(.1) + y * std::cos(.1)) * 600 + (size_t)std::lround(300 + x * std::cos(.1) - y * std::sin(.1))) * 4];
+        const int off = std::min(std::abs(p[0] - r) + std::abs(p[1] - g) + std::abs(p[2] - b), std::abs(p[2] - r) + std::abs(p[1] - g) + std::abs(p[0] - b));
+        if ((off <= 6) != is) std::printf("turned gradient at %g, %g: %d %d %d\n", x, y, p[0], p[1], p[2]);
+        return (off <= 6) == is;
+    };
+    CHECK(at(-150, 0, 255, 0, 0) && at(150, 0, 0, 0, 255) && at(-190, 15, 255, 0, 0) && at(190, -15, 0, 0, 255));
+    CHECK(at(0, 220, 0, 255, 0) && at(0, -100, 255, 255, 255) && at(0, 100, 255, 255, 255) && at(150, 220, 255, 255, 255));
+    CHECK(at(0, 24, 255, 255, 255, false));  // the shadow
+}
+
 // Clips that cut nothing off where a strip is, and blurs of something small in a large layer.
 static void wide_clips() {
     constexpr int w = 200, h = 1000;
@@ -5207,6 +5245,7 @@ int main() {
     repeated_images();
     shaders();
     turned_effects();
+    turned_gradient();
     soft_effects();
     far_effects();
     strips();
