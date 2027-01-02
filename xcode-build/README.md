@@ -254,7 +254,7 @@ the build. These modules are compiled whole after a change, because one file's r
   App icons get the Info.plist keys that Xcode writes, so an app can show its own icon. Icon Composer files are drawn flat,
   without glass edges and shadows, which needs `rsvg-convert`.
   The Swift names for assets, such as `Image(.logo)`, are generated when the frameworks include `DeveloperToolsSupport`.
-- Storyboards and XIBs become JSON, described in [`contracts/compiled-nibs.md`](../contracts/compiled-nibs.md).
+- Storyboards and XIBs become JSON, described in [`contracts/compiled-nibs.md`](../contracts/compiled-nibs.md). XIBs in the format from before Xcode 5 are turned into today's first (`OldXib.swift`).
   UIKit loads them. All 148 iOS files in the seven open source apps used for testing compile. What they use that is
   not supported: bar appearances, title text attributes of navigation bars, and web view configurations.
 - Core Data models become `.momd` folders with JSON in them, described in
