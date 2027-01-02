@@ -56,7 +56,7 @@ import UIKit
     super.viewDidLoad(); view.backgroundColor = .systemBackground
     scroll.frame = view.bounds; scroll.autoresizingMask = [.flexibleWidth, .flexibleHeight]; scroll.delegate = self; scroll.minimumZoomScale = zoomRange.lowerBound; scroll.maximumZoomScale = zoomRange.upperBound; view.addSubview(scroll); scroll.addSubview(board)
     for one in [paper, live] { one.isOpaque = false; one.backgroundColor = .clear; one.isUserInteractionEnabled = false; board.addSubview(one) }
-    paper.paint = { [unowned self] context, _ in markup?.paint(context, in: paper.frame, dark: dark, without: editing?.id) }; live.paint = { [unowned self] context, _ in overlay(context) }; paper.isAccessibilityElement = false
+    paper.paint = { [unowned self] context, _ in markup?.paint(context, in: paper.frame, dark: dark, without: editor?.id) }; live.paint = { [unowned self] context, _ in overlay(context) }; paper.isAccessibilityElement = false
     hand.page = self; hand.delaysTouchesBegan = false; hand.cancelsTouchesInView = false; scroll.addGestureRecognizer(hand)
     let menu = UIEditMenuInteraction(delegate: self); board.addInteraction(menu); self.menu = menu
     if let contentView { board.insertSubview(contentView, at: 0) }; mode(); refresh(resized: true); pin()
@@ -149,7 +149,7 @@ import UIKit
   /// Whether the finger does something here. If not, it scrolls or taps.
   fileprivate func begin(_ touch: UITouch) -> Bool {
     guard isEditable else { return false }; let p = touch.location(in: board), all = picked; began = p; spot = p; went = false; job = nil; before = all
-    if let editing { if editing.frame.insetBy(dx: -near, dy: -near).contains(p) { return false }; endEditing() }
+    if let editor { if editor.frame.insetBy(dx: -near, dy: -near).contains(p) { return false }; endEditing() }
     let (box, turned) = around(all), inside = !all.isEmpty && box.contains(Self.turn(p, box, -turned)), reach = inside && !(all.count == 1 && grips(all).count == 2) ? min(near * 1.8, max(box.width, 1) * 0.3, max(box.height, 1) * 0.3) : near * 1.8  // a small box can still be taken in its middle
     if let knob = knob(all), !inside || box.height > near * 4, hypot(knob.x - p.x, knob.y - p.y) < near * 1.8 { job = .turn } else if may(.resize), let grip = grips(all).filter({ hypot($0.1.x - p.x, $0.1.y - p.y) < reach }).min(by: { hypot($0.1.x - p.x, $0.1.y - p.y) < hypot($1.1.x - p.x, $1.1.y - p.y) }) { job = .grip(grip.0) }
     else if may(.move), all.contains(where: { $0.outline.insetBy(dx: -near, dy: -near).contains(p) }) { job = .move }
@@ -176,7 +176,7 @@ import UIKit
     }
   }
   private func edit(_ work: (inout any Markup) -> Void) { guard draft != nil else { return }; for var one in before { work(&one); draft?.subelements.updateOrAppend(one) }; shownDraft() }
-  private func shownDraft() { paper.setNeedsDisplay(); live.setNeedsDisplay(); paper.paint = { [unowned self] context, _ in (draft ?? markup)?.paint(context, in: paper.frame, dark: dark, without: editing?.id) } }
+  private func shownDraft() { paper.setNeedsDisplay(); live.setNeedsDisplay(); paper.paint = { [unowned self] context, _ in (draft ?? markup)?.paint(context, in: paper.frame, dark: dark, without: editor?.id) } }
   private func stretch(_ grip: Grip, _ p: CGPoint) {
     if before.count == 1, var one = before[0] as? ShapeMarkup, case .line(let line) = one.shape {
       // The ends of a line move alone
@@ -218,7 +218,7 @@ import UIKit
   fileprivate func tapped(_ p: CGPoint) {
     let now = ProcessInfo.processInfo.systemUptime, twice = now - tap.time < 0.4 && hypot(p.x - tap.at.x, p.y - tap.at.y) < near * 2; tap = (p, twice ? 0 : now); let one = markup?.element(at: p, near: near, loose: twice) ?? markup?.element(at: p, near: near, loose: true).flatMap { selection.contains($0.elementID) ? $0 : nil }
     guard isEditable else { if let link = one as? LinkMarkup { UIApplication.shared.open(link.url) }; return }
-    if !isFirstResponder, editing == nil { becomeFirstResponder() }
+    if !isFirstResponder, editor == nil { becomeFirstResponder() }
     guard let one, one.allowedInteractions.contains(.select) else { selection = []; return }; let id = one.elementID
     if twice, let shape = one as? ShapeMarkup, !shape.shape.supportsLineMarkers, supportedFeatureSet.contains(.text), shape.allowedInteractions.contains(.style) { write(shape) } else if selection.contains(id) { showMenu() } else { selection = [id] }
   }
@@ -232,7 +232,7 @@ import UIKit
     case .loop(let points): context.setStrokeColor(blue); context.setLineWidth(1.5 * fine); context.setLineDash(phase: 0, lengths: [6 * fine, 4 * fine]); context.addLines(between: points); context.strokePath()
     default: break
     }
-    let all = picked; guard !all.isEmpty, editing == nil else { return }; let (box, turn) = around(all), corners = [CGPoint(x: box.minX, y: box.minY), CGPoint(x: box.maxX, y: box.minY), CGPoint(x: box.maxX, y: box.maxY), CGPoint(x: box.minX, y: box.maxY)].map { Self.turn($0, box, turn) }, isLine = all.count == 1 && (all[0] as? ShapeMarkup)?.shape.supportsLineMarkers == true
+    let all = picked; guard !all.isEmpty, editor == nil else { return }; let (box, turn) = around(all), corners = [CGPoint(x: box.minX, y: box.minY), CGPoint(x: box.maxX, y: box.minY), CGPoint(x: box.maxX, y: box.maxY), CGPoint(x: box.minX, y: box.maxY)].map { Self.turn($0, box, turn) }, isLine = all.count == 1 && (all[0] as? ShapeMarkup)?.shape.supportsLineMarkers == true
     context.setStrokeColor(blue); context.setLineWidth(1.5 * fine); if !isLine { context.addLines(between: corners + [corners[0]]); context.strokePath() }; func dot(_ p: CGPoint, _ r: CGFloat, _ fill: CGColor) { let box = CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r); context.setFillColor(fill); context.fillEllipse(in: box); context.strokeEllipse(in: box) }
     if let knob = knob(all) { let top = Self.turn(CGPoint(x: box.midX, y: box.minY), box, turn); context.move(to: top); context.addLine(to: knob); context.strokePath(); dot(knob, 5 * fine, UIColor.systemGreen.cgColor) }; if may(.resize) { for (_, p) in grips(all) { dot(p, 5 * fine, UIColor.white.cgColor) } }
   }
@@ -240,14 +240,14 @@ import UIKit
   // MARK: Writing
 
   private final class Editor: UITextView { var id = MarkupOrderedSet.ElementID.stroke(UUID()) }
-  private var editing: Editor?, wasFirst = false
+  private var editor: Editor?, wasFirst = false
   private func write(_ shape: ShapeMarkup) {
     endEditing(); wasFirst = isFirstResponder; let new = Editor(frame: shape.textFrame.insetBy(dx: -4, dy: 0)); new.id = shape.elementID; new.backgroundColor = .clear; new.textContainerInset = .zero; new.textContainer.lineFragmentPadding = 4; new.isScrollEnabled = false; new.delegate = self; new.font = .systemFont(ofSize: 17); new.textColor = dark ? .white : .black
-    if !shape.attributedText.characters.isEmpty { new.attributedText = shape.text(dark: dark) }; new.transform = CGAffineTransform(rotationAngle: shape.rotation); board.addSubview(new); editing = new; selection = [shape.elementID]; paper.setNeedsDisplay(); live.setNeedsDisplay(); new.becomeFirstResponder(); new.selectAll(nil); fitEditor()
+    if !shape.attributedText.characters.isEmpty { new.attributedText = shape.text(dark: dark) }; new.transform = CGAffineTransform(rotationAngle: shape.rotation); board.addSubview(new); editor = new; selection = [shape.elementID]; paper.setNeedsDisplay(); live.setNeedsDisplay(); new.becomeFirstResponder(); new.selectAll(nil); fitEditor()
   }
-  private func fitEditor() { guard let editing, editing.transform == .identity else { return }; let high = editing.sizeThatFits(CGSize(width: editing.frame.width, height: 100_000)).height; if high > editing.frame.height { editing.frame.size.height = high } }
+  private func fitEditor() { guard let editor, editor.transform == .identity else { return }; let high = editor.sizeThatFits(CGSize(width: editor.frame.width, height: 100_000)).height; if high > editor.frame.height { editor.frame.size.height = high } }
   private func endEditing() {
-    guard let old = editing else { return }; editing = nil; old.delegate = nil; let text = NSMutableAttributedString(attributedString: old.attributedText ?? NSAttributedString()), plain = dark ? UIColor.white : .black, usual = UIFont.systemFont(ofSize: 17)
+    guard let old = editor else { return }; editor = nil; old.delegate = nil; let text = NSMutableAttributedString(attributedString: old.attributedText ?? NSAttributedString()), plain = dark ? UIColor.white : .black, usual = UIFont.systemFont(ofSize: 17)
     // What the paper adds by itself isn't saved, so that dark and light go on working
     text.enumerateAttributes(in: NSRange(location: 0, length: text.length)) { a, range, _ in if let c = a[.foregroundColor] as? UIColor, c == plain { text.removeAttribute(.foregroundColor, range: range) }; if let f = a[.font] as? UIFont, f == usual { text.removeAttribute(.font, range: range) } }
     if old.isFirstResponder { old.resignFirstResponder() }; old.removeFromSuperview()
@@ -314,7 +314,7 @@ extension PaperMarkupViewController: UIScrollViewDelegate, UITextViewDelegate, U
   public func scrollViewDidZoom(_ scrollView: UIScrollView) { center(); placePins(); live.setNeedsDisplay(); scrollConfiguration.follow(); moved() }
   public func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) { sharpen() }
   public func textViewDidChange(_ textView: UITextView) { fitEditor() }
-  public func textViewDidEndEditing(_ textView: UITextView) { if textView === editing { endEditing() } }
+  public func textViewDidEndEditing(_ textView: UITextView) { if textView === editor { endEditing() } }
   public func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration, suggestedActions: [UIMenuElement]) -> UIMenu? { actions() }
   public func editMenuInteraction(_ interaction: UIEditMenuInteraction, targetRectFor configuration: UIEditMenuConfiguration) -> CGRect { picked.reduce(CGRect.null) { $0.union($1.outline) } }
   public func colorPickerViewController(_ viewController: UIColorPickerViewController, didSelect color: UIColor, continuously: Bool) { guard !continuously, let tinting else { return }; let ids = selection; change { paper in for id in ids { if var shape = paper.subelements[id] as? ShapeMarkup { shape[keyPath: tinting] = color.cgColor; paper.subelements[id] = shape } } } }
