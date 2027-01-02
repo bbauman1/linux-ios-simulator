@@ -38,6 +38,7 @@ import SwiftUI
             case "wrap-pairs": WrapPairsPage()
             case "button-lines": ButtonLinesPage()
             case "button-corners": ButtonCornersPage()
+            case "overflowing": OverflowingPage()
             case "edges": EdgesPage()
             case "grids": GridsPage()
             case "spacing": SpacingPage()
@@ -2080,5 +2081,21 @@ private struct EditRefreshPage: View {
             .refreshable { try? await Task.sleep(for: .seconds(1)); refreshes += 1 }
             .navigationTitle("Rows").navigationBarTitleDisplayMode(.inline).toolbar { EditButton() }
         }
+    }
+}
+
+// MARK: Views of many heights that ignore the safe area
+
+private struct OverflowingPage: View {
+    @State private var text = ""
+    private func column(_ content: some View) -> some View { Color.clear.frame(width: 28).overlay { content.ignoresSafeArea() } }
+    var body: some View {
+        HStack(spacing: 2) {
+            column(Box("free", .gray))
+            ForEach([400, 500, 600, 700, 800, 900, 1000], id: \.self) { height in column(Box("fixed \(height)", .red).frame(height: CGFloat(height))) }
+            ForEach([500, 800, 1000], id: \.self) { height in column(Box("fill \(height)", .blue).aspectRatio(28 / CGFloat(height), contentMode: .fill)) }
+        }
+        .frame(maxWidth: .infinity)
+        .overlay { TextField("Name", text: $text).textFieldStyle(.roundedBorder).accessibilityIdentifier("name").frame(width: 200) }
     }
 }
