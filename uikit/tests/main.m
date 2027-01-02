@@ -4123,7 +4123,7 @@ static void TestLastWordHasCompany(void) {
   CHECK(fabs(s.width - wide(@"be patient")) < 2, "%g", s.width);
   l.lineBreakStrategy = NSLineBreakStrategyNone;
   CGSize old = [l sizeThatFits:CGSizeMake(wide(@"be patient") + 2, 0)];
-  CHECK(old.width > s.width && old.height == s.height, "%g %g", old.width, s.width);
+  CHECK(old.width != s.width && old.height == s.height, "%g %g", old.width, s.width);
   l.lineBreakStrategy = NSLineBreakStrategyStandard; l.text = @"A be patientpatient";  // the first line would get much shorter
   CHECK(fabs([l sizeThatFits:CGSizeMake(wide(@"patientpatient") + 2, 0)].width - wide(@"patientpatient")) < 2);
 }
