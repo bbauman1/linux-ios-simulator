@@ -17,9 +17,10 @@ typedef uint64_t mach_vm_address_t, mach_vm_size_t;  // the same words as in fra
 enum { VM_PROT_NONE = 0, VM_PROT_READ = 1, VM_PROT_WRITE = 2, VM_PROT_EXECUTE = 4 };
 #if !__has_include(<SimDarwin/Darwin.h>)
 typedef struct { uint32_t numer, denom; } mach_timebase_info_data_t, *mach_timebase_info_t;
+enum { VM_FLAGS_FIXED = 0, VM_FLAGS_ANYWHERE = 1 };
 enum { KERN_SUCCESS = 0, KERN_NO_SPACE = 3, KERN_FAILURE = 5 };
 static inline mach_port_t mach_task_self(void) { return 1; }
-enum { VM_FLAGS_FIXED = 0, VM_FLAGS_ANYWHERE = 1 };
+// Shared memory, because only that can be mapped twice. SimDarwin has the same.
 static inline kern_return_t vm_allocate(vm_map_t t, vm_address_t *at, vm_size_t size, int flags) {
   void *p = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
   if (p == MAP_FAILED) return KERN_NO_SPACE;
@@ -31,6 +32,10 @@ static inline kern_return_t vm_deallocate(vm_map_t t, vm_address_t at, vm_size_t
 enum { ERR_SUCCESS = 0 };
 typedef unsigned int vm_inherit_t;
 typedef int boolean_t;
+#ifndef TRUE
+#define TRUE 1
+#define FALSE 0
+#endif
 #define VM_INHERIT_SHARE 0u
 #define VM_INHERIT_COPY 1u
 #define VM_INHERIT_NONE 2u

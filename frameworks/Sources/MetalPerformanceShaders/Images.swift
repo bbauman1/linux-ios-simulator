@@ -209,6 +209,16 @@ extension MPSNNPadding {
   public func destinationImageDescriptor(forSourceImages: [MPSImage], sourceStates: [MPSState]?, for kernel: MPSKernel, suggestedDescriptor d: MPSImageDescriptor) -> MPSImageDescriptor { d }
   public func inverse() -> Self? { nil }
 }
+extension MPSNNPadding {
+  /// What the padding makes of the suggestion. Objective-C classes don't have to have an opinion.
+  func chosen(_ images: [MPSImage], _ states: [MPSState]?, _ kernel: MPSKernel, _ d: MPSImageDescriptor) -> MPSImageDescriptor {
+    #if SIM_OBJC_RUNTIME
+    destinationImageDescriptor?(forSourceImages: images, sourceStates: states, for: kernel, suggestedDescriptor: d) ?? d
+    #else
+    destinationImageDescriptor(forSourceImages: images, sourceStates: states, for: kernel, suggestedDescriptor: d)
+    #endif
+  }
+}
 open class MPSNNDefaultPadding: NSObject, MPSNNPadding {
   let method: MPSNNPaddingMethod
   public init(method: MPSNNPaddingMethod) { self.method = method }

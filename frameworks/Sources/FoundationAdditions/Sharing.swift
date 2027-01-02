@@ -273,23 +273,16 @@ open class NSItemProvider: NSObject, NSCopying, @unchecked Sendable {
       do { completionHandler(try T.object(withItemProviderData: data, typeIdentifier: wanted), nil) } catch { completionHandler(nil, error) }
     }
   }
-  open func loadItem(forTypeIdentifier type: String, options: [AnyHashable: Any]? = nil, completionHandler: CompletionHandler? = nil) {
+  open func loadItem(forTypeIdentifier type: String, options: [AnyHashable: Any]? = nil, completionHandler: (@Sendable (_ item: (any NSSecureCoding)?, _ error: (any Error)?) -> Void)? = nil) {
+    let completionHandler = completionHandler.map { done in { @Sendable (value: Any?, error: (any Error)?) in done(Self.coded(value), error) } }
     _ = load(type) { result in
       // A link that came as data is given as a URL.
       if let data = result.value as? Data, type == "public.url" || type == "public.file-url", let url = URL(dataRepresentation: data, relativeTo: nil) { completionHandler?(url, nil) }
       else { completionHandler?(result.value, result.error) }
     }
   }
-  /// For apps that pass the item on with Apple's type.
-  @_disfavoredOverload
-  public func loadItem(forTypeIdentifier type: String, options: [AnyHashable: Any]? = nil, completionHandler: @escaping @Sendable ((any NSSecureCoding)?, Error?) -> Void) {
-    loadItem(forTypeIdentifier: type, options: options) { item, error in
-      let coded = Self.coded(item)
-      completionHandler(coded, error ?? (item != nil && coded == nil ? Self.problem(.unexpectedValueClassError) : nil))
-    }
-  }
   open func loadItem(forTypeIdentifier type: String, options: [AnyHashable: Any]? = nil) async throws -> any NSSecureCoding {
-    let result: Result = await withCheckedContinuation { continuation in loadItem(forTypeIdentifier: type, options: options) { (item: Any?, error) in continuation.resume(returning: Result(value: item, error: error)) } }
+    let result: Result = await withCheckedContinuation { continuation in loadItem(forTypeIdentifier: type, options: options) { item, error in continuation.resume(returning: Result(value: item, error: error)) } }
     if let error = result.error { throw error }
     guard let coded = Self.coded(result.value) else { throw Self.problem(.unexpectedValueClassError) }
     return coded

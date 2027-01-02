@@ -398,6 +398,33 @@ public func CFURLCreateStringByAddingPercentEscapes(_ allocator: CFAllocator!, _
 public func CFURLCreateStringByReplacingPercentEscapes(_ allocator: CFAllocator!, _ s: CFString!, _ leave: CFString!) -> CFString! { leave == nil ? s : text((s as String).removingPercentEncoding) }
 public func CFURLCreateStringByReplacingPercentEscapesUsingEncoding(_ allocator: CFAllocator!, _ s: CFString!, _ leave: CFString!, _ e: CFStringEncoding) -> CFString! { CFURLCreateStringByReplacingPercentEscapes(allocator, s, leave) }
 
+public func CFURLCreateWithBytes(_ allocator: CFAllocator!, _ bytes: UnsafePointer<UInt8>!, _ length: CFIndex, _ e: CFStringEncoding, _ base: CFURL!) -> CFURL! {
+  String(data: bytes.map { Data(bytes: $0, count: length) } ?? Data(), encoding: encoding(e)).flatMap { URL(string: $0, relativeTo: base as URL?) }.map { $0 as NSURL }
+}
+public func CFURLCreateAbsoluteURLWithBytes(_ allocator: CFAllocator!, _ bytes: UnsafePointer<UInt8>!, _ length: CFIndex, _ e: CFStringEncoding, _ base: CFURL!, _ compatible: Bool) -> CFURL! {
+  CFURLCreateWithBytes(allocator, bytes, length, e, base).map { ($0 as URL).absoluteURL as NSURL }
+}
+public func CFURLCreateFromFileSystemRepresentationRelativeToBase(_ allocator: CFAllocator!, _ bytes: UnsafePointer<UInt8>!, _ length: CFIndex, _ isDirectory: Bool, _ base: CFURL!) -> CFURL! {
+  URL(fileURLWithPath: String(decoding: UnsafeBufferPointer(start: bytes, count: length), as: UTF8.self), isDirectory: isDirectory, relativeTo: base as URL?) as NSURL
+}
+/// How many bytes the address has, or -1 if they don't fit.
+public func CFURLGetBytes(_ url: CFURL!, _ buffer: UnsafeMutablePointer<UInt8>!, _ size: CFIndex) -> CFIndex {
+  let bytes = Array((url as URL).relativeString.utf8); guard let buffer else { return bytes.count }; guard bytes.count <= size else { return -1 }
+  for (i, byte) in bytes.enumerated() { buffer[i] = byte }; return bytes.count
+}
+
+// MARK: Bytes that the new object takes over. A string is a copy here, so it lets go of them at once.
+private func release(_ bytes: UnsafeRawPointer!, _ with: CFAllocator!) { if with !== kCFAllocatorNull { free(UnsafeMutableRawPointer(mutating: bytes)) } }
+public func CFDataCreateWithBytesNoCopy(_ allocator: CFAllocator!, _ bytes: UnsafePointer<UInt8>!, _ length: CFIndex, _ with: CFAllocator!) -> CFData! {
+  NSData(bytesNoCopy: UnsafeMutableRawPointer(mutating: bytes), length: length, freeWhenDone: with !== kCFAllocatorNull)
+}
+public func CFStringCreateWithBytesNoCopy(_ allocator: CFAllocator!, _ bytes: UnsafePointer<UInt8>!, _ length: CFIndex, _ e: CFStringEncoding, _ external: Bool, _ with: CFAllocator!) -> CFString! {
+  guard let text = CFStringCreateWithBytes(allocator, bytes, length, e, external) else { return nil }; release(bytes, with); return text
+}
+public func CFStringCreateWithCStringNoCopy(_ allocator: CFAllocator!, _ bytes: UnsafePointer<CChar>!, _ e: CFStringEncoding, _ with: CFAllocator!) -> CFString! {
+  guard let text = CFStringCreateWithCString(allocator, bytes, e) else { return nil }; release(bytes, with); return text
+}
+
 // MARK: Property lists
 private func failure(_ error: any Error, _ to: UnsafeMutablePointer<Unmanaged<CFError>?>?) { to?.pointee = Unmanaged.passRetained(error as NSError) }
 public func CFPropertyListCreateData(_ allocator: CFAllocator!, _ list: CFPropertyList!, _ format: CFPropertyListFormat, _ options: CFOptionFlags, _ error: UnsafeMutablePointer<Unmanaged<CFError>?>!) -> Unmanaged<CFData>! {

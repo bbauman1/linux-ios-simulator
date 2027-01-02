@@ -8,7 +8,8 @@ mkdir -p "$out/lib"
 python3 -I "$here/make-foundation-headers.py" "$G/include" "$out/include"
 [ -z "${C_CORE_FOUNDATION:-}" ] || sed -i "1i #define SIM_C_CORE_FOUNDATION" "$out/include/Foundation/AppleNames.h"
 python3 -I "$here/foundation-names.py" "$out/include"
-cp "$here"/include/*.h "$here"/include/module.modulemap "$here/../../frameworks/modules/TargetConditionals.h" "$here/../../objc-frameworks/include/Availability.h" "$out/include/"
+cp "$here"/include/*.h "$here"/include/module.modulemap "$here/../../frameworks/modules/"{TargetConditionals,utmp}.h "$here/../../objc-frameworks/include/Availability.h" "$out/include/"
+cp -r "$here"/../../objc-frameworks/include/mach-o "$out/include/"
 cp -r "$here"/include/{sys,pthread} "$out/include/" # C headers that Apple has and Linux lacks or fills differently
 [ -z "${C_CORE_FOUNDATION:-}" ] || echo '#pragma once' > "$out/include/MacTypes.h" # see below: that Core Foundation brings Boolean and Apple's old number names itself
 # Foundation.h has it all; these make `import Foundation.NSObject` and the like compile.
@@ -55,7 +56,7 @@ clang -O2 -fPIC -I "$D/modules" -c "$D/Sources/Darwin/darwin.c" -o "$out/tmp/dar
 clang -O2 -fPIC -c "$here/Darwin/stat.c" -o "$out/tmp/stat.o"
 # sys/xattr.h gives code in C and Swift Apple's XATTR_CREATE and XATTR_REPLACE.
 sed '/^public var XATTR_\(CREATE\|REPLACE\)/d; s/@_exported import Darwin/@_exported import SimDarwin/' "$D/Sources/Darwin/Darwin.swift" > "$out/tmp/SimDarwin.swift"
-build SimDarwin -import-underlying-module "$out/tmp/SimDarwin.swift" "$D/Sources/Darwin/FileCopies.swift" "$here"/Darwin/*.swift "$out"/tmp/{darwin,stat}.o
+build SimDarwin -import-underlying-module "$out/tmp/SimDarwin.swift" "$D"/Sources/Darwin/{FileCopies,AppleNames}.swift "$here"/Darwin/*.swift "$out"/tmp/{darwin,stat}.o
 sed -e 's/header "Darwin.h"/header "empty.h"/' -e '/link "Darwin"/d' "$D/modules/darwin/include/module.modulemap" > "$out/darwin/include/module.modulemap"
 : > "$out/darwin/include/empty.h"; printf '@_exported import %s\n' Darwin SimDarwin > "$out/tmp/Darwin.swift"
 "$SWIFTC" "${F[@]}" -parse-as-library -import-underlying-module -module-name Darwin -emit-module -emit-module-path "$out/darwin/include/Darwin.swiftmodule" -I "$out/darwin/include" "$out/tmp/Darwin.swift" "$D/Sources/Darwin/Sockets.swift"
@@ -77,7 +78,7 @@ rm -f "$out"/tmp/types/CF*.swift
 if [ -n "${C_CORE_FOUNDATION:-}" ]; then
   mapfile -t own < <(printf '%s\n' "${own[@]}" | grep -vE '/CF[A-Za-z]+\.swift$')
 else
-  for f in "$A"/CoreFoundation/{ByteOrder,CoreFoundation,Encodings,Types,Calendars,ObjectiveCPointer,Unretained}.swift; do
+  for f in "$A"/CoreFoundation/{ByteOrder,CoreFoundation,Encodings,Types,Calendars,ObjectiveCPointer,MessagePort,Unretained,RawBytes}.swift; do
     sed -E '/^(@_exported )?import (Foundation|CoreFoundation)$/d; /as _CFObject/d; 1i import CoreFoundation' "$f" > "$out/tmp/types/CF$(basename "$f")"
   done
   # Of these only the types, plain values and notifications

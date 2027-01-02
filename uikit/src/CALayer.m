@@ -750,6 +750,8 @@ static SEL GraphicsAccessor(Class c, NSString *k, BOOL sets) {
   SEL get = GraphicsAccessor(self.class, k, NO);
   return get && [self respondsToSelector:get] ? (__bridge id)((void *(*)(id, SEL))[self methodForSelector:get])(self, get) : _extra[k];
 }
+// A layer keeps what it has no property for by name. Variables of a layer class written in Swift have no type that GNUstep could use.
++ (BOOL)accessInstanceVariablesDirectly { return NO; }
 - (void)setNilValueForKey:(NSString *)k { if (GraphicsAccessor(self.class, k, YES)) [self setValue:nil forUndefinedKey:k]; else [super setNilValueForKey:k]; }
 - (void)setValue:(id)v forUndefinedKey:(NSString *)k {
   SEL set = GraphicsAccessor(self.class, k, YES);

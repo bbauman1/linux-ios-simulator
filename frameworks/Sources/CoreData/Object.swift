@@ -241,8 +241,8 @@ open class NSManagedObject: NSObject, _KeyValueReadable, _PredicateComparable, N
     request.predicate = request.predicate?.withSubstitutionVariables(["FETCH_SOURCE": self, "FETCHED_PROPERTY": property])
     return (try? context.objects(request)) ?? [NSManagedObject]()
   }
-  open /*override*/ func mutableSetValue(forKey key: String) -> NSMutableSet { ManagedSet(self, key) }
-  open func mutableOrderedSetValue(forKey key: String) -> NSMutableOrderedSet { ManagedOrderedSet(self, key) }
+  open /*override*/ func mutableSetValue(forKey key: String) -> NSMutableSet { ManagedSet.of(self, key) }
+  open func mutableOrderedSetValue(forKey key: String) -> NSMutableOrderedSet { ManagedOrderedSet.of(self, key) }
   /// The last name of a path belongs to the object that the others lead to.
   private final func last(of path: String) -> (NSManagedObject, String) {
     var object = self, names = path.split(separator: ".").map(String.init)
@@ -378,12 +378,10 @@ public struct NSSnapshotEventType: OptionSet, Sendable { public let rawValue: UI
   public static let undoInsertion = Self(rawValue: 2), undoDeletion = Self(rawValue: 4), undoUpdate = Self(rawValue: 8), rollback = Self(rawValue: 16), refresh = Self(rawValue: 32), mergePolicy = Self(rawValue: 64) }
 
 /// Sets that change the relationship they came from.
+// Without initializers of their own, these have all of their parents', also those that lists need.
 private final class ManagedSet: NSMutableSet {
-  let owner: NSManagedObject, key: String
-  init(_ owner: NSManagedObject, _ key: String) { self.owner = owner; self.key = key; super.init(capacity: 0) }
-  required /*override*/ init(capacity: Int) { fatalError() }
-  required init?(coder: NSCoder) { fatalError() }
-  override init(objects: UnsafePointer<AnyObject>!, count: Int) { fatalError() }
+  private var owner: NSManagedObject!, key = ""
+  static func of(_ owner: NSManagedObject, _ key: String) -> ManagedSet { let new = ManagedSet(capacity: 0); new.owner = owner; new.key = key; return new }
   private var now: NSSet { owner.value(forKey: key) as? NSSet ?? NSSet() }
   override var count: Int { now.count }
   override func member(_ object: Any) -> Any? { now.member(object) }
@@ -392,12 +390,13 @@ private final class ManagedSet: NSMutableSet {
   override func remove(_ object: Any) { owner.setValue(now.allObjects.filter { $0 as AnyObject !== object as AnyObject }, forKey: key) }
 }
 private final class ManagedOrderedSet: NSMutableOrderedSet {
-  let owner: NSManagedObject, key: String
-  init(_ owner: NSManagedObject, _ key: String) { self.owner = owner; self.key = key; super.init(capacity: 0) }
-  override init(capacity: Int) { fatalError() }
+  private var owner: NSManagedObject!, key = ""
+  #if !SIM_OBJC_RUNTIME
+  override init(capacity: Int) { super.init(capacity: capacity) }
   required init?(coder: NSCoder) { fatalError() }
   required init(arrayLiteral elements: Any...) { fatalError() }
-  override init(objects: UnsafePointer<AnyObject>!, count: Int) { fatalError() }
+  #endif
+  static func of(_ owner: NSManagedObject, _ key: String) -> ManagedOrderedSet { let new = ManagedOrderedSet(capacity: 0); new.owner = owner; new.key = key; return new }
   private var now: [Any] { (owner.value(forKey: key) as? NSOrderedSet)?.array ?? [] }
   private func set(_ items: [Any]) { owner.setValue(items, forKey: key) }
   override var count: Int { now.count }
