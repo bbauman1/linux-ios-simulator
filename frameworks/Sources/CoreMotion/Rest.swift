@@ -30,6 +30,9 @@ open class CMHeadphoneMotionManager: NSObject, @unchecked Sendable {
   open var deviceMotion: CMDeviceMotion? = nil
   public static func authorizationStatus() -> CMAuthorizationStatus { _idle(); return .notDetermined }
   open func startDeviceMotionUpdates() { _idle() }
+  public typealias DeviceMotionHandler = (CMDeviceMotion?, (any Error)?) -> Void
+  /// No headphones are connected, so the handler is never called.
+  open func startDeviceMotionUpdates(to queue: OperationQueue, withHandler handler: @escaping DeviceMotionHandler) { _idle() }
   open func startConnectionStatusUpdates() { _idle() }
   open func stopDeviceMotionUpdates() { _idle() }
   open func stopConnectionStatusUpdates() { _idle() }
@@ -123,6 +126,10 @@ open class CMHeadphoneActivityManager: NSObject, @unchecked Sendable {
   open var isStatusAvailable: Bool = false
   open var isStatusActive: Bool = false
   public static func authorizationStatus() -> CMAuthorizationStatus { _idle(); return .notDetermined }
+  public typealias ActivityHandler = (CMMotionActivity?, (any Error)?) -> Void
+  public typealias StatusHandler = (Status, (any Error)?) -> Void
+  open func startActivityUpdates(to queue: OperationQueue, withHandler handler: @escaping ActivityHandler) { _idle() }
+  open func startStatusUpdates(to queue: OperationQueue, withHandler handler: @escaping StatusHandler) { _idle() }
   open func stopActivityUpdates() { _idle() }
   open func stopStatusUpdates() { _idle() }
 }
