@@ -52,6 +52,9 @@ import Testing
         // Without a background there is nothing to stand out from.
         let clear = phone(page(.automatic))
         #expect(clear.labels.contains("bar light") && clear.statusBar.scheme == nil)
+        // On glass, a bar has no background and follows all the same.
+        let glass = phone(page(.automatic), ios: 27)
+        #expect(glass.labels.contains("bar dark") && glass.statusBar.scheme == .dark)
     }
     @Test func pagesChangeTheTabBar() {
         func color(_ scheme: ColorScheme?) -> some View {

@@ -1670,51 +1670,92 @@ void sr_context_fill_glass(SrContext *c, const SrGlassShape *shapes, int32_t cou
     const float alpha = (float)(std::clamp(opacity, 0.0, 1.0) * c->s().alpha);
     if (!shapes || !style || style->kind == SR_GLASS_NONE || !(alpha > 0)) return;
     // A recording is drawn later and maybe elsewhere, so the shapes are placed when the pixels are known.
-    const std::vector<SrGlassShape> given(shapes, shapes + count);
+    std::vector<SrGlassShape> given(shapes, shapes + count);
     const SrGlassStyle look = *style;
+    // The shapes that aren't rounded rectangles, where they are drawn.
+    std::vector<SkPath> outlines(given.size());
+    for (size_t i = 0; i < given.size(); i++) {
+        SrGlassShape &g = given[i];
+        if (!g.outline) continue;
+        outlines[i] = g.outline->drawn();
+        const SkRect to = outlines[i].computeTightBounds();
+        g = {{{to.fLeft, to.fTop}, {to.width(), to.height()}}};
+        if (to.isEmpty() || !to.isFinite()) { g.rect.size = {0, 0}; continue; }
+        // Many shapes that apps write themselves are rounded rectangles after all.
+        SkRRect round;
+        if (outlines[i].isRect(nullptr)) round.setRect(to);
+        else if (!outlines[i].isRRect(&round)) { if (outlines[i].isOval(nullptr)) round.setOval(to); else continue; }
+        const SkVector radii = round.getSimpleRadii();
+        if (round.isNinePatch() || round.isComplex() || std::fabs(radii.fX - radii.fY) > 0.01f) continue;
+        outlines[i] = SkPath();
+        g.corner_radius = radii.fX;
+    }
+    // A rounded rectangle that is turned is an outline like any other.
+    const auto outline_of = [](const SrGlassShape &g) {
+        const SkRect r = sk(g.rect);
+        const float most = std::min(r.width(), r.height()) / 2, top = std::min((float)g.corner_radius, most), low = g.bottom_radius > 0 ? std::min((float)g.bottom_radius, most) : top;
+        const SkVector radii[4] = {{top, top}, {top, top}, {low, low}, {low, low}};
+        SkRRect round;
+        round.setRectRadii(r, radii);
+        return SkPath::RRect(round);
+    };
     auto place = [=](const SkMatrix &m, std::vector<GlassShape> &list) {
-        const float scale = std::sqrt(std::fabs(m.getScaleX() * m.getScaleY()));
-        for (const SrGlassShape &g : given) {
+        const bool upright = m.isScaleTranslate(), tilted = m.hasPerspective();
+        float scale = std::sqrt(std::fabs(m.getScaleX() * m.getScaleY() - m.getSkewX() * m.getSkewY()));
+        if (tilted && !given.empty()) {  // as in the middle
+            const SkPoint at = sk(given[0].rect).center(), o = m.mapPoint(at), x = m.mapPoint({at.fX + 1, at.fY}) - o, y = m.mapPoint({at.fX, at.fY + 1}) - o;
+            scale = std::max(std::sqrt(std::fabs(x.fX * y.fY - x.fY * y.fX)), 0.01f);
+        }
+        for (size_t i = 0; i < given.size(); i++) {
+            const SrGlassShape &g = given[i];
             SkRect r = m.mapRect(sk(g.rect));
             if (r.isEmpty()) continue;
+            if (tilted) {
+                const SkPath own = (outlines[i].isEmpty() ? outline_of(g) : outlines[i]).makeTransform(m);
+                GlassShape s{own.getBounds()};
+                s.outline = own.makeTransform(SkMatrix::Translate(-s.rect.fLeft, -s.rect.fTop));
+                if (!s.rect.isEmpty()) list.push_back(std::move(s));
+                continue;
+            }
+            if (!upright || !outlines[i].isEmpty()) {
+                // Without the place, so that it stays the same while the glass moves.
+                const SkMatrix turn = SkMatrix::MakeAll(m.getScaleX(), m.getSkewX(), 0, m.getSkewY(), m.getScaleY(), 0, 0, 0, 1);
+                const SkPoint at = sk(g.rect.origin), to = m.mapPoint(at);
+                const SkPath own = (outlines[i].isEmpty() ? outline_of(g) : outlines[i]).makeTransform(SkMatrix::Translate(-at.x(), -at.y())).makeTransform(turn);
+                const SkRect b = own.getBounds();
+                GlassShape s{b.makeOffset(to)};
+                s.outline = own.makeTransform(SkMatrix::Translate(-b.fLeft, -b.fTop));
+                list.push_back(std::move(s));
+                continue;
+            }
             list.push_back({r, (float)g.corner_radius * scale, (float)(g.bottom_radius > 0 ? g.bottom_radius : g.corner_radius) * scale, false, g.corner_curve == SR_CORNER_CONTINUOUS});
             if (g.arrow_side > 0 && g.arrow_height > 0) {
                 const SkPoint at = m.mapPoint({(float)(g.rect.origin.x + g.arrow_at), (float)(g.rect.origin.y + g.arrow_at)});
                 list.push_back(glass_arrow(r, g.arrow_side, at, (float)g.arrow_height, scale));
             }
         }
-        return GlassStyle{look.kind, look.dark, sk(look.tint), scale, (float)look.spacing, look.light};
+        return GlassStyle{look.kind, look.dark, sk(look.tint), scale, (float)look.spacing, look.light, (float)std::max(look.blur, 0.0) * scale};
     };
     const SkMatrix m = c->canvas->getLocalToDeviceAs3x3();
-    if (m.isScaleTranslate()) {
-        std::shared_ptr<SrGlassCache> cache(kept ? retained(kept) : new SrGlassCache, sr_release);
-        auto either = [=](SkCanvas *canvas) {
-            const SkMatrix now = canvas->getLocalToDeviceAs3x3();
-            std::vector<GlassShape> list;
-            const GlassStyle s = place(now, list);
-            if (now.isScaleTranslate() && draw_glass(canvas, list, s, alpha, cache->cache)) return;
-            SkPaint paint;
-            paint.setAntiAlias(true);
-            paint.setColor4f(plain_glass(s, alpha));
-            for (auto &g : given) canvas->drawRoundRect(sk(g.rect), (float)g.corner_radius, (float)g.corner_radius, paint);
-        };
-        SkRect area = SkRect::MakeEmpty();
-        for (auto &g : given) area.join(sk(g.rect).makeOutset((float)g.arrow_height, (float)g.arrow_height));
-        uint64_t key = live_key({(double)look.kind, (double)look.dark, look.tint.r, look.tint.g, look.tint.b, look.tint.a, look.spacing, alpha, (double)look.light});
-        for (auto &g : given) key = live_key({g.rect.origin.x - area.left(), g.rect.origin.y - area.top(), g.rect.size.width, g.rect.size.height, g.corner_radius, g.bottom_radius,
-                                              (double)g.arrow_side, g.arrow_at, g.arrow_height, (double)g.corner_curve}, key);
-        if (!c->draw_live(either, area.makeOutset(kGlassReach, kGlassReach), key, cache.get())) either(c->canvas);
-        return;
-    }
-    std::vector<GlassShape> list;
-    const GlassStyle s = place(m, list);
-    SkPaint paint;
-    paint.setAntiAlias(true);
-    paint.setColor4f(plain_glass(s, alpha));
-    for (int32_t i = 0; i < count; i++) {
-        const float r = (float)shapes[i].corner_radius;
-        c->canvas->drawRoundRect(sk(shapes[i].rect), r, r, paint);
-    }
+    std::shared_ptr<SrGlassCache> cache(kept ? retained(kept) : new SrGlassCache, sr_release);
+    auto either = [=](SkCanvas *canvas) {
+        const SkMatrix now = canvas->getLocalToDeviceAs3x3();
+        std::vector<GlassShape> list;
+        const GlassStyle s = place(now, list);
+        if (draw_glass(canvas, list, s, alpha, cache->cache)) return;
+        SkPaint paint;
+        paint.setAntiAlias(true);
+        paint.setColor4f(plain_glass(s, alpha));
+        for (size_t i = 0; i < given.size(); i++) canvas->drawPath(outlines[i].isEmpty() ? outline_of(given[i]) : outlines[i], paint);
+    };
+    SkRect area = SkRect::MakeEmpty();
+    for (auto &g : given) area.join(sk(g.rect).makeOutset((float)(g.arrow_height + 3 * look.blur), (float)(g.arrow_height + 3 * look.blur)));
+    uint64_t key = live_key({(double)look.kind, (double)look.dark, look.tint.r, look.tint.g, look.tint.b, look.tint.a, look.spacing, alpha, (double)look.light, look.blur});
+    for (auto &g : given) key = live_key({g.rect.origin.x - area.left(), g.rect.origin.y - area.top(), g.rect.size.width, g.rect.size.height, g.corner_radius, g.bottom_radius,
+                                          (double)g.arrow_side, g.arrow_at, g.arrow_height, (double)g.corner_curve}, key);
+    for (auto &o : outlines) for (const SkPoint &p : o.points()) key = live_key({p.x() - area.left(), p.y() - area.top()}, key);
+    if (!m.isScaleTranslate()) key = live_key({m.getScaleX(), m.getSkewX(), m.getSkewY(), m.getScaleY(), m.getPerspX(), m.getPerspY(), m.hasPerspective() ? m.getTranslateX() : 0, m.hasPerspective() ? m.getTranslateY() : 0}, key);
+    if (!c->draw_live(either, area.makeOutset(kGlassReach, kGlassReach), key, cache.get())) either(c->canvas);
 }
 void sr_context_fill_material(SrContext *c, const SrPath *p, bool even_odd, const SrMaterial *m, double opacity) {
     NEED_CANVAS();
