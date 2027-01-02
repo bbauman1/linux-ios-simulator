@@ -1118,7 +1118,7 @@ final class Rewriter: SyntaxVisitor {
         }
         // `extension UIColor { static func paper() -> UIColor { self.init(white: 1, alpha: 1) } }`: the class is known, and Swift asks for that
         // where the initializer isn't a required one.
-        if name == "init", text == "self", let call = n.parent?.as(FunctionCallExprSyntax.self), !call.arguments.isEmpty, selfMade(n) == nil, let here = madeHere(n) { edits.append((range(base), here)) }
+        if name == "init", text == "self", let call = n.parent?.as(FunctionCallExprSyntax.self), let first = call.arguments.first?.label?.text, selfMade(n) == nil || !["frame", "style", "identifier", "reuseIdentifier"].contains(first), let here = madeHere(n) { edits.append((range(base), here)) }
         // Swift would make an object of the variable's type here, not of the class that is in it. Objective-C asks the class.
         if name == "init", let call = n.parent?.as(FunctionCallExprSyntax.self), call.trailingClosure == nil, genericParameter(text, of: n) == nil,
            let type = text == "self" ? selfMade(n) : viewParameter(text, of: n) ?? viewTypes[text] ?? text.firstIndex(of: "[").flatMap({ text.hasSuffix("]") ? viewTypes[text[...$0].description] : nil }) ?? (text.hasPrefix("(") ? viewType(text) : nil) {
