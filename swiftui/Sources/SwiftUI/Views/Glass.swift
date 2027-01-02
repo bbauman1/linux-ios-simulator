@@ -29,6 +29,8 @@ import Foundation
     public var spacing: CGFloat = 0
     public var shapes: [Shape] = []
     public var opacity = 1.0
+    /// Lies on other glass, so a container around both leaves it there.
+    var isApart = false
     /// The light along the edge lies over the content. It is drawn on its own only where that makes a difference.
     public enum Light: Int, Sendable { case included, left, only }
     public var light = Light.included
@@ -183,6 +185,9 @@ extension EnvironmentValues {
 public struct Glass: Equatable, Sendable {
     enum Kind { case regular, clear, frosted, lens, keyboard, lensBelow, identity }
     var kind: Kind, tint: Color? = nil, isInteractive = false, isEased = false
+    /// Lies on other glass and is no part of its container.
+    var isApart = false
+    var apart: Glass { var copy = self; copy.isApart = true; return copy }
     /// Below 1, it fades along with the button whose glass it is.
     var opacity = 1.0
     public static let regular = Self(kind: .regular), clear = Self(kind: .clear)
@@ -206,8 +211,9 @@ extension View {
 }
 private struct GlassEffect<S: Shape>: ViewModifier {
     let glass: Glass, shape: S
+    @Environment(\.surface) private var outer
     @ViewBuilder func body(content: Content) -> some View {
-        let plain = content.modifyItems { [glass, shape] base, id, env in GlassItem(base, id: id, env: env, glass: glass, shape: shape) }
+        let plain = content.environment(\.surface, glass.kind == .identity ? outer : .glass).modifyItems { [glass, shape] base, id, env in GlassItem(base, id: id, env: env, glass: glass, shape: shape) }
         if glass.isInteractive, glass.kind != .identity { TouchedGlass(content: plain, shape: shape, tint: glass.tint) } else { plain }
     }
 }
@@ -399,7 +405,7 @@ private final class GlassItem: UnaryItem {
         (form.union, form.match) = (union, match)
         // The glass is a node of its own below the content, so that a container can collect it.
         var pane = RenderNode(id: -id, frame: node.bounds)
-        pane.content = .glass(GlassDrawing(kind: kind, isDark: isDark, tint: tint, shapes: [form], opacity: glass.opacity))
+        pane.content = .glass(GlassDrawing(kind: kind, isDark: isDark, tint: tint, shapes: [form], opacity: glass.opacity, isApart: glass.isApart))
         if kind.isLitOnTop, node.children.contains(where: { $0.covers(edgeOf: form.rect) }), case .glass(var light) = pane.content {
             light.light = .left
             pane.content = .glass(light)
@@ -556,7 +562,7 @@ extension RenderNode {
                 scale *= x
             }
             // A lens lies on top of what it magnifies.
-            if case .glass(let glass) = node.content, glass.kind != .lens, glass.kind != .lensBelow {
+            if case .glass(let glass) = node.content, glass.kind != .lens, glass.kind != .lensBelow, !glass.isApart {
                 node.content = .group
                 let shapes = glass.shapes.map { GlassDrawing.Shape(rect: CGRect(x: origin.x + $0.rect.minX * scale, y: origin.y + $0.rect.minY * scale, width: $0.rect.width * scale, height: $0.rect.height * scale), cornerRadius: $0.cornerRadius * scale, bottomRadius: $0.bottomRadius.map { $0 * scale }, isEased: $0.isEased, outline: $0.outline, union: $0.union) }
                 var look = glass
@@ -657,7 +663,9 @@ struct GlassSegments: View {
             choose(end)
         })
         .frame(height: isGlass ? 48 : 32)
-        .background { if isGlass { Color.clear.glassEffect(.regular, in: Capsule()) } }
+        .trait { $0.holdsBarButtons = isGlass }  // the bar leaves 4 points beside it, too
+        // Not part of the container of a bar at the bottom: Apple draws it on the bar's glass.
+        .background { if isGlass { Color.clear.glassEffect(.regular.apart, in: Capsule()) } }
         // It is drawn a point higher than the room it takes.
         .padding(.bottom, isGlass ? 0 : -1)
     }
@@ -673,6 +681,11 @@ struct GlassSegments: View {
 /// Measured on tab-drag-light.mp4 of test-apps/06-store-uikit; UITabBarController.m in uikit does the same.
 struct GlassTabBar: View {
     let labels: [TabItemKey.Item], current: Int, edge: TabBarEdge, select: @MainActor (Int) -> Void
+    /// The app chose light or dark for the bar with `toolbarColorScheme`. Then the selected tab is white or black too, measured on iOS 27.2
+    /// without a tint. With one of the app's own it keeps that, which is a guess.
+    var hasScheme = false
+    @Environment(\.tint) private var tint
+    private var chosen: AnyShapeStyle { hasScheme && tint == nil ? AnyShapeStyle(Color.primary) : AnyShapeStyle(TintShapeStyle()) }
     @Environment(\.tabBarMinimizeBehavior) private var minimizeBehavior
     @Environment(\.tabAccessory) private var accessory
     @Environment(\.editing) private var editing
@@ -822,7 +835,7 @@ struct GlassTabBar: View {
         if labels.indices.contains(index) {
             TabLabel(content: labels[index].label, iconOnly: true).environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)).fontWeight(isSelected ? .semibold : nil)
                 .blur(radius: isSmall ? 0 : 8).opacity(isSmall ? 1 : 0)
-                .glassBlend(isEnabled: isSelected).foregroundStyle(isSelected ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
+                .glassBlend(isEnabled: isSelected).foregroundStyle(isSelected ? chosen : AnyShapeStyle(Color.primary))
                 .frame(width: Self.small, height: Self.small).contentShape(Circle())
                 .buttonBehavior(action)
                 .modifier(OptionalGlass(isEnabled: hasGlass))
@@ -832,7 +845,7 @@ struct GlassTabBar: View {
     private func nearest(_ x: CGFloat, _ pitch: CGFloat, _ count: Int) -> Int { min(max(Int((x / pitch).rounded()), 0), max(count - 1, 0)) }
     private func tab(_ item: TabItemKey.Item, _ pitch: CGFloat, isSmall: Bool, isSelected: Bool = false) -> some View {
         TabLabel(content: item.label).fontWeight(isSelected ? .semibold : nil).blur(radius: isSmall ? 8 : 0).glassBlend(isEnabled: isSelected)
-            .foregroundStyle(isSelected ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
+            .foregroundStyle(isSelected ? chosen : AnyShapeStyle(Color.primary))
             .frame(width: pitch, height: Self.height, alignment: .top)
             .overlay(alignment: .top) { if let badge = item.badge { TabBadge(label: badge).offset(x: 20, y: 6 + 1 / 3) } }
     }

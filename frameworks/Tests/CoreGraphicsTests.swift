@@ -176,7 +176,9 @@ extension CGContext {
             let image = CGImage(width: 3, height: 2, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 20, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: alpha.rawValue | byteOrder),
                                 provider: CGDataProvider(data: Data(given) as CFData)!, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
             let out = image.dataProvider!.data! as Data
-            same(out.count, 40, "size of \(alpha)"); same([out[0..<4], out[8..<12], out[28..<32]].map { [UInt8]($0) }, [want, want, want], "pixels of \(alpha)")
+            same(out.count, 40, "size of \(alpha)"); // What is skipped can be anything: what was given, or full
+            let skipped = alpha == .noneSkipLast || alpha == .noneSkipFirst
+            same([out[0..<4], out[8..<12], out[28..<32]].map { skipped ? $0.prefix(3) + [255] : [UInt8]($0) }, [want, want, want], "pixels of \(alpha)")
             same(image.dataProvider === image.dataProvider, true, "the same provider")
         }
         // An app that writes into a context's own memory, with and without alpha

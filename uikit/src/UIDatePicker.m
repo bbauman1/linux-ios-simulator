@@ -344,7 +344,15 @@ static NSInteger Base(NSInteger n) { return 5000 - 5000 % n; }  // looping colum
 - (void)setLocale:(NSLocale *)l { _locale = l; [self simBuild]; }
 - (void)setCalendar:(NSCalendar *)c { _calendar = [c copy]; [self simBuild]; }
 - (void)setDatePickerMode:(UIDatePickerMode)m { _datePickerMode = m; [self simBuild]; if (m == UIDatePickerModeCountDownTimer) self.countDownDuration = _countDownDuration; }
-- (void)setPreferredDatePickerStyle:(UIDatePickerStyle)s { _preferredDatePickerStyle = s; [self simBuild]; }
+- (void)setPreferredDatePickerStyle:(UIDatePickerStyle)s {
+  BOOL wheels = s == UIDatePickerStyleWheels, had = _preferredDatePickerStyle == UIDatePickerStyleWheels;
+  _preferredDatePickerStyle = s;
+  if (wheels != had) {  // measured on iOS 18.0 and 27.2: wheels keep their size
+    [self setContentHuggingPriority:wheels ? UILayoutPriorityDefaultHigh : UILayoutPriorityDefaultLow - 1 forAxis:UILayoutConstraintAxisHorizontal];
+    [self setContentHuggingPriority:wheels ? UILayoutPriorityDefaultHigh : UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisVertical];
+  }
+  [self simBuild];
+}
 - (void)setMinimumDate:(NSDate *)d { _minimumDate = d; _date = [self simClamp:_date]; [self simBuild]; }
 - (void)setMaximumDate:(NSDate *)d { _maximumDate = d; _date = [self simClamp:_date]; [self simBuild]; }
 - (void)setMinuteInterval:(NSInteger)m { _minuteInterval = m > 0 && 60 % m == 0 ? m : 1; [self simBuild]; }
@@ -361,7 +369,9 @@ static NSInteger Base(NSInteger n) { return 5000 - 5000 % n; }  // looping colum
   CGFloat line = MAX(_compact.day.hidden ? 0 : _compact.day.line, _compact.time.hidden ? 0 : _compact.time.line);
   return CGSizeMake(self.simCompactWidth, field + (line > 21 ? line - 61.0 / 3 : 0));
 }
-- (CGSize)intrinsicContentSize { return [self simSize:_compact.day.hidden || _compact.time.hidden ? 103.0 / 3 : 36 width:self.bounds.size.width]; }  // both heights are measured
+// Apple's says it has none when it is compact, and still takes this size in a layout.
+- (CGSize)intrinsicContentSize { return _compact && !_month && !_wheels ? CGSizeMake(UIViewNoIntrinsicMetric, UIViewNoIntrinsicMetric) : self.simLayoutIntrinsicSize; }
+- (CGSize)simLayoutIntrinsicSize { return [self simSize:_compact.day.hidden || _compact.time.hidden ? 103.0 / 3 : 36 width:self.bounds.size.width]; }  // both heights are measured
 - (CGSize)sizeThatFits:(CGSize)s { return [self simSize:103.0 / 3 width:s.width]; }
 - (void)setBounds:(CGRect)b { BOOL wider = b.size.width != self.bounds.size.width; [super setBounds:b]; if (wider && _month) [self invalidateIntrinsicContentSize]; }
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUIDatePicker]; }]; }

@@ -5,7 +5,7 @@ import Foundation
 extension Date {
   /// Writes how long a range of dates is, such as "2 hr, 10 min". Foundation for Linux has an empty type of Apple's name, so
   /// the rewriter gives apps this one instead.
-  public struct _ComponentsFormatStyle: Foundation.FormatStyle {
+  public struct _ComponentsFormatStyle: Foundation.FormatStyle, @unchecked Sendable {
     public typealias Field = Date.ComponentsFormatStyle.Field
     private static let units: [(Field, NSCalendar.Unit)] = [(.year, .year), (.month, .month), (.week, .weekOfMonth), (.day, .day), (.hour, .hour), (.minute, .minute), (.second, .second)]
     public struct Style: Hashable, Codable, Sendable {

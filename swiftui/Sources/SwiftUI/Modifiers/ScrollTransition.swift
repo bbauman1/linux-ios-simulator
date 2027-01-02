@@ -65,7 +65,7 @@ private final class ScrollTransitionItem: UnaryItem {
             (distance, phase) = isVertical ? settings.distance(from: place.minY, place.height, in: visible.minY, visible.height) : settings.distance(from: place.minX, place.width, in: visible.minX, visible.width)
             switch settings.kind {
             case .identity: distance = 0
-            case .interactive(let curve): distance = curve.value(at: distance)
+            case .interactive(let curve): distance = 1 - curve.value(at: 1 - distance)  // The curve runs while the view comes in, on both sides.
             case .animated(let animation):
                 distance = distance > 0 ? 1 : 0
                 node.animation = .use(animation)

@@ -32,7 +32,7 @@ enum Services {
         static func start(_ service: NWListener.Service, _ port: NWEndpoint.Port) -> Result<Registration, NWError> {
             let new = Registration(), text = service.txtRecord ?? Data([0])
             let error = text.withUnsafeBytes {
-                DNSServiceRegister(&new.ref, service.noAutoRename ? kDNSServiceFlagsNoAutoRename : 0, 0, service.name, service.type, service.domain, nil, port.rawValue.bigEndian, UInt16($0.count), $0.baseAddress, { _, _, _, name, type, domain, context in
+                DNSServiceRegister(&new.ref, service.noAutoRename ? UInt32(kDNSServiceFlagsNoAutoRename) : 0, 0, service.name, service.type, service.domain, nil, port.rawValue.bigEndian, UInt16($0.count), $0.baseAddress, { _, _, _, name, type, domain, context in
                     guard let name, let type, let domain, let context else { return }
                     Unmanaged<Registration>.fromOpaque(context).takeUnretainedValue().endpoint = .service(name: String(cString: name), type: plain(String(cString: type)), domain: String(cString: domain), interface: nil)
                 }, Unmanaged.passUnretained(new).toOpaque())
@@ -173,7 +173,7 @@ public final class NWBrowser: @unchecked Sendable, CustomDebugStringConvertible 
         let error = DNSServiceBrowse(&ref, 0, 0, type, domain, { _, flags, _, error, name, type, domain, context in
             guard error == 0, let name, let type, let domain, let context else { return }
             let browser = Unmanaged<NWBrowser>.fromOpaque(context).takeUnretainedValue()
-            browser.see(String(cString: name), String(cString: type), String(cString: domain), flags & kDNSServiceFlagsAdd != 0)
+            browser.see(String(cString: name), String(cString: type), String(cString: domain), flags & UInt32(kDNSServiceFlagsAdd) != 0)
         }, Unmanaged.passRetained(self).toOpaque())  // let go in cancel()
         guard error == 0, let ref else { Unmanaged.passUnretained(self).release(); return become(.failed(.dns(error))) }
         _ = DNSServiceSetDispatchQueue(ref, work)

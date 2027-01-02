@@ -1,0 +1,36 @@
+From d088c76c2f8ba53715a12947eecd0275b0fad0c0 Mon Sep 17 00:00:00 2001
+From: Brett Bauman <17348954+bbauman1@users.noreply.github.com>
+Date: Sat, 2 Jan 2027 10:18:30 +0000
+Subject: [PATCH] Reach an Objective-C class's metaclass through the class,
+ since clang keeps it local for GNUstep
+
+---
+ lib/IRGen/GenObjC.cpp | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+diff --git a/lib/IRGen/GenObjC.cpp b/lib/IRGen/GenObjC.cpp
+index e60b660a..cd297326 100644
+--- a/lib/IRGen/GenObjC.cpp
++++ b/lib/IRGen/GenObjC.cpp
+@@ -784,6 +784,18 @@ static llvm::Value *emitSuperArgument(IRGenFunction &IGF,
+       break;
+ 
+     case ClassMetadataStrategy::Fixed:
++      // clang's metaclasses are local symbols for GNUstep, so the class has to
++      // lead there.
++      if (IGF.IGM.Context.LangOpts.ObjCRuntimeVendorKind ==
++              ObjCRuntimeVendor::GNUstep &&
++          searchClassDecl->hasClangNode()) {
++        searchValue = emitClassHeapMetadataRef(IGF, searchClass,
++                                               MetadataValueType::ObjCClass,
++                                               MetadataState::Complete,
++                                               /*allow uninitialized*/ true);
++        searchValue = emitLoadOfObjCHeapMetadataRef(IGF, searchValue);
++        break;
++      }
+       searchValue = IGF.IGM.getAddrOfMetaclassObject(searchClassDecl,
+                                                      NotForDefinition);
+       break;
+-- 
+2.43.0
+

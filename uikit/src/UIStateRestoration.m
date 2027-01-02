@@ -7,6 +7,8 @@ NSString *const UIApplicationStateRestorationBundleVersionKey = @"UIApplicationS
 - (void)decodeRestorableStateWithCoder:(NSCoder *)c {}
 @end
 @implementation UIViewController (UIStateRestoration)
+- (Class<UIViewControllerRestoration>)restorationClass { return objc_getAssociatedObject(self, @selector(restorationClass)); }
+- (void)setRestorationClass:(Class<UIViewControllerRestoration>)c { objc_setAssociatedObject(self, @selector(restorationClass), c, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 - (void)encodeRestorableStateWithCoder:(NSCoder *)c {}
 - (void)decodeRestorableStateWithCoder:(NSCoder *)c {}
 - (void)applicationFinishedRestoringState {}
