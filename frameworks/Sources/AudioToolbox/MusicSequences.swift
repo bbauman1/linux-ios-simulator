@@ -9,7 +9,7 @@ public typealias MusicTrack = OpaquePointer
 public typealias MusicEventIterator = OpaquePointer
 public typealias MusicTimeStamp = Float64
 public typealias MusicEventType = UInt32
-public typealias MusicSequenceUserCallback = (UnsafeMutableRawPointer?, MusicSequence, MusicTrack, MusicTimeStamp, UnsafePointer<MusicEventUserData>, MusicTimeStamp, MusicTimeStamp) -> Void
+public typealias MusicSequenceUserCallback = @Sendable (UnsafeMutableRawPointer?, MusicSequence, MusicTrack, MusicTimeStamp, UnsafePointer<MusicEventUserData>, MusicTimeStamp, MusicTimeStamp) -> Void
 
 // The structures lie in memory as in C, because apps read them through pointers. The last field of some goes on behind the structure.
 public struct MIDINoteMessage: Sendable {
@@ -101,13 +101,16 @@ public final class _SimTrack: @unchecked Sendable {
   var length: Double { ownLength ?? events.reduce(0) { max($0, $1.time + $1.length) } }
   /// A length that the app set grows with an event that ends later.
   func add(_ event: MusicEvent) { if let own = ownLength { ownLength = max(own, event.time + event.length) }; events.insert(event, at: events.lastIndex { $0.time <= event.time }.map { $0 + 1 } ?? 0) }
-  /// When an event is heard between two moments, with the loops at the end of the track.
-  func times(_ event: MusicEvent, _ from: Double, _ to: Double) -> [Double] {
-    let first = event.time + offset, end = length, every = loop.loopDuration
-    var all = first >= from && first < to && event.time < ownLength ?? .infinity ? [first] : []
-    if every > 0, event.time >= end - every, event.time < end {
-      var k = max(1, ((from - first) / every).rounded(.up))
-      while first + k * every < to, loop.numberOfLoops == 0 || k < Double(loop.numberOfLoops) { all.append(first + k * every); k += 1 }
+  /// The first event at or after a moment, without looking at all of them. Events lie in the order of their times.
+  private func index(_ time: Double) -> Int { var low = 0, high = events.count; while low < high { let middle = (low + high) / 2; if events[middle].time < time { low = middle + 1 } else { high = middle } }; return low }
+  /// What is heard between two moments, and when, with the loops at the end of the track.
+  func due(_ from: Double, _ to: Double) -> [(event: MusicEvent, time: Double)] {
+    var all: [(event: MusicEvent, time: Double)] = []
+    for event in events[index(from - offset - 1e-6)...] { let time = event.time + offset; if time >= to || event.time >= ownLength ?? .infinity { break }; if time >= from { all.append((event, time)) } }
+    let every = loop.loopDuration; guard every > 0 else { return all }; let end = length
+    for event in events[index(end - every)...] {
+      if event.time >= end { break }; let first = event.time + offset; var k = max(1, ((from - first) / every).rounded(.up))
+      while first + k * every < to, loop.numberOfLoops == 0 || k < Double(loop.numberOfLoops) { all.append((event, first + k * every)); k += 1 }
     }
     return all
   }
