@@ -485,7 +485,9 @@ static CGFloat Pixel(CGFloat v) { CGFloat s = UIScreen.mainScreen.scale; return 
 - (NSUInteger)simLayoutChanges { return TopOf(self).simLayout->_changes; }
 - (UIEdgeInsets)simEffectiveMargins {
   UIView *up = self.preservesSuperviewLayoutMargins ? self.superview : nil;
-  return MarginsIn(self, self.insetsLayoutMarginsFromSafeArea ? self.safeAreaInsets : UIEdgeInsetsZero, up != nil, self.frame, up.bounds, up ? MarginsOf(up) : UIEdgeInsetsZero);
+  // A view that wasn't placed yet lies at the top left corner, under the status bar, only by chance.
+  BOOL safe = self.insetsLayoutMarginsFromSafeArea && !CGSizeEqualToSize(self.bounds.size, CGSizeZero);
+  return MarginsIn(self, safe ? self.safeAreaInsets : UIEdgeInsetsZero, up != nil, self.frame, up.bounds, up ? MarginsOf(up) : UIEdgeInsetsZero);
 }
 - (CGSize)simLayoutIntrinsicSize { return self.intrinsicContentSize; }
 - (CGFloat)simFirstBaseline { UIView *v = self.viewForFirstBaselineLayout; return !v || v == self || ![v isDescendantOfView:self] ? 0 : CGRectGetMinY([self convertRect:v.bounds fromView:v]) + v.simFirstBaseline; }

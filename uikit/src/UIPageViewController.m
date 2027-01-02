@@ -2,15 +2,40 @@
 
 UIPageViewControllerOptionsKey const UIPageViewControllerOptionSpineLocationKey = @"UIPageViewControllerOptionSpineLocationKey", UIPageViewControllerOptionInterPageSpacingKey = @"UIPageViewControllerOptionInterPageSpacingKey";
 
+@interface UIPageViewController ()
+@property(nonatomic, readonly) BOOL simPlacing;
+- (void)simScrolled;
+- (void)simSettle;
+@end
+// Many apps make themselves the delegate of this scroll view, to follow the scrolling. That must not stop the pages,
+// so the controller listens by itself and passes everything on.
+@interface _UIPageRelay : NSObject <UIScrollViewDelegate>
+@property(nonatomic, weak) UIPageViewController *owner;
+@property(nonatomic, weak) UIScrollView *scroll;
+@end
+@implementation _UIPageRelay
+- (id)app:(SEL)s { id d = _scroll.delegate; return [d respondsToSelector:s] ? d : nil; }
+- (BOOL)respondsToSelector:(SEL)s { return [super respondsToSelector:s] || [self app:s]; }
+- (id)forwardingTargetForSelector:(SEL)s { return [self app:s]; }
+- (void)scrollViewDidScroll:(UIScrollView *)s {
+  if (_owner.simPlacing) return;  // it tells once when everything is in place
+  [_owner simScrolled];
+  [[self app:_cmd] scrollViewDidScroll:s];
+}
+- (void)scrollViewDidEndDragging:(UIScrollView *)s willDecelerate:(BOOL)d { if (!d) [_owner simSettle]; [[self app:_cmd] scrollViewDidEndDragging:s willDecelerate:d]; }
+- (void)scrollViewDidEndDecelerating:(UIScrollView *)s { if (!s.tracking) [_owner simSettle]; [[self app:_cmd] scrollViewDidEndDecelerating:s]; }
+- (void)scrollViewDidEndScrollingAnimation:(UIScrollView *)s { [_owner simSettle]; [[self app:_cmd] scrollViewDidEndScrollingAnimation:s]; }
+@end
 @interface _UIQueuingScrollView : UIScrollView
+@property(nonatomic, strong) _UIPageRelay *relay;
 @end
 @implementation _UIQueuingScrollView
+- (id<UIScrollViewDelegate>)simDelegate { return _relay; }
 @end
 
-@interface UIPageViewController () <UIScrollViewDelegate>
-@end
-// The scroll view holds the page before, the current one and the one after, as far as they exist. A neighbour's
-// view is only there while some of it shows, so that appearing and disappearing follow from being on screen.
+// The scroll view always has room for three pages, with the current one in the middle, as on iOS: apps work out from the offset how
+// far a swipe is. Where there is no page before or after, the insets take its room away. A neighbour's view is only there while some
+// of it shows, so that appearing and disappearing follow from being on screen.
 @implementation UIPageViewController {
   _UIQueuingScrollView *_scroll;
   UIPageControl *_dots;
@@ -34,7 +59,8 @@ UIPageViewControllerOptionsKey const UIPageViewControllerOptionSpineLocationKey 
   _scroll.pagingEnabled = YES;
   _scroll.showsHorizontalScrollIndicator = _scroll.showsVerticalScrollIndicator = NO;
   _scroll.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
-  _scroll.delegate = self;
+  _scroll.relay = [_UIPageRelay new];
+  _scroll.relay.owner = self; _scroll.relay.scroll = _scroll;
   [v addSubview:_scroll];
   self.view = v;
 }
@@ -81,14 +107,19 @@ UIPageViewControllerOptionsKey const UIPageViewControllerOptionSpineLocationKey 
     _after = [_dataSource pageViewController:self viewControllerAfterViewController:_now];
   }
   NSArray<UIViewController *> *pages = self.simPages;
+  CGPoint was = _scroll.contentOffset;
   for (UIViewController *c in self.childViewControllers) if (![pages containsObject:c]) [self simDrop:c];
   CGSize s = _scroll.bounds.size;
-  _scroll.contentSize = self.simUpright ? CGSizeMake(s.width, s.height * pages.count) : CGSizeMake(s.width * pages.count, s.height);
-  _scroll.contentOffset = [self simPointFor:_before ? 1 : 0];
-  if (_now) [self simShow:_now at:_before ? 1 : 0];
+  BOOL up = self.simUpright, turned = !up && self.view.simRTL;
+  CGFloat step = self.simStep, first = _before ? 0 : -step, last = _after ? 0 : -step;
+  _scroll.contentSize = up ? CGSizeMake(s.width, s.height * 3) : CGSizeMake(s.width * 3, s.height);
+  _scroll.contentInset = up ? UIEdgeInsetsMake(first, 0, last, 0) : UIEdgeInsetsMake(0, turned ? last : first, 0, turned ? first : last);
+  _scroll.contentOffset = [self simPointFor:1];
+  if (_now) [self simShow:_now at:1];
   if (_before != _now) [self simDrop:_before];
   if (_after != _now) [self simDrop:_after];
   _placing = NO;
+  if (!CGPointEqualToPoint(was, _scroll.contentOffset)) [_scroll.relay scrollViewDidScroll:_scroll];
 }
 - (void)viewDidLayoutSubviews {
   [super viewDidLayoutSubviews];
@@ -132,38 +163,33 @@ UIPageViewControllerOptionsKey const UIPageViewControllerOptionSpineLocationKey 
   if (_dots) [self simCount];
   _done = [done copy];
   _programmatic = YES;
-  [self simShow:to at:back ? 0 : 1];
-  [_scroll setContentOffset:[self simPointFor:back ? 0 : 1] animated:YES];
+  [self simShow:to at:back ? 0 : 2];
+  [_scroll setContentOffset:[self simPointFor:back ? 0 : 2] animated:YES];
 }
 
 #pragma mark Scrolling
-- (void)scrollViewDidScroll:(UIScrollView *)s {
+- (BOOL)simPlacing { return _placing; }
+- (void)simScrolled {
   if (_placing || !_now || self.simStep <= 0) return;
   CGFloat at = self.simOffset / self.simStep;
-  NSInteger here = _before ? 1 : 0;
-  UIViewController *next = at < here - 1e-6 ? _before : at > here + 1e-6 ? _after : nil;
+  UIViewController *next = at < 1 - 1e-6 ? _before : at > 1 + 1e-6 ? _after : nil;
   if (!next || next.parentViewController == self) return;
-  [self simShow:next at:next == _before ? 0 : here + 1];
+  [self simShow:next at:next == _before ? 0 : 2];
   if (_programmatic) return;
   _told = YES;
   if ([_delegate respondsToSelector:@selector(pageViewController:willTransitionToViewControllers:)]) [_delegate pageViewController:self willTransitionToViewControllers:@[ next ]];
 }
-- (void)scrollViewDidEndDragging:(UIScrollView *)s willDecelerate:(BOOL)d { if (!d) [self simSettle]; }
-- (void)scrollViewDidEndDecelerating:(UIScrollView *)s { if (!s.tracking) [self simSettle]; }
-- (void)scrollViewDidEndScrollingAnimation:(UIScrollView *)s { [self simSettle]; }
 - (void)simSettle {
   if (!_now || self.simStep <= 0) return;
-  NSInteger here = _before ? 1 : 0, i = (NSInteger)lround(self.simOffset / self.simStep);
-  if (_programmatic) i = _before ? 0 : 1;
-  NSArray<UIViewController *> *pages = self.simPages;
-  i = MAX(0, MIN((NSInteger)pages.count - 1, i));
-  UIViewController *from = _now;
-  BOOL moved = i != here, told = _told;
+  const CGFloat at = self.simOffset / self.simStep;
+  const BOOL back = _programmatic ? _before != nil : at < 0.5;
+  UIViewController *from = _now, *to = back ? _before : _programmatic || at >= 1.5 ? _after : nil;
+  BOOL moved = to != nil, told = _told;
   void (^done)(BOOL) = _done;
   _done = nil; _told = _programmatic = NO;
-  if (moved) { _now = pages[(NSUInteger)i]; _before = _after = nil; _known = NO; }
+  if (moved) { _now = to; _before = _after = nil; _known = NO; }
   [self simPlace];
-  if (moved && _dots) { if (told) _dots.currentPage += i > here ? 1 : -1; else [self simCount]; }
+  if (moved && _dots) { if (told) _dots.currentPage += back ? -1 : 1; else [self simCount]; }
   if (done) done(YES);
   else if (told && [_delegate respondsToSelector:@selector(pageViewController:didFinishAnimating:previousViewControllers:transitionCompleted:)])
     [_delegate pageViewController:self didFinishAnimating:YES previousViewControllers:@[ from ] transitionCompleted:moved];
