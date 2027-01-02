@@ -714,7 +714,7 @@ extension RenderNode {
             // Those of the outer view come first.
             result[index].actions = actions + result[index].actions.filter { old in !actions.contains(old) }
             if properties.removedRoles.contains(result[index].role) { result[index].role = "staticText" }
-            if properties.element == .inherit, let role = properties.role { result[index].role = role }
+            if properties.element == .inherit, let role = properties.role, role != "heading" || result[index].role != "button" { result[index].role = role }
             if let label = properties.label { result[index].label = label; result[index].isUnnamedImage = false }
             if let value = properties.value { result[index].value = value }
             if let identifier = properties.identifier, result[index].identifier == nil {

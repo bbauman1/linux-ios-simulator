@@ -504,7 +504,8 @@ struct ListSectionLabel<Content: View>: View {
     @Environment(\.headerProminence) private var prominence
     @Environment(\.columnKind) private var column
     @Environment(\.isWideWindow) private var isWide
-    var body: some View {
+    var body: some View { look.accessible { if isHeader { $0.role = "heading" } } }
+    @ViewBuilder private var look: some View {
         if column == .sidebar, usesGlass, style == .automatic || style == .sidebar {
             content.font(.body.weight(isHeader ? .medium : .regular)).containerForeground(Color.secondary)
         } else if column == .sidebar, !usesGlass, style == .automatic || style == .sidebar {

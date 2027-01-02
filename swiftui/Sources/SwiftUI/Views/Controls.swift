@@ -970,7 +970,8 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                         .opacity(isOpen && standsBare ? 0.5 : 1)
                     }
                     .environment(\.showsMenu, isOpen && !standsBare)
-                    .accessibilityTitle(isInList && !labelsAreHidden ? nil : label as? Text)
+                    // Also in a list, where the title is shown beside it: "Language, English", on iOS 18.0 and 27.2.
+                    .accessibilityTitle(label as? Text)
                     .menu(isPresented: $isOpen, anchor: anchor) { options }.menuOrder(.fixed))
             }
         }
