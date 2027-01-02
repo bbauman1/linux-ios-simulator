@@ -204,7 +204,10 @@ public enum ToolSteps {
         let spec = try JSONDecoder().decode(ScriptSpec.self, from: read(path))
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-        process.arguments = splitWords(spec.shell) + [spec.script]
+        // On a Mac, sh is bash, and many scripts for /bin/sh use what only bash has.
+        var shell = splitWords(spec.shell)
+        if ["/bin/sh", "sh"].contains(shell.first), ["/bin/bash", "/usr/bin/bash"].contains(where: Files.exists) { shell.replaceSubrange(...0, with: ["bash", "--posix"]) }
+        process.arguments = shell + [spec.script]
         process.currentDirectoryURL = URL(fileURLWithPath: spec.directory)
         var environment = ProcessInfo.processInfo.environment
         for (name, value) in spec.environment where name != "PATH" && name != "HOME" { environment[name] = value }
@@ -271,6 +274,10 @@ public enum ToolSteps {
             || text.contains("defer {") && text.contains(#/defer \{[^\}]*\$\d/#)
             // A block that Foundation for Linux wants to keep
             || text.contains(".enumerateMatches(in:")
+            // A formatter's names of months and days, which may be missing on Apple's
+            || text.contains("Symbols") && text.contains(#/\blet \w+ *= *[\w.]+Symbols\b/#)
+            // Blocks with Swift's types
+            || text.contains("@convention(block)")
             // These bring UIKit along, and their delegates need it.
             || text.contains(#/\bimport (AVFoundation|AVKit|AuthenticationServices|MediaPlayer|MessageUI|MetalKit|PhotosUI|QuickLook|QuartzCore|SafariServices|WebKit)\b/#)
     }
@@ -458,6 +465,10 @@ public enum ToolSteps {
     static func showDarwin(_ text: String) -> String? {
         if !text.contains("import Darwin"), ["funopen(", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec", "st_flags", "UTIME_OMIT", "renamex_np(", "renameatx_np(", "F_FULLFSYNC", "F_BARRIERFSYNC", "F_NOCACHE", "F_GETPATH", "COPYFILE_", "clonefile(", "UnsafeMutablePointer<DIR>", "mach_task_self_", "mach_task_basic_info", "mach_timebase_info", "clock_gettime_nsec_np(", "backtrace_symbols(", "task_vm_info_data_t", "getxattr(", "setxattr(", "removexattr(", "listxattr("].contains(where: text.contains) {
             return text.replacing(#/(?m)^[ \t]*import /#, with: "import Darwin; import ", maxReplacements: 1)
+        }
+        // `Darwin.close(file)` says it by name. Code that also runs on Linux asks for Darwin first.
+        if text.contains("Darwin."), !text.contains("import Darwin"), !text.contains("canImport(Darwin)"), text.contains(#/(?m)^[^\/"\n]*\bDarwin\.[a-z]\w*\(/#) {
+            return text.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
         }
         if text.contains("_dyld_"), !text.contains(#/import (?:MachO|Darwin)\b/#) {
             return text.replacing(#/(?m)^[ \t]*import /#, with: "import MachO; import ", maxReplacements: 1)

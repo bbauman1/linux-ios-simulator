@@ -172,6 +172,9 @@ open class NSExpression: NSObject, @unchecked Sendable {
   public init(forVariable name: String) { node = .variable(name) }
   public init(forFunction name: String, arguments: [Any]) { node = .function(name, arguments.map { $0 as? NSExpression ?? NSExpression(forConstantValue: $0) }) }
   public init(forAggregate items: [Any]) { node = .list(items.map { $0 as? NSExpression ?? NSExpression(forConstantValue: $0) }) }
+  public init(forConditional predicate: Foundation.NSPredicate, trueExpression yes: NSExpression, falseExpression no: NSExpression) {
+    node = .block({ object, _, _ in (predicate.evaluate(with: object) ? yes : no).expressionValue(with: object, context: nil) as Any }, [])
+  }
   public init(block: @escaping (Any?, [NSExpression], NSMutableDictionary?) -> Any, arguments: [NSExpression]?) { node = .block(block, arguments ?? []) }
   public convenience init(format: String, _ arguments: Any?...) { self.init(format: format, argumentArray: arguments.map { $0 as Any }) }
   public convenience init(format: String, argumentArray: [Any]) { var parser = PredicateParser(format, argumentArray); let read = parser.expression(); parser.end(); self.init(read.node) }

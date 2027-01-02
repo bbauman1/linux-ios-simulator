@@ -260,6 +260,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
   NSMutableArray<UILayoutGuide *> *_guides;
   UILayoutPriority _hugging[2], _compression[2];
   BOOL _translates, _used, _needsUpdate, _hasSolved;
+  BOOL _wasAsked;  // for its constraints, at least once
   BOOL _dirty;    // on a root: solve again
   BOOL _alone;    // on a root: has been solved as one
   CGPoint _between;  // and how far it lay from a whole pixel then
