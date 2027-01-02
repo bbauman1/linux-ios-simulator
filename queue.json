@@ -111,6 +111,14 @@
    "title": "Dates, numbers, progress, undo and sockets for the Objective-C compiler, without its self-check",
    "body": "For apps that contain Objective-C:\n\n- The compiler no longer checks its own intermediate code, as Apple's doesn't either. The check stopped at the Composable Architecture's macro for optional fields and at async functions with typed errors.\n- A date formatter keeps an app's own words for months, days, am and pm, also after its format changes and in copies. `veryShortWeekdaySymbols` are single letters.\n- A number formatter reads the number at the start of a text and tells its range, also as a decimal.\n- `Progress` describes how far it is, until the app sets a text.\n- Undo takes up changes that an observer still held back, as Core Data's undo needs.\n- Sockets have Apple's constants, `SO_NOSIGPIPE` and `SO_NREAD` included. Text with unknown bytes can be read with a stand-in.\n- `#keyPath(AVPlayerItem.status)` and its neighbors, and `@objc` methods that answer a play or pause button, compile.\n- CloudKit's sorting by distance keeps its place, and network services are the ones that stock Swift already uses.\n\nTwo lines in AVFoundation and MapKit now name their types, because Swift 6.4 reads them differently.\n\nThe repairs in GNUstep's Foundation reach apps with the next compiler release. The others work with the published compiler too.\n\nTested with the newest compiler build: 653 language checks, 44 test apps, all framework modules.",
    "since": 1798861841.2284708
+  },
+  {
+   "pr": 1000290,
+   "branch": "viewer/fetch-request",
+   "sha": "de81ef1ee605de55c08f03746dc8af115648ca31",
+   "title": "Core Data's @FetchRequest works again in files that import only SwiftUI",
+   "body": "Apps use `@FetchRequest` in files that import only SwiftUI, while other files import Core Data. That stopped building when the shared SwiftUI modules moved into a file of their own: an import in one file shows members everywhere, but no types.\n\n- Files of a target that name `FetchRequest` or `FetchedResults` without importing Core Data get the shared module again. Other apps keep the newer way, which doesn't bring SwiftUI's names into every file.\n- A test for both cases.\n- NewsApp, an open source app that the README counts, is in the release check now. It builds and opens again.\n\nTested: the builder's tests for simulator modules, and NewsApp built and opened with a packaged install.",
+   "since": 1798861847.2786498
   }
  ],
  "refused": {
@@ -137,8 +145,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798861848.2591448,
-  "beat": 1798861848.2591448
+  "since": 1798861852.139823,
+  "beat": 1798861852.139823
  },
  "limit": 8,
  "runs": [
@@ -466,7 +474,7 @@
   1000276,
   1000279
  ],
- "last": 1000289,
+ "last": 1000290,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
