@@ -93,8 +93,8 @@ CFDictionaryRef CFNetworkCopySystemProxySettings(void) { return (__bridge_retain
 enum { Most = 1 << 20, Least = 1 << 18 };  // A radio never ends, so loading waits while this much is unread.
 @interface SIMHTTPStream : NSInputStream <NSURLSessionDataDelegate> {
  @public SIMHTTPMessage *_message, *_answer; NSMutableDictionary *_set;
-  NSMutableData *_data; NSUInteger _at; BOOL _ended, _waits, _told; NSStreamStatus _state; NSError *_failure; NSURL *_last;
-  NSURLSession *_session; NSURLSessionDataTask *_task; NSRunLoop *_loop; NSString *_mode; __weak id<NSStreamDelegate> _to;
+  NSMutableData *_data; NSUInteger _at; BOOL _ended, _waits, _told, _opened; NSStreamStatus _state; NSError *_failure; NSURL *_last;
+  NSURLSession *_session; NSURLSessionDataTask *_task; NSRunLoop *_loop; NSString *_mode; NSTimer *_keeper; __weak id<NSStreamDelegate> _to;
 }
 @end
 @implementation SIMHTTPStream
@@ -111,11 +111,17 @@ enum { Most = 1 << 20, Least = 1 << 18 };  // A radio never ends, so loading wai
     NSStreamEvent e = NSStreamEventNone;
     @synchronized (self) {
       self->_told = NO; if (!self->_loop || self->_state == NSStreamStatusClosed) return;
-      if (self->_at < self->_data.length) e = NSStreamEventHasBytesAvailable;
+      if (!self->_opened) {
+        if (self->_state == NSStreamStatusNotOpen) return;
+        if (self->_answer || !self->_failure) { self->_opened = YES; e = NSStreamEventOpenCompleted; }
+      }
+      if (e != NSStreamEventNone) {}
+      else if (self->_at < self->_data.length) e = NSStreamEventHasBytesAvailable;
       else if (self->_failure && self->_state != NSStreamStatusError) { self->_state = NSStreamStatusError; e = NSStreamEventErrorOccurred; }
       else if (!self->_failure && self->_ended && self->_state != NSStreamStatusAtEnd) { self->_state = NSStreamStatusAtEnd; e = NSStreamEventEndEncountered; }
     }
     if (e != NSStreamEventNone) [self->_to stream:self handleEvent:e];
+    if (e == NSStreamEventOpenCompleted) [self tell];
   });
   CFRunLoopWakeUp(r);
 }
@@ -127,10 +133,20 @@ enum { Most = 1 << 20, Least = 1 << 18 };  // A radio never ends, so loading wai
   NSOperationQueue *q = [NSOperationQueue new]; q.maxConcurrentOperationCount = 1;
   NSURLSessionConfiguration *c = [NSURLSessionConfiguration ephemeralSessionConfiguration];
   _session = [NSURLSession sessionWithConfiguration:c delegate:self delegateQueue:q]; _task = [_session dataTaskWithRequest:r]; [_task resume]; [_session finishTasksAndInvalidate];
+  [self tell];
 }
-- (void)close { @synchronized (self) { _state = NSStreamStatusClosed; _ended = YES; _loop = nil; } [_session invalidateAndCancel]; _session = nil; }
-- (void)scheduleInRunLoop:(NSRunLoop *)loop forMode:(NSString *)mode { @synchronized (self) { _loop = loop; _mode = [mode copy]; } [self tell]; }
-- (void)removeFromRunLoop:(NSRunLoop *)loop forMode:(NSString *)mode { @synchronized (self) { if (_loop == loop) _loop = nil; } }
+- (void)close { @synchronized (self) { _state = NSStreamStatusClosed; _ended = YES; [self leave]; } [_session invalidateAndCancel]; _session = nil; }
+- (void)leave { _loop = nil; [_keeper invalidate]; _keeper = nil; }
+- (void)scheduleInRunLoop:(NSRunLoop *)loop forMode:(NSString *)mode {
+  @synchronized (self) {
+    [self leave]; _loop = loop; _mode = [mode copy];
+    // A run loop with nothing in it ends at once. This timer never fires.
+    _keeper = [NSTimer timerWithTimeInterval:1e9 target:NSNull.null selector:@selector(simNothing) userInfo:nil repeats:YES];
+    CFRunLoopAddTimer((__bridge CFRunLoopRef)loop, (__bridge CFRunLoopTimerRef)_keeper, (__bridge CFStringRef)mode);
+  }
+  [self tell];
+}
+- (void)removeFromRunLoop:(NSRunLoop *)loop forMode:(NSString *)mode { @synchronized (self) { if (_loop == loop) [self leave]; } }
 - (BOOL)hasBytesAvailable { @synchronized (self) { return _at < _data.length; } }
 - (NSInteger)read:(uint8_t *)to maxLength:(NSUInteger)n {
   while (1) {

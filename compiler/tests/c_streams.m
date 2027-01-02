@@ -55,7 +55,7 @@ int main(void) { @autoreleasepool {
   CHECK("a client", CFReadStreamSetClient(stream, kCFStreamEventOpenCompleted | kCFStreamEventHasBytesAvailable | kCFStreamEventEndEncountered | kCFStreamEventErrorOccurred, event, &context));
   CFReadStreamScheduleWithRunLoop(stream, CFRunLoopGetCurrent(), kCFRunLoopCommonModes);
   CHECK("opens", CFReadStreamOpen(stream));
-  CHECK("the run loop was stopped", CFRunLoopRunInMode(kCFRunLoopDefaultMode, 10, false) == kCFRunLoopRunStopped);
+  CHECK("the run loop was stopped", CFRunLoopRunInMode(kCFRunLoopDefaultMode, 5, false) == kCFRunLoopRunStopped);
   CHECK("everything came, in order", total == 100000 && order && opened == 1 && ended == 1 && !wrong);
   CHECK("the answer's status and headers", status == 206 && [type isEqual:@"audio/mpeg"]);
   CHECK("the request's line and header", strstr(request, "GET /song.mp3") && strcasestr(request, "Range: bytes=500-"));

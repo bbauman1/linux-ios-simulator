@@ -268,6 +268,12 @@ static void Notify(NSRunLoop *r, CFRunLoopActivity activity) {
   }
   [now release];
 }
+/// Whether a block came in through CFRunLoopPerformBlock while the others ran
+static bool BlocksWait(NSRunLoop *r) {
+  NSMutableArray *all = Observers(r, false);
+  if (all) @synchronized(all) { for (SIMRunLoopObserver *o in all) if (!o->_invalid && !o->_repeats && o->_activities == kCFRunLoopBeforeSources) return true; }
+  return false;
+}
 static char LoopThread;  // the thread of a run loop, for CFRunLoopWakeUp
 static void NoteThread(NSRunLoop *r) {
   if (!objc_getAssociatedObject(r, &LoopThread)) objc_setAssociatedObject(r, &LoopThread, NSThread.currentThread, OBJC_ASSOCIATION_RETAIN);
@@ -280,7 +286,7 @@ static BOOL RunMode(NSRunLoop *self, SEL _cmd, NSString *mode, NSDate *date) {
   Notify(self, kCFRunLoopBeforeTimers);
   handledSource = false;
   Notify(self, kCFRunLoopBeforeSources);
-  bool handled = handledSource;  // then this turn is over, so it only looks at what else is ready
+  bool handled = handledSource || BlocksWait(self);  // then this turn is over, so it only looks at what else is ready
   Notify(self, kCFRunLoopBeforeWaiting);
   BOOL ran = runMode(self, _cmd, mode, handled ? nil : date) || handled;
   Notify(self, kCFRunLoopAfterWaiting);
