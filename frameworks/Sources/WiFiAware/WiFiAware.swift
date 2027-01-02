@@ -113,7 +113,6 @@ public struct WAParameters: @unchecked Sendable {
 }
 public struct WAEndpoint: Hashable, Connectable, @unchecked Sendable {
   public var _endpoint: NWEndpoint { .unix(path: "") }
-  public var _problem: NWError? { _noRadio }
   public static func == (a: Self, b: Self) -> Bool { String(describing: a) == String(describing: b) }; public func hash(into h: inout Hasher) { h.combine(String(describing: self)) }
   public var publishedService: WAPublishableService? = nil
   public var subscribedService: WASubscribableService? = nil
@@ -256,12 +255,12 @@ public struct WAPerformanceForecast: @unchecked Sendable {
 
 // iOS 26's connections. A simulated phone has no Wi-Fi Aware radio, so they fail when they start.
 let _noRadio = NWError.posix(.ENODEV)
-public struct WAListenerProvider: ListenerProvider { public var service: NWListener.Service? { nil }; public var _problem: NWError? { _noRadio } }
+public struct WAListenerProvider: ListenerProvider { public var service: NWListener.Service { .init(type: "_wifi-aware._tcp") }; public var _problem: NWError? { _noRadio } }
 extension ListenerProvider where Self == WAListenerProvider { public static func wifiAware(_ action: WAPublisherListener.Action) -> WAListenerProvider { WAListenerProvider() } }
 public struct WABrowserProvider: BrowserProvider {
-  public func _browse(_ state: @escaping @Sendable (NWBrowser.State) -> Void) -> AsyncThrowingStream<[WAEndpoint], any Error> {
-    state(.failed(_noRadio)); return AsyncThrowingStream { $0.finish(throwing: _noRadio) }
-  }
+  public var _problem: NWError? { _noRadio }
+  public var _descriptor: NWBrowser.Descriptor { .bonjour(type: "_wifi-aware._tcp", domain: nil) }
+  public func _found(_ result: NWBrowser.Result) -> WAEndpoint? { nil }
 }
 extension BrowserProvider where Self == WABrowserProvider { public static func wifiAware(_ action: WASubscriberBrowser.Action) -> WABrowserProvider { WABrowserProvider() } }
 extension NWParametersBuilder { public func wifiAware(_ change: @escaping @Sendable (inout WAParameters) -> Void) -> Self { self } }
