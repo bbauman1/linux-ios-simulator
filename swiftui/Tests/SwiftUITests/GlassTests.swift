@@ -99,6 +99,24 @@ private struct Resizing: View {
         host.tap(host.element(label: "Copy"))
         #expect(host.labels.contains("Copied") && panes(host.render()).isEmpty)
     }
+    /// Compared by hand with the recordings of test-apps/09-menus-swiftui.
+    @Test func aMenuFallsOutOfItsButton() throws {
+        let host = glassPhone(Actions()), animator = Animator()
+        func drop(_ time: Double) -> CGRect? { panes(animator.frame(at: time)).first?.shapes.first?.rect }
+        animator.update(host.render(), animation: nil, at: 0)
+        host.tap(host.element(label: "Options"))
+        animator.update(host.render(), animation: host.animation, at: 1)
+        let open = try #require(panes(host.render()).first?.shapes.first?.rect), early = try #require(drop(1.06)), low = try #require(drop(1.2)), late = try #require(drop(1.7))
+        #expect(early.width < open.width / 2 && early.height > early.width * open.height / open.width)
+        #expect(low.midY > open.midY + 25 && abs(late.midY - open.midY) < 2, "\(low) \(late) \(open)")
+        // Closing it half way goes on from where it is.
+        let before = try #require(drop(1.15))
+        host.tap(at: CGPoint(x: 200, y: 800))
+        animator.update(host.render(), animation: host.animation, at: 1.15)
+        let after = try #require(drop(1.151))
+        #expect(abs(after.midY - before.midY) < 3 && abs(after.width - before.width) < 6, "\(before) \(after)")
+        #expect(drop(2.2) == nil)
+    }
     @Test func choicesPointAtTheirButtonAndATapElsewhereCancels() {
         let host = glassPhone(Actions())
         host.tap(host.element(label: "Ask"))

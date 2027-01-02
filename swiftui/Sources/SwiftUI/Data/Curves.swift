@@ -55,6 +55,8 @@ public struct UnitCurve: Hashable, Sendable {
     private enum Kind: Hashable { case bezier(Double, Double, Double, Double), circularIn, circularOut, circularInOut }
     private let kind: Kind
     public static let linear = bezier(0, 0, 1, 1), easeIn = bezier(0.42, 0, 1, 1), easeOut = bezier(0, 0, 0.58, 1), easeInOut = bezier(0.42, 0, 0.58, 1)
+    /// The same curve under the name that Core Animation has for it.
+    public static let easeInEaseOut = easeInOut
     public static let circularEaseIn = UnitCurve(kind: .circularIn), circularEaseOut = UnitCurve(kind: .circularOut), circularEaseInOut = UnitCurve(kind: .circularInOut)
     public static func bezier(startControlPoint a: UnitPoint, endControlPoint b: UnitPoint) -> UnitCurve { bezier(a.x, a.y, b.x, b.y) }
     private static func bezier(_ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double) -> UnitCurve { UnitCurve(kind: .bezier(min(max(x1, 0), 1), y1, min(max(x2, 0), 1), y2)) }

@@ -72,22 +72,32 @@ public struct _KeyframeSegment<Data: VectorArithmetic> {
     let to: Data, duration: Double, kind: Kind
     var isCubic: Bool { if case .cubic = kind { return true }; return false }
 }
+/// The steps of one property. An app's own type gives them in its body.
 public protocol KeyframeTrackContent<Value> {
-    associatedtype Value: Animatable
+    associatedtype Value: Animatable = Body.Value
+    associatedtype Body: KeyframeTrackContent where Body.Value == Value
+    @KeyframeTrackContentBuilder<Value> var body: Body { get }
     var _segments: [_KeyframeSegment<Value.AnimatableData>] { get }
 }
+extension KeyframeTrackContent {
+    public var _segments: [_KeyframeSegment<Value.AnimatableData>] { body._segments }
+}
+extension KeyframeTrackContent where Body == Self { public var body: Self { self } }
 public struct LinearKeyframe<Value: Animatable>: KeyframeTrackContent {
+    public typealias Body = Self
     public let _segments: [_KeyframeSegment<Value.AnimatableData>]
     public init(_ to: Value, duration: TimeInterval, timingCurve: UnitCurve = .linear) { _segments = [.init(to: to.animatableData, duration: duration, kind: .linear(timingCurve))] }
 }
 /// Passes smoothly through its value, unless its neighbours are of another kind.
 public struct CubicKeyframe<Value: Animatable>: KeyframeTrackContent {
+    public typealias Body = Self
     public let _segments: [_KeyframeSegment<Value.AnimatableData>]
     public init(_ to: Value, duration: TimeInterval, startVelocity: Value? = nil, endVelocity: Value? = nil) {
         _segments = [.init(to: to.animatableData, duration: duration, kind: .cubic(start: startVelocity?.animatableData, end: endVelocity?.animatableData))]
     }
 }
 public struct SpringKeyframe<Value: Animatable>: KeyframeTrackContent {
+    public typealias Body = Self
     public let _segments: [_KeyframeSegment<Value.AnimatableData>]
     public init(_ to: Value, duration: TimeInterval? = nil, spring: Spring = Spring(), startVelocity: Value? = nil) {
         _segments = [.init(to: to.animatableData, duration: duration ?? spring.settlingDuration, kind: .spring(spring, start: startVelocity?.animatableData))]
@@ -95,13 +105,16 @@ public struct SpringKeyframe<Value: Animatable>: KeyframeTrackContent {
 }
 /// Jumps to its value.
 public struct MoveKeyframe<Value: Animatable>: KeyframeTrackContent {
+    public typealias Body = Self
     public let _segments: [_KeyframeSegment<Value.AnimatableData>]
     public init(_ to: Value) { _segments = [.init(to: to.animatableData, duration: 0, kind: .move)] }
 }
-public struct _KeyframeSegments<Value: Animatable>: KeyframeTrackContent { public let _segments: [_KeyframeSegment<Value.AnimatableData>] }
+public struct _KeyframeSegments<Value: Animatable>: KeyframeTrackContent { public typealias Body = Self; public let _segments: [_KeyframeSegment<Value.AnimatableData>] }
 @resultBuilder public enum KeyframeTrackContentBuilder<Value: Animatable> {
     public static func buildExpression<K: KeyframeTrackContent>(_ content: K) -> _KeyframeSegments<Value> where K.Value == Value { .init(_segments: content._segments) }
-    public static func buildBlock(_ parts: _KeyframeSegments<Value>...) -> _KeyframeSegments<Value> { buildArray(parts) }
+    public static func buildBlock() -> _KeyframeSegments<Value> { .init(_segments: []) }
+    public static func buildPartialBlock(first: _KeyframeSegments<Value>) -> _KeyframeSegments<Value> { first }
+    public static func buildPartialBlock(accumulated: _KeyframeSegments<Value>, next: _KeyframeSegments<Value>) -> _KeyframeSegments<Value> { .init(_segments: accumulated._segments + next._segments) }
     public static func buildArray(_ parts: [_KeyframeSegments<Value>]) -> _KeyframeSegments<Value> { .init(_segments: parts.flatMap(\._segments)) }
     public static func buildOptional(_ part: _KeyframeSegments<Value>?) -> _KeyframeSegments<Value> { part ?? .init(_segments: []) }
     public static func buildEither(first part: _KeyframeSegments<Value>) -> _KeyframeSegments<Value> { part }
@@ -143,17 +156,22 @@ public struct _KeyframeMotion<Root> {
     }
 }
 public protocol Keyframes<Value> {
-    associatedtype Value
+    associatedtype Value = Body.Value
+    associatedtype Body: Keyframes where Body.Value == Value
+    @KeyframesBuilder<Value> var body: Body { get }
     var _motions: [_KeyframeMotion<Value>] { get }
 }
+extension Keyframes { public var _motions: [_KeyframeMotion<Value>] { body._motions } }
+extension Keyframes where Body == Self { public var body: Self { self } }
 public struct KeyframeTrack<Root, Value: Animatable, Content: KeyframeTrackContent>: Keyframes where Content.Value == Value {
+    public typealias Body = Self
     public let _motions: [_KeyframeMotion<Root>]
     public init(_ keyPath: WritableKeyPath<Root, Value>, @KeyframeTrackContentBuilder<Value> content: () -> Content) { _motions = [_KeyframeMotion(keyPath, content()._segments)] }
 }
 extension KeyframeTrack where Root == Value {
     public init(@KeyframeTrackContentBuilder<Value> content: () -> Content) { self.init(\.self, content: content) }
 }
-public struct _KeyframeGroup<Value>: Keyframes { public let _motions: [_KeyframeMotion<Value>] }
+public struct _KeyframeGroup<Value>: Keyframes { public typealias Body = Self; public let _motions: [_KeyframeMotion<Value>] }
 @resultBuilder public enum KeyframesBuilder<Value> {
     public static func buildExpression<K: Keyframes>(_ content: K) -> _KeyframeGroup<Value> where K.Value == Value { .init(_motions: content._motions) }
     public static func buildBlock(_ parts: _KeyframeGroup<Value>...) -> _KeyframeGroup<Value> { buildArray(parts) }

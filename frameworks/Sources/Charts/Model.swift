@@ -17,7 +17,7 @@ struct ChartModel {
   var marks: [Placed] = [], x: Scale, y: Scale, hasPlane: Bool
   /// Whether any mark has a value along the axis.
   let hasX: Bool, hasY: Bool
-  let styleNames: [_ChartValue], symbolNames: [_ChartValue], strokeNames: [_ChartValue], placeNames: [_ChartValue], options: ChartOptions
+  let styleNames: [_ChartValue], symbolNames: [_ChartValue], strokeNames: [_ChartValue], placeNames: [_ChartValue], sizeNames: [_ChartValue], options: ChartOptions
   private let styleRange: ClosedRange<Double>?, sizeRange: ClosedRange<Double>?
 
   init(_ source: [_ChartMark], _ options: ChartOptions) {
@@ -26,10 +26,13 @@ struct ChartModel {
     let found = names(\.styleBy)
     // The app's own order comes first.
     styleNames = options.style.names.filter { found.contains($0) || options.style.showsAll } + found.filter { !options.style.names.contains($0) }
-    (symbolNames, strokeNames, placeNames) = (names(\.symbolBy), names(\.strokeBy), names { $0.place?.by })
+    /// The app's own order comes first.
+    func sorted(_ found: [_ChartValue], _ own: [_ChartValue]) -> [_ChartValue] { own.filter(found.contains) + found.filter { !own.contains($0) } }
+    (symbolNames, strokeNames, placeNames) = (sorted(names(\.symbolBy), options.symbols.names), sorted(names(\.strokeBy), options.strokes.names), names { $0.place?.by })
     func range(_ values: [_ChartValue]) -> ClosedRange<Double>? { let n = values.compactMap(\.number); return n.count == values.count && !n.isEmpty ? n.min()!...n.max()! : nil }
-    styleRange = range(found)
-    sizeRange = range(names(\.sizeBy))
+    styleRange = options.style.bounds ?? range(found)
+    sizeNames = sorted(names(\.sizeBy), options.sizes.names)
+    sizeRange = options.sizes.bounds ?? range(sizeNames)
 
     struct Pile: Hashable { let isHorizontal: Bool, kind: _ChartMark.Kind, at: _ChartValue?, place: _ChartValue? }
     var totals: [Pile: (Double, Double)] = [:], sums: [Pile: Double] = [:]
@@ -113,7 +116,7 @@ struct ChartModel {
   func style(for value: _ChartValue) -> AnyShapeStyle {
     if let own = options.style.styles[value] ?? options.style.make?(value) { return own }
     if let range = styleRange, options.style.names.isEmpty, let n = value.number {
-      let part = range.upperBound > range.lowerBound ? (n - range.lowerBound) / (range.upperBound - range.lowerBound) : 1
+      let part = (options.style.type ?? .linear).part(n, range)
       guard let colors = options.style.gradient else { return AnyShapeStyle(RampStyle(part: part)) }
       guard colors.count > 1 else { return AnyShapeStyle(colors.first ?? .blue) }
       let at = part * Double(colors.count - 1), index = min(Int(at), colors.count - 2)
@@ -132,17 +135,28 @@ struct ChartModel {
   func style(of mark: _ChartMark) -> AnyShapeStyle { mark.style ?? mark.styleBy.map { style(for: $0.value) } ?? AnyShapeStyle(Color.blue) }
   func symbol(for value: _ChartValue) -> AnyShape {
     let index = symbolNames.firstIndex(of: value) ?? 0, range = options.symbols.range
-    return options.symbols.shapes[value] ?? (range.isEmpty ? AnyShape(BasicChartSymbolShape.all[index % 8]) : range[index % range.count])
+    return options.symbols.shapes[value] ?? options.symbols.make?(value) ?? (range.isEmpty ? AnyShape(BasicChartSymbolShape.all[index % 8]) : range[index % range.count])
   }
   func symbol(of mark: _ChartMark) -> ChartSymbol? { mark.symbol ?? mark.symbolBy.map { .shape(symbol(for: $0.value), inside: symbol(for: $0.value)) } }
   func symbolArea(of mark: _ChartMark) -> CGFloat {
-    if let n = mark.sizeBy?.value.number, let range = sizeRange { return options.sizeRange.lowerBound + (options.sizeRange.upperBound - options.sizeRange.lowerBound) * (range.upperBound > range.lowerBound ? (n - range.lowerBound) / (range.upperBound - range.lowerBound) : 1) }
+    if let value = mark.sizeBy?.value {
+      let sizes = options.sizes, own = sizes.range
+      if let size = sizes.make?(value) { return size }
+      if let first = own.first, let last = own.last {
+        if let n = value.number, let range = sizeRange, sizes.names.isEmpty { return first + (last - first) * (sizes.type ?? .linear).part(n, range) }
+        // Names get evenly spaced sizes, or those of a list that has enough of them.
+        let index = sizeNames.firstIndex(of: value) ?? 0
+        return own.count >= sizeNames.count ? own[index] : first + (last - first) * CGFloat(index) / CGFloat(max(sizeNames.count - 1, 1))
+      }
+    }
     return mark.symbolSize ?? 50
   }
   func stroke(of mark: _ChartMark, width: CGFloat) -> StrokeStyle {
     if let stroke = mark.stroke { return stroke }
+    let own = options.strokes
+    if let by = mark.strokeBy?.value, let index = strokeNames.firstIndex(of: by), let style = own.styles[by] ?? own.make?(by) ?? (own.range.isEmpty ? nil : own.range[index % own.range.count]) { return style }
     let dashes: [[CGFloat]] = [[], [6, 4], [2, 3], [8, 3, 2, 3]]
-    return StrokeStyle(lineWidth: width, lineCap: .butt, lineJoin: .round, dash: mark.strokeBy.flatMap { by in options.strokes[by.value]?.dash ?? strokeNames.firstIndex(of: by.value).map { dashes[$0 % 4] } } ?? [])
+    return StrokeStyle(lineWidth: width, lineCap: .butt, lineJoin: .round, dash: mark.strokeBy.flatMap { by in strokeNames.firstIndex(of: by.value).map { dashes[$0 % 4] } } ?? [])
   }
 
   // MARK: Places
