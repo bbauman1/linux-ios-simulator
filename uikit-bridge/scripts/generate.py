@@ -534,6 +534,7 @@ class Generator:
         d.cls = "(cm)" in d.usr or "(cpy)" in d.usr
         m = re.search(r"\b(func|var|let|init|subscript)\b", text)
         d.kind = m[1]
+        d.weak = bool(re.search(r"\bweak\b", text[:m.start()]))
         if d.kind == "subscript": raise Unsupported("subscript")
         d.convenience = "convenience" in text[:m.start()]
         rest = text[m.end():]
@@ -584,7 +585,9 @@ class Generator:
             if d.settable:
                 put = self.send(d.setter, [(d.type, "newValue")], void, tgt, imp(d.setter))
                 if mirrored and d.optional: put = f"if so_responds(_o, _S[{self.sel(d.setter)}]!) {{ {put} }}"
-                self.line(f"{lead}var {d.name}: {d.type.swift} {{ get {{ {get} }} set {{ {put} }} }}")
+                # Apps may override a weak property with or without the word, but a strong one only without it
+                weak = "weak " if d.weak and not override else ""
+                self.line(f"  {weak}{lead.strip()} var {d.name}: {d.type.swift} {{ get {{ {get} }} set {{ {put} }} }}")
             else: self.line(f"{lead}var {d.name}: {d.type.swift} {{ {get} }}")
         else:
             call = self.send(d.selector, [(p.type, p.name) for p in d.params], d.ret, tgt, imp(d.selector))

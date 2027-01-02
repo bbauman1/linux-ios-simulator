@@ -118,6 +118,7 @@ static BOOL SIMSizesItself(UILabel *l) {
   return CGSizeMake(free.width, [self simSize:CGSizeMake(_layoutWidth, 0) lines:_numberOfLines].height);
 }
 - (BOOL)simWrapsText { return _numberOfLines != 1 && _preferredMaxLayoutWidth <= 0; }
+- (CGFloat)simGivenWidth { return _layoutWidth; }
 - (BOOL)simSetLayoutWidth:(CGFloat)w {
   if (_numberOfLines == 1 || _preferredMaxLayoutWidth > 0 || fabs(w - _layoutWidth) < 0.01) return NO;
   CGFloat before = self.simLayoutIntrinsicSize.height;

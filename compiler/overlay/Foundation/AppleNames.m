@@ -166,6 +166,22 @@ static BOOL Write(id list, NSURL *url, NSError **error) {
   return [self components:units fromDate:[self dateFromComponents:start] toDate:[self dateFromComponents:end] options:options];
 }
 @end
+@implementation NSCalendar (AppleSymbols)
+static id Symbols(NSCalendar *c, SEL name) {
+  NSDateFormatter *f = [NSDateFormatter new];
+  f.locale = c.locale ?: [NSLocale currentLocale];
+  f.calendar = c;
+  return [f valueForKey:NSStringFromSelector(name)];
+}
+#define S(name) - (NSArray *)name { return Symbols(self, _cmd); }
+S(weekdaySymbols) S(shortWeekdaySymbols) S(veryShortWeekdaySymbols) S(standaloneWeekdaySymbols) S(shortStandaloneWeekdaySymbols)
+S(veryShortStandaloneWeekdaySymbols) S(monthSymbols) S(shortMonthSymbols) S(veryShortMonthSymbols) S(standaloneMonthSymbols)
+S(shortStandaloneMonthSymbols) S(veryShortStandaloneMonthSymbols) S(eraSymbols) S(longEraSymbols) S(quarterSymbols) S(shortQuarterSymbols)
+S(standaloneQuarterSymbols) S(shortStandaloneQuarterSymbols)
+#undef S
+- (NSString *)AMSymbol { return Symbols(self, _cmd); }
+- (NSString *)PMSymbol { return Symbols(self, _cmd); }
+@end
 @implementation NSURLCache (AppleNames)
 - (void)getCachedResponseForDataTask:(NSURLSessionDataTask *)task completionHandler:(void (^)(NSCachedURLResponse *))done { done([self cachedResponseForDataTask:task]); }
 @end
