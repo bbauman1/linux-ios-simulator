@@ -82,6 +82,14 @@
    "title": "Apps with Objective-C: CloudKit, vImage and optional selectors",
    "body": "Fixes for apps with Objective-C, found with Blear, an open source photo app, and with CloudKit.\n\n- CloudKit compiles again with the compiler that knows Objective-C. Its sort by place used an initializer that only stock Swift's Foundation has, so apps with Objective-C and CloudKit didn't build.\n- `@import Accelerate;` in Objective-C gives vImage's functions. The module was empty for Objective-C.\n- `perform(_:)` takes an optional selector, and `NSError` has `underlyingErrors`.\n- The recovery method of `NSObject` has Apple's label `didRecoverSelector`.\n\nTested together with the coming Swift 6.4.4 branch: all framework modules build with the compiler that knows Objective-C, CloudKit included. Blear builds from its unedited project and opens, and its blur follows the slider. Not tested: saving a picture, choosing one from the library, and a CloudKit app with Objective-C.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
    "since": 1798857780.8220053
+  },
+  {
+   "pr": 1000271,
+   "branch": "swiftui/merge",
+   "sha": "958aa1f9358985c195c6c885866c92bdab994ff6",
+   "title": "Search fields, lists and transitions move as on iOS, and apps with Objective-C tell their elements apart",
+   "body": "Lists in editing mode, `geometryGroup()` and the start of an app as on iOS, and two faults in apps with Objective-C.\n\n- When a list starts editing, its content, the delete buttons and the handles slide in together in 0.3 seconds, as in the recording from Apple's simulator. Before, the buttons faded in place while the text ran over them.\n- `geometryGroup()` did nothing. Now the contents of a view move with it as one.\n- On iOS 18 the tasks of the first page start before the scene becomes active.\n- Apps with Objective-C: every button and text made with SwiftUI was listed as \"genericElement\" in the accessibility tree, because UIView's own answer was found instead of ours.\n- Apps with Objective-C: `MachO` is a library now and not only a list of names, so packages that walk through its structures link, such as Composable Architecture.\n- Search fields open and close as in new recordings from Apple's simulator, where they used to jump: 0.3 seconds on iOS 18, a spring on iOS 27. The title and the buttons fade beside them, and \"Cancel\" slides in.\n- Each part of a combined transition keeps its own animation, as in `.move(edge: .top).combined(with: .opacity.animation(.linear))`.\n- Cards with a material that are cut to a shape and have a shadow show the page behind them. They were dark gray.\n\nTested with 762 tests with the frameworks and 715 without, and with 54 pictures of three test apps, which are unchanged.",
+   "since": 1798857843.520007
   }
  ],
  "refused": {
@@ -108,8 +116,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798857843.1462028,
-  "beat": 1798857843.1462028
+  "since": 1798857846.5202327,
+  "beat": 1798857846.5202327
  },
  "limit": 8,
  "runs": [
@@ -377,7 +385,7 @@
   1000252,
   1000253
  ],
- "last": 1000270,
+ "last": 1000271,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
