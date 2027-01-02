@@ -26,6 +26,20 @@ import Testing
             #expect(all(phone(page(isBar: isBar)).render()).allSatisfy { $0.blurRadius == 0 })
         }
     }
+    /// As in an app with a small player above its tab bar: the rows go on under both, so the tab bar needs its background.
+    @Test func tabBarUnderAnInset() {
+        func hasBackground(_ h: ViewHost) -> Bool { all(h.render()).contains { if case .shape(_, .material, _) = $0.content { true } else { false } } }
+        for inset in [nil, 0, 16] as [CGFloat?] {
+            let rows = List(0..<40) { Text("row \($0)") }
+            let h = phone(TabView {
+                NavigationSplitView { if let inset { rows.safeAreaInset(edge: .bottom) { Spacer().frame(height: inset) } } else { rows } } detail: { Text("Detail") }
+                    .tabItem { Label("Rows", systemImage: "star") }
+            })
+            #expect(hasBackground(h), "\(inset ?? -1)")
+            _ = h.scroll(at: CGPoint(x: 200, y: 400), by: CGSize(width: 0, height: -5000))
+            #expect(!hasBackground(h), "\(inset ?? -1) at its end")
+        }
+    }
     /// Measured on iOS 18.0 and 27.2 with a view of 130 points.
     @Test func fixedHeightsMoveUpToTheEdge() throws {
         let box = Color.red.frame(height: 130).accessibilityElement().accessibilityLabel("Box").ignoresSafeArea(.container, edges: .top)
