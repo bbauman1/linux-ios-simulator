@@ -14,7 +14,7 @@ typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
   UIBarButtonSystemItemAction, UIBarButtonSystemItemOrganize, UIBarButtonSystemItemBookmarks, UIBarButtonSystemItemSearch,
   UIBarButtonSystemItemRefresh, UIBarButtonSystemItemStop, UIBarButtonSystemItemCamera, UIBarButtonSystemItemTrash, UIBarButtonSystemItemPlay,
   UIBarButtonSystemItemPause, UIBarButtonSystemItemRewind, UIBarButtonSystemItemFastForward, UIBarButtonSystemItemUndo, UIBarButtonSystemItemRedo,
-  UIBarButtonSystemItemClose = 24,
+  UIBarButtonSystemItemPageCurl = 23, UIBarButtonSystemItemClose = 24,
   // Numbers that Apple doesn't list, but apps use for arrows above the keyboard. Swift on Linux knows only listed numbers.
   UIBarButtonSystemItemSimBack = 101, UIBarButtonSystemItemSimForward, UIBarButtonSystemItemSimUp, UIBarButtonSystemItemSimDown,
   UIBarButtonSystemItemSimLeft, UIBarButtonSystemItemSimRight,
