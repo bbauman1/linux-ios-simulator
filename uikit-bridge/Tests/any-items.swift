@@ -7,6 +7,13 @@ func code(_ text: String) -> Int? {
   let first = table["list"]?[0] as? Int
   return (table["error"]?["code"] as? Int).map { $0 + (first ?? 0) }
 }
+func same(_ a: AnyObject?, _ b: AnyObject?) -> Bool {
+  switch (a, b) {
+  case (nil, nil): true
+  case (let a?, let b?): a.isEqual(b)
+  default: false
+  }
+}
 final class Page: NSObject, SFSafariViewControllerDelegate {
   var finished = 0
   weak var next: (any SFSafariViewControllerDelegate)?
@@ -18,6 +25,7 @@ final class Page: NSObject, SFSafariViewControllerDelegate {
 @main struct Main {
   @MainActor static func main() {
     precondition(code(#"{"error": {"code": 190}, "list": [2]}"#) == 192 && code("{}") == nil)
+    precondition(same(NSNumber(value: 2), NSNumber(value: 2)) && !same(NSNumber(value: 2), "2" as NSString) && !same(nil, NSNull()))
     let page = Page(), other = Page(), address = URL(string: "https://example.com")!, controller = SFSafariViewController(url: address)
     page.next = other; page.safariViewControllerDidFinish(controller)
     precondition(page.finished == 1 && other.finished == 1)

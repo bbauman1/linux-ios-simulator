@@ -297,7 +297,7 @@ public enum ToolSteps {
     ///
     /// By default `\b` finds no word in `width:UIScreen`, as Unicode keeps letters around a colon or a point together.
     static func needsRewriter(_ text: String) -> Bool {
-        ["@objc", "#selector", "#keyPath", "@IB", "@NSManaged", "NSSelectorFromString", " AnyObject)?.", "func < (lhs: NSNumber", "func getObjectValue(", "func observeValue(", "forResourcesWithExtension:", " as CVarArg", "ComponentsFormatStyle", "CTFont"].contains { text.contains($0) }
+        ["@objc", "#selector", "#keyPath", "@IB", "@NSManaged", "NSSelectorFromString", " AnyObject)?.", " as AnyObject).", "func < (lhs: NSNumber", "func getObjectValue(", "func observeValue(", "forResourcesWithExtension:", " as CVarArg", "ComponentsFormatStyle", "CTFont", ".isSubclass(of:", ".isEqual("].contains { text.contains($0) }
             || text.contains("#Predicate") && text.contains(".evaluate(")
             || text.contains(#/\bNS(Text(?!CheckingResult)|Layout|WritingDirection|(Mutable)?ParagraphStyle|Directional|Collection|DiffableDataSource|Shadow|StringDrawing|DataAsset)/#.wordBoundaryKind(.simple))
             || text.contains(#/\b(UI|CI|CA|UN)[A-Z]|#(color|image)Literal|\.(keyboardType|textContentType)\(|\b(uiColor|uiImage):|\.uiImage\b/#.wordBoundaryKind(.simple))
@@ -516,11 +516,11 @@ public enum ToolSteps {
     /// Apple's Foundation brings all of Darwin. Ours brings Glibc, so files with a name that only Darwin has get the import.
     static func showDarwin(_ text: String) -> String? {
         if !text.contains("import Darwin"), ["funopen(", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec", "st_flags", "UTIME_OMIT", "renamex_np(", "renameatx_np(", "F_FULLFSYNC", "F_BARRIERFSYNC", "F_NOCACHE", "F_GETPATH", "COPYFILE_", "clonefile(", "UnsafeMutablePointer<DIR>", "mach_task_self_", "mach_task_basic_info", "mach_timebase_info", "clock_gettime_nsec_np(", "backtrace_symbols(", "task_vm_info_data_t", "getxattr(", "setxattr(", "removexattr(", "listxattr("].contains(where: text.contains) {
-            return text.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
+            return text.replacing(#/(?m)^[ \t]*import /#, with: "import Darwin; import ", maxReplacements: 1)
         }
         if let named = importNamedDarwin(text) { return named }
         if text.contains("_dyld_"), !text.contains(#/import (?:MachO|Darwin)\b/#) {
-            return text.replacing(#/(?m)^import /#, with: "import MachO; import ", maxReplacements: 1)
+            return text.replacing(#/(?m)^[ \t]*import /#, with: "import MachO; import ", maxReplacements: 1)
         }
         // Apple's AVFoundation brings the log.
         if text.contains("OSLog."), text.contains("import AVFoundation"), !text.contains(#/import (?:os|OSLog)\b/#) {
@@ -589,7 +589,12 @@ public enum ToolSteps {
         if named.contains("NSFileProviderError"), !named.contains("import FileProvider") {
             named = named.replacing(#/(?m)^((?:public |internal |private |fileprivate )?import )/#, maxReplacements: 1) { "import FileProvider; " + $0.1 }
         }
-        let combine = publishCombine(named) ?? named
+        // Swift Crypto hands everything to CryptoKit on iOS. Its files must not wait for a Darwin module that nothing else brought.
+        let crypto = !hasDarwin && named.contains("CCryptoBoringSSL") ? named.replacingOccurrences(of: "canImport(Darwin)", with: "true             ") : named
+        // Core Graphics and UIKit bring Linux's versions of these types too, and only Foundation's name for them is clear.
+        let files = (crypto.contains("mode_t") || crypto.contains("off_t")) && !crypto.contains("typealias mode_t"), found = files && crypto.contains(#/(?m)^\s*(?:\w+ )?import Foundation\b/#)
+        let types = found ? crypto.replacing(#/(^|[^\w.])(mode_t|off_t)\b/#) { "\($0.1)Foundation.\($0.2)" } : crypto
+        let combine = publishCombine(types) ?? types
         let bundles = nameBundle(combine, hasOwn: hasOwnBundle) ?? combine
         // Foundation for Linux has an empty type of this name: see ComponentsStyle.swift in frameworks/.
         let spans = bundles.replacing(#/\bDate\.ComponentsFormatStyle\b/#, with: "Date._ComponentsFormatStyle")
@@ -675,7 +680,8 @@ public enum ToolSteps {
     /// Files that only import SwiftUI see UIKit's names anyway, but not its members in apps with Swift's MemberImportVisibility (`checksMembers`).
     static func importUIKit(_ text: String, checksMembers: Bool = false) -> String? {
         var frameworks: Set = ["AVKit", "ContactsUI", "EventKitUI", "MapKit", "MessageUI", "PassKit", "PhotosUI", "QuickLook", "SafariServices", "StoreKit", "WebKit"]
-        if checksMembers { frameworks.insert("SwiftUI") }
+        // A preview that returns a UIKit view needs UIKit's `#Preview`. SwiftUI's own builds views, and allows no `return`.
+        if checksMembers || text.contains("#Preview") && text.contains(#/(?m)^\s+return\b/#) { frameworks.insert("SwiftUI") }
         guard frameworks.contains(where: text.contains) else { return nil }
         var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
         let names = lines.map { $0.contains("import ") ? ImportReport.swiftImport($0[...]) : nil }
@@ -684,9 +690,9 @@ public enum ToolSteps {
         for (index, name) in names.enumerated() {
             guard let name, frameworks.contains(name), let range = lines[index].range(of: "import \(name)") else { continue }
             guard lines[index][range.upperBound...].first.map({ $0.isWhitespace || $0 == ";" }) ?? true else { continue }
-            // In a module whose imports are internal by default, what shows SwiftUI to others has to show UIKit too.
-            let shown = lines[index][..<range.lowerBound].split(separator: " ").last.map { ["public", "package"].contains($0) ? "\($0) " : "" } ?? ""
-            lines[index].insert(contentsOf: "; \(shown)import UIKit", at: range.upperBound)
+            // A package with InternalImportsByDefault shows UIKit's types only as openly as it imports them.
+            let access = ["public ", "package "].first { lines[index][..<range.lowerBound].hasSuffix($0) } ?? ""
+            lines[index].insert(contentsOf: "; \(access)import UIKit", at: range.upperBound)
             changed = true
         }
         return changed ? lines.joined(separator: "\n") : nil
@@ -726,9 +732,9 @@ public enum ToolSteps {
         var first: (String, String)?, needed = false
         for (path, text) in files where text.contains("import SwiftUI") {
             if text.contains(#/\bimport UIKit\b/#) { return nil }
-            if first == nil, let range = text.firstRange(of: #/(?m)^(?:@\w+ )*import SwiftUI(?=\s|;|$)/#) {
+            if first == nil, let range = text.firstRange(of: #/(?m)^(?:@\w+ )*(?:public |package )?import SwiftUI(?=\s|;|$)/#) {
                 var changed = text
-                changed.insert(contentsOf: "; import UIKit", at: range.upperBound)
+                changed.insert(contentsOf: "; \(["public ", "package "].first { text[range].contains($0) } ?? "")import UIKit", at: range.upperBound)
                 first = (path, changed)
             }
             needed = needed || text.contains(#/\b(?:uiImage|uiColor):|\bColor\([a-z]\w*[.)]|\bColor\.init\b/#)

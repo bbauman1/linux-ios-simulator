@@ -349,7 +349,7 @@ public struct CameraView: @unchecked Sendable {
 open class HMCameraSource: NSObject, @unchecked Sendable {
   open var aspectRatio: Double = 0
 }
-open class HMCameraView: UIView {
+@preconcurrency @MainActor open class HMCameraView: UIView {
   open var cameraSource: HMCameraSource? = nil
 }
 open class HMService: NSObject, @unchecked Sendable {

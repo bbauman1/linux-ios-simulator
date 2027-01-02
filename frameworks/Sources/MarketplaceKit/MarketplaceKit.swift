@@ -109,7 +109,7 @@ extension MarketplaceAppExtension {
   public func availableAppVersions(forAppleItemIDs: [AppleItemID]) async -> [AppVersion] { [] }
   public func requestFailed(response: HTTPURLResponse) async -> Bool { false }
 }
-open class ActionButton: UIView {
+@preconcurrency @MainActor open class ActionButton: UIView {
   private var _action: ActionButton.Action?; open var action: ActionButton.Action { get { _action ?? _missing() } set { _action = newValue } }
   open var borderColor: UIColor = .clear
   open var borderWidth: CGFloat = 0

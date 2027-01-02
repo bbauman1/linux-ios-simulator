@@ -124,6 +124,7 @@ CF_EXPORT CFIndex CFGetRetainCount(CFTypeRef o);
 CF_EXPORT Boolean CFEqual(CFTypeRef a, CFTypeRef b);
 CF_EXPORT CFHashCode CFHash(CFTypeRef o);
 CF_EXPORT CFTypeID CFGetTypeID(CFTypeRef o);
+CF_EXPORT CFTypeID CFUUIDGetTypeID(void);
 CF_EXPORT CFStringRef CFCopyDescription(CFTypeRef o) CF_RETURNS_RETAINED;
 #if __has_feature(objc_arc)
 #define CFBridgingRetain(o) ((__bridge_retained CFTypeRef)(o))

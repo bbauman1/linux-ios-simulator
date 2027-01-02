@@ -118,7 +118,7 @@ open class LayerHierarchy: NSObject, @unchecked Sendable {
   private var _handle: LayerHierarchyHandle?; open var handle: LayerHierarchyHandle { get { if let it = _handle { return it }; let it: LayerHierarchyHandle = LayerHierarchyHandle(); _handle = it; return it } set { _handle = newValue } }
   open func invalidate() {  }
 }
-open class LayerHierarchyHostingView: UIView {
+@preconcurrency @MainActor open class LayerHierarchyHostingView: UIView {
   open var handle: LayerHierarchyHandle? = nil
 }
 open class LayerHierarchyHostingTransactionCoordinator: NSObject, @unchecked Sendable {
@@ -445,7 +445,7 @@ open class BEWebAppManifest: NSObject, @unchecked Sendable {
   public convenience init?(JSONData: Data, manifestURL: URL) { self.init(); self.manifestURL = manifestURL }
   public convenience init?(jsonData: Data, manifestURL: URL) { self.init(); self.jsonData = jsonData; self.manifestURL = manifestURL }
 }
-open class BEScrollView: UIView {
+@preconcurrency @MainActor open class BEScrollView: UIView {
   open weak var delegate: (any BEScrollViewDelegate)? = nil
 }
 open class BEScrollViewScrollUpdate: NSObject, @unchecked Sendable {

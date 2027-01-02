@@ -59,6 +59,7 @@ extension CIImage {
         self.init(cgImage: picture, options: options)
     }
 }
+public typealias UIActionHandler = (UIAction) -> Void
 extension UICalendarView.Decoration {
     public static func customView(_ provider: @escaping () -> UIView) -> UICalendarView.Decoration { .init(customViewProvider: provider) }
 }
@@ -177,7 +178,6 @@ extension Bundle {
     var accessibilityLabel: String? { get set }
     var accessibilityValue: String? { get set }
     var accessibilityHint: String? { get set }
-    var accessibilityIdentifier: String? { get set }
     var accessibilityTraits: UIAccessibilityTraits { get set }
 }
 extension UIResponder: _Described {}
@@ -224,10 +224,6 @@ extension NSObjectProtocol where Self: NSObject {
         get { if let o = _own(self) { return MainActor.assumeIsolated { _Unchecked(value: o.value.accessibilityHint) }.value }; return _Descriptions.all.get(self, #function) as? String }
         set { if let o = _own(self) { let v = _Unchecked(value: newValue); MainActor.assumeIsolated { o.value.accessibilityHint = v.value } } else { _Descriptions.all.set(self, #function, newValue) } }
     }
-    public var accessibilityIdentifier: String? {
-        get { if let o = _own(self) { return MainActor.assumeIsolated { _Unchecked(value: o.value.accessibilityIdentifier) }.value }; return _Descriptions.all.get(self, #function) as? String }
-        set { if let o = _own(self) { let v = _Unchecked(value: newValue); MainActor.assumeIsolated { o.value.accessibilityIdentifier = v.value } } else { _Descriptions.all.set(self, #function, newValue) } }
-    }
     public var accessibilityTraits: UIAccessibilityTraits {
         get { if let o = _own(self) { return MainActor.assumeIsolated { _Unchecked(value: o.value.accessibilityTraits) }.value }; return _Descriptions.all.get(self, #function) as? UIAccessibilityTraits ?? .none }
         set { if let o = _own(self) { let v = _Unchecked(value: newValue); MainActor.assumeIsolated { o.value.accessibilityTraits = v.value } } else { _Descriptions.all.set(self, #function, newValue) } }
@@ -241,7 +237,6 @@ extension UIApplication {
         try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, any Error>) in setAlternateIconName(name) { if let e = $0 { c.resume(throwing: e) } else { c.resume() } } }
     }
 }
-public typealias UIActionHandler = (UIAction) -> Void
 extension UIDocumentBrowserAction { public typealias Availability = UIDocumentBrowserActionAvailability }
 extension UIDocumentBrowserViewController {
     public typealias ImportMode = UIDocumentBrowserImportMode

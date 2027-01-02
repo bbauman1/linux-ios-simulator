@@ -70,6 +70,9 @@ else
 fi
 S=$to/sim-swift
 
+# Swift for Linux has a module of its own named Runtime, for backtraces. Apple's has none, and packages name theirs so (CombineCocoa).
+rm -rf "$S"/usr/lib/swift/linux/Runtime.swiftmodule
+
 if ! "$S/setup.sh" > "$logs/objc-setup.log" 2>&1; then
   say "Installing Ubuntu packages"
   "$root/scripts/install-packages.sh" clang lld libicu74 libxml2 \

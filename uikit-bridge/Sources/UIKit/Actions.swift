@@ -114,6 +114,11 @@ extension NSObjectProtocol {
     /// `view.conforms(to: UITextInput.self)`, where Apple's takes a Protocol
     public func conforms<P>(to type: P.Type) -> Bool { self is P }
 }
+/// `x.perform(a)?.takeUnretainedValue().perform(b)`: simrewrite takes these there, as AnyObject has no methods without Objective-C.
+extension Unmanaged {
+    public func _simTakeUnretainedValue() -> NSObject { takeUnretainedValue() as! NSObject }
+    public func _simTakeRetainedValue() -> NSObject { takeRetainedValue() as! NSObject }
+}
 extension NSSortDescriptor {
     /// `compare:`, by which every descriptor sorts here
     public var selector: Selector? { "compare:" }

@@ -78,36 +78,40 @@ enum Templates {
         }.joined() + "}\n"
     }
 
-    /// `SWIFTPM_MODULE_BUNDLE`, the same for Objective-C.
-    static func objcBundleHeader(_ function: String) -> String {
-        """
+    /// `Bundle.module`, which SwiftPM would otherwise generate.
+    /// The same for the Objective-C code of a package.
+    static func objcBundleAccessor(_ name: String) -> (header: String, source: String) {
+        let function = c99Identifier(name) + "_SWIFTPM_MODULE_BUNDLE"
+        return ("""
+        #pragma once
+        #ifdef __OBJC__
         #import <Foundation/Foundation.h>
         #ifdef __cplusplus
         extern "C"
         #endif
         NSBundle *\(function)(void);
         #define SWIFTPM_MODULE_BUNDLE \(function)()
+        #endif
 
-        """
-    }
-    static func objcBundleSource(_ function: String, bundle: String) -> String {
-        """
+        """, """
         #import <Foundation/Foundation.h>
+
         NSBundle *\(function)(void) {
           static NSBundle *bundle;
           static dispatch_once_t once;
           dispatch_once(&once, ^{
-            for (NSString *place in @[ NSBundle.mainBundle.resourcePath ?: @"", NSBundle.mainBundle.bundlePath ?: @"" ]) {
-              if (!bundle) bundle = [NSBundle bundleWithPath:[place stringByAppendingPathComponent:@"\(bundle).bundle"]];
+            NSBundle *main = [NSBundle mainBundle];
+            for (NSString *place in @[ main.resourcePath ?: @"", main.bundlePath ?: @"", main.executablePath.stringByDeletingLastPathComponent ?: @"" ]) {
+              NSString *path = [place stringByAppendingPathComponent:@\(swiftLiteral(name + ".bundle"))];
+              if ([[NSFileManager defaultManager] fileExistsAtPath:path]) { bundle = [NSBundle bundleWithPath:path]; break; }
             }
           });
           return bundle;
         }
 
-        """
+        """)
     }
 
-    /// `Bundle.module`, which SwiftPM would otherwise generate.
     static func bundleAccessor(_ name: String) -> String {
         """
         import Foundation

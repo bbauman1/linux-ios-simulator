@@ -207,6 +207,8 @@ enum { NSDataWritingWithoutOverwriting = 2, NSDataWritingFileProtectionNone = 0x
 @end
 // Older code asks these for the system's version. As in FoundationAdditions, Foundation is the one of iOS 18.
 static const double NSFoundationVersionNumber __attribute__((unused)) = 3208.0;
+#define NSFoundationVersionNumber_iOS_6_0 993.00
+#define NSFoundationVersionNumber_iOS_6_1 993.00
 #define NSFoundationVersionNumber_iOS_7_0 1047.20
 #define NSFoundationVersionNumber_iOS_7_1 1047.25
 #define NSFoundationVersionNumber_iOS_8_0 1140.11

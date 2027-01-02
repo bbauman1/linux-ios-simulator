@@ -118,18 +118,15 @@ typedef NS_ENUM(NSInteger, UISceneCaptureState) { UISceneCaptureStateUnspecified
 @property(nonatomic, strong, readonly, nullable) NSIndexPath *previouslyFocusedIndexPath, *nextFocusedIndexPath;
 @end
 
-@protocol UIAccessibilityIdentification <NSObject>
-@property(nullable, nonatomic, copy) NSString *accessibilityIdentifier;
-@end
 @interface UIView (UIAccessibilityIdentification) <UIAccessibilityIdentification>
-@end
-@interface UIAccessibilityElement (UIAccessibilityIdentification) <UIAccessibilityIdentification>
 @end
 @interface UIBarItem (UIAccessibilityIdentification) <UIAccessibilityIdentification>
 @end
 @interface UIAlertAction (UIAccessibilityIdentification) <UIAccessibilityIdentification>
 @end
 @interface UIMenuElement (UIAccessibilityIdentification) <UIAccessibilityIdentification>
+@end
+@interface UIAccessibilityElement (UIAccessibilityIdentification) <UIAccessibilityIdentification>
 @end
 @interface UIImage (UIAccessibilityIdentification) <UIAccessibilityIdentification>
 @end

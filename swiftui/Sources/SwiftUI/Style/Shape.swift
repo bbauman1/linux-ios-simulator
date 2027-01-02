@@ -433,8 +433,9 @@ public struct Capsule: InsettableShape {
 extension Shape where Self == Rectangle { nonisolated public static var rect: Rectangle { .init() } }
 extension Shape where Self == Circle { nonisolated public static var circle: Circle { .init() } }
 extension Shape where Self == Capsule {
+    nonisolated public static var capsule: Capsule { .init() }
     nonisolated public static func capsule(style: RoundedCornerStyle) -> Capsule { .init(style: style) }
-    nonisolated public static var capsule: Capsule { .init() } }
+}
 extension Shape where Self == Ellipse { nonisolated public static var ellipse: Ellipse { .init() } }
 extension Shape where Self == RoundedRectangle {
     nonisolated public static func rect(cornerSize: CGSize, style: RoundedCornerStyle = .continuous) -> RoundedRectangle { .init(cornerSize: cornerSize, style: style) }
