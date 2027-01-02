@@ -1661,6 +1661,21 @@ static void TestEffects(void) {
   v.effect = nil;
   CHECK(Read(back, SR_MATERIAL) == 0);
 }
+// Font features by Apple's numbers: fractions are narrower than three signs, and turning a feature off brings the plain look back.
+static void TestFontFeatures(void) {
+  CGFloat (^wide)(NSString *, NSArray *) = ^CGFloat(NSString *t, NSArray *f) {
+    UIFontDescriptor *d = [[UIFont systemFontOfSize:40].fontDescriptor fontDescriptorByAddingAttributes:@{UIFontDescriptorFeatureSettingsAttribute : f}];
+    return [t sizeWithAttributes:@{NSFontAttributeName : [UIFont fontWithDescriptor:d size:0]}].width;
+  };
+  NSDictionary *(^of)(int, int) = ^NSDictionary *(int type, int selector) { return @{UIFontFeatureTypeIdentifierKey : @(type), UIFontFeatureSelectorIdentifierKey : @(selector)}; };
+  NSArray *none = @[], *fraction = @[ of(11, 2) ], *tag = @[ @{@"CTFeatureOpenTypeTag" : @"frac", @"CTFeatureOpenTypeValue" : @1} ];
+  CHECK(wide(@"1/2", fraction) < wide(@"1/2", none) - 4);
+  CHECK(wide(@"1/2", tag) == wide(@"1/2", fraction));
+  CHECK(wide(@"111", @[ of(6, 0) ]) == wide(@"888", @[ of(6, 0) ]));
+  UIFontDescriptor *plain = [UIFont systemFontOfSize:40].fontDescriptor;
+  CHECK(![[UIFont fontWithDescriptor:[plain fontDescriptorByAddingAttributes:@{UIFontDescriptorFeatureSettingsAttribute : fraction}] size:0] isEqual:[UIFont systemFontOfSize:40]]);
+  CHECK([[UIFont fontWithDescriptor:plain size:0] isEqual:[UIFont systemFontOfSize:40]]);
+}
 static void TestButtons(void) {
   UIButton *lines = [UIButton new];
   [lines setTitle:@"add\nphoto" forState:UIControlStateNormal];
@@ -13323,7 +13338,7 @@ int main(int argc, char **argv) {
     TestPresenting(dir); TestNextPageWhileOneLeaves();
     TestControls();
     TestFlow();
-    TestButtons();
+    TestFontFeatures(); TestButtons();
     TestEffects();
     TestDrawnUnseen(); TestBundles(dir); TestPlainColumns();
     TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestLottieLayers(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestMovingAnimatedLayers(); TestStackInBar(); TestEmptySplitColumn(); TestStoryboardHeights();
