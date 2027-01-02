@@ -49,5 +49,15 @@ t("to an older encoding", "a\u{e9}".data(using: dos) == old && "\u{3042}".data(u
 @inline(never) func namesOfCallers() -> [String] { Thread.callStackSymbols }
 let first = namesOfCallers().first ?? ""
 t("names in the call stack: \(first)", first.hasPrefix("0   ") && first.range(of: #"^0 +\S+ +0x[0-9a-f]{16} \S*namesOfCallers\S* \+ [0-9]+$"#, options: .regularExpression) != nil)
+let moment = Date(timeIntervalSince1970: 1_700_000_000.125), iso = ISO8601DateFormatter()
+func text(_ o: ISO8601DateFormatter.Options) -> String { iso.formatOptions = o; return iso.string(from: moment) }
+t("ISO 8601 \(iso.string(from: moment))", iso.string(from: moment) == "2023-11-14T22:13:20Z" && iso.date(from: "2023-11-14T22:13:20Z")?.timeIntervalSince1970 == 1_700_000_000)
+iso.timeZone = TimeZone(identifier: "Asia/Kolkata")
+t("ISO 8601 parts", text(.withInternetDateTime) == "2023-11-15T03:43:20+05:30" && text(.withFullDate) == "2023-11-15" && text([.withInternetDateTime, .withFractionalSeconds]) == "2023-11-15T03:43:20.125+05:30"
+  && text([.withYear, .withMonth, .withDay, .withTime, .withTimeZone]) == "20231115T034320+0530" && text([.withYear, .withWeekOfYear, .withDay, .withDashSeparatorInDate]) == "2023-W46-03" && (iso.copy() as! ISO8601DateFormatter).timeZone.identifier == "Asia/Kolkata")
+// These gave a time zone back that they didn't hold, and it was gone for everybody
+for _ in 0..<50 { autoreleasepool { let f = DateFormatter(); f.timeZone = TimeZone(identifier: "Asia/Kolkata"); _ = f.copy(); let i = ISO8601DateFormatter(); i.timeZone = f.timeZone } }
+t("time zones of copied formatters", NSTimeZone(name: "Asia/Kolkata")?.secondsFromGMT == 19800)
+t("parts of a date", NSCalendar(identifier: .gregorian)!.components([.year, .month], from: moment).year == 2023)
 try? FileManager.default.removeItem(atPath: folder)
 exit(failed ? 1 : 0)

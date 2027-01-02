@@ -1731,6 +1731,18 @@ index 0a9e384..0e0da74 100644
    return [self initWithTimeIntervalSinceReferenceDate: GSPrivateTimeNow()];
  }
  
+diff --git a/Source/NSDateFormatter.m b/Source/NSDateFormatter.m
+index 4651a1a..12f3c0f 100644
+--- a/Source/NSDateFormatter.m
++++ b/Source/NSDateFormatter.m
+@@ -136,6 +136,7 @@ static NSDateFormatterBehavior _defaultBehavior = 0;
+     {
+       GS_COPY_INTERNAL(o, zone)
+       IF_NO_ARC(RETAIN(GSIVar(o,_locale));)
++      IF_NO_ARC(RETAIN(GSIVar(o,_tz));)
+ #if GS_USE_ICU == 1
+       {
+         UErrorCode err = U_ZERO_ERROR;
 diff --git a/Source/NSDictionary.m b/Source/NSDictionary.m
 index 9416e4d..2048fac 100644
 --- a/Source/NSDictionary.m
@@ -2712,6 +2724,290 @@ index 5cdff86..87753cc 100644
  
  @end
 -
+diff --git a/Source/NSISO8601DateFormatter.m b/Source/NSISO8601DateFormatter.m
+index 7f8bad4..d2ca7df 100644
+--- a/Source/NSISO8601DateFormatter.m
++++ b/Source/NSISO8601DateFormatter.m
+@@ -27,84 +27,117 @@
+ #import "Foundation/NSString.h"
+ #import "Foundation/NSTimeZone.h"
+ 
+-@implementation NSISO8601DateFormatter
+-
+-- (NSString *) _buildFormatWithOptions
++/* The parts that separators and zone letters are made from.  A separator is
++ * only written between two parts that are there.
++ */
++static NSString *
++formatForOptions(NSISO8601DateFormatOptions o)
+ {
+-  NSString *result = @"";
++  NSMutableString	*s = [NSMutableString string];
++  NSString		*dash;
++  NSString		*colon;
++  BOOL			week = (o & NSISO8601DateFormatWithWeekOfYear) != 0;
+ 
+-  // Build date...
+-  if (_formatOptions & NSISO8601DateFormatWithYear)
+-    {
+-      result = [result stringByAppendingString: @"yyyy"];
+-    }
+-  if ((_formatOptions & NSISO8601DateFormatWithDashSeparatorInDate)
+-    && (_formatOptions & NSISO8601DateFormatWithMonth))
++  dash = (o & NSISO8601DateFormatWithDashSeparatorInDate) ? @"-" : @"";
++  colon = (o & NSISO8601DateFormatWithColonSeparatorInTime) ? @":" : @"";
++  if (o & NSISO8601DateFormatWithYear)
+     {
+-      result = [result stringByAppendingString: @"-"];
++      [s appendString: week ? @"YYYY" : @"yyyy"];
+     }
+-  if (_formatOptions & NSISO8601DateFormatWithMonth)
++  if (o & NSISO8601DateFormatWithMonth)
+     {
+-      result = [result stringByAppendingString: @"MM"];
++      if ([s length]) [s appendString: dash];
++      [s appendString: @"MM"];
+     }
+-  if ((_formatOptions & NSISO8601DateFormatWithDashSeparatorInDate)
+-    && (_formatOptions & NSISO8601DateFormatWithDay))
++  if (week)
+     {
+-      result = [result stringByAppendingString: @"-"];
++      if ([s length]) [s appendString: dash];
++      [s appendString: @"'W'ww"];
+     }
+-  if (_formatOptions & NSISO8601DateFormatWithDay)
++  if (o & NSISO8601DateFormatWithDay)
+     {
+-      result = [result stringByAppendingString: @"dd"];
+-    }
+-  
+-  // Build time...
+-  if ((_formatOptions & NSISO8601DateFormatWithSpaceBetweenDateAndTime)
+-    && (_formatOptions & NSISO8601DateFormatWithTime))
+-    {
+-      result = [result stringByAppendingString: @" "];
++      if ([s length]) [s appendString: dash];
++      /* The day of the week, of the month or of the year */
++      if (week)
++	{
++	  [s appendString: @"ee"];
++	}
++      else if (o & NSISO8601DateFormatWithMonth)
++	{
++	  [s appendString: @"dd"];
++	}
++      else
++	{
++	  [s appendString: @"DDD"];
++	}
+     }
+-  else
++  if (o & NSISO8601DateFormatWithTime)
+     {
+-      // Add T in format if we have a time component...
+-      result = [result stringByAppendingString: @"'T'"];
++      if ([s length])
++	{
++	  [s appendString:
++	    (o & NSISO8601DateFormatWithSpaceBetweenDateAndTime)
++	    ? @" " : @"'T'"];
++	}
++      [s appendFormat: @"HH%@mm%@ss", colon, colon];
++      if (o & NSISO8601DateFormatWithFractionalSeconds)
++	{
++	  [s appendString: @".SSS"];
++	}
+     }
+-  if (_formatOptions & NSISO8601DateFormatWithTime)
++  if (o & NSISO8601DateFormatWithTimeZone)
+     {
+-      if (_formatOptions & NSISO8601DateFormatWithColonSeparatorInTime)
+-        {
+-          result = [result stringByAppendingString: @"HH:mm:ss"];
+-        }
+-      else
+-        {
+-          result = [result stringByAppendingString: @"HHmmss"];
+-        }
++      [s appendString: (o & NSISO8601DateFormatWithColonSeparatorInTimeZone)
++	? @"XXXXX" : @"XXXX"];
+     }
+-  if (_formatOptions & NSISO8601DateFormatWithFractionalSeconds)
+-    {
+-      result = [result stringByAppendingString: @".SSSSSS"];
+-    }
+-  if (_formatOptions & NSISO8601DateFormatWithTimeZone)
++  return s;
++}
++
++@implementation NSISO8601DateFormatter
++
+++ (BOOL) supportsSecureCoding
++{
++  return YES;
++}
++
++/* Called with the receiver locked.  Making a format takes long, so it is done
++ * only after a change.
++ */
++- (NSDateFormatter*) _ready
++{
++  if (_formatter == nil)
+     {
+-      if (_formatOptions & NSISO8601DateFormatWithColonSeparatorInTimeZone)
+-        {
+-          result = [result stringByAppendingString: @"ZZZZZ"];
+-        }
+-      else
+-        {
+-          result = [result stringByAppendingString: @"ZZZZ"];
+-        }
++      NSLocale	*l;
++
++      l = [[NSLocale alloc]
++	initWithLocaleIdentifier: @"en_US_POSIX@calendar=iso8601"];
++      _formatter = [[NSDateFormatter alloc] init];
++      [_formatter setLocale: l];
++      RELEASE(l);
++      [_formatter setTimeZone: _timeZone];
++      [_formatter setDateFormat: formatForOptions(_formatOptions)];
+     }
+-  
+-  return result;
++  return _formatter;
++}
++
++- (id) copyWithZone: (NSZone*)zone
++{
++  NSISO8601DateFormatter	*c = [[[self class] allocWithZone: zone] init];
++
++  [c setTimeZone: [self timeZone]];
++  [c setFormatOptions: [self formatOptions]];
++  return c;
+ }
+ 
+ - (NSDate *) dateFromString: (NSString *)string
+ {
+-  NSString *formatString = [self _buildFormatWithOptions];
++  NSDate	*d;
+ 
+-  [_formatter setTimeZone: _timeZone];
+-  [_formatter setDateFormat: formatString];
+-  return [_formatter dateFromString: string];
++  @synchronized(self)
++    {
++      d = [[self _ready] dateFromString: string];
++    }
++  return d;
+ }
+ 
+ - (oneway void) dealloc
+@@ -113,7 +146,7 @@
+   RELEASE(_timeZone);
+   [super dealloc];
+ }
+- 
++
+ - (void) encodeWithCoder: (NSCoder *)coder
+ {
+   if ([coder allowsKeyedCoding])
+@@ -138,8 +171,7 @@
+   self = [super init];
+   if (self != nil)
+     {
+-      _formatter = [[NSDateFormatter alloc] init];
+-      _timeZone = RETAIN([NSTimeZone localTimeZone]);
++      _timeZone = RETAIN([NSTimeZone timeZoneForSecondsFromGMT: 0]);
+       _formatOptions = NSISO8601DateFormatWithInternetDateTime;
+     }
+   return self;
+@@ -147,39 +179,60 @@
+ 
+ - (id) initWithCoder: (NSCoder *)decoder
+ {
+-  if ((self = [super init]) != nil)
++  if ((self = [self init]) != nil)
+     {
+       if ([decoder allowsKeyedCoding])
+         {
+-          ASSIGN(_timeZone, [decoder decodeObjectForKey: @"NS.timeZone"]);
++          [self setTimeZone: [decoder decodeObjectForKey: @"NS.timeZone"]];
+           _formatOptions = [decoder decodeIntegerForKey: @"NS.formatOptions"];
+         }
+       else
+         {
+-          ASSIGN(_timeZone, [decoder decodeObject]);
++          [self setTimeZone: [decoder decodeObject]];
+           [decoder decodeValueOfObjCType: @encode(NSUInteger)
+ 				      at: &_formatOptions];
+         }
+     }
+   return self;
+ }
++
+ - (void) setFormatOptions: (NSISO8601DateFormatOptions)options
+ {
+-  _formatOptions = options;
++  @synchronized(self)
++    {
++      _formatOptions = options;
++      DESTROY(_formatter);
++    }
+ }
+-  
++
+ - (void) setTimeZone: (NSTimeZone *)tz
+ {
+-  _timeZone = tz;
++  if (tz == nil)
++    {
++      tz = [NSTimeZone timeZoneForSecondsFromGMT: 0];
++    }
++  @synchronized(self)
++    {
++      ASSIGN(_timeZone, tz);
++      DESTROY(_formatter);
++    }
++}
++
++- (NSString *) stringForObjectValue: (id)object
++{
++  return [object isKindOfClass: [NSDate class]]
++    ? [self stringFromDate: object] : nil;
+ }
+ 
+ - (NSString *) stringFromDate: (NSDate *)date
+ {
+-  NSString *formatString = [self _buildFormatWithOptions];
++  NSString	*s;
+ 
+-  [_formatter setTimeZone: _timeZone];
+-  [_formatter setDateFormat: formatString];
+-  return [_formatter stringFromDate: date];
++  @synchronized(self)
++    {
++      s = [[self _ready] stringFromDate: date];
++    }
++  return s;
+ }
+ 
+ + (NSString *) stringFromDate: (NSDate *)date
+@@ -196,7 +249,13 @@
+ 
+ - (NSTimeZone *) timeZone
+ {
+-  return _timeZone;
++  NSTimeZone	*z;
++
++  @synchronized(self)
++    {
++      z = AUTORELEASE(RETAIN(_timeZone));
++    }
++  return z;
+ }
+ 
+ @end
 diff --git a/Source/NSJSONSerialization.m b/Source/NSJSONSerialization.m
 index 1507267..653ffa6 100644
 --- a/Source/NSJSONSerialization.m
