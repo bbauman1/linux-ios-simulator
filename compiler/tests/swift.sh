@@ -103,10 +103,11 @@ if [ -e "$ov/include/WebKit/WebKit.h" ] && [ -n "${UIKIT_LIB:-}" ] && [ -n "${OB
   HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/c_streams"
   HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/web"
   if [ -e "$ov/include/Metal/Metal.h" ]; then
-    quiet "${C[@]}" -Wno-deprecated-declarations -fsyntax-only metal/Painter.m  # with modules, as most apps are built
+    quiet "${C[@]}" -Wno-deprecated-declarations -fsyntax-only metal/Painter.m metal/Game.m  # with modules, as most apps are built
     quiet "${C[@]}" -fno-modules -Wno-deprecated-declarations -c metal/Painter.m -o "$O/Painter.o"
-    quiet "$SWIFTC" "${F[@]}" -Xcc -I"$ov/include" -Xcc -I"$ov/essentials" -Xcc -I../../objc-frameworks/include -I metal metal/main.swift "$O/Painter.o" \
-      -L "$UIKIT_LIB" -L "$OBJC_FRAMEWORKS" -lUIKit -lMediaFrameworks -lCoreFoundation -lswiftMetalPerformanceShaders -Xlinker --allow-shlib-undefined -o "$O/metal"
+    quiet "${C[@]}" -fno-modules -Wno-deprecated-declarations -c metal/Game.m -o "$O/Game.o"
+    quiet "$SWIFTC" "${F[@]}" -Xcc -I"$ov/include" -Xcc -I"$ov/essentials" -Xcc -I../../objc-frameworks/include -I metal metal/main.swift "$O/Painter.o" "$O/Game.o" \
+      -L "$UIKIT_LIB" -L "$OBJC_FRAMEWORKS" -lUIKit -lMediaFrameworks -lCoreFoundation -lswiftMetalPerformanceShaders -lswiftCoreImage -lswiftSceneKit -lswiftSpriteKit -lswiftGameKit -Xlinker --allow-shlib-undefined -o "$O/metal"
     TAPSIM_METALC=$(realpath ../../objc-frameworks/metal/metalc) HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/metal"
   fi
 fi

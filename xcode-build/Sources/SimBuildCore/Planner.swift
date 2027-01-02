@@ -56,6 +56,8 @@ public final class Planner {
     private struct Key: Hashable { var id: String; var host: Bool }
 
     private let graph: BuildGraph
+    /// Plain C++ that Objective-C++ may call, whose functions have the kinds of their numbers in their names.
+    private lazy var hasPlainCxx = graph.targets.values.contains { $0.sources.contains { ["cc", "cpp", "cxx", "c++"].contains($0.path.pathExtension) } }
     private let toolchain: Toolchain
     private let simulatorModules: [String]
     private let options: PlanOptions
@@ -1249,6 +1251,7 @@ public final class Planner {
             arguments += [type == "mm" ? "-DSIM_APPLE_CXX=1" : "-D__APPLE__=1", "-fblocks", "-D__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__=180000",
                           "-DGPR_ABSEIL_SYNC=1"] // gRPC is built for Linux, and its locks have another size there than on Apple's systems.
         }
+        if !host, type == "mm", toolchain.objcInterop, !hasPlainCxx { arguments.append("-DSIM_APPLE_INT64=1") } // see bits/stdint-uintn.h
         // The C++ library of Apple's systems brings the functions of math.h along with nearly every header.
         // Apple's C++ library brings uint32_t along with most of its headers, and libraries such as GEOS forget to ask for it.
         if !host, isCxx { arguments += ["-include", "cstdint"] }
@@ -1405,6 +1408,8 @@ public final class Planner {
             if !toolchain.targetTriple.isEmpty { arguments += ["-target", toolchain.targetTriple] }
             arguments += toolchain.linkFlags
             for path in toolchain.librarySearchPaths { arguments += ["-L", path, "-Xlinker", "-rpath", "-Xlinker", path] }
+            // Apple's linker finds these in libSystem. Swift's objects ask for them by themselves, but an app in Objective-C has none.
+            if toolchain.objcInterop { arguments += ["-ldispatch", "-lm"] }
         }
         for place in Set(flags.filter(LinuxLibrary.isPlace)).sorted() { arguments += ["-Xlinker", "-rpath", "-Xlinker", String(place.dropFirst(2))] }
         // A module can name a library that a framework here already holds. Apple's linker shrugs when it can't find one; ours has to find it.
