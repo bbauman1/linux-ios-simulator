@@ -1,12 +1,22 @@
 {
  "waiting": [
   {
+   "pr": 1000290,
+   "branch": "viewer/fetch-request",
+   "sha": "de81ef1ee605de55c08f03746dc8af115648ca31",
+   "title": "Core Data's @FetchRequest works again in files that import only SwiftUI",
+   "body": "Apps use `@FetchRequest` in files that import only SwiftUI, while other files import Core Data. That stopped building when the shared SwiftUI modules moved into a file of their own: an import in one file shows members everywhere, but no types.\n\n- Files of a target that name `FetchRequest` or `FetchedResults` without importing Core Data get the shared module again. Other apps keep the newer way, which doesn't bring SwiftUI's names into every file.\n- A test for both cases.\n- NewsApp, an open source app that the README counts, is in the release check now. It builds and opens again.\n\nTested: the builder's tests for simulator modules, and NewsApp built and opened with a packaged install.",
+   "since": 1798861847.2786498,
+   "hurry": true
+  },
+  {
    "pr": 1000283,
    "branch": "apps/objc-gaps",
    "sha": "36741b46aafef51ebda28f04170d9e0699f136b6",
    "title": "Objective-C packages: keychain, sign-in, suites, sessions, web servers and libraries without a source",
    "body": "Packages written in Objective-C, such as Google Sign-In, AppAuth and RevenueCat's, needed things that only Swift code had.\n\n- **Keychain:** SecItemAdd, CopyMatching, Update and Delete work from Objective-C. They use the keychain of the Swift module Security, with iOS's own key names. Before, every call failed.\n- **Frameworks for Objective-C:** LocalAuthentication, the web sign-in sessions of AuthenticationServices and SafariServices, and SFSafariViewController's delegate. Sign in with Apple itself stays Swift only.\n- **Foundation with the compiler for Objective-C:** NSDecimalRound, NSDecimalAdd and the others with pointers to Decimal, and the writing directions of Locale.\n- **Smaller:** `@import CoreMedia`, CGDataProvider from a file name, whole-number constants of Swift frameworks (they were declared as double), UIPasteboard's openURL:.\n\nTests: compiler/tests/objc_frameworks.m covers the keychain, web sessions, local authentication and CoreMedia; compiler/tests/interop_decimals.swift covers the decimals and directions.\n\nAlso:\n- Settings with a suite name are read back in apps whose bundle identifier differs from the program's name, and so are domains by name (new test interop_suites, run as an app, twice). The patch for GNUstep has the same fix for the next compiler package.\n- What only Objective-C files import is linked, with Swift's older driver too.\n- `WKWebView.requestMediaPlaybackState`.\n- With the Objective-C compiler, a struct with a CTFont takes a UIFont, as it does without it.\n- SwiftUI: the background of a page ends where the page ends, above an app's own tab bar.\n\n- Libraries that only exist as finished binaries for Apple's machines: the methods in their Objective-C headers now answer with zero, NO or nil. Before, the first call stopped the app. Objects that only an Objective-C protocol describes are nil, which answers every message with nothing.\n- Google Cast gets a stand-in, like Firebase Analytics: a network without any Cast device. Its button shows an alert that says so.\n- URLSession: uploads and downloads from earlier data, `streamTask`, an optional body in `uploadTask(with:from:completionHandler:)`, `ResourceFetchType` and byte counts in the metrics. Resumed transfers and stream tasks end with \"unsupported URL\".\n- A package can have a type named `Subject`. Combine's took its place in files that import only Foundation.\n- `AppStore.showManageSubscriptions(in:subscriptionGroupID:)`.\n- With the Objective-C compiler, empty folders can be listed by URL, and file errors are Cocoa's.\n- `ContentUnavailableView` keeps 16 points above and below, as measured on iOS 27.2.\n\nAlso, for packages with a small web server, a log viewer or a crash reporter:\n- CFHTTPMessage, the names of encodings, `sa_len`, `st_mtimespec`, `dns_sd.h` and `CFRunLoopRunInMode` for Objective-C. Bonjour answers that it can't.\n- `Darwin.bind(\u2026)` in files that only import Foundation, `SOCK_STREAM` as a number, and the error names that Linux lacks.\n- `NSSortDescriptor` from a typed `SortDescriptor`, and intent parameters with an options provider and no title.\n- KSCrash works only with Apple's kernel, so its targets get stand-ins made from their public headers. They report nothing.",
-   "since": 1798860327.6624515
+   "since": 1798860327.6624515,
+   "hurry": false
   },
   {
    "pr": 1000262,
@@ -60,7 +70,8 @@
    "body": "More of Apple's system frameworks, found by building open source projects that use them.\n\n- **Darwin**: statistics of the processors together and one by one, of the app's threads, and `vm_allocate`/`vm_deallocate`. The network's first connection goes by a phone's name for Wi-Fi, `en0`, in `getifaddrs`, `if_nametoindex` and `NWPath`, so apps that show their own address find it.\n- **App Intents**: tools for Siri in iOS 27 (`@AppIntent(.tool)`, `@AppEntity(.generable)`, both also with a schema), and parameters that are called `title`.\n- **CloudKit**: one-time links for shares, participant identifiers.\n- **Core ML and Vision**: pictures as feature values by their constraint, `NLModel(mlModel:)`. Requests on turned photos of 20 megapixels take 0.06 to 0.2 seconds instead of up to 30.\n- **Foundation Models**: pictures from Core Image and pixel buffers in prompts.\n- `NSUserActivity` can be dragged and dropped; camera limits of maps by their Swift names; 11 types that are option sets at Apple are now.\n- **simbuild**: Vapor and its packages build inside an app; imports inside `#if` get the modules they need; older versions of The Composable Architecture build.",
    "since": 1798860040.4446266,
    "ok": "d974f93f9c623e0a25a0ea7ab8d726be07e8c338",
-   "on": "546f93ea1beae19c646f51ae2c67ec6110f34618"
+   "on": "546f93ea1beae19c646f51ae2c67ec6110f34618",
+   "hurry": false
   },
   {
    "pr": 1000282,
@@ -70,7 +81,8 @@
    "body": "Fixes found with the open source apps BookPlayer and isowords.\n\n- SwiftUI: a tab bar keeps its background above a list when the app has an inset of its own over the bar.\n- Shaders: fields of a struct can have first values, such as `int side = -1;`. SceneKit's shader modifiers write their varyings this way, and were drawn in magenta.\n- simbuild: when a project's Git LFS files weren't downloaded, it says how many and where to run `git lfs pull`.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
    "since": 1798860183.2445552,
    "ok": "6054e207ebd8ceebd7073ca7fe438952488e4de0",
-   "on": "f2cc663581ec0050d982249df82e041010b3d633"
+   "on": "f2cc663581ec0050d982249df82e041010b3d633",
+   "hurry": false
   },
   {
    "pr": 1000285,
@@ -78,7 +90,8 @@
    "sha": "ba8dbf1e7c6704448dc984e78fc2a7d7e072c5a8",
    "title": "Windows made for a scene don't need init(frame:)",
    "body": "An app's own window class, written in Swift with an initializer of its own, stopped the app: `Use of unimplemented initializer 'init(frame:)'`.\n\n```swift\nfinal class ToastWindow: UIWindow {\n    init(scene: UIWindowScene) { super.init(windowScene: scene) }\n}\n```\n\n`-[UIWindow initWithWindowScene:]` went through `[self initWithFrame:]`, which such a class doesn't have. Now it asks the superclass directly, and both initializers share the rest. The new check in `uikit/tests/main.m` has a window that refuses `initWithFrame:`.\n\nFound with an open source expense tracker, which opens now.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
-   "since": 1798861289.2715938
+   "since": 1798861289.2715938,
+   "hurry": false
   },
   {
    "pr": 1000286,
@@ -86,7 +99,8 @@
    "sha": "40ec82a9235fb50959e2bf6d45026a2da07c7f64",
    "title": "Run a large messaging app in Swift and Objective-C unedited",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\nWhat a large open source messaging app, written in Swift and Objective-C, needed to build unedited and open on Linux. It was run with the network cut off, up to the page that asks for a phone number.\n\nIn UIKit, for every app:\n\n- Points, sizes and rectangles arrive whole when an app observes a view's `bounds`, `center`, `contentOffset` or `transform`. GNUstep's observing garbled them.\n- Delegates that an app hides by overriding the `delegate` getter are still asked.\n- Sheets know their width while their heights are worked out, and settle on the right height after opening.\n- A scroll offset that is no longer possible is put right when the size changes.\n- Pictures in a catalog with one language direction are found, and mirrored for the other.\n- The app's language is found by its parts, so `en-US` finds `en`.\n- Windows made for a scene don't go through `init(frame:)`. A text field's first subview has Apple's name. Style fonts at the standard size can be scaled.\n\nIn the compiler's overlay and the build tool:\n\n- C headers of packages see `TARGET_OS_IOS` and the others before any header is read, as with Apple's Clang.\n- C functions with `__nonnull` in Apple's style take optional pointers in Swift, as they do there.\n- `CoreFoundation.h` and `Foundation.h` can be read as Clang modules in either order. The missing `NS_AVAILABLE_IOS` names are there.\n- Foundation: `NSURL`'s parts are optional, `NSData(bytes:length:)` takes an optional pointer, `NSUUID` takes and gives bytes as `UInt8`, `Scanner.scanHexInt64`, `NSDecimalNumber(value:)` for every integer, `NSData` is `DataProtocol`, `fseeko` and `ftello` with Apple's `off_t`.\n- `CGFloat` no longer has an `abs` that hides the free function.\n- `CNContactsUserDefaults` for Objective-C, and more font traits.\n- simbuild: Objective-C package targets with resources get `SWIFTPM_MODULE_BUNDLE`. A script phase that calls Mac-only tools through one of the project's own script files is recognized. Objective-C libraries that only have headers get a stand-in that does nothing, and projects can bring their own libraries with `SIM_LIBRARIES`.\n- Linking keeps each library once, which large apps need.\n- Spatial is built before SwiftUI, because 3D charts need it. Without that, a fresh machine couldn't build the part for Objective-C apps.\n\nCalls and payments of that app can't work, because their libraries are only given out compiled for Apple's systems.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
-   "since": 1798861430.9280558
+   "since": 1798861430.9280558,
+   "hurry": false
   },
   {
    "pr": 1000287,
@@ -94,7 +108,8 @@
    "sha": "822397572a722c191c2104503cca25b6783f64be",
    "title": "Fixes found with Mastodon's own app and RichText",
    "body": "Fixes found with Mastodon's own app, which builds from its unedited project and signs in, browses and posts on a made-up server. Most of them matter to other apps too.\n\nFor every app:\n- Watching a view's `frame`, `bounds`, `center`, insets or `transform` with key-value observing filled them with garbage when they were set.\n- An `ObservableObject` without `@Published` properties had a new `objectWillChange` on each access, so nobody heard its `send()`. SDWebImageSwiftUI's pictures stayed grey because of that.\n- UIKit labels and text views inside SwiftUI get the height that their wrapped text needs.\n- Each view class has a `dealloc` of its own, for libraries that exchange it.\n- A text field's left or right view gets the size that its constraints ask for.\n- `UIButton.Configuration` has `activityIndicatorColorTransformer` and `indicatorColorTransformer`, size categories convert between UIKit and SwiftUI, and `searchCompletion` takes a token.\n- A UIKit view inside SwiftUI that grows by itself, such as an editor while one types, gets its new size.\n- An object may go away while its key paths are still watched.\n- From the RichText package: an app's own attribute scopes convert between `AttributedString` and `NSAttributedString`, `UIFont` and `CTFont` work in place of each other in more places, a text storage counts as an attributed string, and an extension may have a convenience initializer like one of UIKit's.\n\nFor apps with Objective-C:\n- Date formatters, number formatters and calendars can be shared between threads, and ISO 8601 dates have a formatter of their own, which writes them as Apple's does.\n- Core Data finds entities by name in merged models.\n- A rebuild of the modules could load WebKit's classes twice, and every such app then crashed at its start. Fresh installs weren't affected.\n- swift-nio compiles, `NSURLComponents.path` is optional, and members of configurations work without `self`.\n\nTested, in a build that also had Swift 6.4.4 and main of about 03:00 UTC: 645 SwiftUI tests, the bridge tests for wrapped text, text storages, fonts, overrides in extensions, conversions and hosted cells, and the tests of Foundation's additions, Core Data and web sockets. uikit's own tests passed except TestButtonBaselines, which failed on main as well.\nNot tested: the Objective-C modules rebuilt from scratch with these changes, and Mastodon once more with the last of them.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
-   "since": 1798861636.0262012
+   "since": 1798861636.0262012,
+   "hurry": false
   },
   {
    "pr": 1000288,
@@ -102,7 +117,8 @@
    "sha": "3042f4ae34ed4b8f3d422e8b4a91ae0b2e7ab804",
    "title": "Released windows, reloaded rows and number casts as on iOS",
    "body": "Fixes found by running the examples of SwiftEntryKit and SkeletonView page by page.\n\n- **Numbers from UIKit** reach Swift as `NSNumber`, as on iOS, so they can be cast to any number type. Apps that read the keyboard's animation curve with `as! UInt` crashed before.\n- **Windows that are released** tell their page that it disappears. Banner libraries give the status bar back there. Measured on iOS 18.0 and 27.2: hiding a window, or taking its scene, says nothing.\n- **Closed windows leave memory.** UIKit kept the last key window alive by mistake (`__weak A *a, *b` makes only the first one weak).\n- **reloadData** leaves the old rows, headers and items in the view until the next layout, and they hear `prepareForReuse` while still inside. A table's `visibleCells` are the new rows at once. All measured on both versions.\n\nTests: 2875 checks in Objective-C and 89 Swift programs pass, with new ones for each point.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
-   "since": 1798861827.5414493
+   "since": 1798861827.5414493,
+   "hurry": false
   },
   {
    "pr": 1000289,
@@ -110,15 +126,8 @@
    "sha": "fc36bb90288fcf1caddd640754c6579f378b017b",
    "title": "Dates, numbers, progress, undo and sockets for the Objective-C compiler, without its self-check",
    "body": "For apps that contain Objective-C:\n\n- The compiler no longer checks its own intermediate code, as Apple's doesn't either. The check stopped at the Composable Architecture's macro for optional fields and at async functions with typed errors.\n- A date formatter keeps an app's own words for months, days, am and pm, also after its format changes and in copies. `veryShortWeekdaySymbols` are single letters.\n- A number formatter reads the number at the start of a text and tells its range, also as a decimal.\n- `Progress` describes how far it is, until the app sets a text.\n- Undo takes up changes that an observer still held back, as Core Data's undo needs.\n- Sockets have Apple's constants, `SO_NOSIGPIPE` and `SO_NREAD` included. Text with unknown bytes can be read with a stand-in.\n- `#keyPath(AVPlayerItem.status)` and its neighbors, and `@objc` methods that answer a play or pause button, compile.\n- CloudKit's sorting by distance keeps its place, and network services are the ones that stock Swift already uses.\n\nTwo lines in AVFoundation and MapKit now name their types, because Swift 6.4 reads them differently.\n\nThe repairs in GNUstep's Foundation reach apps with the next compiler release. The others work with the published compiler too.\n\nTested with the newest compiler build: 653 language checks, 44 test apps, all framework modules.",
-   "since": 1798861841.2284708
-  },
-  {
-   "pr": 1000290,
-   "branch": "viewer/fetch-request",
-   "sha": "de81ef1ee605de55c08f03746dc8af115648ca31",
-   "title": "Core Data's @FetchRequest works again in files that import only SwiftUI",
-   "body": "Apps use `@FetchRequest` in files that import only SwiftUI, while other files import Core Data. That stopped building when the shared SwiftUI modules moved into a file of their own: an import in one file shows members everywhere, but no types.\n\n- Files of a target that name `FetchRequest` or `FetchedResults` without importing Core Data get the shared module again. Other apps keep the newer way, which doesn't bring SwiftUI's names into every file.\n- A test for both cases.\n- NewsApp, an open source app that the README counts, is in the release check now. It builds and opens again.\n\nTested: the builder's tests for simulator modules, and NewsApp built and opened with a packaged install.",
-   "since": 1798861847.2786498
+   "since": 1798861841.2284708,
+   "hurry": false
   }
  ],
  "refused": {
