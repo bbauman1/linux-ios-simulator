@@ -1,0 +1,47 @@
+From f7e664d0c8b9db8a6ef942c58d15842bdf943f69 Mon Sep 17 00:00:00 2001
+From: Brett Bauman <17348954+bbauman1@users.noreply.github.com>
+Date: Sat, 2 Jan 2027 02:08:16 +0000
+Subject: [PATCH] Find the conversion between Double and CGFloat by the types
+ themselves
+
+---
+ lib/Sema/CSApply.cpp | 23 +++++++++++++++++++++--
+ 1 file changed, 21 insertions(+), 2 deletions(-)
+
+diff --git a/lib/Sema/CSApply.cpp b/lib/Sema/CSApply.cpp
+index 56ff9726..3883b3f1 100644
+--- a/lib/Sema/CSApply.cpp
++++ b/lib/Sema/CSApply.cpp
+@@ -7382,8 +7382,27 @@ Expr *ExprRewriter::coerceToType(Expr *expr, Type toType,
+ 
+     case ConversionRestrictionKind::CGFloatToDouble:
+     case ConversionRestrictionKind::DoubleToCGFloat: {
+-      auto decl = (knownRestriction->second == ConversionRestrictionKind::CGFloatToDouble
+-                    ? ctx.getDoubleInitDecl() : ctx.getCGFloatInitDecl());
++      // Found by the two types themselves, because CGFloat can also come from
++      // CoreFoundation, where ASTContext's lookup in Foundation misses it.
++      ConcreteDeclRef decl;
++      {
++        DeclNameRef initRef(ctx, /*module selector=*/Identifier(),
++                            DeclBaseName::createConstructor(), { Identifier() });
++        SmallVector<ValueDecl *, 2> candidates;
++        auto *toDecl = toType->getAnyNominal();
++        toDecl->lookupQualified(toDecl, initRef, SourceLoc(),
++                                NL_QualifiedDefault, candidates);
++        for (auto *candidate : candidates) {
++          auto *ctor = cast<ConstructorDecl>(candidate);
++          auto fnType = ctor->getMethodInterfaceType()->castTo<FunctionType>();
++          if (fnType->getNumParams() == 1 &&
++              fnType->getParams()[0].getPlainType()->isEqual(fromType) &&
++              fnType->getResult()->isEqual(toType)) {
++            decl = ConcreteDeclRef(ctor);
++            break;
++          }
++        }
++      }
+ 
+       if (!decl) {
+         ctx.Diags.diagnose(expr->getLoc(), diag::broken_stdlib_type,
+-- 
+2.43.0
+
