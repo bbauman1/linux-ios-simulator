@@ -1,18 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000322,
-   "branch": "viewer/objc-complete",
-   "sha": "e99fab9c31e9a9b80e3f5db13668f48a12be3d57",
-   "title": "No release when frameworks don't compile for apps with Objective-C",
-   "body": "When some frameworks didn't compile with the compiler for Objective-C, the release went on with a warning, and apps that need them would have stopped working with an update. AVFoundation and 35 others were broken that way on main for a while, and no check said so.\n\nNow the release stops there and shows which frameworks are missing and their first errors.\n\nTested by running the new lines on a log with the message and one without.",
-   "since": 1798866907.6094203,
-   "hurry": true,
-   "ok": "e99fab9c31e9a9b80e3f5db13668f48a12be3d57",
-   "on": "958877fb79aaed4ec0376f60c6d0aa2076d147e5",
-   "pull": 731
-  },
-  {
    "pr": 1000278,
    "branch": "rendering/engine",
    "sha": "69e76d8281f4a7402c39365f99bbfe46148439ec",
@@ -243,7 +231,6 @@
  ],
  "failed": [],
  "landed": [
-  1000102,
   1000094,
   1000121,
   1000121,
@@ -442,7 +429,8 @@
   1000319,
   1000272,
   1000321,
-  1000323
+  1000323,
+  1000322
  ],
  "last": 1000325,
  "pulls": {
