@@ -36,6 +36,7 @@ enum DefaultSettings {
             "GCC_OPTIMIZATION_LEVEL": "s",
             "INFOPLIST_EXPAND_BUILD_SETTINGS": "YES",
             "IPHONEOS_DEPLOYMENT_TARGET": "17.0",
+            "RECOMMENDED_IPHONEOS_DEPLOYMENT_TARGET": "17.0",
             "PRODUCT_NAME": "$(TARGET_NAME)",
             "PRODUCT_MODULE_NAME": "$(PRODUCT_NAME:c99extidentifier)",
             "SWIFT_MODULE_NAME": "$(PRODUCT_MODULE_NAME)",

@@ -51,7 +51,6 @@ extension AVAudioSession {
   public var delegate: (any AVAudioSessionDelegate)? { get { _simKept(self, "delegate") ?? nil } set { _simKeep(self, "delegate", newValue, weak: true) } }
   public func setIntendedSpatialExperience(_ a: any AVAudioSessionSpatialExperience) throws { _simKeep(self, "intendedSpatialExperience", a) }
   public func setIsNowPlayingCandidate(_ a: Bool) throws { _simKeep(self, "isNowPlayingCandidate", a) }
-  public func deactivate(options: AVAudioSessionDeactivationOptions = [], completionHandler: @escaping (Bool, (any Error)?) -> Void) { do { try setActive(false, options: options.rawValue & 1 != 0 ? .notifyOthersOnDeactivation : []); completionHandler(true, nil) } catch { completionHandler(false, error) } }
   public func prepareRouteSelectionForPlayback(completionHandler: @escaping (Bool, AVAudioSession.RouteSelection) -> Void) { completionHandler(false, .none) }
   public func setPrefersNoInterruptionsFromSystemAlerts(_ a: Bool) throws { _simKeep(self, "prefersNoInterruptionsFromSystemAlerts", a) }
   public func setPrefersInterruptionOnRouteDisconnect(_ a: Bool) throws { _simKeep(self, "prefersInterruptionOnRouteDisconnect", a) }
@@ -63,7 +62,6 @@ extension AVAudioSession {
   public func setSupportsMultichannelContent(_ a: Bool) throws { _simKeep(self, "supportsMultichannelContent", a) }
   public func setAggregatedIOPreference(_ a: AVAudioSession.IOType) throws { _simKeep(self, "aggregatedIOPreference", a) }
   public func setPreferredHardwareSampleRate(_ a: Double) throws { _simKeep(self, "preferredHardwareSampleRate", a) }
-  @discardableResult public func deactivate(options: AVAudioSessionDeactivationOptions = []) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in deactivate(options: options, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
   public func prepareRouteSelectionForPlayback() async -> (Bool, AVAudioSession.RouteSelection) { await withCheckedContinuation { (done: CheckedContinuation<(Bool, AVAudioSession.RouteSelection), Never>) in prepareRouteSelectionForPlayback(completionHandler: { x, y in done.resume(returning: (x, y)) }) } }
 }
 extension AVAudioSession.Category {

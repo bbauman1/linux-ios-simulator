@@ -12,7 +12,6 @@ import ImageIO
 
 
 extension AVAudioSession {
-  public func activate(options: AVAudioSessionActivationOptions, completionHandler: @escaping (Bool, (any Error)?) -> Void) { do { try setActive(true); completionHandler(true, nil) } catch { completionHandler(false, error) } }
   public func setActive(_ a: Bool, withFlags: Int) throws { try setActive(a, options: withFlags & 1 != 0 ? .notifyOthersOnDeactivation : []) }
 }
 public protocol AVAudioSessionSpatialExperience {

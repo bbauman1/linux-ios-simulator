@@ -64,10 +64,13 @@ open class AVAudioSession: NSObject, _SIMWatched, @unchecked Sendable {
   open func setCategory(_ c: Category, mode m: Mode, policy: RouteSharingPolicy, options: CategoryOptions = []) throws { try setCategory(c, mode: m, options: options); routeSharingPolicy = policy }
   open func setMode(_ m: Mode) throws { mode = m; _watchers.tell() }
   open func setActive(_ on: Bool, options: SetActiveOptions = []) throws { if on, SoundEvents.onCall { throw SoundEvents.busy } }
-  open func activate(options: SetActiveOptions = []) async throws -> Bool { true }
-  @preconcurrency open func activate(options: SetActiveOptions = [], completionHandler: @escaping @Sendable (Bool, (any Error)?) -> Void) { DispatchQueue.global().async { completionHandler(true, nil) } }
-  open func deactivate(options: SetActiveOptions = []) async throws -> Bool { true }
-  @preconcurrency open func deactivate(options: SetActiveOptions = [], completionHandler: @escaping @Sendable (Bool, (any Error)?) -> Void) { DispatchQueue.global().async { completionHandler(true, nil) } }
+  @discardableResult open func activate(options: AVAudioSessionActivationOptions = []) async throws -> Bool { try setActive(true); return true }
+  @preconcurrency open func activate(options: AVAudioSessionActivationOptions = [], completionHandler: @escaping @Sendable (Bool, (any Error)?) -> Void) { answer(completionHandler) { try $0.setActive(true) } }
+  @discardableResult open func deactivate(options: AVAudioSessionDeactivationOptions = []) async throws -> Bool { try setActive(false, options: .init(rawValue: options.rawValue)); return true }
+  @preconcurrency open func deactivate(options: AVAudioSessionDeactivationOptions = [], completionHandler: @escaping @Sendable (Bool, (any Error)?) -> Void) { answer(completionHandler) { try $0.setActive(false, options: .init(rawValue: options.rawValue)) } }
+  private func answer(_ done: @escaping @Sendable (Bool, (any Error)?) -> Void, _ work: @escaping @Sendable (AVAudioSession) throws -> Void) {
+    DispatchQueue.global().async { do { try work(self); done(true, nil) } catch { done(false, error) } }
+  }
   open var isOtherAudioPlaying: Bool { false }
   open var secondaryAudioShouldBeSilencedHint: Bool { false }
   open var outputVolume: Float { 0.5 }

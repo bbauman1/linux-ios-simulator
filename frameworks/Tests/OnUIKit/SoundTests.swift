@@ -128,6 +128,8 @@ final class Watcher: NSObject {
     heard = hear(0.5) { same(happen("call_start"), nil, "somebody calls") }; check(heard.tone(800, from: 0.1) < 0.001, "silence")
     check(!long.isPlaying && film.rate == 0 && !engine.isRunning, "all paused"); same(types, [1], "began"); check(!resume, "not yet"); let place = long.currentTime; check(place > 0.2, "where it was")
     check(!long.play() && (try? engine.start()) == nil && (try? session.setActive(true)) == nil, "not during a call"); film.play(); same(film.rate, 0, "nor a film"); check(happen("call_start") != nil, "one call at a time")
+    func answer(_ ask: (@escaping @Sendable (Bool, (any Error)?) -> Void) -> Void) -> Bool { let done = DispatchSemaphore(value: 0); nonisolated(unsafe) var worked = false; ask { worked = $0 && $1 == nil; done.signal() }; done.wait(); return worked }
+    check(!answer { session.activate(completionHandler: $0) }, "nor with an answer later"); check(answer { session.deactivate(options: .notifyOthersOnDeactivation, completionHandler: $0) }, "off")
     heard = hear(0.4) { same(happen("call_end"), nil, "over") }; same(types, [1, 0], "ended"); check(resume, "may go on"); check(heard.seconds < 0.01, "but the app has to do it")
     check((try? session.setActive(true)) != nil && (try? engine.start()) != nil, "active again"); near(long.currentTime, place, 0.001, "from where it was"); heard = hear(0.4) { long.play() }; check(heard.tone(800, from: 0.1) > 0.4, "heard again"); check(happen("call_end") != nil, "no call")
     film.play(); same(session.currentRoute.outputs[0].portType, .builtInSpeaker, "speaker"); check(happen("headphones_out") != nil, "none in")
