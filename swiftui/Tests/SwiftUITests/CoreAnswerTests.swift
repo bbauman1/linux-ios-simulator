@@ -75,4 +75,19 @@ import Testing
         h.tap(try #require(h.element(label: "Styled"))); h.update()
         #expect(taps == [])
     }
+    @Test func buttonsInLabelsAreElements() throws {
+        var last = ""
+        let h = phone(List {
+            Button { last = "outer" } label: { HStack { Text("Outer"); Spacer(); Button { last = "inner" } label: { Image(systemName: "star").accessibilityLabel("Inner") }.buttonStyle(.borderless) } }
+            Toggle(isOn: .constant(true)) { HStack { Text("Switch"); Button("Seventh") { last = "seventh" }.buttonStyle(.borderless) } }
+        })
+        #expect((h.element(label: "Outer")?.frame[3] ?? 0) >= 44)
+        #expect(h.element(label: "Switch")?.role == "switch")
+        h.tap(h.element(label: "Inner"))
+        #expect(last == "inner")
+        h.tap(h.element(label: "Seventh"))
+        #expect(last == "seventh")
+        h.tap(h.element(label: "Outer"))
+        #expect(last == "outer")
+    }
 }
