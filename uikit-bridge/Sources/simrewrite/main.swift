@@ -562,6 +562,20 @@ final class Rewriter: SyntaxVisitor {
     }
     /// UIKit's classes that others derive from, which are asked last.
     private let general = ["UIScrollView", "UIControl", "UIView", "UIViewController", "UIResponder"]
+    /// `self.init()` in a class member that the app adds to one of UIKit's classes: an object of the class that is asked.
+    private func selfMade(_ n: some SyntaxProtocol) -> String? {
+        let here = path.joined(separator: ".")
+        guard isFramework(here), viewType(here + ".Type") != nil else { return nil }
+        var up = n.parent
+        while let p = up {
+            if let f = p.as(FunctionDeclSyntax.self) { return ofType(f.modifiers) ? "Self" : nil }
+            if let v = p.as(VariableDeclSyntax.self), v.parent?.is(MemberBlockItemSyntax.self) == true { return ofType(v.modifiers) ? "Self" : nil }
+            if p.is(InitializerDeclSyntax.self) { return nil }
+            up = p.parent
+        }
+        return nil
+    }
+    private func ofType(_ m: DeclModifierListSyntax) -> Bool { m.contains { $0.name.text == "class" || $0.name.text == "static" } }
     private func share(_ n: FunctionDeclSyntax) {
         guard !path.isEmpty, n.genericParameterClause == nil else { return }
         let base = n.name.text.trimmingCharacters(in: ["`"]), name = swiftName(base, labels(n.signature.parameterClause)), here = path.joined(separator: ".")
@@ -587,8 +601,10 @@ final class Rewriter: SyntaxVisitor {
                 return named
             })
             let start = n.positionAfterSkippingLeadingTrivia.utf8Offset, words = n.modifiers.map(\.trimmedDescription).filter { $0 != "dynamic" }.joined(separator: " ")
-            let asks = classes.filter { isFramework(here) || ancestors($0).contains(here) }.map { "if let o = self as? \($0) { return o.\(overridden([$0], base))(\(arguments.joined(separator: ", "))) }; " }.joined()
-            edits.append((start..<start, "\(words) func \(n.name.trimmedDescription)\(signature.trimmedDescription.replacingOccurrences(of: "\n", with: " ")) { \(asks)return \(original)\(base)(\(arguments.joined(separator: ", "))) }; "))
+            let meta = ofType(n.modifiers) ? ".Type" : "", effects = n.signature.effectSpecifiers
+            let go = (effects?.throwsClause == nil ? "" : "try ") + (effects?.asyncSpecifier == nil ? "" : "await ")
+            let asks = classes.filter { isFramework(here) || ancestors($0).contains(here) }.map { "if let o = self as? \($0)\(meta) { return \(go)o.\(overridden([$0], base))(\(arguments.joined(separator: ", "))) }; " }.joined()
+            edits.append((start..<start, "\(words) func \(n.name.trimmedDescription)\(signature.trimmedDescription.replacingOccurrences(of: "\n", with: " ")) { \(asks)return \(go)\(original)\(base)(\(arguments.joined(separator: ", "))) }; "))
             edits.append((range(n.name), original + base))
         } else if extensionAround(n) != nil, isFramework(here), isOverride(n.modifiers), classes.contains(here) {
             supers.append((n.id, base, original + base))  // rename() does the rest
@@ -613,8 +629,9 @@ final class Rewriter: SyntaxVisitor {
         } else if extensionAround(n) != nil, isFramework(here) || module[here]?.added.contains(name) == true, !isOverride(n.modifiers) {
             let start = n.positionAfterSkippingLeadingTrivia.utf8Offset, words = n.modifiers.map(\.trimmedDescription).filter { $0 != "dynamic" }.joined(separator: " ")
             let own = classes.filter { isFramework(here) || ancestors($0).contains(here) }
-            let get = own.map { "if let o = self as? \($0) { return o.\(overridden([$0], name)) }; " }.joined() + "return \(original)\(name)"
-            let set = own.map { "if let o = self as? \($0) { o.\(overridden([$0], name)) = newValue; return }; " }.joined() + "\(original)\(name) = newValue"
+            let meta = ofType(n.modifiers) ? ".Type" : ""
+            let get = own.map { "if let o = self as? \($0)\(meta) { return o.\(overridden([$0], name)) }; " }.joined() + "return \(original)\(name)"
+            let set = own.map { "if let o = self as? \($0)\(meta) { o.\(overridden([$0], name)) = newValue; return }; " }.joined() + "\(original)\(name) = newValue"
             edits.append((start..<start, "\(words) var \(id.trimmedDescription)\(type) { get { \(get) }\(settable ? " set { \(set) }" : "") }; "))
             edits.append((range(id), original + name))
         }
@@ -989,7 +1006,7 @@ final class Rewriter: SyntaxVisitor {
         }
         // Swift would make an object of the variable's type here, not of the class that is in it. Objective-C asks the class.
         if name == "init", let call = n.parent?.as(FunctionCallExprSyntax.self), call.trailingClosure == nil, genericParameter(text, of: n) == nil,
-           let type = viewParameter(text, of: n) ?? viewTypes[text] ?? text.firstIndex(of: "[").flatMap({ text.hasSuffix("]") ? viewTypes[text[...$0].description] : nil }) ?? (text.hasPrefix("(") ? viewType(text) : nil) {
+           let type = text == "self" ? selfMade(n) : viewParameter(text, of: n) ?? viewTypes[text] ?? text.firstIndex(of: "[").flatMap({ text.hasSuffix("]") ? viewTypes[text[...$0].description] : nil }) ?? (text.hasPrefix("(") ? viewType(text) : nil) {
             if call.arguments.isEmpty {
                 edits.append((range(n.declName).upperBound..<range(call).upperBound, ") as! \(type))"))
                 edits.append((range(base).upperBound..<range(n.declName).upperBound, ""))
