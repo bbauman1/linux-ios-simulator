@@ -89,6 +89,10 @@ import Testing
         #expect(apart.shared == ["import _Kit_SwiftUI\n"] && !apart.arguments.contains("_Kit_SwiftUI") && apart.arguments.contains("Security"))
         let together = try plan("import SwiftUI\nimport Kit\n", "import Foundation\n")
         #expect(together.shared.isEmpty && !together.arguments.contains("Security"))
+        // `import FoundationEssentials` and FoundationNetworking, as packages for Linux write: where Foundation has the network too, that brings it.
+        try Files.writeIfChanged(#"{ "moduleSearchPaths": ["sdk"], "implicitImports": ["Security"] }"#, to: folder + "/toolchain.json")
+        let linux = try plan("#if canImport(FoundationNetworking)\nimport FoundationNetworking\n#endif\n", "")
+        #expect(linux.arguments.contains("\"-Xfrontend\"\n\"Foundation\"\n"), "\(linux.arguments)")
     }
 
     /// A compiler that knows iOS versions gets each package's own lowest one.

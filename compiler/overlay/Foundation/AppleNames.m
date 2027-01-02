@@ -167,8 +167,13 @@ static BOOL Write(id list, NSURL *url, NSError **error) {
 }
 // Sent to the calendar of autoupdatingCurrentCalendar after every change of user defaults. GNUstep's version closes its ICU calendar twice,
 // and takes the time zone and calendar from defaults that iOS doesn't have. The region and time zone don't change while an app runs here.
-- (void)_defaultsDidChange:(NSNotification *)note {}
+- (void)sim_defaultsDidChange:(NSNotification *)note {}
 @end
+/// A category doesn't replace methods of a class that is in use, and UIKit can have used this one before.
+__attribute__((constructor)) static void KeepCalendars(void) {
+  Method ours = class_getInstanceMethod(NSCalendar.class, @selector(sim_defaultsDidChange:));
+  class_replaceMethod(NSCalendar.class, sel_registerName("_defaultsDidChange:"), method_getImplementation(ours), method_getTypeEncoding(ours));
+}
 @implementation NSCalendar (AppleSymbols)
 static id Symbols(NSCalendar *c, SEL name) {
   NSDateFormatter *f = [NSDateFormatter new];
