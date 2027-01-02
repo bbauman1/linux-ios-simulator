@@ -4,14 +4,27 @@
 
 static char kParent;
 static void SetParent(id child, id parent) { if (!child) return; __weak id w = parent; objc_setAssociatedObject(child, &kParent, ^id { return w; }, OBJC_ASSOCIATION_COPY_NONATOMIC); }
+// An object that libraries such as LNPopupController let UIKit tell about each change, under the key `changeObserver`
+@interface NSObject (SIMAppearanceObserver)
+- (void)appearance:(UIBarAppearance *)a categoriesChanged:(NSInteger)what;
+@end
+@interface UIBarAppearance (SIMObserver)
+@property (nonatomic, weak) id changeObserver;
+@end
 static void Changed(id part) {
+  if ([part isKindOfClass:UIBarAppearance.class]) {
+    id o = [part changeObserver];
+    if ([o respondsToSelector:@selector(appearance:categoriesChanged:)]) [o appearance:part categoriesChanged:0];
+  }
   id (^up)(void) = objc_getAssociatedObject(part, &kParent);
   id p = up ? up() : nil;
   if ([p respondsToSelector:@selector(simAppearanceChanged)]) [p simAppearanceChanged]; else if (p) Changed(p);
 }
 #define KEEP(type, set, ivar, value) - (void)set:(type)v { ivar = value; Changed(self); }
 
-@implementation UIBarAppearance { @package BOOL _simMaterialIsOwn; }
+@implementation UIBarAppearance { @package BOOL _simMaterialIsOwn; __weak id _changeObserver; }
+- (id)changeObserver { return _changeObserver; }
+- (void)setChangeObserver:(id)o { _changeObserver = o; }
 - (instancetype)init { return [self initWithIdiom:UIUserInterfaceIdiomPhone]; }
 - (instancetype)initWithIdiom:(UIUserInterfaceIdiom)i {
   if ((self = [super init])) { _idiom = i; _backgroundImageContentMode = UIViewContentModeScaleToFill; [self configureWithDefaultBackground]; }
