@@ -81,6 +81,20 @@ static const int32_t noErr __attribute__((unused)) = 0;  // not an enum: Swift w
 static const double NSFoundationVersionNumber __attribute__((unused)) = 3208.0;  // iOS 18's
 #endif
 #endif
+#define NSFoundationVersionNumber_iOS_2_0 678.24
+#define NSFoundationVersionNumber_iOS_2_1 678.26
+#define NSFoundationVersionNumber_iOS_2_2 678.29
+#define NSFoundationVersionNumber_iOS_3_0 678.47
+#define NSFoundationVersionNumber_iOS_3_1 678.51
+#define NSFoundationVersionNumber_iOS_3_2 678.60
+#define NSFoundationVersionNumber_iOS_4_0 751.32
+#define NSFoundationVersionNumber_iOS_4_1 751.37
+#define NSFoundationVersionNumber_iOS_4_2 751.37
+#define NSFoundationVersionNumber_iOS_4_3 751.49
+#define NSFoundationVersionNumber_iOS_5_0 881.00
+#define NSFoundationVersionNumber_iOS_5_1 890.10
+#define NSFoundationVersionNumber_iOS_6_0 992.00
+#define NSFoundationVersionNumber_iOS_6_1 993.00
 #define NSFoundationVersionNumber_iOS_7_0 1047.20
 #define NSFoundationVersionNumber_iOS_7_1 1047.25
 #define NSFoundationVersionNumber_iOS_8_0 1140.11

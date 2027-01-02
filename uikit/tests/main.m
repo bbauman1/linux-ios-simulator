@@ -1663,6 +1663,11 @@ static void TestEffects(void) {
 }
 // Font features by Apple's numbers: fractions are narrower than three signs, and turning a feature off brings the plain look back.
 static void TestFontFeatures(void) {
+  CGRect slice, rest;
+  CGRectDivide(CGRectMake(10, 20, 100, 50), &slice, &rest, 30, CGRectMaxXEdge);
+  CHECK(CGRectEqualToRect(slice, CGRectMake(80, 20, 30, 50)) && CGRectEqualToRect(rest, CGRectMake(10, 20, 70, 50)));
+  CGRectDivide(CGRectMake(10, 20, 100, 50), &slice, &rest, 80, CGRectMinYEdge);
+  CHECK(CGRectEqualToRect(slice, CGRectMake(10, 20, 100, 50)) && CGRectEqualToRect(rest, CGRectMake(10, 70, 100, 0)));
   CGFloat (^wide)(NSString *, NSArray *) = ^CGFloat(NSString *t, NSArray *f) {
     UIFontDescriptor *d = [[UIFont systemFontOfSize:40].fontDescriptor fontDescriptorByAddingAttributes:@{UIFontDescriptorFeatureSettingsAttribute : f}];
     return [t sizeWithAttributes:@{NSFontAttributeName : [UIFont fontWithDescriptor:d size:0]}].width;

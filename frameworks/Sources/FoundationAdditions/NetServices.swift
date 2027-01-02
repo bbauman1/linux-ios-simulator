@@ -235,4 +235,8 @@ open class NetServiceBrowser: NSObject, @unchecked Sendable {
   }
 }
 
-extension NSDate { public class var now: Date { Date() } }
+extension NSDate {
+    public class var now: Date { Date() }
+    /// Apple's gives the old kind of date again. Linux's own gives a `Date`, which stays the answer where either would do.
+    @_disfavoredOverload public func addingTimeInterval(_ seconds: TimeInterval) -> NSDate { NSDate(timeInterval: seconds, since: self as Date) }
+}

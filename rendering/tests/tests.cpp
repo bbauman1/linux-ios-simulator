@@ -572,6 +572,14 @@ static void contexts() {
     p = read(i);
     CHECK(is(p.at(5, 0), 0, 0, 0, 0)); CHECK(is(p.at(10, 0), 242, 0, 13)); CHECK(is(p.at(25, 0), 0, 0, 255));
     sr_release(i); sr_release(c);
+    // The ends are the two points, also where the first and last colors lie further in.
+    c = sr_context_create_bitmap(30, 1, 1);
+    const double inner[] = {0.3, 0.6};
+    sr_context_draw_gradient(c, SR_GRADIENT_LINEAR, colors, inner, 2, sr_point(10, 0), 0, sr_point(20, 0), 0, 0);
+    i = sr_context_copy_image(c);
+    p = read(i);
+    CHECK(is(p.at(9, 0), 0, 0, 0, 0)); CHECK(is(p.at(11, 0), 255, 0, 0)); CHECK(is(p.at(18, 0), 0, 0, 255)); CHECK(is(p.at(20, 0), 0, 0, 0, 0));
+    sr_release(i); sr_release(c);
 }
 
 // Measured from Apple's 02-canvas screenshots.
