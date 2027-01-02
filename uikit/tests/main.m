@@ -862,6 +862,16 @@ static void TestStacksAndScroll(NSString *dir) {
   SIMHostAdvance(0);
   FRAME(sv, 0, 200, 402, 674);
   CHECK(CGSizeEqualToSize(sv.contentSize, CGSizeMake(402, 1510)), "%@", NSStringFromCGSize(sv.contentSize));
+  // The center is that of the frame. So a left edge and the center make a label as wide as the page, and its text wraps.
+  UIScrollView *story = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, 402, 600)];
+  UILabel *text = [UILabel new];
+  text.numberOfLines = 0; text.text = [@"" stringByPaddingToLength:300 withString:@"many words " startingAtIndex:0]; text.translatesAutoresizingMaskIntoConstraints = NO;
+  [root addSubview:story]; [story addSubview:text];
+  [NSLayoutConstraint activateConstraints:@[ [text.leftAnchor constraintEqualToAnchor:story.leftAnchor constant:10], [text.centerXAnchor constraintEqualToAnchor:story.centerXAnchor],
+    [text.topAnchor constraintEqualToAnchor:story.topAnchor], [text.bottomAnchor constraintEqualToAnchor:story.bottomAnchor] ]];
+  [root layoutIfNeeded];
+  CHECK(text.frame.origin.x == 10 && text.frame.size.width == 382 && text.frame.size.height > 60, "%@", NSStringFromCGRect(text.frame));
+  [story removeFromSuperview];
   // Only left and top are tied to the content: its size stays what the app set, here a pager of three pages.
   UIScrollView *pages = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, 402, 600)];
   UIView *page = [UIView new];
@@ -1948,6 +1958,13 @@ static void TestFlow(void) {
   SIMHostAdvance(0);
   NEAR(c.contentOffset.x, 20 + 20 * 92, 0.01);
   CHECK([c cellForItemAtIndexPath:at(0, 20)] != nil && ![c cellForItemAtIndexPath:at(0, 0)]);
+  // Scrolling to the end of new data doesn't wait for the next layout.
+  for (int i = 50; i < 60; i++) [many addObject:[NSString stringWithFormat:@"i%d", i]];
+  [c reloadData];
+  CGFloat whole = c.collectionViewLayout.collectionViewContentSize.width;
+  [c scrollRectToVisible:CGRectMake(whole - 1, 0, 1, 1) animated:NO];
+  SIMHostAdvance(0);
+  NEAR(c.contentOffset.x, whole - 300, 0.01);
 }
 
 // The labels in the viewer's tree that can be used, or those that something in front covers

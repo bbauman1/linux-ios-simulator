@@ -187,6 +187,8 @@ int main(void) {
     MKDistanceFormatter *format = [MKDistanceFormatter new]; format.units = MKDistanceFormatterUnitsMetric; format.unitStyle = MKDistanceFormatterUnitStyleAbbreviated; check([[format stringFromDistance:5000] isEqual:@"5 km"], @"distances as text");
     MKPointOfInterestFilter *filter = [[MKPointOfInterestFilter alloc] initIncludingCategories:@[MKPointOfInterestCategoryCafe]]; check([filter includesCategory:MKPointOfInterestCategoryCafe] && [filter excludesCategory:MKPointOfInterestCategoryATM], @"filter");
     check([[Server alloc] initWithAddress:@"a"].maximumZ == 12, @"a tile overlay without a template");
+    Server *server = [[Server alloc] initWithAddress:@"a"]; [map addOverlay:server]; check([map.overlays containsObject:server] && !server.canReplaceMapContent, @"it goes over the map"); [map removeOverlay:server];
+    MKMapView *flat = [MKMapView new]; flat.region = region; check(near([flat convertPoint:CGPointMake(60, 0) toCoordinateFromView:flat].longitude, flat.centerCoordinate.longitude), @"no scale without a size");
     check([[MKPinAnnotationView alloc] initWithAnnotation:nil reuseIdentifier:nil].image.size.height > 20, @"a pin has a picture");
 
     Tracker *tracker = [Tracker new]; tracker.heard = [NSMutableString string]; Before *before = [Before new]; CLLocationManager *manager = [CLLocationManager new], *older = [CLLocationManager new];

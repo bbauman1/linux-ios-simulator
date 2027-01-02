@@ -333,7 +333,9 @@ extension MKMapViewDelegate {
   }
 
   /*@objc(convertCoordinate:toPointToView:)*/ open func convert(_ coordinate: CLLocationCoordinate2D, toPointTo view: UIView?) -> CGPoint { convert(now.point(coordinate), to: view) }
-  /*@objc(convertPoint:toCoordinateFromView:)*/ open func convert(_ point: CGPoint, toCoordinateFrom view: UIView?) -> CLLocationCoordinate2D { now.coordinate(convert(point, from: view)) }
+  /*@objc(convertPoint:toCoordinateFromView:)*/ open func convert(_ point: CGPoint, toCoordinateFrom view: UIView?) -> CLLocationCoordinate2D {
+    bounds.isEmpty ? centerCoordinate : now.coordinate(convert(point, from: view))   // A map without a size has no scale yet.
+  }
   /*@objc(convertRegion:toRectToView:)*/ open func convert(_ region: MKCoordinateRegion, toRectTo view: UIView?) -> CGRect {
     let rect = region.mapRect, now = now
     let corners = [(rect.minX, rect.minY), (rect.maxX, rect.minY), (rect.minX, rect.maxY), (rect.maxX, rect.maxY)].map { now.point(MKMapPoint(x: $0.0, y: $0.1)) }
@@ -582,7 +584,7 @@ extension MKMapViewDelegate {
     let was = feed.isJoined; feed.isJoined = low.isHidden
     if was, !low.isHidden, feed.picture?.whole != nil { show() }  // the names go above the shapes
   }
-  private func changedShapes() { layOutShapes(); redrawShapes(); setNeedsLayout(); if shapes.contains(where: { $0.overlay.hidesMap || ($0.overlay as? MKTileOverlay)?.canReplaceMapContent == true }) != isReplaced { refresh() } }
+  private func changedShapes() { layOutShapes(); redrawShapes(); setNeedsLayout(); if shapes.contains(where: { $0.overlay.hidesMap }) != isReplaced { refresh() } }
   private var isReplaced = false
   func redrawShapes() { low.setNeedsDisplay(); high.setNeedsDisplay() }
   private func paint(_ context: CGContext, _ level: MKOverlayLevel) {
@@ -605,7 +607,7 @@ extension MKMapViewDelegate {
     if !shapes.isEmpty { redrawShapes() }
     guard started, projection.size == bounds.size else { return }
     var scene = Self.scene(projection, pixels: window?.screen.scale ?? UIScreen.main.scale, dark: traitCollection.userInterfaceStyle == .dark, type: mapType, buildings: showsBuildings, places: showsPointsOfInterest, filter: pointOfInterestFilter)
-    isReplaced = shapes.contains { $0.overlay.hidesMap || ($0.overlay as? MKTileOverlay)?.canReplaceMapContent == true }
+    isReplaced = shapes.contains { $0.overlay.hidesMap }
     scene.showsNames = !isReplaced; scene.markers = markers
     ground.isHidden = isReplaced; names.isHidden = isReplaced
     layOutShapes()

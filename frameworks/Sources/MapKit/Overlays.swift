@@ -38,7 +38,7 @@ public protocol MKOverlay: MKAnnotation {
 extension MKOverlay {
   public func intersects(_ mapRect: MKMapRect) -> Bool { boundingMapRect.intersects(mapRect) }
   public func canReplaceMapContent() -> Bool { false }
-  var hidesMap: Bool { canReplaceMapContent() }
+  var hidesMap: Bool { (self as? MKTileOverlay)?.canReplaceMapContent ?? canReplaceMapContent() }
 }
 #endif
 

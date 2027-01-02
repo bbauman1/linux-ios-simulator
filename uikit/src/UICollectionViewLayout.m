@@ -296,7 +296,11 @@ CHANGED(UIEdgeInsets, _sectionInset, setSectionInset) CHANGED(UICollectionViewFl
 #undef R
 #undef PX
 }
-- (CGSize)collectionViewContentSize { if (_stale) [self simArrange]; return _content; }
+- (CGSize)collectionViewContentSize {
+  if (self.collectionView && !self.simPreparing) [self simPrepare];  // apps ask for it right after new data came
+  if (_stale) [self simArrange];
+  return _content;
+}
 - (UICollectionViewLayoutAttributes *)pinned:(UICollectionViewLayoutAttributes *)e {
   BOOL head = [e.representedElementKind isEqual:UICollectionElementKindSectionHeader];
   if (!(head ? _sectionHeadersPinToVisibleBounds : _sectionFootersPinToVisibleBounds)) return e;
