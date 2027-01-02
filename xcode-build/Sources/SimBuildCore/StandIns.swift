@@ -408,7 +408,7 @@ enum SwiftInterface {
     }
     struct Writer {
         let module: String, hasHeaders: Bool, superclasses: [String: String], demands: HeaderDemands
-        var output: [String] = [], kinds: [String: Kind] = [:], aliases: [String: String] = [:]
+        var output: [String] = [], kinds: [String: Kind] = [:], aliases: [String: String] = [:], wrappers: Set<String> = []
         init(module: String, hasHeaders: Bool, superclasses: [String: String], demands: HeaderDemands) { self.module = module; self.hasHeaders = hasHeaders; self.superclasses = superclasses; self.demands = demands }
 
         private static func name(_ rest: String) -> String { String(rest.prefix { !" :<{(".contains($0) }) }
@@ -425,6 +425,7 @@ enum SwiftInterface {
                 if node.keyword == "extension" { collect(node.children, in: own(Self.name(node.rest))); continue }
                 guard Self.types.contains(node.keyword) else { continue }
                 let head = Self.name(node.rest), here = full(head, in: path)
+                if node.attributes.contains("@propertyWrapper") { wrappers.insert(here) }
                 let list = SwiftInterface.pieces(node.rest.components(separatedBy: " where ")[0], at: ":")
                 var kind = Kind(name: here, keyword: node.keyword, parents: list.count > 1 ? SwiftInterface.pieces(list[1], at: ",") : [])
                 kind.rawEnum = node.keyword == "enum" && kind.parents.first.map { ["Swift.String", "Swift.Character", "Swift.IntegerLiteralType"].contains($0) || Self.isNumber($0) } == true
@@ -493,6 +494,14 @@ enum SwiftInterface {
             return value(type) ?? "_standIn(\"\(name)\")"
         }
 
+        /// Views and view controllers of UIKit have a required `init(coder:)`, and so do all classes below them.
+        private func asksForCoder(_ kind: Kind) -> Bool {
+            guard var parent = kind.parents.first else { return false }
+            parent = aliases[own(parent)] ?? parent
+            if let next = kinds[own(parent)] { return asksForCoder(next) }
+            return parent.hasPrefix("UIKit.UI") && ["View", "Control", "Controller", "Cell", "Button", "Label", "Field", "Bar", "Window"].contains(where: parent.hasSuffix)
+        }
+
         /// An object of one of the library's own types, from an initializer whose arguments can all be empty
         private func made(_ type: String, for user: Node) -> String? {
             guard let kind = kinds[own(type)], ["class", "struct"].contains(kind.keyword) else { return nil }
@@ -539,6 +548,10 @@ enum SwiftInterface {
                 if let inner, node.keyword == "class", !inner.hasPlainInit, let parent = inner.parents.first, demands.classes.contains(own(parent)) {
                     output.append(indent + "  public required init() { _standIn(\"\(here)\") }")
                 }
+                // Left out of the interface where apps can't call it, but the class above asks for it.
+                if let inner, node.keyword == "class", inner.hasDesignatedInit, asksForCoder(inner), !inner.inits.contains(where: { $0.rest.contains("(coder ") || $0.rest.contains("(coder:") }) {
+                    output.append(indent + "  public required init?(coder: Foundation.NSCoder) { return nil }")
+                }
                 output.append(indent + "}")
             case "deinit": break
             case "func":
@@ -580,9 +593,12 @@ enum SwiftInterface {
         private mutating func write(property node: Node, type: String, _ label: String, indent: String) {
             let accessors = node.children.filter { $0.line != "" }
             var line = node.line
+            // The interface shows what the wrapper of a property makes of it, next to the wrapper.
+            node.attributes.removeAll { wrappers.contains(own(String($0.dropFirst().prefix { $0 != "(" && $0 != "<" }))) }
             if line.contains("lazy ") { line = line.replacingOccurrences(of: "lazy ", with: "") }
             output.append(indent + (node.attributes + [line + " {"]).joined(separator: " "))
-            let words = accessors.map { Set($0.line.split(separator: " ").map(String.init)) }
+            // A setter can name its value: `set(newValue)`.
+            let words = accessors.map { Set($0.line.split { $0 == " " || $0 == "(" }.map(String.init)) }
             for (a, w) in zip(accessors, words) {
                 let head = (a.attributes + [a.line]).joined(separator: " ")
                 if a.hasBlock { output.append("\(indent)  \(head) {"); output += a.raw }

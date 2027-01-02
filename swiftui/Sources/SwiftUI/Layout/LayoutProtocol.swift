@@ -213,6 +213,11 @@ final class LayoutContainerItem<L: Layout>: LayoutItem {
         }
     }
 
+    override func findDrawnIDs(_ ids: inout [Int]) -> Bool {
+        ids.append(id)
+        for item in items where !item.findDrawnIDs(&ids) { return false }
+        return true
+    }
     /// The version of the rows inside that the caches are for.
     private var rowsVersion: Int?
     private func noticingRows<T>(_ work: () -> T) -> T {
