@@ -12,6 +12,9 @@ import Foundation
     public let symbolMetrics: (SymbolRequest) -> SymbolMetrics?
     public var hasSymbol: (String) -> Bool
     public var size: CGSize { didSet { if size != oldValue { needsLayout = true; requestUpdate() } } }
+    /// The host that is only asked for its content's size and has none itself yet. What views report about their geometry waits in the list.
+    public static weak var measured: ViewHost?
+    var afterFirstSize: [() -> Void] = []
     /// Parts of the window covered by the status bar, home indicator and similar.
     public var safeAreaInsets: EdgeInsets { didSet { if safeAreaInsets != oldValue { needsLayout = true; requestUpdate() } } }
     /// Values the platform provides, such as the color scheme.
@@ -211,8 +214,14 @@ import Foundation
         requestUpdate()
     }
     /// For an app that has just drawn its first screen: the tasks of that screen begin before it is active, as on iOS.
-    /// They get there by way of another thread, so this waits for about two frames.
-    public func entersActiveNext() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { [weak self] in MainActor.assumeIsolated { self?.enter(.active) } } }
+    /// They get there by way of another thread, so this waits for about two frames, or until a finger comes down.
+    public func entersActiveNext() {
+        isStarting = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { [weak self] in MainActor.assumeIsolated { self?.finishStarting() } }
+    }
+    private var isStarting = false
+    /// Becoming active in the middle of a press would lose it.
+    func finishStarting() { if isStarting { isStarting = false; enter(.active) } }
     public func close() {
         root.unmount()
         runAfterLayout()
@@ -303,6 +312,10 @@ import Foundation
         guard !isRendering else { return tree }
         if OffscreenDrawing.host == nil { OffscreenDrawing.host = self }  // the one before may be gone
         update()
+        if !afterFirstSize.isEmpty, size.width > 0 {
+            let waiting = afterFirstSize; afterFirstSize = []
+            waiting.forEach { $0() }; update()
+        }
         if let time { for reference in playing { reference.node?.startAnimation(at: time) } }
         isUpdateRequested = false
         animation = pendingAnimation
