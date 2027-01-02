@@ -43,6 +43,8 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     var mib = [CTL_HW, HW_MEMSIZE], memory: UInt64 = 0; size = 8
     same(Darwin.sysctl(&mib, 2, &memory, &size, nil, 0), 0, "hw.memsize by number")
     same(memory, ProcessInfo.processInfo.physicalMemory, "hw.memsize")
+    var found = [Int32](repeating: 0, count: Int(CTL_MAXNAME)), count = found.count
+    same(sysctlnametomib("hw.memsize", &found, &count), 0, "numbers of a name"); same(Array(found.prefix(count)), [CTL_HW, HW_MEMSIZE], "hw.memsize's numbers")
     var info = kinfo_proc(); size = MemoryLayout<kinfo_proc>.stride
     var process = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
     same(sysctl(&process, 4, &info, &size, nil, 0), 0, "KERN_PROC_PID")

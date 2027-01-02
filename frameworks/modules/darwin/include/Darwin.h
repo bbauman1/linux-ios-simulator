@@ -177,6 +177,7 @@ typedef struct vm_statistics vm_statistics_data_t;
 kern_return_t host_statistics(host_t host, host_flavor_t flavor, host_info_t info, mach_msg_type_number_t *count);
 
 // MARK: sysctl
+#define CTL_MAXNAME 12
 #define CTL_KERN 1
 #define CTL_HW 6
 #define KERN_OSTYPE 1
@@ -209,6 +210,7 @@ struct eproc { pid_t e_ppid; };
 struct kinfo_proc { struct extern_proc kp_proc; struct eproc kp_eproc; };
 int sysctl(int *name, unsigned int name_length, void *old, size_t *old_length, void *new_value, size_t new_length);
 int sysctlbyname(const char *name, void *old, size_t *old_length, void *new_value, size_t new_length);
+int sysctlnametomib(const char *name, int *numbers, size_t *count);
 
 // MARK: Processes and threads
 int _NSGetExecutablePath(char *buffer, uint32_t *size);

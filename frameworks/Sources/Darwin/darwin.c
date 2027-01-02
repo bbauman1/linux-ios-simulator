@@ -246,6 +246,16 @@ int sysctlbyname(const char *name, void *old, size_t *old_length, void *new_valu
   if (new_value || new_length) { errno = EPERM; return -1; }
   return by_name(name, old, old_length);
 }
+int sysctlnametomib(const char *name, int *numbers, size_t *count) {
+  for (size_t i = 0; i < sizeof names / sizeof *names; i++)
+    if (!strcmp(name, names[i].name)) {
+      if (*count < 2) { errno = ENOMEM; return -1; }
+      numbers[0] = names[i].group; numbers[1] = names[i].item; *count = 2;
+      return 0;
+    }
+  errno = ENOENT;
+  return -1;
+}
 int sysctl(int *name, unsigned int length, void *old, size_t *old_length, void *new_value, size_t new_length) {
   if (new_value || new_length) { errno = EPERM; return -1; }
   if (length == 4 && name[0] == CTL_KERN && name[1] == KERN_PROC && name[2] == KERN_PROC_PID) return process(name[3], old, old_length);

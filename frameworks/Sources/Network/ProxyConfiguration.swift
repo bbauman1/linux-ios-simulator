@@ -13,7 +13,7 @@ public struct ProxyConfiguration: Sendable, CustomDebugStringConvertible {
   public var allowFailover = false, excludedDomains: [String] = [], matchDomains: [String] = []
   private var user: (name: String, password: String)?
   public init(relayHops: [RelayHop]) { kind = .relays(relayHops) }
-  public init(obliviousHTTPRelay: RelayHop, relayResourcePath: String, gatewayKeyConfig: Data) { kind = .oblivious(obliviousHTTPRelay, relayResourcePath, gatewayKeyConfig) }
+  public init(obliviousHTTPRelay: RelayHop, relayResourcePath: String, gatewayKeyConfig: Data, matchDomains: [String] = []) { kind = .oblivious(obliviousHTTPRelay, relayResourcePath, gatewayKeyConfig); self.matchDomains = matchDomains }
   public init(httpCONNECTProxy: NWEndpoint, tlsOptions: NWProtocolTLS.Options? = nil) { kind = .connect(httpCONNECTProxy) }
   public init(socksv5Proxy: NWEndpoint) { kind = .socks(socksv5Proxy) }
   public mutating func applyCredential(username: String, password: String) { user = (username, password) }

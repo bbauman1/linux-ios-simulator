@@ -189,6 +189,7 @@ static const unsigned char sim_sa_lengths[256] __attribute__((unused)) = {[AF_UN
 #include <CoreImage/CoreImage.h>  // Apple's UIKit brings it
 #include <CoreGraphics/CGDetails.h>
 #include <sys/SIMXattr.h>
+#include <sys/SIMFcntl.h>
 enum { kCGImageByteOrder32Little = kCGBitmapByteOrder32Little, kCGImageByteOrder32Big = kCGBitmapByteOrder32Big };  // newer names
 #include <CoreText/SFNTLayoutTypes.h>
 #include <dlfcn.h>
