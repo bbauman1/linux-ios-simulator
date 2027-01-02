@@ -839,6 +839,7 @@ public final class Planner {
         if sources.contains(where: { $0.hasSuffix("/resource_bundle_accessor.swift") }) { arguments += ["-D", "SWIFT_MODULE_RESOURCE_BUNDLE_AVAILABLE"] }
         // A method in an extension of the module can't be overridden, so then FoundationShadow.swift leaves it out.
         if simulated, sources.contains(where: { notes.isTrue("overrides addOperation", about: $0, ToolSteps.overridesAddOperation) }) { arguments += ["-D", "OVERRIDES_ADD_OPERATION"] }
+        if simulated, sources.contains(where: { notes.isTrue("overrides localizedString", about: $0, ToolSteps.overridesLocalizedString) }) { arguments += ["-D", "OVERRIDES_LOCALIZED_STRING"] }
         arguments += SwiftFeatures.flags(settings)
         // Our modules add overloads that Apple's don't have, so long expressions can take more steps here than the compiler allows by default (1,000,000).
         if !host { arguments += ["-Xfrontend", "-solver-scope-threshold=20000000"] }
@@ -953,7 +954,7 @@ public final class Planner {
             if simulated, !toolchain.nativePlatformConditions || rewrites || hasCamera || sources.contains(where: {
                 let text = readText($0) ?? ""
                 return ToolSteps.adaptForInterop(text, hasDarwin: extraModules.contains("Darwin"), namesBindable: namesBindable) != nil
-                    || ToolSteps.rewriteSubmoduleImports(text) != nil || ToolSteps.holdTimers(text) != nil || ToolSteps.spellOptionals(text) != nil || ToolSteps.writeKeyPaths(text) != nil
+                    || ToolSteps.rewriteSubmoduleImports(text) != nil || ToolSteps.holdTimers(text) != nil || ToolSteps.spellOptionals(text) != nil || ToolSteps.freeTokens(text) != nil || ToolSteps.writeKeyPaths(text) != nil
                     || hasUIKit && ToolSteps.importUIKit(text, checksMembers: checksMembers) != nil
             }) {
                 let overlay = folder.appending(path: "platform-overlay.yaml")

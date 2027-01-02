@@ -810,7 +810,7 @@ struct GlassTabBar: View {
                 if let accessory {
                     let sides = 2 * Self.smallMargin + (hasSmallSearch ? 2 : 1) * Self.small + (hasSmallSearch ? 2 : 1) * 14
                     accessory.environment(\.tabViewBottomAccessoryPlacement, isSmall ? .inline : .expanded)
-                        .frame(width: isSmall ? space.size.width - sides : width, height: Self.small).glassEffect(.bar)
+                        .frame(width: isSmall ? space.size.width - sides : width, height: Self.small).clipShape(Capsule()).glassEffect(.bar)
                         .offset(x: isSmall ? Self.smallMargin + Self.small + 14 : start, y: isSmall ? middle - Self.small / 2 : middle - Self.height / 2 - 8 - Self.small)
                 }
             }

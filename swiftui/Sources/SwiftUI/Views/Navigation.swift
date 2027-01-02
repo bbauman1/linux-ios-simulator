@@ -867,8 +867,10 @@ struct NavigationBar: View {
         } else { text }
     }
     /// At the start instead of in the middle, if the app asks for that. A search field in place of the title takes the room there is.
-    private var placedTitle: some View { ZStack { titleView }.layoutValue(key: TitleAtStart.self, value: titleIsAtStart) }
-    private var titleIsAtStart: Bool { bar.titleAlignment == .leading && bar.mode != .large }
+    private var placedTitle: some View { ZStack { if hasItemAtStart { titleView.environment(\.fontWeight, .medium) } else { titleView } }.layoutValue(key: TitleAtStart.self, value: titleIsAtStart) }
+    /// A phone's bar of the editor kind has its middle item there too, on iOS 27.2 but not on 18.0.
+    private var titleIsAtStart: Bool { bar.titleAlignment == .leading && bar.mode != .large || hasItemAtStart }
+    private var hasItemAtStart: Bool { usesGlass && bar.isEditor && !isEditor && !items(.center).isEmpty }
     /// The buttons between two spacers share one piece of glass. A button with a glass style of its own does not take part.
     private func glassGroups(_ side: ToolbarItemPlacement.Side) -> some View {
         let groups = ordered(side).filter { !$0.placement.isEmphasized }.split(whereSeparator: \.isSpacer).map { Array($0.enumerated()) }
@@ -1401,7 +1403,7 @@ struct PresentationView: View {
             // The choices appear next to what they are about. A tap elsewhere cancels.
             if let anchor = item.anchor {
                 ZStack {
-                    Color.clear.ignoresSafeArea().contentShape(Rectangle()).onTapGesture { item.dismiss(); anchor.cancel?() }.accessibilityElement().accessibilityLabel("dismiss popup")
+                    Color.clear.contentShape(Rectangle()).ignoresSafeArea().onTapGesture { item.dismiss(); anchor.cancel?() }.accessibilityElement().accessibilityLabel("dismiss popup")
                     item.content.modifyItems { BubbleItem($0, id: $1, env: $2, anchor: anchor, isMenu: true) }.avoidsKeyboard()
                 }
             }
@@ -1415,7 +1417,7 @@ struct PresentationView: View {
             }
         case .floating:
             ZStack {
-                Color.clear.ignoresSafeArea().contentShape(Rectangle()).onTapGesture(perform: item.dismiss).accessibilityHidden(true)
+                Color.clear.contentShape(Rectangle()).ignoresSafeArea().onTapGesture(perform: item.dismiss).accessibilityHidden(true)
                 if let anchor = item.anchor { item.content.modifyItems { FloatingItem($0, id: $1, env: $2, anchor: anchor) }.avoidsKeyboard() }
             }
         }

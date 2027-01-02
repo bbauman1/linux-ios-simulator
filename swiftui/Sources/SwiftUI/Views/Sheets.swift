@@ -330,7 +330,7 @@ struct PopoverView: View {
         let style = background?.style.get()
         ZStack {
             if isWide || staysBubble, let anchor = item.anchor {
-                Color.clear.ignoresSafeArea().contentShape(Rectangle()).onTapGesture(perform: item.dismiss).accessibilityElement().accessibilityLabel("dismiss popup")
+                Color.clear.contentShape(Rectangle()).ignoresSafeArea().onTapGesture(perform: item.dismiss).accessibilityElement().accessibilityLabel("dismiss popup")
                 Page(content: item.content).transformEnvironment(\.self) { if isWide { ($0.isWideWindow, $0.horizontalSizeClass) = (true, .compact) } }.background { if let background, style == nil { LatestBackgroundView(latest: background) } }.modifyItems { BubbleItem($0, id: $1, env: $2, anchor: anchor, style: style) }.onAppear { setFull(false) }
             } else {
                 SheetView(item: item, setFull: setFull)

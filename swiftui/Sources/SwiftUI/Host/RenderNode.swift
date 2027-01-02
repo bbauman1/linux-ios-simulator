@@ -822,7 +822,9 @@ extension RenderNode {
         let isInside: Bool
         switch content {
         case .group: isInside = false
-        case .shape(let path, _, let drawing): isInside = drawing.stroke == nil && path.contains(local, eoFill: drawing.evenOdd)
+        case .shape(let path, let paint, let drawing):
+            // What is fully clear, such as Color.clear, lets touches through to what is below, unless it has a content shape.
+            if case .color(let color) = paint, color.opacity == 0 { isInside = false } else { isInside = drawing.stroke == nil && path.contains(local, eoFill: drawing.evenOdd) }
         case .text, .image: isInside = bounds.contains(local)
         case .glass(let glass): isInside = glass.shapes.contains { $0.rect.contains(local) && $0.placedOutline?.contains(local) != false }
         }

@@ -43,7 +43,7 @@ struct TopTabs<Pages: View>: View {
             if showsSidebar, covers { ColumnShade { setSidebar?(false) } }
             // Beside the sidebar, also where that one covers the page. The shade doesn't dim it.
             if let accessory {
-                accessory.environment(\.tabViewBottomAccessoryPlacement, .expanded).frame(maxWidth: .infinity).frame(height: Self.accessoryHeight).glassEffect(.bar)
+                accessory.environment(\.tabViewBottomAccessoryPlacement, .expanded).frame(maxWidth: .infinity).frame(height: Self.accessoryHeight).clipShape(Capsule()).glassEffect(.bar)
                     .padding(.horizontal, 20).padding(.leading, showsSidebar ? look.sidebarWidth : 0).frame(maxHeight: .infinity, alignment: .bottom)
             }
             if showsSidebar {

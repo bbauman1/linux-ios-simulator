@@ -1142,6 +1142,7 @@ UIView *SIMViewOfTab(id tab) {
   if (!_padRoom) {
     _padGlass = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR];
     _padRoom = [UIView new];
+    _padRoom.clipsToBounds = YES;
     [SIMOverridesOf(_padRoom, YES) simSetValue:@(UITabAccessoryEnvironmentRegular) forTrait:@"tabAccessoryEnvironment"];
   }
   // The shade beside a sidebar doesn't dim it.
@@ -1156,7 +1157,7 @@ UIView *SIMViewOfTab(id tab) {
   CGSize b = self.view.bounds.size;
   CGFloat side = self.simSideShows ? SIMTabSidebar.width : 0;
   _padRoom.frame = _padGlass.frame = CGRectMake(kPadAccessoryMargin + (self.view.simRTL ? 0 : side), b.height - self.view.safeAreaInsets.bottom - kPadAccessory, b.width - side - 2 * kPadAccessoryMargin, kPadAccessory);
-  _padGlass.radius = kPadAccessory / 2;
+  _padGlass.radius = _padRoom.layer.cornerRadius = kPadAccessory / 2;
   _padRoom.subviews.firstObject.frame = _padRoom.bounds;
 }
 - (void)simInsetAll { for (UIViewController *c in _viewControllers) if (c.viewIfLoaded) [self simInset:c]; }
