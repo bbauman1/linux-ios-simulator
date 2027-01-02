@@ -166,6 +166,8 @@ platform = [f'-DTARGET_OS_{n}={v}' for v, names in ((1, 'IPHONE IOS SIMULATOR'),
 defines += [f'-DNS_{n}_IOS(...)=' for n in ('AVAILABLE', 'CLASS_AVAILABLE', 'ENUM_AVAILABLE', 'DEPRECATED', 'EXTENSION_UNAVAILABLE')]
 libraries = [s + '/overlay/lib', uikit, sim + '/render/lib', sim + '/symbols/lib', s + '/gnustep/lib', *([more] if extra else [])]
 frontend = s + '/usr/bin/swift-frontend'
+# -sil-verify-none: unlike stock Swift, our compiler checks its own work, and stops at optional properties with an init accessor, as
+# @ObservableState makes them. Stock Swift builds the same code, and the program is right.
 versions = subprocess.run(['grep', '-qF', 'simulate-ios-version', frontend]).returncode == 0  # compiler-1 and compiler-2 lack the option
 out = {k: stock[k] for k in ('hostSwift', 'hostSwiftc', 'metalCompiler', 'compiledLibrarySupport') if k in stock} | {
     'linuxPackages': ['swift-atomics', 'swift-log', 'swift-nio', 'swift-numerics', 'swift-system'],

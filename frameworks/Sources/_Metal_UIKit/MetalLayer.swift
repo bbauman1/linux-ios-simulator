@@ -34,11 +34,11 @@ open class CAMetalLayer: CALayer, @unchecked Sendable {
   private let lock = NSCondition()
   private var textures: [(texture: any MTLTexture, free: Bool)] = [], waiting = 0, count = 0
 
-  /// Nil if there's no device or size. Off the main thread it waits while all drawables are on their way to the screen.
+  /// Nil if there's no size. An app may leave out the device and gets drawables of the default one, as open source apps rely on. Off the main thread it waits while all drawables are on their way to the screen.
   open func nextDrawable() -> (any CAMetalDrawable)? {
     if chosen == .zero { drawableSize = CGSize(width: bounds.width * contentsScale, height: bounds.height * contentsScale) }
     let size = chosen
-    guard let device, size.width >= 1, size.height >= 1, size.width <= 16384, size.height <= 16384 else { return nil }
+    guard let device = device ?? preferredDevice, size.width >= 1, size.height >= 1, size.width <= 16384, size.height <= 16384 else { return nil }
     let w = Int(size.width), h = Int(size.height), usage: MTLTextureUsage = framebufferOnly ? .renderTarget : [.renderTarget, .shaderRead, .shaderWrite]
     lock.lock(); defer { lock.unlock() }
     if !Thread.isMainThread {
@@ -61,7 +61,7 @@ open class CAMetalLayer: CALayer, @unchecked Sendable {
   private lazy var screen: CALayer = { let l = CALayer(); l.actions = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull()]; insertSublayer(l, at: 0); return l }()
   fileprivate func show(_ image: CGImage?) {
     CATransaction.begin(); CATransaction.setDisableActions(true)
-    screen.contents = image; screen.contentsGravity = contentsGravity; place()
+    screen.contents = image; screen.contentsGravity = contentsGravity; screen.contentsScale = contentsScale; place()
     CATransaction.commit()
   }
   private func place() { if screen.frame != bounds { screen.frame = bounds } }
