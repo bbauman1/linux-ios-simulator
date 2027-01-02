@@ -1129,7 +1129,8 @@ public final class Planner {
             }
         }
         for name in target.systemFrameworks where name.hasPrefix("lib") { result.append("-l" + name.dropFirst(3)) }
-        let builtIn: Set<String> = ["-lc++", "-lobjc", "-lSystem", "-lc", "-lresolv", "-lstdc++"]
+        // glibc has most of these itself.
+        let builtIn: Set<String> = ["-lc++", "-lobjc", "-lSystem", "-lc", "-lresolv", "-liconv", "-lstdc++"]
         // These are linked as dependencies.
         let built = Set(target.dependencies.compactMap { graph.targets[$0.id] }.flatMap { $0.kind == .binary ? [$0.name + ".a", "lib\($0.name).a"] : [$0.settings.string("FULL_PRODUCT_NAME")] })
         return result.filter { flag in

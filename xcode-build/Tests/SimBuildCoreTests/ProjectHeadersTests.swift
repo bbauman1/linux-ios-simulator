@@ -52,7 +52,7 @@ import Testing
       MB = { isa = PBXSourcesBuildPhase; files = (MF); };
       MF = { isa = PBXBuildFile; fileRef = MS; };
       L = { isa = XCConfigurationList; buildConfigurations = (C); defaultConfigurationName = Debug; };
-      C = { isa = XCBuildConfiguration; name = Debug; buildSettings = { SDKROOT = iphoneos; PRODUCT_NAME = "$(TARGET_NAME)"; }; };
+      C = { isa = XCBuildConfiguration; name = Debug; buildSettings = { SDKROOT = iphoneos; OTHER_LDFLAGS = "-liconv -lc++"; PRODUCT_NAME = "$(TARGET_NAME)"; }; };
       ML = { isa = XCConfigurationList; buildConfigurations = (MC); defaultConfigurationName = Debug; };
       MC = { isa = XCBuildConfiguration; name = Debug; buildSettings = { SDKROOT = macosx; SUPPORTED_PLATFORMS = macosx; PRODUCT_NAME = "$(TARGET_NAME)"; }; };
     }; }
