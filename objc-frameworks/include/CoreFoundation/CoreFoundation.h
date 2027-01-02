@@ -90,6 +90,8 @@ typedef NSAttributedString *CFAttributedStringRef;
 typedef NSMutableAttributedString *CFMutableAttributedStringRef;
 typedef NSUUID *CFUUIDRef;
 typedef NSLocale *CFLocaleRef;
+typedef NSRunLoop *CFRunLoopRef;
+typedef NSTimer *CFRunLoopTimerRef;
 #else
 // Functions here follow the naming rules, so ARC converts what goes in and out without bridging casts.
 #pragma clang arc_cf_code_audited begin

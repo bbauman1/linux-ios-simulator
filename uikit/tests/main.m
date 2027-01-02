@@ -4114,6 +4114,19 @@ static void TestLayoutThatForgets(void) {
   CHECK(v.visibleCells.firstObject.frame.size.height == 70, "%g", v.visibleCells.firstObject.frame.size.height);
   w.hidden = YES;
 }
+// "Please / be patient", not "Please be / patient". Measured on iOS 18.0 and 27.2.
+static void TestLastWordHasCompany(void) {
+  UIFont *f = [UIFont boldSystemFontOfSize:26];
+  CGFloat (^wide)(NSString *) = ^CGFloat(NSString *t) { return [t sizeWithAttributes:@{NSFontAttributeName : f}].width; };
+  UILabel *l = [UILabel new]; l.font = f; l.numberOfLines = 0; l.text = @"Please be patient";
+  CGSize s = [l sizeThatFits:CGSizeMake(wide(@"be patient") + 2, 0)];
+  CHECK(fabs(s.width - wide(@"be patient")) < 2, "%g", s.width);
+  l.lineBreakStrategy = NSLineBreakStrategyNone;
+  CGSize old = [l sizeThatFits:CGSizeMake(wide(@"be patient") + 2, 0)];
+  CHECK(old.width > s.width && old.height == s.height, "%g %g", old.width, s.width);
+  l.lineBreakStrategy = NSLineBreakStrategyStandard; l.text = @"A be patientpatient";  // the first line would get much shorter
+  CHECK(fabs([l sizeThatFits:CGSizeMake(wide(@"patientpatient") + 2, 0)].width - wide(@"patientpatient")) < 2);
+}
 @interface LateRows : NSObject <UIPickerViewDataSource, UIPickerViewDelegate> { @public NSInteger rows; } @end
 @implementation LateRows
 - (NSInteger)numberOfComponentsInPickerView:(UIPickerView *)p { return 1; }
@@ -4357,7 +4370,7 @@ static void TestLinks(void) {
     TestFirstLayout(); TestTabDuringPop(); TestLinksAndShaking();
   TestParts();
     TestBarThatChangesInLayout();
-  TestPickerRowsBeforeShown(); TestLayoutThatMovesContent(); TestLayoutThatCounts(); TestLayoutThatForgets(); TestOutletsInVariables(); TestStyledTextInNibs();
+  TestPickerRowsBeforeShown(); TestLayoutThatMovesContent(); TestLayoutThatCounts(); TestLayoutThatForgets(); TestLastWordHasCompany(); TestOutletsInVariables(); TestStyledTextInNibs();
   TestChatFeedback(); TestLooseWindows(); TestEarlyBarLook();
     TestRefilling();
     TestBackTitles();
