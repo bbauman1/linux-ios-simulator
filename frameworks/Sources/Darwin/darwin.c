@@ -51,6 +51,18 @@ kern_return_t mach_wait_until(uint64_t deadline) {
 // MARK: Memory
 kern_return_t host_page_size(host_t host, vm_size_t *size) { (void)host; *size = vm_page_size; return KERN_SUCCESS; }
 size_t malloc_size(const void *pointer) { return malloc_usable_size((void *)pointer); }
+int timingsafe_bcmp(const void *one, const void *other, size_t count) {
+  const volatile unsigned char *a = one, *b = other; unsigned char differs = 0;
+  for (size_t i = 0; i < count; i++) differs |= a[i] ^ b[i];
+  return differs != 0;
+}
+struct _malloc_zone_t { char unused; };
+malloc_zone_t *malloc_default_zone(void) { static malloc_zone_t zone; return &zone; }
+void malloc_zone_statistics(malloc_zone_t *zone, malloc_statistics_t *statistics) {
+  (void)zone; struct mallinfo2 now = mallinfo2();
+  size_t used = now.uordblks + now.hblkhd, all = now.arena + now.hblkhd;
+  *statistics = (malloc_statistics_t){.size_in_use = used, .max_size_in_use = used, .size_allocated = all};
+}
 int memset_s(void *target, size_t target_size, int value, size_t count) {
   if (!target) return EINVAL;
   size_t length = count < target_size ? count : target_size;
@@ -385,4 +397,59 @@ FILE *funopen(const void *cookie, int (*read)(void *, char *, int), int (*write)
   FILE *file = fopencookie(f, read && write ? "r+" : write ? "w" : "r", functions);
   if (!file) free(f);
   return file;
+}
+
+kern_return_t vm_region_64(task_t task, vm_address_t *address, vm_size_t *size, vm_region_flavor_t flavor, vm_region_info_t info, mach_msg_type_number_t *count, mach_port_t *object) {
+  if (task != mach_task_self_ || flavor != VM_REGION_BASIC_INFO_64 || *count < VM_REGION_BASIC_INFO_COUNT_64) return KERN_INVALID_ARGUMENT;
+  FILE *maps = fopen("/proc/self/maps", "re");
+  if (!maps) return KERN_FAILURE;
+  char line[4400], rights[5];
+  unsigned long start, end, offset;
+  kern_return_t result = KERN_INVALID_ADDRESS;
+  while (fgets(line, sizeof line, maps)) {
+    if (sscanf(line, "%lx-%lx %4s %lx", &start, &end, rights, &offset) != 4 || end <= *address) continue;
+    struct vm_region_basic_info_64 found = {0};
+    found.protection = (rights[0] == 'r' ? 1 : 0) | (rights[1] == 'w' ? 2 : 0) | (rights[2] == 'x' ? 4 : 0);
+    found.max_protection = 7;
+    found.shared = rights[3] == 's';
+    found.offset = offset;
+    memcpy(info, &found, sizeof found);
+    *address = start; *size = end - start; *count = VM_REGION_BASIC_INFO_COUNT_64;
+    if (object) *object = MACH_PORT_NULL;
+    result = KERN_SUCCESS;
+    break;
+  }
+  fclose(maps);
+  return result;
+}
+
+// Linux has no SO_NREAD, and no SO_NOSIGPIPE for a socket. Turning it on makes the app ignore SIGPIPE, unless it handles that itself. These two stand before
+// the C library's, because Swift would find two functions of the same name unclear in generic code.
+#include <errno.h>
+#include <signal.h>
+#include <sys/ioctl.h>
+#include <sys/socket.h>
+#include <sys/syscall.h>
+#define SIM_SO_NOSIGPIPE 0x1022
+#define SIM_SO_NREAD 0x1020  // how many bytes wait to be read
+int setsockopt(int file, int level, int option, const void *value, socklen_t size) {
+  if (level != SOL_SOCKET || option != SIM_SO_NOSIGPIPE) return (int)syscall(SYS_setsockopt, file, level, option, value, size);
+  if (!value || size < sizeof(int)) { errno = EINVAL; return -1; }
+  struct sigaction now;
+  if (*(const int *)value && !sigaction(SIGPIPE, NULL, &now) && !(now.sa_flags & SA_SIGINFO) && now.sa_handler == SIG_DFL) signal(SIGPIPE, SIG_IGN);
+  return 0;
+}
+int getsockopt(int file, int level, int option, void *value, socklen_t *size) {
+  if (level != SOL_SOCKET || (option != SIM_SO_NOSIGPIPE && option != SIM_SO_NREAD)) return (int)syscall(SYS_getsockopt, file, level, option, value, size);
+  if (!value || !size || *size < sizeof(int)) { errno = EINVAL; return -1; }
+  if (option == SIM_SO_NREAD) {
+    int waiting = 0;
+    if (ioctl(file, FIONREAD, &waiting)) return -1;
+    *(int *)value = waiting; *size = sizeof(int);
+    return 0;
+  }
+  struct sigaction now;
+  *(int *)value = !sigaction(SIGPIPE, NULL, &now) && !(now.sa_flags & SA_SIGINFO) && now.sa_handler == SIG_IGN;
+  *size = sizeof(int);
+  return 0;
 }

@@ -26,6 +26,11 @@ static int gFailures, gChecks;
 #include "../examples/MotionApp.h"
 #include "../examples/CalendarApp.h"
 
+// The tests make windows without a scene, which an app whose scene has a delegate doesn't show.
+static void LaunchForTests(void) {
+  SIMHostLaunch(@"AppDelegate");
+  for (UIScene *s in UIApplication.sharedApplication.connectedScenes) s.delegate = nil;
+}
 static UIView *FreshRoot(void) {
   UIViewController *vc = [UIViewController new];
   vc.view.backgroundColor = UIColor.whiteColor;
@@ -255,6 +260,32 @@ static void TestLabel(void) {
   [root addSubview:l];
 }
 
+// Like a subclass in Swift with an initializer of its own, which has no init(frame:)
+@interface SceneWindow : UIWindow
+@end
+@implementation SceneWindow
+- (instancetype)initWithFrame:(CGRect)f { CHECK(false, "a window for a scene doesn't ask for this"); return [super initWithFrame:f]; }
+@end
+// Hide a delegate of their own behind the one others set, as apps do.
+@interface Structs : NSObject
+@property(nonatomic) NSRange range; @property(nonatomic) CGAffineTransform turn; @property(nonatomic) UIScrollView *inner;
+@end
+@implementation Structs @end
+@interface Noted : NSObject @property(nonatomic) NSMutableArray<NSString *> *values; @end
+@implementation Noted
+- (void)observeValueForKeyPath:(NSString *)k ofObject:(id)o change:(NSDictionary *)c context:(void *)x { [_values addObject:k]; }
+@end
+@interface HidingNavigation : UINavigationController <UINavigationControllerDelegate> @property(nonatomic) int shows; @end
+@implementation HidingNavigation
+- (id<UINavigationControllerDelegate>)delegate { return nil; }
+- (void)navigationController:(UINavigationController *)n willShowViewController:(UIViewController *)c animated:(BOOL)a { _shows++; }
+@end
+@interface HidingTextView : UITextView <UITextViewDelegate> @property(nonatomic) int scrolls, changes; @end
+@implementation HidingTextView
+- (id<UITextViewDelegate>)delegate { return nil; }
+- (void)scrollViewDidScroll:(UIScrollView *)s { _scrolls++; }
+- (void)textViewDidChangeSelection:(UITextView *)t { _changes++; }
+@end
 @interface Probe : UIControl
 @property(nonatomic) int swipes;
 @property(nonatomic) UISwipeGestureRecognizerDirection swipe;
@@ -906,6 +937,8 @@ static void TestSameText(void) {
   CHECK(![row.label.attributedText attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] || row.label.attributedText.length == 4);
 }
 static void TestDarkMode(void) {
+  // A layer of all buttons to come does nothing, but there is one.
+  CHECK([[(UIView *)[UIButton appearance] layer] isKindOfClass:[CALayer class]]);
   UIView *root = FreshRoot();
   TraitView *v = [[TraitView alloc] initWithFrame:CGRectMake(0, 0, 50, 50)];
   TraitView *pinned = [[TraitView alloc] initWithFrame:CGRectMake(0, 60, 50, 50)];
@@ -1239,6 +1272,9 @@ static void TestTextSizes(NSString *root) {
   UILabel *follows = [UILabel new], *stays = [UILabel new];
   follows.font = stays.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
   follows.adjustsFontForContentSizeCategory = YES;
+  UIFont *standard = [UIFont preferredFontForTextStyle:UIFontTextStyleBody compatibleWithTraitCollection:[UITraitCollection traitCollectionWithPreferredContentSizeCategory:UIContentSizeCategoryLarge]];
+  UIFont *capped = [[UIFontMetrics metricsForTextStyle:UIFontTextStyleBody] scaledFontForFont:standard maximumPointSize:20 compatibleWithTraitCollection:[UITraitCollection traitCollectionWithPreferredContentSizeCategory:UIContentSizeCategoryAccessibilityLarge]];
+  CHECK(standard.pointSize == 17 && capped.pointSize == 20, "a style's font at the standard size can be scaled: %g", capped.pointSize);
   UIFont *own = [[UIFontMetrics metricsForTextStyle:UIFontTextStyleBody] scaledFontForFont:[UIFont boldSystemFontOfSize:17] maximumPointSize:30];
   CHECK([[UIFontMetrics defaultMetrics] scaledFontForFont:[UIFont preferredFontForTextStyle:UIFontTextStyleBody] maximumPointSize:21].pointSize <= 21);
   BOOL refused = NO;
@@ -1477,6 +1513,10 @@ static void TestLiquidLens(NSString *root) {
   CHECK(done == before + 1);
 }
 static void TestStore(NSString *root) {
+  CGFloat corner = [[UIScreen.mainScreen valueForKey:@"_displayCornerRadius"] doubleValue];
+  CGRect camera = [[[UIScreen.mainScreen valueForKey:@"_exclusionArea"] valueForKey:@"rect"] CGRectValue];
+  BOOL island = SIMScreenSafeArea().top >= 59;
+  CHECK((camera.size.width == 125) == island && (!island || (corner >= 55 && fabs(CGRectGetMidX(camera) - UIScreen.mainScreen.bounds.size.width / 2) < 0.01)));
   NSString *dir = [root stringByAppendingPathComponent:@"store"];
   [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
   NSString *file = [NSBundle.mainBundle.executablePath.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"products.json"];
@@ -1668,6 +1708,12 @@ static void TestButtons(void) {
   gWindow.rootViewController = tabs;
   SIMHostAdvance(0);
   CHECK([nav.tabBarItem.title isEqual:@"One"] && one.tabBarController == tabs);
+  // Pictures in tabs and segments take the color of their text, unless they ask to keep their own.
+  UIImage *plain = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(20, 20)] imageWithActions:^(UIGraphicsImageRendererContext *x) { [UIColor.redColor setFill]; [x fillRect:CGRectMake(0, 0, 20, 20)]; }];
+  UISegmentedControl *parts = [[UISegmentedControl alloc] initWithItems:@[ plain, [plain imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal] ]];
+  NSMutableArray<NSNumber *> *modes = [NSMutableArray new];
+  for (UIView *part in parts.subviews) for (UIView *v in part.subviews) if ([v isKindOfClass:[UIImageView class]] && ((UIImageView *)v).image) [modes addObject:@(((UIImageView *)v).image.renderingMode)];
+  CHECK([parts imageForSegmentAtIndex:0] == plain && [modes containsObject:@(UIImageRenderingModeAlwaysTemplate)] && [modes containsObject:@(UIImageRenderingModeAlwaysOriginal)], "%@", modes);
   [nav pushViewController:[UIViewController new] animated:NO];
   SIMHostTap(Center(@"Two")); SIMHostAdvance(0.1);
   CHECK(tabs.selectedViewController == two && two.view.window && !nav.view.window);
@@ -1818,6 +1864,33 @@ static void TestCovered(void) {
   c.selectedDetentIdentifier = UISheetPresentationControllerDetentIdentifierLarge;
   CHECK([Buttons(NO) isEqual:@"Send"] && [Buttons(YES) isEqual:@"Save"], "%@ / %@", Buttons(NO), Buttons(YES));
   [page dismissViewControllerAnimated:NO completion:nil];
+  // One as high as its content, which is known only for the sheet's width, and which grows while the sheet opens
+  sheet = [UIViewController new];
+  UIView *tall = [UIView new];
+  tall.translatesAutoresizingMaskIntoConstraints = NO;
+  [sheet.view addSubview:tall];
+  [tall.topAnchor constraintEqualToAnchor:sheet.view.topAnchor].active = YES;
+  [tall.leadingAnchor constraintEqualToAnchor:sheet.view.leadingAnchor].active = YES;
+  [tall.trailingAnchor constraintEqualToAnchor:sheet.view.trailingAnchor].active = YES;
+  NSLayoutConstraint *height = [tall.heightAnchor constraintEqualToAnchor:tall.widthAnchor multiplier:0.5];
+  height.active = YES;
+  c = sheet.sheetPresentationController;
+  __weak UISheetPresentationController *its = c;
+  c.detents = @[ [UISheetPresentationControllerDetent customDetentWithIdentifier:@"content" resolver:^CGFloat(id<UISheetPresentationControllerDetentResolutionContext> x) {
+    UIView *v = its.presentedViewController.view;
+    if (!v.superview) { CGRect f = v.frame; f.size.width = its.frameOfPresentedViewInContainerView.size.width; v.frame = f; [v layoutIfNeeded]; }
+    return tall.bounds.size.height;
+  }] ];
+  [page presentViewController:sheet animated:YES completion:nil];
+  CGFloat safe = gWindow.safeAreaInsets.bottom, wide = gWindow.bounds.size.width;
+  CHECK(fabs(sheet.view.bounds.size.height - wide / 2 - safe) < 1, "a sheet as high as its content: %f, not %f", sheet.view.bounds.size.height, wide / 2 + safe);
+  height.active = NO;
+  [tall.heightAnchor constraintEqualToConstant:300].active = YES;
+  [sheet.view layoutIfNeeded];
+  [c invalidateDetents];
+  SIMHostAdvance(0.6); SIMHostAdvance(0.6);
+  CHECK(fabs(sheet.view.bounds.size.height - 300 - safe) < 1, "which grew while it opened: %f", sheet.view.bounds.size.height);
+  [page dismissViewControllerAnimated:NO completion:nil];
   menu.menu = [UIMenu menuWithTitle:@"" children:@[ [UIAction actionWithTitle:@"Copy" image:nil identifier:nil handler:^(UIAction *x) {}] ]];
   menu.showsMenuAsPrimaryAction = YES;
   CHECK([Buttons(NO) isEqual:@"Save"]);
@@ -1825,6 +1898,22 @@ static void TestCovered(void) {
   CHECK([Buttons(NO) isEqual:@"Copy"] && [Buttons(YES) isEqual:@"Save"], "%@ / %@", Buttons(NO), Buttons(YES));
   SIMHostTap(CGPointMake(120, 700));
   CHECK([Buttons(NO) isEqual:@"Save"] && ![Buttons(YES) length]);
+}
+// Asks as it leaves the window whether another page may come. SwiftUI's onDisappear runs there.
+@interface LeavingView : UIView @property(nonatomic, weak) UIViewController *page; @property(nonatomic) BOOL wasFree; @end
+@implementation LeavingView
+- (void)didMoveToWindow { [super didMoveToWindow]; if (!self.window) self.wasFree = !self.page.presentedViewController; }
+@end
+static void TestNextPageWhileOneLeaves(void) {
+  UIViewController *a = [UIViewController new], *b = [UIViewController new];
+  gWindow.rootViewController = a; SIMHostAdvance(0);
+  LeavingView *v = [LeavingView new]; v.page = a; [b.view addSubview:v];
+  for (int animated = 0; animated < 2; animated++) {
+    [a presentViewController:b animated:animated completion:nil]; SIMHostAdvance(1);
+    v.wasFree = NO;
+    [a dismissViewControllerAnimated:animated completion:nil]; SIMHostAdvance(1);
+    CHECK(v.wasFree && !b.view.window, "animated: %d", animated);
+  }
 }
 static void TestPresenting(NSString *dir) {
   Recorder *a = [Recorder new], *b = [Recorder new];
@@ -2655,6 +2744,46 @@ static void TestBarsAndCommands(void) {
   [c simSetAlternates:@[ [UICommandAlternate alternateWithTitle:@"D" action:@selector(cut:) modifierFlags:UIKeyModifierAlternate] ]];
   CHECK([[(UICommand *)[c copy] alternates].firstObject.title isEqual:@"D"], "alternates");
   UIScene *scene = UIApplication.sharedApplication.connectedScenes.anyObject;
+  CHECK([[SceneWindow alloc] initWithWindowScene:(UIWindowScene *)scene].windowScene == scene, "a window that only a scene can make");
+  UITextField *secret = [UITextField new];
+  CHECK([NSStringFromClass([secret.subviews.firstObject class]) containsString:@"TextLayoutCanvasView"], "what hides a page from screenshots: %@", secret.subviews);
+  HidingNavigation *hiding = [HidingNavigation new];
+  hiding.delegate = hiding;
+  (void)hiding.view;
+  [hiding pushViewController:[UIViewController new] animated:NO];
+  CHECK(hiding.shows == 1, "a delegate that an app hides is still asked: %d", hiding.shows);
+  HidingTextView *hidden = [[HidingTextView alloc] initWithFrame:CGRectMake(0, 0, 100, 50)];
+  hidden.delegate = hidden;
+  hidden.text = @"one\ntwo\nthree\nfour\nfive\nsix";
+  hidden.selectedRange = NSMakeRange(2, 1);
+  hidden.contentOffset = CGPointMake(0, 20);
+  CHECK(hidden.scrolls && hidden.changes, "and of a text view: %d %d", hidden.scrolls, hidden.changes);
+  NSArray *(^fits)(NSArray *, NSString *) = ^(NSArray *all, NSString *wanted) { return [NSBundle preferredLocalizationsFromArray:all forPreferences:@[ wanted ]]; };
+  CHECK([fits(@[ @"ro", @"en_GB", @"en" ], @"en-US") isEqual:@[ @"en" ]] && [fits(@[ @"ro", @"en-GB" ], @"en-US") isEqual:@[ @"en-GB" ]]);
+  CHECK([fits(@[ @"it", @"zh_CN", @"zh_TW" ], @"zh-Hant-HK") isEqual:@[ @"zh_TW" ]] && [fits(@[ @"zh_HK", @"zh-Hans" ], @"zh-Hans-US") isEqual:@[ @"zh-Hans" ]]);
+  CHECK([fits(@[ @"ro", @"pt", @"pt_BR" ], @"pt-BR") isEqual:@[ @"pt_BR" ]] && [fits(@[ @"ro", @"nb" ], @"de") isEqual:@[ @"ro" ]] && !fits(@[], @"de").count);
+  // Observed structs arrive whole
+  Noted *noted = [Noted new]; noted.values = [NSMutableArray new];
+  Structs *parts = [Structs new]; parts.inner = [UIScrollView new];
+  NSArray *paths = @[ @"range", @"turn", @"inner.bounds", @"inner.center", @"inner.contentSize", @"inner.contentOffset", @"inner.contentInset" ];
+  for (NSString *k in paths) [parts addObserver:noted forKeyPath:k options:NSKeyValueObservingOptionNew context:NULL];
+  parts.range = NSMakeRange(3, 4); parts.turn = CGAffineTransformMake(1, 2, 3, 4, 5, 6);
+  parts.inner.bounds = CGRectMake(0, 0, 30, 40); parts.inner.center = CGPointMake(7, 8); parts.inner.contentSize = CGSizeMake(300, 400);
+  parts.inner.contentInset = UIEdgeInsetsMake(1, 2, 3, 4); parts.inner.contentOffset = CGPointMake(5, 6);
+  CHECK(NSEqualRanges(parts.range, NSMakeRange(3, 4)) && parts.turn.ty == 6 && parts.turn.a == 1);
+  CHECK(CGSizeEqualToSize(parts.inner.bounds.size, CGSizeMake(30, 40)) && CGPointEqualToPoint(parts.inner.center, CGPointMake(7, 8)) && parts.inner.contentSize.height == 400);
+  CHECK(parts.inner.contentInset.right == 4 && parts.inner.contentInset.top == 1 && CGPointEqualToPoint(parts.inner.contentOffset, CGPointMake(5, 6)), "%s", NSStringFromCGPoint(parts.inner.contentOffset).UTF8String);
+  for (NSString *k in paths) { CHECK([noted.values containsObject:k], "%s is told", k.UTF8String); [parts removeObserver:noted forKeyPath:k]; }
+  UIView *sheet = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 200, 100)];
+  UIScrollView *early = [UIScrollView new];
+  early.translatesAutoresizingMaskIntoConstraints = NO;
+  [sheet addSubview:early];
+  for (NSNumber *n in @[ @(NSLayoutAttributeTop), @(NSLayoutAttributeBottom), @(NSLayoutAttributeLeading), @(NSLayoutAttributeTrailing) ])
+    [NSLayoutConstraint constraintWithItem:early attribute:n.integerValue relatedBy:NSLayoutRelationEqual toItem:sheet attribute:n.integerValue multiplier:1 constant:0].active = YES;
+  early.contentSize = CGSizeMake(200, 100);
+  early.contentOffset = CGPointMake(0, 100);  // the end, for a height of 0
+  [sheet layoutIfNeeded];
+  CHECK(early.bounds.size.height == 100 && early.contentOffset.y == 0, "an offset from before the first layout: %f", early.contentOffset.y);
   __block int answered = 0;
   [scene openURL:[NSURL URLWithString:@"nothing-has-this:x"] options:nil completionHandler:^(BOOL ok) { answered = ok ? 1 : 2; }];
   for (int i = 0; i < 5 && !answered; i++) { SIMHostAdvance(0.1); [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]]; }
@@ -3152,7 +3281,11 @@ static void TestTerminal(void) {
   CGFloat h = UIScreen.mainScreen.bounds.size.height, was = t.frame.size.height;
   CHECK(was == h - 34, "%f", was);
   // Nothing in the page changes but the keyboard
+  t.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
   [t becomeFirstResponder]; SIMHostAdvance(1);
+  // The keys look like the view that they type into.
+  CHECK(SIMKeyboardWindow().traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);
+  t.overrideUserInterfaceStyle = UIUserInterfaceStyleUnspecified;
   CHECK(t.frame.size.height < h - 250, "%f", t.frame.size.height);
   [t resignFirstResponder]; SIMHostAdvance(1);
   CHECK(t.frame.size.height == was, "%f", t.frame.size.height);
@@ -3257,6 +3390,8 @@ static void TestMemberNames(void) {
   CHECK([shady.titleLabel.shadowColor isEqual:UIColor.redColor], "title shadow");
 
   UIPasteboard *pb = [UIPasteboard pasteboardWithUniqueName];
+  pb.items = @[ @{UIPasteboardTypeAutomatic : @"typed"}, @{UIPasteboardTypeAutomatic : [NSURL URLWithString:@"https://example.com/"]} ];
+  CHECK([pb.string isEqual:@"typed"] && pb.URLs.count == 1 && ![pb containsPasteboardTypes:@[ UIPasteboardTypeAutomatic ]], "values that say their types themselves");
   pb.images = @[ red, red ];
   [pb addItems:@[ @{@"public.url" : [NSURL URLWithString:@"https://example.com/a"]} ]];
   CHECK(pb.images.count == 2 && pb.numberOfItems == 3 && pb.URLs.count == 1, "pasteboard items: %d %d %d", (int)pb.images.count, (int)pb.numberOfItems, (int)pb.URLs.count);
@@ -3451,12 +3586,6 @@ NS_HEADER_AUDIT_END(nullability, sendability)
 - (BOOL)canBecomeFirstResponder { return YES; }
 - (void)motionBegan:(UIEventSubtype)m withEvent:(UIEvent *)e { _began += m == UIEventSubtypeMotionShake && e.type == UIEventTypeMotion; }
 - (void)motionEnded:(UIEventSubtype)m withEvent:(UIEvent *)e { _ended += e.subtype == UIEventSubtypeMotionShake; }
-@end
-// Like a subclass in Swift with an initializer of its own, which has no init(frame:)
-@interface SceneWindow : UIWindow
-@end
-@implementation SceneWindow
-- (instancetype)initWithFrame:(CGRect)f { CHECK(false, "a window for a scene doesn't ask for this"); return [super initWithFrame:f]; }
 @end
 @interface ShakenWindow : UIWindow
 @property(nonatomic) NSInteger ended;
@@ -4538,6 +4667,14 @@ static void TestOwnViewsInBars(void) {
   vc.navigationItem.leftBarButtonItems = @[ tall ];
   [w layoutIfNeeded];
   CHECK(fabs(tall.customView.bounds.size.height - 44) < 0.5);
+  UIView *title = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, 60)];
+  vc.navigationItem.titleView = title;
+  for (int i = 0; i < 2; i++) {
+    [n.navigationBar setNeedsLayout];
+    [w layoutIfNeeded];
+    CHECK(fabs(title.bounds.size.height - 44) < 0.5 && fabs([title convertRect:title.bounds toView:n.navigationBar].origin.y) < 0.5, @"%@", NSStringFromCGRect(title.frame));
+  }
+  vc.navigationItem.titleView = nil;
   UIBarButtonItem *e = Own(30, 30), *f = Own(40, 30), *g = Own(30, 30);
   UIBarButtonItem *space = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:nil];
   n.toolbarHidden = NO;
@@ -4597,6 +4734,23 @@ static void TestKeptPaths(void) {
     CHECK(CGPathGetBoundingBox(was).size.width == 10);
   }
 }
+// Eureka's picker rows: the cell has an empty text label, and a picker held by constraints that decides the height.
+static void TestOwnViewsBesideLabels(void) {
+  UITableViewCell *c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:nil];
+  UIPickerView *p = [UIPickerView new];
+  p.translatesAutoresizingMaskIntoConstraints = NO;
+  [c.contentView addSubview:p];
+  for (NSString *f in (@[ @"V:|-0-[p]-0-|", @"H:|-0-[p]-0-|" ])) [c.contentView addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:f options:0 metrics:nil views:@{@"p" : p}]];
+  c.textLabel.text = nil; c.detailTextLabel.text = nil;
+  CGFloat h = [c simHeightForWidth:393];
+  CHECK(h >= 216 && h < 218, "%f", h);
+  c.textLabel.text = @"Year";  // text makes the row no lower
+  CHECK([c simHeightForWidth:393] == h, "%f", [c simHeightForWidth:393]);
+  UITableViewCell *plain = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+  plain.textLabel.text = @"Year";
+  [plain.contentView addSubview:[UIView new]];
+  CHECK([plain simHeightForWidth:393] < 45, "%f", [plain simHeightForWidth:393]);
+}
 static void TestMaskLeavesTree(void) {
   UIView *page = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)], *fade = [[UIView alloc] initWithFrame:page.bounds], *other = [UIView new];
   [page addSubview:fade]; [page addSubview:other];
@@ -4611,6 +4765,7 @@ static void TestWheelSettles(void) {
   gWindow.rootViewController = c;
   WheelRows *rows = [WheelRows new];
   UIPickerView *p = [[UIPickerView alloc] initWithFrame:CGRectMake(20, 100, 300, 216)];
+  [p selectRow:3 inComponent:0 animated:NO]; [p reloadComponent:0]; CHECK([p selectedRowInComponent:0] == -1);  // before it has any rows
   p.dataSource = rows; p.delegate = rows;
   [c.view addSubview:p];
   SIMHostAdvance(0.1);
@@ -7801,6 +7956,13 @@ static void TestDrawingState(void) {
   CGImageRef painted = CGBitmapContextCreateImage(own);
   look = [UIImage imageWithCGImage:painted];
   NEAR(PixelAt(look, 0, 0, 0), 0, 0.02); NEAR(PixelAt(look, 0, 0, 1), 0.5, 0.01); NEAR(PixelAt(look, 0, 0, 2), 1, 0.01);
+  // Pixels with the alpha first: what was in the buffer stays, and the app sees what was drawn.
+  uint8_t ahead[8] = {255, 200, 100, 50, 255, 200, 100, 50};
+  CGContextRef first = CGBitmapContextCreate(ahead, 2, 1, 8, 8, CGColorSpaceCreateDeviceRGB(), kCGImageAlphaPremultipliedFirst);
+  CGContextSetRGBFillColor(first, 0, 1, 0, 1); CGContextFillRect(first, CGRectMake(1, 0, 1, 1));
+  look = [UIImage imageWithCGImage:CGBitmapContextCreateImage(first)];
+  NEAR(PixelAt(look, 0, 0, 0), 200 / 255.0, 0.01); NEAR(PixelAt(look, 1, 0, 1), 1, 0.01); NEAR(PixelAt(look, 1, 0, 0), 0, 0.01);
+  CHECK(CGBitmapContextGetData(first) == ahead && ahead[0] == 255 && ahead[1] == 200 && ahead[3] == 50 && ahead[4] == 255 && ahead[5] == 0 && ahead[6] == 255);
   // A large picture takes a shorter way there and back
   UIGraphicsImageRenderer *paint = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(300, 200)];
   UIImage *large = [paint imageWithActions:^(UIGraphicsImageRendererContext *x) { [[UIColor colorWithRed:0.9 green:0.3 blue:0.1 alpha:1] setFill]; [x fillRect:CGRectMake(0, 0, 150, 200)]; [[UIColor colorWithRed:0.2 green:0.6 blue:0.9 alpha:0.5] setFill]; [x fillRect:CGRectMake(150, 0, 150, 200)]; }];
@@ -9493,6 +9655,44 @@ static void TestQuestions(NSString *dir) {
   [NSNotificationCenter.defaultCenter removeObserver:a];
   [NSNotificationCenter.defaultCenter removeObserver:b];
 }
+extern void SIMShowReview(void (^)(NSInteger));
+static void TestReview(NSString *dir) {
+  FreshRoot().backgroundColor = UIColor.whiteColor;
+  UIApplication *app = UIApplication.sharedApplication;
+  __block NSInteger stars = -1;
+  SIMShowReview(^(NSInteger n) { stars = n; });
+  SIMShowReview(^(NSInteger n) { stars = 9; });  // one is enough
+  SIMHostAdvance(1);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"review.png"]);
+  CHECK(app.applicationState == UIApplicationStateInactive);
+  SIMHostTap(Center(@"Not Now"));
+  SIMHostAdvance(1);
+  CHECK(stars == 0);
+  CHECK(app.applicationState == UIApplicationStateActive);
+  SIMShowReview(^(NSInteger n) { stars = n; });
+  SIMHostAdvance(1);
+  SIMHostTap(Center(@"4 stars"));
+  SIMHostAdvance(0.5);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"review-stars.png"]);
+  CHECK(SIMHostFindElement(@"Not Now") == nil);
+  SIMHostTap(Center(@"Submit"));
+  SIMHostAdvance(0.5);
+  CHECK(SIMHostFindElement(@"4 stars") == nil);
+  SIMHostTap(Center(@"OK"));
+  SIMHostAdvance(1);
+  CHECK(stars == 4);
+  // A question waits behind it.
+  __block BOOL allowed = NO;
+  SIMShowReview(^(NSInteger n) {});
+  SIMShowQuestion(@"May I?", @"", @"No", @"Yes", ^(BOOL yes) { allowed = yes; });
+  SIMHostAdvance(1);
+  CHECK(SIMHostFindElement(@"May I?") == nil);
+  SIMHostTap(Center(@"Not Now"));
+  SIMHostAdvance(1);
+  SIMHostTap(Center(@"Yes"));
+  SIMHostAdvance(1);
+  CHECK(allowed);
+}
 static int gLocal;
 @interface LocalDelegate : NSObject <UIApplicationDelegate>
 @end
@@ -9839,6 +10039,8 @@ static void TestTextLists(void) {
   CHECK(p.textLists.count == 0);
   p.textLists = @[ l ];
   CHECK([[p copy] isEqual:p] && ![p isEqual:[NSParagraphStyle defaultParagraphStyle]] && [[p copy] textLists].firstObject == l);
+  CHECK([NSParagraphStyle defaultWritingDirectionForLanguage:@"ar"] == NSWritingDirectionRightToLeft && [NSParagraphStyle defaultWritingDirectionForLanguage:@"he-IL"] == NSWritingDirectionRightToLeft);
+  CHECK([NSParagraphStyle defaultWritingDirectionForLanguage:@"de"] == NSWritingDirectionLeftToRight && [NSParagraphStyle defaultWritingDirectionForLanguage:nil] == NSWritingDirectionLeftToRight);
 }
 // The smaller classes around the app: files, status bar, frame link, keyboards of the app's own.
 @interface PlainPage : UIViewController
@@ -11283,7 +11485,9 @@ static void TestBundles(NSString *dir) {
 static void TestOwnSymbols(void) {
   NSString *d = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"own-symbols-%d.bundle", getpid()]], *assets = [d stringByAppendingPathComponent:@"Assets.simassets"];
   [NSFileManager.defaultManager createDirectoryAtPath:assets withIntermediateDirectories:YES attributes:nil error:NULL];
-  [@"{\"version\": 1, \"images\": {\"flower\": {\"renditions\": [{\"file\": \"flower.png\"}]}}, \"symbols\": {\"flavors/box\": {\"renditions\": [{\"file\": \"box.svg\"}]}}}" writeToFile:[assets stringByAppendingPathComponent:@"index.json"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+  [@"{\"version\": 1, \"images\": {\"flower\": {\"renditions\": [{\"file\": \"flower.png\"}]},"
+    "\"next\": {\"renditions\": [{\"file\": \"dot.png\", \"traits\": {\"direction\": \"left-to-right\"}}]},"
+    "\"both\": {\"renditions\": [{\"file\": \"far.png\", \"traits\": {\"direction\": \"right-to-left\"}}, {\"file\": \"dot2.png\", \"traits\": {\"direction\": \"left-to-right\"}}]}}, \"symbols\": {\"flavors/box\": {\"renditions\": [{\"file\": \"box.svg\"}]}}}" writeToFile:[assets stringByAppendingPathComponent:@"index.json"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
   // A square of 100 with a smaller one of the second colour in it, 10 from the margins and 20 below the baseline
   [@"<svg><g\n id=\"Guides\"><line id=\"Baseline-M\" x1=\"0\" x2=\"900\" y1=\"500\" y2=\"500\"/><line id=\"left-margin-Regular-M\" x1=\"190\" x2=\"190\" y1=\"0\" y2=\"9\"/>"
    "<line id=\"right-margin-Regular-M\" x1=\"310\" x2=\"310\" y1=\"0\" y2=\"9\"/></g><g id=\"Symbols\"><g id=\"Regular-M\" transform=\"matrix(1 0 0 1 190 500)\">"
@@ -11302,6 +11506,11 @@ static void TestOwnSymbols(void) {
 #define PIXEL(x, y) (p + (size_t)((y) * k) * row + (size_t)((x) * k) * 4)
   CHECK(PIXEL(2, 28)[3] == 0); CHECK(PIXEL(10, 28)[3] == 255 && PIXEL(10, 28)[0] != PIXEL(30, 28)[0] && PIXEL(30, 28)[3] == 255);
   CHECK(![UIImage imageNamed:@"flavors/other" inBundle:b withConfiguration:nil]);
+  NSData *dot = UIImagePNGRepresentation(shot);
+  for (NSString *n in @[ @"dot.png", @"dot2.png" ]) [dot writeToFile:[assets stringByAppendingPathComponent:n] atomically:YES];
+  UIImage *next = [UIImage imageNamed:@"next" inBundle:b withConfiguration:nil], *both = [UIImage imageNamed:@"both" inBundle:b withConfiguration:nil];
+  CHECK(next && next.flipsForRightToLeftLayoutDirection, "a picture with one direction is mirrored for the other");
+  CHECK(both && !both.flipsForRightToLeftLayoutDirection, "one with both isn't");
   [UIImagePNGRepresentation(shot) writeToFile:[assets stringByAppendingPathComponent:@"flower.png"] atomically:YES];
   CHECK([UIImage imageNamed:@"flower.jpg" inBundle:b withConfiguration:nil] && ![UIImage imageNamed:@"tree.jpg" inBundle:b withConfiguration:nil]);
   [NSFileManager.defaultManager removeItemAtPath:d error:NULL];
@@ -11428,6 +11637,45 @@ static void TestNestedAnimationGroups(void) {
   CGPathRelease(thin); CGPathRelease(wide);
   w.hidden = YES;
 }
+@interface SizedDrawer : CALayer @property int drawn; @property CGSize maskSize; @end
+@implementation SizedDrawer
+- (void)display { self.drawn++; self.maskSize = self.mask.bounds.size; }
+@end
+@interface FillingLayer : CALayer @end
+@implementation FillingLayer
+- (void)layoutSublayers { [super layoutSublayers]; if (self.superlayer) self.bounds = self.superlayer.bounds; }
+@end
+// What Lottie needs: sizes when a layer is asked to draw, also of masks, and the last picture after the end.
+static void TestLottieLayers(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  [w makeKeyAndVisible];
+  SizedDrawer *l = [SizedDrawer layer]; FillingLayer *mask = [FillingLayer layer];
+  l.mask = mask; CHECK(mask.superlayer == l);
+  [w.layer addSublayer:l]; [l setNeedsDisplay]; SIMHostAdvance(0.05);
+  CHECK(l.drawn == 0 && l.needsDisplay, "a layer without a size draws");
+  l.frame = CGRectMake(0, 0, 60, 40); [mask setNeedsLayout]; SIMHostAdvance(0.05);
+  CHECK(l.drawn == 1 && !l.needsDisplay && l.maskSize.width == 60 && l.maskSize.height == 40, "%d %f", l.drawn, l.maskSize.width);
+  l.mask = nil; CHECK(!mask.superlayer);
+  for (int inGroup = 0; inGroup < 2; inGroup++) {
+    CALayer *shown = [CALayer layer]; [w.layer addSublayer:shown];
+    CAKeyframeAnimation *seen = [CAKeyframeAnimation animationWithKeyPath:@"hidden"];
+    seen.values = @[@YES, @NO, @YES]; seen.keyTimes = @[@0, @0, @1, @1]; seen.calculationMode = kCAAnimationDiscrete; seen.duration = 0.1 * 3;
+    CABasicAnimation *moved = [CABasicAnimation animationWithKeyPath:@"position.x"]; moved.fromValue = @0; moved.toValue = @50; moved.duration = 0.3;
+    CAAnimation *a = seen;
+    if (inGroup) { CAAnimationGroup *g = [CAAnimationGroup animation]; g.animations = @[seen, moved]; a = g; g.duration = 0.30000000000000016; }
+    a.fillMode = kCAFillModeBoth; a.removedOnCompletion = NO;
+    [shown addAnimation:a forKey:@"a"]; SIMHostAdvance(0.15);
+    CHECK(!((CALayer *)shown.presentationLayer).hidden);
+    SIMHostAdvance(0.5);
+    CHECK(!((CALayer *)shown.presentationLayer).hidden, "hidden after its end, in a group: %d", inGroup);
+    if (inGroup) NEAR(((CALayer *)shown.presentationLayer).position.x, 50, 0.01);
+  }
+  // A new constraint that only a weak variable holds
+  UIView *v = [UIView new]; [w addSubview:v]; v.translatesAutoresizingMaskIntoConstraints = NO;
+  __weak NSLayoutConstraint *weak = [v.leadingAnchor constraintEqualToAnchor:w.leadingAnchor constant:7];
+  weak.active = YES; CHECK(weak.isActive, "a constraint in a weak variable is gone");
+  w.hidden = YES;
+}
 static void TestEmptySplitColumn(void) {
   UISplitViewController *split = [[UISplitViewController alloc] initWithStyle:UISplitViewControllerStyleDoubleColumn];
   UINavigationController *nav = [UINavigationController new];
@@ -11463,6 +11711,12 @@ static void TestStoryboardHeights(void) {
   UITableView *grouped = [[UITableView alloc] initWithFrame:CGRectMake(0, 0, 300, 400) style:UITableViewStyleGrouped];
   grouped.sectionHeaderHeight = grouped.sectionFooterHeight = 10; grouped.dataSource = source; [root addSubview:grouped]; [grouped layoutIfNeeded];
   CHECK([grouped rectForHeaderInSection:1].size.height > 25 && [grouped rectForFooterInSection:0].size.height == 10);
+  // Fixed rows: one without a height of its own has the table's.
+  NSDictionary *node = @{@"version" : @1, @"placeholders" : @{}, @"objects" : @[ @{@"class" : @"UITableView", @"id" : @"t", @"properties" : @{@"rowHeight" : @66, @"frame" : @{@"$rect" : @[ @0, @0, @300, @400 ]}},
+    @"sections" : @[ @{@"cells" : @[ @{@"class" : @"UITableViewCell", @"id" : @"a", @"rowHeight" : @50}, @{@"class" : @"UITableViewCell", @"id" : @"b"} ]} ]} ]};
+  UITableView *fixed = [[UINib nibWithData:[NSJSONSerialization dataWithJSONObject:node options:0 error:NULL] bundle:nil] instantiateWithOwner:nil options:nil].firstObject;
+  NSArray *heights = fixed.simStaticSections.firstObject[@"heights"];
+  CHECK([heights isEqual:(@[ @50, @66 ])], "%s", heights.description.UTF8String);
   ConstraintsController *c = [ConstraintsController new];
   [root addSubview:c.view]; SIMHostAdvance(0.1);
   CHECK(c->_updates == 1);
@@ -12342,9 +12596,10 @@ static void TestTurning(NSString *dir) {
 
 // How much of a view is covered, from what is on the screen: white under a black symbol.
 static double Covered(UIView *v) {
-  NSString *path = @"/tmp/uikit-symbol-effects.png";
+  NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"uikit-symbol-effects-%d.png", getpid()]];  // tests run side by side
   SIMHostWritePNG(path);
   UIImage *i = [UIImage imageWithContentsOfFile:path];
+  [NSFileManager.defaultManager removeItemAtPath:path error:NULL];
   CGRect r = [v convertRect:CGRectInset(v.bounds, -30, -30) toView:nil];
   double sum = 0;
   size_t w = CGImageGetWidth(i.CGImage), h = CGImageGetHeight(i.CGImage);
@@ -12456,13 +12711,13 @@ int main(int argc, char **argv) {
     if (argc > 2 && !strcmp(argv[2], "first")) { SIMStartApp(nil, @"FirstDelegate"); return gFirstLayouts ? 0 : 1; }
     if (argc > 2 && !strcmp(argv[2], "sideways")) {
       SIMHostSetDevice((SIMDevice){852, 393, 3, {0, 59, 21, 59}});
-      SIMHostLaunch(@"AppDelegate");
+      LaunchForTests();
       TestSideways(dir);
       printf("%d checks sideways, %d failed\n", gChecks, gFailures);
       return gFailures > 0;
     }
     if (argc > 2 && !strcmp(argv[2], "turning")) {
-      SIMHostLaunch(@"AppDelegate");
+      LaunchForTests();
       TestTurning(dir);
       printf("%d checks while turning, %d failed\n", gChecks, gFailures);
       return gFailures > 0;
@@ -12470,7 +12725,7 @@ int main(int argc, char **argv) {
     if (argc > 2 && !strcmp(argv[2], "iphone16")) {
       SIMHostSetDevice(SIMDeviceIPhone16);
       SIMHostSetHardwareKeyboard(YES);
-      SIMHostLaunch(@"AppDelegate");
+      LaunchForTests();
       if (argc > 3) {  // one test alone, while working on it
         gWindow = UIApplication.sharedApplication.keyWindow ?: gWindow;
         if (!strcmp(argv[3], "title")) TestTitleMenu(dir);
@@ -12510,7 +12765,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "printing")) TestPrinting();
         if (!strcmp(argv[3], "ticks")) TestTicksAndBadges(dir);
         if (!strcmp(argv[3], "kinds")) TestLayerKinds(dir);
-        if (!strcmp(argv[3], "banners")) { TestBanners(dir); TestQuestions(dir); TestPromptAndBubble(dir); }
+        if (!strcmp(argv[3], "banners")) { TestBanners(dir); TestQuestions(dir); TestReview(dir); TestPromptAndBubble(dir); }
         if (!strcmp(argv[3], "lists")) { TestTextLists(); TestListMarkers(dir); }
         if (!strcmp(argv[3], "lists")) TestListEditing(dir);
         if (!strcmp(argv[3], "statusbar")) TestStatusBar(dir);
@@ -12534,9 +12789,10 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestOwnViewsBesideLabels(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
+      TestNextPageWhileOneLeaves();
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
     TestRightToLeft(dir);
@@ -12576,7 +12832,7 @@ int main(int argc, char **argv) {
     TestControlMenus();
     TestLayerKinds(dir);
     TestStatusBar(dir);
-    TestTextExtras(); TestCorners(); TestVibrancy(); TestDrawingExtras(); TestBanners(dir); TestQuestions(dir); TestPromptAndBubble(dir);
+    TestTextExtras(); TestCorners(); TestVibrancy(); TestDrawingExtras(); TestBanners(dir); TestQuestions(dir); TestReview(dir); TestPromptAndBubble(dir);
     TestTextLists();
     TestListMarkers(dir);
     CHECK(system([NSString stringWithFormat:@"'%s' '%@' sideways", argv[0], dir].UTF8String) == 0);  // by itself, because the screen is set once
@@ -12592,7 +12848,7 @@ int main(int argc, char **argv) {
       return gFailures != 0;
     }
     SIMHostSetHardwareKeyboard(YES);
-    SIMHostLaunch(@"AppDelegate");
+    LaunchForTests();
     TestHello(dir);
     TestGeometry();
     TestOrder();
@@ -12620,13 +12876,13 @@ int main(int argc, char **argv) {
     TestAnimator();
     TestPods();
     TestKeys(); TestBarItemAppearance();
-    TestPresenting(dir);
+    TestPresenting(dir); TestNextPageWhileOneLeaves();
     TestControls();
     TestFlow();
     TestButtons();
     TestEffects();
     TestDrawnUnseen(); TestBundles(dir); TestPlainColumns();
-    TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestMovingAnimatedLayers(); TestStackInBar(); TestEmptySplitColumn(); TestStoryboardHeights();
+    TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestLottieLayers(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestMovingAnimatedLayers(); TestStackInBar(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
     TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestMenuDrop(); TestNewToolbar(dir); TestSubtitles(dir); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage();
     TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestLinks();

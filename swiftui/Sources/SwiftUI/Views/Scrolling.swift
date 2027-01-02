@@ -124,11 +124,13 @@ final class ScrollNode<Content: View>: EvaluatingNode {
             host.scrollBars.flash(host.itemID(id, 0))
         }
         memory.isBelowOther = view.isBelowOther
-        return [ScrollItem(content, id: host.itemID(id, 0), env: env, behavior: view.behavior, targets: view.targets, margins: view.margins, axes: view.axes, offset: { [unowned self] in shownOffset }, setOffset: { [unowned self] in move(to: $0) }, stretch: { [unowned self] in stretch }, setStretch: { [unowned self] in
-            guard stretch != $0 else { return }
+        // A custom transition still draws what has left the page, where it was last.
+        var last = shownOffset
+        return [ScrollItem(content, id: host.itemID(id, 0), env: env, behavior: view.behavior, targets: view.targets, margins: view.margins, axes: view.axes, offset: { [weak self] in if let self { last = self.shownOffset }; return last }, setOffset: { [weak self] in self?.move(to: $0) }, stretch: { [weak self] in self?.stretch ?? .zero }, setStretch: { [weak self] in
+            guard let self, stretch != $0 else { return }
             stretch = $0
             host.layoutAgain()
-        }, paging: paging, page: page.map { ($0, { view.page?.wrappedValue = $0 }) }, refresh: env.refresh == nil || view.axes != .vertical || view.page != nil ? nil : { [unowned self] in refresh() }, pull: pull, room: refreshing == nil ? 0 : RefreshPull.room, container: container, memory: memory)]
+        }, paging: paging, page: page.map { ($0, { view.page?.wrappedValue = $0 }) }, refresh: env.refresh == nil || view.axes != .vertical || view.page != nil ? nil : { [weak self] in self?.refresh() ?? false }, pull: pull, room: refreshing == nil ? 0 : RefreshPull.room, container: container, memory: memory)]
     }
 }
 final class ScrollItem: UnaryItem {
@@ -782,13 +784,15 @@ private struct ListRow: View {
             if picks {
                 Image(systemName: isChosen ? "checkmark.circle.fill" : "circle").font(.system(size: 22)).foregroundStyle(isChosen ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.tertiary)).frame(width: 24).accessibilityHidden(true).transition(slidesIn(from: -41.3))
             } else if deletes {
-                Image(systemName: "minus.circle.fill").font(.system(size: 22)).foregroundStyle(Color.red).background { Circle().fill(Color.white).padding(4) }.padding(.vertical, -4).accessibilityLabel("Remove").onTapGesture { aside.open(place.id, editing?.host) }.frame(width: 24).transition(slidesIn(from: -41.3))
+                Image(systemName: "minus.circle.fill").font(.system(size: 22)).foregroundStyle(Color.red).background { Circle().fill(Color.white).padding(4) }.padding(.vertical, -4).accessibilityLabel("remove").accessibilityIdentifier("minus.circle.fill").onTapGesture { aside.open(place.id, editing?.host) }.frame(width: 24).transition(slidesIn(from: -41.3))
             }
             // What is too wide doesn't make the list wider, and sticks out on both sides.
             ScopedAnimationView(content: SelectionMenuRow(row: row, tag: isEditing ? nil : row.traits.tag, chosen: selection?.chosen), scope: .transform { [outer] _ in outer.value }).geometryGroup().frame(maxWidth: .infinity, alignment: .leading).frame(minWidth: 0, maxWidth: .infinity)
             if let badge = row.traits.list.badge, !row.traits.list.showsBadge { badge }
             if isEditing, row.traits.rowDrop?.move != nil {
-                Image(systemName: "line.3.horizontal").font(.system(size: 20)).foregroundStyle(Color.tertiary).frame(minHeight: 22).contentShape(Rectangle()).interactive { $0.liftsAtOnce = true }.accessibilityLabel("Reorder").transition(slidesIn(from: 55))
+                Image(systemName: "line.3.horizontal").font(.system(size: 20)).foregroundStyle(Color.tertiary)
+                    // As large for fingers and in the accessibility tree as on iOS, without taking that room from the row.
+                    .frame(width: 27, height: 44).contentShape(Rectangle()).interactive { $0.liftsAtOnce = true }.accessible { $0.element = .ignoreChildren; $0.role = "button"; $0.fieldMargins = EdgeInsets(); $0.label = "Reorder" }.padding(EdgeInsets(top: -11, leading: -3, bottom: -11, trailing: -1.5)).transition(slidesIn(from: 55))
             }
         }
     }

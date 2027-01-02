@@ -159,7 +159,7 @@ public func CFWriteStreamSetDispatchQueue(_ stream: CFWriteStream!, _ queue: Dis
 public typealias CFNotificationCallback = @Sendable (CFNotificationCenter?, UnsafeMutableRawPointer?, CFNotificationName?, UnsafeRawPointer?, CFDictionary?) -> Void
 public enum CFNotificationSuspensionBehavior: CFIndex, Sendable { case drop = 1, coalesce, hold, deliverImmediately }
 public let kCFNotificationDeliverImmediately: CFOptionFlags = 1, kCFNotificationPostToAllSessions: CFOptionFlags = 2
-/// The local center is `NotificationCenter.default`. The Darwin center reaches only this process, since nothing on Linux passes its notifications on.
+/// The local center is `NotificationCenter.default`. The Darwin center also reaches other programs with the same home folder, see DarwinSignals.swift.
 /// It tells its observers on the main run loop, as Apple's does.
 public final class CFNotificationCenter: @unchecked Sendable {
   fileprivate struct Entry { let observer: UnsafeRawPointer?, name: CFNotificationName?, object: UnsafeRawPointer?, token: NSObjectProtocol }
@@ -177,6 +177,7 @@ public func CFNotificationCenterGetLocalCenter() -> CFNotificationCenter! { loca
 public func CFNotificationCenterGetDarwinNotifyCenter() -> CFNotificationCenter! { darwinCenter }
 public func CFNotificationCenterAddObserver(_ center: CFNotificationCenter!, _ observer: UnsafeRawPointer!, _ callBack: CFNotificationCallback!, _ name: CFString!, _ object: UnsafeRawPointer!, _ behavior: CFNotificationSuspensionBehavior) {
   let object = center.darwin ? nil : object, callBack = callBack!, center = center!
+  if center.darwin { let posts = center.center; DarwinSignals.shared.listen("CoreFoundation") { name in DispatchQueue.main.async { posts.post(name: NSNotification.Name(name), object: nil) } } }
   let filter: Any? = object.map { Unmanaged<AnyObject>.fromOpaque($0).takeUnretainedValue() }
   nonisolated(unsafe) let observer = observer, call = callBack
   let token = center.center.addObserver(forName: name.map { NSNotification.Name($0 as String) }, object: filter, queue: nil) { [unowned center] note in
@@ -193,7 +194,7 @@ public func CFNotificationCenterPostNotification(_ center: CFNotificationCenter!
   var info: [AnyHashable: Any]?
   if let userInfo { info = [:]; userInfo.enumerateKeysAndObjects(options: []) { key, value, _ in if let key = key as? AnyHashable { info![key] = value } } }
   let title = NSNotification.Name(name.rawValue as String)
-  if center.darwin { let posts = center.center; DispatchQueue.main.async { posts.post(name: title, object: nil) }; return }
+  if center.darwin { let posts = center.center; DarwinSignals.shared.send(title.rawValue); DispatchQueue.main.async { posts.post(name: title, object: nil) }; return }
   center.center.post(name: title, object: object.map { Unmanaged<AnyObject>.fromOpaque($0).takeUnretainedValue() }, userInfo: info)
 }
 public func CFNotificationCenterPostNotificationWithOptions(_ center: CFNotificationCenter!, _ name: CFNotificationName!, _ object: UnsafeRawPointer!, _ userInfo: CFDictionary!, _ options: CFOptionFlags) { CFNotificationCenterPostNotification(center, name, object, userInfo, options & kCFNotificationDeliverImmediately != 0) }

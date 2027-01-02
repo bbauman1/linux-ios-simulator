@@ -345,9 +345,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
       [self addSubview:_glass];
     }
     if (image) {
-      // Bars tint every picture that doesn't ask to keep its colours.
-      if (image.renderingMode == UIImageRenderingModeAutomatic && !image.symbolImage) image = [image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
-      _image = [[UIImageView alloc] initWithImage:image];
+      _image = [[UIImageView alloc] initWithImage:SIMTinted(image)];
       _image.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:17 weight:back ? UIImageSymbolWeightSemibold : done ? UIImageSymbolWeightSemibold : UIImageSymbolWeightMedium scale:UIImageSymbolScaleLarge];
       _image.contentMode = UIViewContentModeCenter;
       [self addSubview:_image];
@@ -636,6 +634,11 @@ static UIMenuElement *MenuElement(UIBarButtonItem *b);
   // The buttons of a window that doesn't fill the screen come first.
   if (SIMHasWindowButtons()) { CGPoint at = [self convertPoint:CGPointZero toView:nil]; if (at.y < 40 && (at.x < 1 || self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft)) l = 78; }
   if (!Glass() && [_lefts.firstObject isKindOfClass:[_UIButtonBarButton class]] && [(_UIButtonBarButton *)_lefts.firstObject simBack]) l = 0;
+  // A button has its margin in it, a view of the app's own has none.
+  if (!Glass()) {
+    if (_lefts.count && ![_lefts.firstObject isKindOfClass:[_UIButtonBarButton class]] && l == m - 8) l = m;
+    if (_rights.count && ![_rights.firstObject isKindOfClass:[_UIButtonBarButton class]]) r = m;
+  }
   if (_taken > 0) r = Glass() ? BarSide(w) + _taken + gap : m + _taken + kInlineGap;
   if (l == 0) {
     CGFloat rest = _large ? 0 : _titleView ? TitleViewSize(_titleView).width : _title.intrinsicContentSize.width;
@@ -685,6 +688,8 @@ static UIMenuElement *MenuElement(UIBarButtonItem *b);
   CGSize given = _titleView ? TitleViewSize(_titleView) : _title.intrinsicContentSize, t = given;
   NSArray<NSValue *> *was = _titleView ? objc_getAssociatedObject(_titleView, &kFitted) : nil;
   const BOOL unsized = CGSizeEqualToSize(was && CGSizeEqualToSize(was[1].CGSizeValue, _titleView.bounds.size) ? was[0].CGSizeValue : _titleView.bounds.size, CGSizeZero);
+  // iOS 18 cuts it to the bar's height, measured. On 27.2 it may be higher.
+  if (!Glass() && _titleView && _titleRow <= 0) t.height = MIN(t.height, h);
   CGFloat arrow = _opener ? kTitleArrow : 0;
   t.width += arrow;
   CGSize u = _sub ? SubSize(_sub, MAX(0, w - l - r - 8)) : CGSizeZero;
@@ -1370,7 +1375,9 @@ static CGFloat WidthOf(NSArray<UIView *> *views) {
   if (searching != _searching) { _searching = searching; _content.alpha = searching ? 0 : 1; }
   _content.userInteractionEnabled = !searching;
   // A window that gets narrower or wider moves the field.
-  if (_content->_room && ![_content->_room isEqual:self.simRoomNow]) { [self simReload]; _content.frame = CGRectMake(x, _simPad + self.simPrompt, w, self.simRow + _simLarge); }
+  // Asking for the room can lay out the bar, which then gets new content. So that comes first.
+  NSArray *room = self.simRoomNow;
+  if (_content->_room && ![_content->_room isEqual:room]) { [self simReload]; _content.frame = CGRectMake(x, _simPad + self.simPrompt, w, self.simRow + _simLarge); }
   const BOOL symbol = self.simSearchIsNarrow && !self.simSearch.active;
   _search.simNoClose = Glass() && self.simTabsAway;
   [_simOwner.tabBarController simShowTabs];
@@ -1615,7 +1622,7 @@ static const char kAsksForTools;
     return;
   }
   a = a && from && to && self.view.window && UIView.areAnimationsEnabled;
-  id<UINavigationControllerDelegate> del = self.delegate;
+  id<UINavigationControllerDelegate> del = _delegate;
   if (to && [del respondsToSelector:@selector(navigationController:willShowViewController:animated:)]) [del navigationController:self willShowViewController:to animated:a];
   SIMPageTransition *x = nil;
   NSArray *before = _settled;
@@ -1909,7 +1916,7 @@ static const char kAsksForTools;
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g {
   CGPoint v = [_edge velocityInView:self.view];
   // An app with its own animations brings its own gesture too.
-  if ([self.delegate respondsToSelector:@selector(navigationController:animationControllerForOperation:fromViewController:toViewController:)]) return NO;
+  if ([_delegate respondsToSelector:@selector(navigationController:animationControllerForOperation:fromViewController:toViewController:)]) return NO;
   if ([SIMZoom zoomFor:self.topViewController]) return NO;
   return [self.view simTrailing:v.x] > fabs(v.y) && !_navigationBarHidden && !self.topViewController.navigationItem.hidesBackButton;
 }

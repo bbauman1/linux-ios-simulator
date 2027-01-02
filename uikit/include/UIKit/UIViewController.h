@@ -36,6 +36,9 @@ typedef NS_ENUM(NSInteger, UIModalTransitionStyle) { UIModalTransitionStyleCover
 - (void)loadView;
 - (void)loadViewIfNeeded;
 - (void)viewDidLoad;
+/// Never called since iOS 6, but old apps still pass it on to super.
+- (void)viewWillUnload NS_SWIFT_UNAVAILABLE("Views are no longer unloaded");
+- (void)viewDidUnload NS_SWIFT_UNAVAILABLE("Views are no longer unloaded");
 /// Never called: the simulator has no memory warnings.
 - (void)didReceiveMemoryWarning;
 - (void)viewWillAppear:(BOOL)animated;

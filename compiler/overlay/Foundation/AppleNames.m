@@ -166,6 +166,7 @@ static NSError *Unreadable(NSString *why) {
   return [NSError errorWithDomain:NSCocoaErrorDomain code:4864 userInfo:@{NSLocalizedDescriptionKey: why ?: @"The data couldn’t be read because it isn’t in the correct format."}];
 }
 NSString *const NSKeyedArchiveRootObjectKey = @"root";
+NSString *const NSLocalizedFailureErrorKey = @"NSLocalizedFailure";
 @implementation NSKeyedUnarchiver (AppleNames)
 - (instancetype)initForReadingFromData:(NSData *)data error:(NSError **)error {
   @try { self = [self initForReadingWithData:data]; }
@@ -266,6 +267,30 @@ S(standaloneQuarterSymbols) S(shortStandaloneQuarterSymbols)
 - (void)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex delegate:(id)delegate didRecoverSelector:(SEL)didRecoverSelector contextInfo:(void *)contextInfo {}
 @end
 
+// GNUstep writes large and small numbers as 9.2E18, and takes whole numbers out of a double, which has too few digits.
+static NSString *WrittenOut(NSString *text) {
+  NSRange e = [text rangeOfString:@"E"];
+  if (e.location == NSNotFound) return text;
+  NSInteger power = [[text substringFromIndex:e.location + 1] integerValue];
+  NSString *number = [text substringToIndex:e.location], *sign = @"", *point = @".";
+  if ([number hasPrefix:@"-"]) { sign = @"-"; number = [number substringFromIndex:1]; }
+  NSRange mark = [number rangeOfCharacterFromSet:[[NSCharacterSet decimalDigitCharacterSet] invertedSet]];
+  NSInteger whole = number.length;
+  if (mark.location != NSNotFound) { whole = mark.location; point = [number substringWithRange:mark]; number = [number stringByReplacingCharactersInRange:mark withString:@""]; }
+  whole += power;
+  if (whole <= 0) return [NSString stringWithFormat:@"%@0%@%@%@", sign, point, [@"" stringByPaddingToLength:-whole withString:@"0" startingAtIndex:0], number];
+  if (whole >= (NSInteger)number.length) return [sign stringByAppendingString:[number stringByPaddingToLength:whole withString:@"0" startingAtIndex:0]];
+  return [NSString stringWithFormat:@"%@%@%@%@", sign, [number substringToIndex:whole], point, [number substringFromIndex:whole]];
+}
+@implementation NSDecimalNumber (AppleNames)
+- (NSString *)descriptionWithLocale:(id)locale { NSDecimal d = [self decimalValue]; return WrittenOut(NSDecimalString(&d, locale)); }
+- (NSString *)description { return [self descriptionWithLocale:nil]; }
+- (NSString *)stringValue { return [self descriptionWithLocale:nil]; }
+- (long long)longLongValue { return strtoll([self stringValue].UTF8String, NULL, 10); }
+- (unsigned long long)unsignedLongLongValue { return strtoull([self stringValue].UTF8String, NULL, 10); }
+- (NSInteger)integerValue { return [self longLongValue]; }
+- (NSUInteger)unsignedIntegerValue { return [self unsignedLongLongValue]; }
+@end
 @interface SIMConditionalExpression : NSExpression { NSPredicate *_test; NSExpression *_yes, *_no; }
 @end
 @implementation SIMConditionalExpression
@@ -479,4 +504,27 @@ __attribute__((constructor)) static void SIMSuiteDefaults(void) {
     for (NSString *key in SIMOwnValues(owner)) if (!values[key]) [owner removeObjectForKey:key];
     for (NSString *key in values) [owner setObject:values[key] forKey:key];
   }));
+}
+
+// Apps no longer call synchronize, and GNUstep only writes every 30 seconds. So what changed is saved here a moment later, and before the app ends.
+static NSMutableSet<NSUserDefaults *> *SIMChangedDefaults;
+static _Thread_local BOOL SIMSavesDefaults;
+/// FoundationAdditions has a function of this name for stock Swift.
+void sim_save_defaults(void) {
+  NSSet *all;
+  @synchronized (SIMChangedDefaults) { all = [SIMChangedDefaults copy]; [SIMChangedDefaults removeAllObjects]; }
+  BOOL was = SIMSavesDefaults; SIMSavesDefaults = YES;
+  for (NSUserDefaults *each in all) [each synchronize];
+  SIMSavesDefaults = was;
+}
+__attribute__((constructor)) static void SIMSaveChangedDefaults(void) {
+  SIMChangedDefaults = [NSMutableSet new];
+  dispatch_queue_t queue = dispatch_queue_create("sim.defaults", DISPATCH_QUEUE_SERIAL);
+  [NSNotificationCenter.defaultCenter addObserverForName:NSUserDefaultsDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *n) {
+    if (SIMSavesDefaults || ![n.object isKindOfClass:NSUserDefaults.class]) return;
+    BOOL first;
+    @synchronized (SIMChangedDefaults) { first = !SIMChangedDefaults.count; [SIMChangedDefaults addObject:n.object]; }
+    if (first) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 10), queue, ^{ sim_save_defaults(); });
+  }];
+  atexit(sim_save_defaults);
 }

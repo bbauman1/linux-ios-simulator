@@ -5,7 +5,7 @@ set -euo pipefail
 out=$1; shift; mkdir -p "$out"
 for file in "$@"; do
   sed -E -e '/^@MainActor public func _simMake</s/\{ .* \}$/{ fatalError() }/' \
-    -e '/^[^ ]*( )?@preconcurrency @MainActor open class MKAnnotationView: /,/^\}/s/public required init\(annotation:/public init(annotation:/' \
+    -e '/@preconcurrency @MainActor open class MKAnnotationView: /,/^\}/s/public required init\(annotation:/public init(annotation:/' \
     -e 's/public required init\(annotation:/public override init(annotation:/' "$file" > "$out/$(basename "$file")"
   echo "$out/$(basename "$file")"
 done

@@ -63,6 +63,8 @@ public struct URLUbiquitousItemDownloadingStatus: RawRepresentable, Hashable, Se
 extension URLResourceValues {
   public var ubiquitousItemDownloadingStatus: URLUbiquitousItemDownloadingStatus? { nil }
   public var ubiquitousItemIsShared: Bool? { nil }
+  public var ubiquitousItemDownloadRequested: Bool? { nil }
+  public var ubiquitousItemContainerDisplayName: String? { nil }
   public var ubiquitousItemIsDownloading: Bool? { nil }
   public var ubiquitousItemIsUploaded: Bool? { nil }
   public var ubiquitousItemIsUploading: Bool? { nil }
@@ -70,10 +72,30 @@ extension URLResourceValues {
   public var ubiquitousItemDownloadingError: NSError? { nil }
   public var ubiquitousItemUploadingError: NSError? { nil }
 }
+public let NSHelpAnchorErrorKey = "NSHelpAnchor"
+public let NSURLErrorFailingURLPeerTrustErrorKey = "NSURLErrorFailingURLPeerTrustErrorKey"
+extension UserDefaults {
+  public class var argumentDomain: String { NSArgumentDomain }
+  public class var globalDomain: String { NSGlobalDomain }
+  public class var registrationDomain: String { NSRegistrationDomain }
+}
+// Apple's standard library has these without a promise that they stay, but `set.flatMap(Set<Page>.init)` finds them.
+extension Set { public init(_immutableCocoaSet set: __owned AnyObject) { self = set as! Set<Element> } }
+extension Dictionary { public init(_immutableCocoaDictionary dictionary: __owned AnyObject) { self = dictionary as! [Key: Value] } }
 extension NSDecimalNumber {
   public convenience init(value: Double) { self.init(string: "\(value)") }
   public convenience init(value: Float) { self.init(string: "\(value)") }
   public convenience init(value: Int) { self.init(string: "\(value)") }
+  public convenience init(value: Int8) { self.init(string: "\(value)") }
+  public convenience init(value: Int16) { self.init(string: "\(value)") }
+  public convenience init(value: Int32) { self.init(string: "\(value)") }
+  public convenience init(value: Int64) { self.init(string: "\(value)") }
+  public convenience init(value: UInt) { self.init(string: "\(value)") }
+  public convenience init(value: UInt8) { self.init(string: "\(value)") }
+  public convenience init(value: UInt16) { self.init(string: "\(value)") }
+  public convenience init(value: UInt32) { self.init(string: "\(value)") }
+  public convenience init(value: UInt64) { self.init(string: "\(value)") }
+  public convenience init(value: Bool) { self.init(string: value ? "1" : "0") }
 }
 public func NSDecimalIsNotANumber(_ number: UnsafePointer<Decimal>) -> Bool { number.pointee.isNaN }
 
@@ -191,6 +213,8 @@ extension Scanner {
     guard let text = scanUpToString(string) else { return false }
     result?.pointee = text as NSString; return true
   }
+  // GNUstep names these after C's types.
+  @available(*, deprecated) @discardableResult public func scanHexInt32(_ result: UnsafeMutablePointer<UInt32>?) -> Bool { if let result { return scanHexInt(result) }; var ignored: UInt32 = 0; return scanHexInt(&ignored) }
   @available(*, deprecated, renamed: "scanUInt64(representation:)")
   @discardableResult
   public func scanHexInt64(_ result: UnsafeMutablePointer<UInt64>?) -> Bool {
@@ -201,3 +225,28 @@ extension Scanner {
 /// Stands for System's FilePath in `URL(filePath: "…")`, which can fail.
 public struct _FilePathText: ExpressibleByStringLiteral { let text: String; public init(stringLiteral text: String) { self.text = text } }
 extension URL { @_disfavoredOverload public init?(filePath path: _FilePathText, directoryHint: DirectoryHint = .inferFromPath) { self.init(filePath: path.text, directoryHint: directoryHint) } }
+
+/// Objective-C headers of apps and packages say NSFileProtectionType, which is a plain string here. With these, `.complete` works for it too.
+extension String {
+  public static var complete: String { FileProtectionType.complete.rawValue }
+  public static var completeUnlessOpen: String { FileProtectionType.completeUnlessOpen.rawValue }
+  public static var completeUntilFirstUserAuthentication: String { FileProtectionType.completeUntilFirstUserAuthentication.rawValue }
+}
+public let kCFURLContentModificationDateKey: CFString = "NSURLContentModificationDateKey", kCFURLCreationDateKey: CFString = "NSURLCreationDateKey"
+public let kCFURLFileSizeKey: CFString = "NSURLFileSizeKey", kCFURLIsDirectoryKey: CFString = "NSURLIsDirectoryKey", kCFURLIsExcludedFromBackupKey: CFString = "NSURLIsExcludedFromBackupKey"
+
+extension Progress {
+  /// In seconds
+  public var estimatedTimeRemaining: TimeInterval? { get { __estimatedTimeRemaining?.doubleValue } set { __estimatedTimeRemaining = newValue.map { NSNumber(value: $0) } } }
+  /// In bytes per second
+  public var throughput: Int? { get { __throughput?.intValue } set { __throughput = newValue.map { NSNumber(value: $0) } } }
+  public func performAsCurrent<Result>(withPendingUnitCount count: Int64, using work: () throws -> Result) rethrows -> Result {
+    becomeCurrent(withPendingUnitCount: count); defer { resignCurrent() }
+    return try work()
+  }
+}
+extension NSCoder {
+  public func decodeData() -> Data? { decodeDataObject() }
+}
+extension Locale { public static var isoCurrencyCodes: [String] { NSLocale.isoCurrencyCodes } }
+public let MAXFLOAT = Float.greatestFiniteMagnitude

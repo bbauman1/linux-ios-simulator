@@ -93,6 +93,12 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     defer { unlink(path) }
     var status = stat(); same(stat(path, &status), 0, "stat")
     check(abs(status.st_mtimespec.tv_sec - time(nil)) < 5 && status.st_birthtimespec.tv_sec <= status.st_mtimespec.tv_sec, "st_mtimespec")
+    let opened = open(path, O_RDONLY); var name = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+    same(name.withUnsafeMutableBufferPointer { fcntl(opened, F_GETPATH, $0.baseAddress!) }, 0, "the path of an open file")
+    same(name.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }, URL(fileURLWithPath: path).resolvingSymlinksInPath().path, "its path")
+    let sender = socket(AF_INET, SOCK_STREAM, 0); var hints = addrinfo(); hints.ai_socktype = SOCK_DGRAM; hints.ai_flags = AI_DEFAULT
+    check(sender >= 0 && close(sender) == 0 && hints.ai_socktype == 2, "kinds of sockets are numbers")
+    check(fcntl(opened, F_GETFL) >= 0 && close(opened) == 0, "fcntl")
     if setxattr(path, "com.example.a", "hello", 5, 0, 0) == 0 {
       var value = [UInt8](repeating: 0, count: 10)
       same(getxattr(path, "com.example.a", &value, 10, 0, 0), 5, "attribute size")
@@ -141,6 +147,10 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     same(OSSwapInt32(0x01020304), 0x04030201, "swap bytes")
     "find me".withCString { text in check(strnstr(text, "me", 7) == text + 5 && strnstr(text, "me", 6) == nil, "strnstr") }
     check(malloc_size(malloc(100)) >= 100, "malloc_size")
+    check(timingsafe_bcmp("abcd", "abcd", 4) == 0 && timingsafe_bcmp("abcd", "abce", 4) != 0 && timingsafe_bcmp("abcd", "abce", 3) == 0, "timingsafe_bcmp")
+    var heap = malloc_statistics_t(); malloc_zone_statistics(malloc_default_zone(), &heap); let heapBefore = heap.size_in_use
+    let big = malloc(1 << 20); malloc_zone_statistics(malloc_default_zone(), &heap); free(big)
+    check(heap.size_in_use >= heapBefore + 1 << 20 && heap.size_allocated >= heap.size_in_use, "malloc_zone_statistics")
     var hits: Int32 = 1; same(OSAtomicIncrement32(&hits), 2, "atomic, with both modules"); same(NSEC_PER_SEC / 1000, 1_000_000, "nanoseconds")
     let images = (0..<_dyld_image_count()).map { String(cString: _dyld_get_image_name($0)) }
     check(images.first?.hasSuffix("/test") == true && images.contains { $0.contains("Darwin.so") } && _dyld_get_image_name(100_000) == nil, "loaded images")

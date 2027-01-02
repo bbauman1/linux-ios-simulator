@@ -22,8 +22,11 @@ extension FileManager {
   /// apps can share it, and otherwise in the app's own home. Any group is allowed, since there are no entitlements here.
   /*@objc(containerURLForSecurityApplicationGroupIdentifier:)*/ open func containerURL(forSecurityApplicationGroupIdentifier group: String) -> URL? {
     guard !group.isEmpty, !group.contains("/"), group != ".." else { return nil }
-    let root = ProcessInfo.processInfo.environment["SIMULATOR_SHARED_CONTAINERS"].map { URL(fileURLWithPath: $0, isDirectory: true) }
-      ?? URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appendingPathComponent("Library/Group Containers", isDirectory: true)
+    let library = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appendingPathComponent("Library", isDirectory: true)
+    // No space in the name, as on iOS: apps read such files with `url.path()`, which would turn it into %20.
+    let root = ProcessInfo.processInfo.environment["SIMULATOR_SHARED_CONTAINERS"].map { URL(fileURLWithPath: $0, isDirectory: true) } ?? library.appendingPathComponent("AppGroup", isDirectory: true)
+    let old = library.appendingPathComponent("Group Containers", isDirectory: true)  // its name until January 2027
+    if fileExists(atPath: old.path), !fileExists(atPath: root.path) { try? moveItem(at: old, to: root) }
     let folder = root.appendingPathComponent(group, isDirectory: true)
     try? createDirectory(at: folder.appendingPathComponent("Library/Caches"), withIntermediateDirectories: true)
     return folder
@@ -38,6 +41,26 @@ extension FileManager {
   public func url(forPublishingUbiquitousItemAt url: URL, expiration: AutoreleasingUnsafeMutablePointer<NSDate?>?) throws -> URL { throw CocoaError(CocoaError.Code(rawValue: 4353)) }
 }
 
+#if SIM_OBJC_RUNTIME
+/// Objective-C's, so that subclasses may override what an extension fulfils.
+@objc public protocol NSFilePresenter: NSObjectProtocol {
+  var presentedItemURL: URL? { get }
+  var presentedItemOperationQueue: OperationQueue { get }
+  @objc optional func relinquishPresentedItem(toReader reader: @escaping @Sendable ((@Sendable () -> Void)?) -> Void)
+  @objc optional func relinquishPresentedItem(toWriter writer: @escaping @Sendable ((@Sendable () -> Void)?) -> Void)
+  @objc optional func savePresentedItemChanges(completionHandler: @escaping @Sendable (Error?) -> Void)
+  @objc optional func accommodatePresentedItemDeletion(completionHandler: @escaping @Sendable (Error?) -> Void)
+  @objc(presentedItemDidMoveToURL:) optional func presentedItemDidMove(to newURL: URL)
+  @objc optional func presentedItemDidChange()
+  @objc(presentedSubitemDidAppearAtURL:) optional func presentedSubitemDidAppear(at url: URL)
+  @objc(presentedSubitemDidChangeAtURL:) optional func presentedSubitemDidChange(at url: URL)
+}
+extension NSFilePresenter {
+  fileprivate func presentedItemDidMove(to newURL: URL) { presentedItemDidMove?(to: newURL) }
+  fileprivate func presentedItemDidChange() { presentedItemDidChange?() }
+  fileprivate func presentedSubitemDidChange(at url: URL) { presentedSubitemDidChange?(at: url) }
+}
+#else
 public protocol NSFilePresenter: NSObjectProtocol {
   var presentedItemURL: URL? { get }
   var presentedItemOperationQueue: OperationQueue { get }
@@ -60,6 +83,7 @@ extension NSFilePresenter {
   public func presentedSubitemDidAppear(at url: URL) {}
   public func presentedSubitemDidChange(at url: URL) {}
 }
+#endif
 
 open class NSFileAccessIntent: NSObject, @unchecked Sendable {
   public let url: URL

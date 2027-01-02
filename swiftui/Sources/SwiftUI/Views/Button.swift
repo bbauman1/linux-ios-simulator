@@ -234,14 +234,14 @@ struct AnyButtonStyle {
     let make: @MainActor (PrimitiveButtonStyleConfiguration) -> AnyView
     /// Whether it is the grey `.bordered` style.
     var isBordered = false
-    @MainActor init<S: PrimitiveButtonStyle>(_ style: S, in outer: AnyButtonStyle? = nil) { make = { AnyView(TriggerStyleBody(box: StyleBox(style: style), outer: outer, configuration: $0)) }; isBordered = style is BorderedButtonStyle }
-    @MainActor init<S: ButtonStyle>(_ style: S, in outer: AnyButtonStyle? = nil) { self.init(PressStyleAdapter(style: style), in: outer) }
+    nonisolated init<S: PrimitiveButtonStyle>(_ style: S, in outer: AnyButtonStyle? = nil) { make = { AnyView(TriggerStyleBody(box: StyleBox(style: style), outer: outer, configuration: $0)) }; isBordered = style is BorderedButtonStyle }
+    nonisolated init<S: ButtonStyle>(_ style: S, in outer: AnyButtonStyle? = nil) { self.init(PressStyleAdapter(style: style), in: outer) }
 }
 private struct ButtonStyleKey: EnvironmentKey { static var defaultValue: AnyButtonStyle? { nil } }
 extension EnvironmentValues { var buttonStyle: AnyButtonStyle? { get { self[ButtonStyleKey.self] } set { self[ButtonStyleKey.self] = newValue } } }
 extension View {
-    public func buttonStyle<S: ButtonStyle>(_ style: S) -> some View { changeEnvironment(\.buttonStyle, by: style) { $0 = AnyButtonStyle(style, in: $0) } }
-    public func buttonStyle<S: PrimitiveButtonStyle>(_ style: S) -> some View { changeEnvironment(\.buttonStyle, by: style) { $0 = AnyButtonStyle(style, in: $0) } }
+    nonisolated public func buttonStyle<S: ButtonStyle>(_ style: S) -> some View { changeEnvironment(\.buttonStyle, by: style) { $0 = AnyButtonStyle(style, in: $0) } }
+    nonisolated public func buttonStyle<S: PrimitiveButtonStyle>(_ style: S) -> some View { changeEnvironment(\.buttonStyle, by: style) { $0 = AnyButtonStyle(style, in: $0) } }
 }
 
 private struct AlertKey: EnvironmentKey { static var defaultValue: Bool { false } }
@@ -252,12 +252,17 @@ public struct Button<Label: View>: View {
     @Environment(\.buttonStyle) private var style
     @Environment(\.isInAlert) private var isInAlert
     @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.linkOfRow) private var linkOfRow
     @preconcurrency public init(role: ButtonRole? = nil, action: @escaping @MainActor () -> Void, @ViewBuilder label: () -> Label) { (self.role, self.action, self.label) = (role, action, label()) }
     public var body: some View {
-        (style ?? AnyButtonStyle(BorderlessButtonStyle())).make(.init(role: role, label: StyleContent(view: isInAlert && !usesGlass && role == .cancel ? AnyView(InARow(content: label.fontWeight(.semibold))) : AnyView(InARow(content: label))), action: action))
+        (style ?? AnyButtonStyle(BorderlessButtonStyle())).make(.init(role: role, label: StyleContent(view: isInAlert && !usesGlass && role == .cancel ? AnyView(InARow(content: label.fontWeight(.semibold))) : AnyView(InARow(content: label))), action: act))
             .trait { $0.isButton = true; if let role { $0.buttonRole = role } }
     }
+    /// A tap on a list row works all its buttons without a style of their own, and the link that the row may be.
+    private func act() { action(); if style == nil { linkOfRow?() } }
 }
+private struct LinkOfRowKey: EnvironmentKey { static var defaultValue: (() -> Void)? { nil } }
+extension EnvironmentValues { var linkOfRow: (() -> Void)? { get { self[LinkOfRowKey.self] } set { self[LinkOfRowKey.self] = newValue } } }
 extension Button where Label == PrimitiveButtonStyleConfiguration.Label {
     /// For styles that change the button they get. It looks as the style around them says.
     public init(_ configuration: PrimitiveButtonStyleConfiguration) { self.init(role: configuration.role, action: configuration.action) { configuration.label } }

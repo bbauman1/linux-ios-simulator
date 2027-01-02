@@ -1,10 +1,10 @@
 import CoreGraphics
 import CoreLocation
 import FoundationAdditions
-import UIKit
+@_exported import UIKit
 
 public enum MKMapType: UInt, Sendable { case standard, satellite, hybrid, satelliteFlyover, hybridFlyover, mutedStandard }
-public enum MKUserTrackingMode: Int, Sendable { case none, follow, followWithHeading }
+/*@objc*/ public enum MKUserTrackingMode: Int, Sendable { case none, follow, followWithHeading }
 public enum MKOverlayLevel: Int, Sendable { case aboveRoads, aboveLabels }
 
 /*@objc(MKMapConfiguration)*/ open class MKMapConfiguration: NSObject, @unchecked Sendable {
@@ -61,6 +61,7 @@ public let MKMapCameraZoomDefault: CLLocationDistance = -1
   public convenience init?(coordinateRegion region: MKCoordinateRegion) { self.init(mapRect: region.mapRect) }
 }
 
+#if !SIM_OBJC_RUNTIME
 @preconcurrency @MainActor public protocol MKMapViewDelegate: AnyObject {
   func mapView(_ mapView: MKMapView, viewFor annotation: any MKAnnotation) -> MKAnnotationView?
   func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer
@@ -115,15 +116,10 @@ extension MKMapViewDelegate {
   public func mapView(_ mapView: MKMapView, didChange mode: MKUserTrackingMode, animated: Bool) {}
   public func mapView(_ mapView: MKMapView, clusterAnnotationForMemberAnnotations memberAnnotations: [any MKAnnotation]) -> MKClusterAnnotation { _simMissing(); return .init(memberAnnotations: memberAnnotations) }
 }
+#endif
 
 /*@objc(MKMapView)*/ @preconcurrency @MainActor open class MKMapView: UIView {
-#if SIM_OBJC_RUNTIME
-  // Objective-C can't see this protocol, so an outlet in a storyboard is set by its name.
-  open weak var delegate: (any MKMapViewDelegate)?
-  @objc(setDelegate:) final func _setOutlet(delegate: AnyObject?) { self.delegate = delegate as? any MKMapViewDelegate }
-#else
-  @IBOutlet open weak var delegate: (any MKMapViewDelegate)?
-#endif
+  /*@objc*/ @IBOutlet open weak var delegate: (any MKMapViewDelegate)?
   open var mapType = MKMapType.standard { didSet { refresh() } }
   open var preferredConfiguration: MKMapConfiguration = MKStandardMapConfiguration() {
     didSet {
@@ -386,6 +382,7 @@ extension MKMapViewDelegate {
       let view = delegate?.mapView(self, viewFor: annotation)
         ?? (annotation is MKUserLocation ? MKUserLocationView(annotation: annotation, reuseIdentifier: nil) : dequeueReusableAnnotationView(withIdentifier: standard, for: annotation))
       view.annotation = annotation
+      (view as? MKMarkerAnnotationView)?.takeAppearance()
       view.accessibilityLabel = annotation.heading; view.isAccessibilityElement = annotation.heading != nil
       views[ObjectIdentifier(annotation)] = view
       insertSubview(view, belowSubview: credit)
@@ -563,7 +560,7 @@ extension MKMapViewDelegate {
     let was = feed.isJoined; feed.isJoined = low.isHidden
     if was, !low.isHidden, feed.picture?.whole != nil { show() }  // the names go above the shapes
   }
-  private func changedShapes() { layOutShapes(); redrawShapes(); setNeedsLayout(); if shapes.contains(where: { $0.overlay.canReplaceMapContent() || ($0.overlay as? MKTileOverlay)?.canReplaceMapContent == true }) != isReplaced { refresh() } }
+  private func changedShapes() { layOutShapes(); redrawShapes(); setNeedsLayout(); if shapes.contains(where: { $0.overlay.hidesMap || ($0.overlay as? MKTileOverlay)?.canReplaceMapContent == true }) != isReplaced { refresh() } }
   private var isReplaced = false
   func redrawShapes() { low.setNeedsDisplay(); high.setNeedsDisplay() }
   private func paint(_ context: CGContext, _ level: MKOverlayLevel) {
@@ -586,7 +583,7 @@ extension MKMapViewDelegate {
     if !shapes.isEmpty { redrawShapes() }
     guard started, projection.size == bounds.size else { return }
     var scene = Self.scene(projection, pixels: window?.screen.scale ?? UIScreen.main.scale, dark: traitCollection.userInterfaceStyle == .dark, type: mapType, buildings: showsBuildings, places: showsPointsOfInterest, filter: pointOfInterestFilter)
-    isReplaced = shapes.contains { $0.overlay.canReplaceMapContent() || ($0.overlay as? MKTileOverlay)?.canReplaceMapContent == true }
+    isReplaced = shapes.contains { $0.overlay.hidesMap || ($0.overlay as? MKTileOverlay)?.canReplaceMapContent == true }
     scene.showsNames = !isReplaced; scene.markers = markers
     ground.isHidden = isReplaced; names.isHidden = isReplaced
     layOutShapes()

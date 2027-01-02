@@ -40,6 +40,9 @@ static SIMTransitionCoordinator *gCoordinator;
   if (animation && !_ran) [_alongside addObject:[animation copy]];
   return !animation || !_ran;
 }
+- (BOOL)animateAlongsideTransitionInView:(UIView *)view animation:(void (^)(id<UIViewControllerTransitionCoordinatorContext>))animation completion:(void (^)(id<UIViewControllerTransitionCoordinatorContext>))completion {
+  return [self animateAlongsideTransition:animation completion:completion];
+}
 - (void)notifyWhenInteractionChangesUsingBlock:(void (^)(id<UIViewControllerTransitionCoordinatorContext>))h { if (!_changes) _changes = [NSMutableArray new]; [_changes addObject:[h copy]]; }
 - (UIViewAnimationCurve)completionCurve { return UIViewAnimationCurveEaseInOut; }
 - (CGFloat)completionVelocity { return 1; }
@@ -278,9 +281,10 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 @property(nonatomic) UIDimmingView *dim;
 @property(nonatomic) UIModalPresentationStyle style;
 @property(nonatomic) UIPanGestureRecognizer *pan;
-@property(nonatomic) BOOL busy, leaving;
+@property(nonatomic) BOOL busy, leaving, changed;
 @property(nonatomic, getter=isAnimated) BOOL animated;
 @property(nonatomic) CGFloat height;  // of a sheet
+@property(nonatomic, readonly) CGFloat lift;  // the part of it that the keyboard adds
 @property(nonatomic) CGFloat covered;  // by a sheet over it
 @property(nonatomic) UIView *cover;
 @property(nonatomic) BOOL wide;        // a card in the middle of a wide window
@@ -696,10 +700,18 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   if ((self = [super init])) { _presentedViewController = p; _presentingViewController = b; }
   return self;
 }
+- (CGSize)preferredContentSize { return _presentedViewController.preferredContentSize; }
+- (void)preferredContentSizeDidChangeForChildContentContainer:(id<UIContentContainer>)c {}
+- (CGSize)sizeForChildContentContainer:(id<UIContentContainer>)c withParentContainerSize:(CGSize)s { return s; }
+- (void)systemLayoutFittingSizeDidChangeForChildContentContainer:(id<UIContentContainer>)c {}
 - (void)viewWillTransitionToSize:(CGSize)s withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c {}
 - (void)willTransitionToTraitCollection:(UITraitCollection *)t withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c {}
 - (UIModalPresentationStyle)presentationStyle { return _presentedViewController.modalPresentationStyle; }
 - (UITraitOverrides *)traitOverrides { return self.presentedViewController.traitOverrides; }
+- (void)setOverrideTraitCollection:(UITraitCollection *)t {
+  _overrideTraitCollection = [t copy];
+  [_presentingViewController ?: _presentedViewController setOverrideTraitCollection:t forChildViewController:_presentedViewController];
+}
 - (UIModalPresentationStyle)adaptivePresentationStyle { return [self adaptivePresentationStyleForTraitCollection:self.traitCollection]; }
 - (UIModalPresentationStyle)adaptivePresentationStyleForTraitCollection:(UITraitCollection *)t { return UIModalPresentationNone; }
 - (UIView *)containerView { return _simPresentation.stage; }
@@ -708,7 +720,13 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 - (void)containerViewWillLayoutSubviews {}
 - (void)containerViewDidLayoutSubviews {}
 - (UIView *)presentedView { return _presentedViewController.view; }
-- (CGRect)frameOfPresentedViewInContainerView { SIMPresentation *p = _simPresentation; return p.style == UIModalPresentationCustom || !p.card ? p.stage.bounds : p.card.frame; }
+- (CGRect)frameOfPresentedViewInContainerView {
+  SIMPresentation *p = _simPresentation;
+  if (p.style == UIModalPresentationCustom || !p.card) return p.stage.bounds;
+  // Heights of a sheet may depend on its width, which is known before its first height is.
+  if (p.sheet && CGRectIsEmpty(p.card.frame)) return CGRectMake(0, 0, p.wide ? p.cardSize.width : p.stage.bounds.size.width, p.full);
+  return p.card.frame;
+}
 - (BOOL)shouldPresentInFullscreen { return YES; }
 - (BOOL)shouldRemovePresentersView { return NO; }
 - (void)presentationTransitionWillBegin {}
@@ -728,6 +746,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 }
 - (void)simChanged {
   SIMPresentation *p = self.simPresentation;
+  if (p.stage && p.busy) p.changed = YES;  // done once the sheet has arrived
   if (_simAnimating || !p.stage || p.busy) return;
   [p settle];
 }
@@ -974,6 +993,8 @@ static __weak UIViewController *SIMWaited;
     else if (!animator) [p.stage addSubview:p.front];
     if (custom) p.front.frame = c.frameOfPresentedViewInContainerView;
     [p.stage layoutIfNeeded];
+    // Only now the content has its size and its safe area, and heights that an app works out from them are right.
+    if (sheet && fabs(p.rest - p.height) > 0.01) { p.height = p.rest; [p.stage layoutIfNeeded]; }
     if (!animator) [p place:NO];
   }];
   p.busy = YES;
@@ -1005,6 +1026,8 @@ static __weak UIViewController *SIMWaited;
     if ([animator respondsToSelector:@selector(animationEnded:)]) [animator animationEnded:f];
     [c presentationTransitionDidEnd:YES];
     [k end];
+    if (p.changed && p.sheet && fabs(p.rest - (p.height - p.lift)) > 0.01) [p spring:^{ [p settle]; }];
+    p.changed = NO;
     if (done) done();
     SIMTurnIfNeeded();
     dispatch_block_t next = p.finish;
@@ -1077,6 +1100,7 @@ static __weak UIViewController *SIMWaited;
       return;
     }
     [c dismissalTransitionDidEnd:YES];
+    root.simPresentation = nil; root.simInTransition = NO;  // what runs as the page's views leave, such as SwiftUI's onDisappear, may present the next page
     [p.stage removeFromSuperview];
     if (p.popover) {
       vc.view.layer.mask = nil; vc.view.simBarInsets = UIEdgeInsetsZero;
@@ -1088,8 +1112,7 @@ static __weak UIViewController *SIMWaited;
     vc.simPresenter = nil;
     if (vc.modalPresentationStyle == UIModalPresentationCustom) vc.simController = nil;
     c.simPresentation = nil;
-    root.simPresentation = nil;
-    vc.simInTransition = root.simInTransition = NO;
+    vc.simInTransition = NO;
     [vc simEndDisappear];
     if (covers) [root simEndAppear];
     if ([animator respondsToSelector:@selector(animationEnded:)]) [animator animationEnded:f];

@@ -118,10 +118,6 @@ typedef NS_ENUM(NSInteger, UISceneCaptureState) { UISceneCaptureStateUnspecified
 @property(nonatomic, strong, readonly, nullable) NSIndexPath *previouslyFocusedIndexPath, *nextFocusedIndexPath;
 @end
 
-/// Views and bar items have it already.
-@protocol UIAccessibilityIdentification <NSObject>
-@property(nullable, nonatomic, copy) NSString *accessibilityIdentifier;
-@end
 @interface UIView (UIAccessibilityIdentification) <UIAccessibilityIdentification>
 @end
 @interface UIBarItem (UIAccessibilityIdentification) <UIAccessibilityIdentification>
@@ -129,6 +125,8 @@ typedef NS_ENUM(NSInteger, UISceneCaptureState) { UISceneCaptureStateUnspecified
 @interface UIAlertAction (UIAccessibilityIdentification) <UIAccessibilityIdentification>
 @end
 @interface UIMenuElement (UIAccessibilityIdentification) <UIAccessibilityIdentification>
+@end
+@interface UIAccessibilityElement (UIAccessibilityIdentification) <UIAccessibilityIdentification>
 @end
 @interface UIImage (UIAccessibilityIdentification) <UIAccessibilityIdentification>
 @end
@@ -217,6 +215,16 @@ typedef NS_ENUM(NSInteger, UIViewLayoutRegionAdaptivityAxis) { UIViewLayoutRegio
 - (UILayoutGuide *)layoutGuideForLayoutRegion:(UIViewLayoutRegion *)layoutRegion;
 - (UIEdgeInsets)edgeInsetsForLayoutRegion:(UIViewLayoutRegion *)layoutRegion;
 - (NSDirectionalEdgeInsets)directionalEdgeInsetsForLayoutRegion:(UIViewLayoutRegion *)layoutRegion;
+@end
+
+#pragma mark What text comes from
+@interface UITextInputContext : NSObject
+/// nil while nothing takes text.
++ (nullable instancetype)currentInputContext NS_SWIFT_NAME(current());
+/// A Mac's keyboard types here, but as on a phone without one, the keys on the screen are shown.
+@property(nonatomic, getter=isPencilInputExpected) BOOL pencilInputExpected;
+@property(nonatomic, getter=isDictationInputExpected) BOOL dictationInputExpected;
+@property(nonatomic, getter=isHardwareKeyboardInputExpected) BOOL hardwareKeyboardInputExpected;
 @end
 
 #pragma mark Notification settings before UserNotifications

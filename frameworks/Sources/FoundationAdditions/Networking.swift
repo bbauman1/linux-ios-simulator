@@ -183,7 +183,11 @@ extension URLRequest {
   @_disfavoredOverload public var allowsConstrainedNetworkAccess: Bool { get { true } set {} }
   @_disfavoredOverload public var allowsExpensiveNetworkAccess: Bool { get { true } set {} }
   @_disfavoredOverload public var assumesHTTP3Capable: Bool { get { false } set {} }
+  /// Whether the person or the app chose the address. Kept nowhere, as iOS uses it only for its privacy report.
+  public typealias Attribution = NSURLRequest.Attribution
+  @_disfavoredOverload public var attribution: Attribution { get { .developer } set {} }
 }
+extension NSURLRequest { public enum Attribution: UInt, Sendable { case developer = 0, user } }
 extension URLSessionConfiguration {
   @_disfavoredOverload public var allowsConstrainedNetworkAccess: Bool { get { true } set {} }
   @_disfavoredOverload public var allowsExpensiveNetworkAccess: Bool { get { true } set {} }
@@ -259,5 +263,13 @@ extension URLRequest.NetworkServiceType {
   public static var responsiveAV: Self { .video }
   public static var responsiveData: Self { .default }
   public static var callSignaling: Self { .networkServiceTypeCallSignaling }
+}
+#endif
+
+#if !SIM_OBJC_RUNTIME
+// Linux's Foundation has the type of these tasks but can't make one. Libraries name them more often than apps use them.
+extension URLSession {
+  public func streamTask(withHostName hostname: String, port: Int) -> URLSessionStreamTask { fatalError("tapsim has no stream tasks: \(hostname):\(port)") }
+  public func streamTask(with service: NetService) -> URLSessionStreamTask { fatalError("tapsim has no stream tasks: \(service.name)") }
 }
 #endif
