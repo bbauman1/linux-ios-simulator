@@ -177,9 +177,11 @@ final class ScrollItem: UnaryItem {
         let asked = place(from: current, limit, rect.size, context.host)
         if let asked { current = asked }
         let position = CGPoint(x: min(max(current.x, 0), limit.x), y: min(max(current.y, 0), limit.y))
-        let bar = axes.contains(.vertical) ? env.tabBarEdge.flatMap { abs(context.origin.y + rect.maxY - $0.contentBottom) < 1 ? $0 : nil } : nil
+        // With an inset of the app's own above the bar, it is the content that goes on under it.
+        func reaches(_ bottom: CGFloat) -> Bool { abs(context.origin.y + rect.maxY - bottom) < 1 || context.origin.y + area.maxY > bottom + 1 }
+        let bar = axes.contains(.vertical) ? env.tabBarEdge.flatMap { reaches($0.contentBottom) ? $0 : nil } : nil
         if let bar { bar.found = position.y < limit.y - 0.5 }
-        if let edge = title?.bottom, abs(context.origin.y + rect.maxY - edge.contentBottom) < 1 { edge.found = position.y < limit.y - 0.5 }
+        if let edge = title?.bottom, reaches(edge.contentBottom) { edge.found = position.y < limit.y - 0.5 }
         let scrolled = max(position.y - room, 0), pulled = room + stretch.height - position.y
         if isUnderTitle, let title, title.offset.current != scrolled { context.host.scheduleAfterLayout { title.offset.set(scrolled, transaction: .current) } }
         // A large title comes down with the content.
@@ -798,7 +800,7 @@ private struct ListRow: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.hasWindowButtons) private var hasWindowButtons
     private var isRegular: Bool { hasWindowButtons || isWide && sizeClass == .regular }
-    @ViewBuilder private var chosenBox: some View { if usesGlass, !look.isMiddle { Capsule().fill(isFirstOfThree ? AnyShapeStyle(Color.primary.opacity(0.087)) : AnyShapeStyle(TintShapeStyle())) } else if usesGlass { Color.selectedRow } else { ChosenRowBox(fill: look.floats ? .adaptive(0xFFFFFF, 0xFFFFFF, 0.2, 0.1) : .groupedCell) } }
+    @ViewBuilder private var chosenBox: some View { if usesGlass, !look.isMiddle { RoundedRectangle(cornerRadius: 22).fill(isFirstOfThree ? AnyShapeStyle(Color.primary.opacity(0.087)) : AnyShapeStyle(TintShapeStyle())) } else if usesGlass { Color.selectedRow } else { ChosenRowBox(fill: look.floats ? .adaptive(0xFFFFFF, 0xFFFFFF, 0.2, 0.1) : .groupedCell) } }
     var body: some View {
         let traits = row.traits
         var insets = traits.list.insets ?? (usesGlass ? EdgeInsets(top: look.isMiddle ? 11 : 15, leading: isPlain && !isRegular || look.isBare || look.isMiddle ? 16 : 20, bottom: look.isMiddle ? 11 : 15, trailing: look.isMiddle || look.isBare ? 16 : isPlain && !isRegular ? 16 : 20) : EdgeInsets(top: 11, leading: look.margin, bottom: 11, trailing: look.margin)).reachingEdges(reachesEdges && traits.list.insets == nil)

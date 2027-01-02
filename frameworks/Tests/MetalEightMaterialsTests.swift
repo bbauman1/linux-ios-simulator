@@ -9,7 +9,7 @@ import Metal
   typedef struct { float4 color; float4 position; } LightData;
   typedef enum LightType { LightTypeDirectional = 0, LightTypePoint = 1, LightTypeSpot = 2 } LightType;
   enum Side : ushort { left, right };
-  struct Corner { float4 position [[position]]; float3 xyz; float2 uv; };
+  struct Corner { float4 position [[position]]; float3 xyz; float2 uv; int side = -1; float3 tint = float3(1, 0, 0); };  // First values, as shader modifiers have
   constexpr sampler smooth(filter::linear, mip_filter::linear, s_address::repeat, t_address::clamp_to_edge, r_address::repeat);
 
   struct Shade { float strength; float bias; };
