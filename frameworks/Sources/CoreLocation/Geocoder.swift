@@ -38,6 +38,7 @@ import Foundation
   }
 }
 
+public typealias CLGeocodeCompletionHandler = ([CLPlacemark]?, (any Error)?) -> Void
 /*@objc(CLGeocoder)*/ /*@objcMembers*/ open class CLGeocoder: NSObject, @unchecked Sendable {
   public typealias CompletionHandler = ([CLPlacemark]?, (any Error)?) -> Void
   private let lookup = Lookup()

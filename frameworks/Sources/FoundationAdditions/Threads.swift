@@ -15,7 +15,7 @@ public func pthread_mutexattr_setpolicy_np(_ attributes: UnsafeMutablePointer<pt
 }
 
 /// The label of a queue, or of the one that this code runs on.
-public func __dispatch_queue_get_label(_ queue: DispatchQueue?) -> UnsafePointer<CChar> {
+@_disfavoredOverload public func __dispatch_queue_get_label(_ queue: DispatchQueue?) -> UnsafePointer<CChar> {
   let label = queue?.label ?? currentQueueLabel()
   return labels.withLock { known in
     if let old = known[label] { return UnsafePointer(old) }

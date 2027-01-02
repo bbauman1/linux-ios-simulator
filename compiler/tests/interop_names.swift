@@ -248,6 +248,16 @@ var six = Decimal(6), four = Decimal(4), answer = Decimal(), none = Decimal()
 check(NSDecimalDivide(&answer, &six, &four, .plain) == .noError && answer == Decimal(string: "1.5")! && NSDecimalDivide(&answer, &six, &none, .plain) == .divideByZero && NSDecimalIsNotANumber(&answer), "division")
 NSDecimalMultiplyByPowerOf10(&answer, &six, -2, .plain); check("\(answer)" == "0.06" && NSDecimalCompare(&answer, &four) == .orderedAscending && NSDecimalNumber(value: 2).raising(toThePower: 3) == 8, "tens, order and powers")
 let wait = Measurement(value: 1500, unit: UnitDuration.milliseconds); check(wait.converted(to: .seconds).value == 1.5 && wait.unit.symbol == "ms" && Measurement(value: 2, unit: UnitDuration.seconds).converted(to: .microseconds).value.rounded() == 2e6, "parts of a second")
+// Collections that Objective-C's loops can walk
+do {
+  var many = NSFastEnumerationIterator(NSArray(array: Array(0..<40)) as any NSFastEnumeration), all: [Int] = []
+  while let n = many.next() as? Int { all.append(n) }
+  check(all == Array(0..<40) && many.next() == nil, "walks an array in parts: \(all.count)")
+  var keys = NSFastEnumerationIterator(NSMapTable<NSString, NSString>.strongToStrongObjects() as any NSFastEnumeration), none = NSFastEnumerationIterator(NSArray())
+  check(keys.next() == nil && none.next() == nil, "walks nothing")
+  var left = NSFastEnumerationIterator(NSArray(array: ["a", "b"]).reverseObjectEnumerator())
+  check(left.next() as? String == "b" && left.next() as? String == "a" && left.next() == nil, "walks an enumerator")
+}
 // Searches without accents, which Realm and predicates ask for with [cd]
 do {
   let s = "Un Café, deux cafés" as NSString
