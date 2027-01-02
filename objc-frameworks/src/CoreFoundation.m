@@ -97,6 +97,7 @@ CFStringRef CFStringCreateWithBytes(CFAllocatorRef a, const UInt8 *b, CFIndex n,
   return (CFStringRef)[[NSString alloc] initWithBytes:b length:n encoding:CFStringConvertEncodingToNSStringEncoding(e)];
 }
 CFStringRef CFStringCreateWithCString(CFAllocatorRef a, const char *s, CFStringEncoding e) { return s ? CFStringCreateWithBytes(a, (const UInt8 *)s, strlen(s), e, false) : NULL; }
+CFStringRef CFStringCreateWithCharacters(CFAllocatorRef a, const UniChar *c, CFIndex n) { return (CFStringRef)[[NSString alloc] initWithCharacters:c length:n]; }
 CFStringRef CFStringCreateCopy(CFAllocatorRef a, CFStringRef s) { return (CFStringRef)[(NSString *)s copy]; }
 CFIndex CFStringGetLength(CFStringRef s) { return [(NSString *)s length]; }
 UniChar CFStringGetCharacterAtIndex(CFStringRef s, CFIndex i) { return [(NSString *)s characterAtIndex:i]; }

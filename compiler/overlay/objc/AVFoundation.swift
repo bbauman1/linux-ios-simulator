@@ -42,6 +42,9 @@ extension AVAudioEngine {
     do { return try renderOffline(frames, to: b) } catch let e { error?.pointee = e as NSError; return .error }
   }
 }
+extension AVCaptureVideoDataOutput {
+  @objc public var availableVideoCVPixelFormatTypes: [NSNumber] { availableVideoPixelFormatTypes.map { NSNumber(value: $0) } }
+}
 // Objective-C has these as strings, so they turn into NSString and CFString with `as`.
 extension AVMediaType: _SwiftNewtypeWrapper, _ObjectiveCBridgeable {}
 extension AVFileType: _SwiftNewtypeWrapper, _ObjectiveCBridgeable {}

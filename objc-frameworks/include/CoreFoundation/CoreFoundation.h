@@ -178,6 +178,12 @@ CF_EXPORT CFStringRef CFStringCreateWithBytes(CFAllocatorRef a, const UInt8 *byt
 CF_EXPORT CFStringRef CFStringCreateCopy(CFAllocatorRef a, CFStringRef s) CF_RETURNS_RETAINED;
 CF_EXPORT CFIndex CFStringGetLength(CFStringRef s);
 CF_EXPORT UniChar CFStringGetCharacterAtIndex(CFStringRef s, CFIndex i);
+CF_EXPORT CFStringRef CFStringCreateWithCharacters(CFAllocatorRef a, const UniChar *characters, CFIndex count) CF_RETURNS_RETAINED;
+#ifndef __swift__  // Swift has these from Foundation.
+CF_INLINE Boolean CFStringIsSurrogateHighCharacter(UniChar c) { return c >= 0xD800 && c <= 0xDBFF; }
+CF_INLINE Boolean CFStringIsSurrogateLowCharacter(UniChar c) { return c >= 0xDC00 && c <= 0xDFFF; }
+CF_INLINE UTF32Char CFStringGetLongCharacterForSurrogatePair(UniChar high, UniChar low) { return ((high - 0xD800u) << 10) + (low - 0xDC00u) + 0x10000u; }
+#endif
 /// The number of characters that fit. `used` gets the number of bytes, also without a buffer. What the encoding lacks becomes `loss`, or ends it when that is 0.
 CF_EXPORT CFIndex CFStringGetBytes(CFStringRef s, CFRange range, CFStringEncoding e, UInt8 loss, Boolean external, UInt8 *buffer, CFIndex size, CFIndex *used);
 CF_EXPORT Boolean CFStringGetCString(CFStringRef s, char *buffer, CFIndex size, CFStringEncoding e);

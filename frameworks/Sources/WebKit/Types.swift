@@ -321,6 +321,10 @@ public struct WKDataDetectorTypes: OptionSet, Sendable {
   open var applicationNameForUserAgent: String? = "Mobile/15E148", suppressesIncrementalRendering = false, allowsAirPlayForMediaPlayback = true, allowsInlineMediaPlayback = false, allowsPictureInPictureMediaPlayback = true
   open var mediaTypesRequiringUserActionForPlayback: WKAudiovisualMediaTypes = .all, dataDetectorTypes: WKDataDetectorTypes = [], selectionGranularity = WKSelectionGranularity.dynamic
   open var ignoresViewportScaleLimits = false, limitsNavigationsToAppBoundDomains = false, upgradeKnownHostsToHTTPS = true, supportsAdaptiveImageGlyph = false, showsSystemScreenTimeBlockingView = true
+  /// The names from before iOS 10
+  open var requiresUserActionForMediaPlayback: Bool { get { !mediaTypesRequiringUserActionForPlayback.isEmpty } set { mediaTypesRequiringUserActionForPlayback = newValue ? .all : [] } }
+  open var mediaPlaybackRequiresUserAction: Bool { get { requiresUserActionForMediaPlayback } set { requiresUserActionForMediaPlayback = newValue } }
+  open var mediaPlaybackAllowsAirPlay: Bool { get { allowsAirPlayForMediaPlayback } set { allowsAirPlayForMediaPlayback = newValue } }
   /// There is nothing here that suggests or rewrites text.
   open var allowsInlinePredictions = false, writingToolsBehavior: UIWritingToolsBehavior = .limited
   /// The browser extensions for the pages

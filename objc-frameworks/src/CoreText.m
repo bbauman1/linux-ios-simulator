@@ -20,6 +20,8 @@ NAME(kCTFontSymbolicTrait, "NSCTFontSymbolicTrait") NAME(kCTFontWeightTrait, "NS
 NAME(kCTFontFeatureTypeIdentifierKey, "CTFeatureTypeIdentifier") NAME(kCTFontFeatureSelectorIdentifierKey, "CTFeatureSelectorIdentifier")
 NAME(kCTFontOpenTypeFeatureTag, "CTFeatureOpenTypeTag") NAME(kCTFontOpenTypeFeatureValue, "CTFeatureOpenTypeValue")
 NAME(kCTFontFamilyNameKey, "CTFontFamilyName") NAME(kCTFontFullNameKey, "CTFontFullName") NAME(kCTFontPostScriptNameKey, "CTFontPostScriptName") NAME(kCTFontStyleNameKey, "CTFontSubFamilyName")
+NAME(kCTFontVariationAxisIdentifierKey, "NSCTVariationAxisIdentifier") NAME(kCTFontVariationAxisMinimumValueKey, "NSCTVariationAxisMinimumValue") NAME(kCTFontVariationAxisMaximumValueKey, "NSCTVariationAxisMaximumValue")
+NAME(kCTFontVariationAxisDefaultValueKey, "NSCTVariationAxisDefaultValue") NAME(kCTFontVariationAxisNameKey, "NSCTVariationAxisName")
 #undef NAME
 #define KEY(k) ((__bridge NSString *)k)
 #define TAKE(T, ...) ((__bridge_retained T)(__VA_ARGS__))  // +1, for functions named Create or Copy
@@ -159,6 +161,38 @@ CTFontDescriptorRef CTFontDescriptorCreateCopyWithAttributes(CTFontDescriptorRef
 }
 CFDictionaryRef CTFontDescriptorCopyAttributes(CTFontDescriptorRef d) { return TAKE(CFDictionaryRef, objc_getAssociatedObject(D(d), &kCTFontNameAttribute) ?: D(d).fontAttributes); }
 CFTypeRef CTFontDescriptorCopyAttribute(CTFontDescriptorRef d, CFStringRef a) { id v = [D(d) objectForKey:(__bridge NSString *)a]; return v ? TAKE(CFTypeRef, v) : NULL; }
+CFArrayRef CTFontDescriptorCreateMatchingFontDescriptors(CTFontDescriptorRef d, CFSetRef mandatory) {
+  NSDictionary *asked = objc_getAssociatedObject(D(d), &kCTFontNameAttribute) ?: D(d).fontAttributes;
+  NSString *name = asked[KEY(kCTFontNameAttribute)], *family = asked[KEY(kCTFontFamilyNameAttribute)];
+  NSMutableArray *found = [NSMutableArray array];
+  for (NSString *one in name ? @[name] : family ? [UIFont fontNamesForFamilyName:family] : @[]) {
+    UIFont *font = [UIFont fontWithName:one size:12];
+    if (font) [found addObject:font.fontDescriptor];
+  }
+  return found.count ? TAKE(CFArrayRef, found) : NULL;
+}
+CTFontDescriptorRef CTFontDescriptorCreateMatchingFontDescriptor(CTFontDescriptorRef d, CFSetRef mandatory) {
+  NSArray *all = (__bridge_transfer NSArray *)CTFontDescriptorCreateMatchingFontDescriptors(d, mandatory);
+  return all.count ? TAKE(CTFontDescriptorRef, all[0]) : NULL;
+}
+CTFontDescriptorRef CTFontDescriptorCreateCopyWithSymbolicTraits(CTFontDescriptorRef d, CTFontSymbolicTraits value, CTFontSymbolicTraits mask) {
+  UIFontDescriptor *new = [D(d) fontDescriptorWithSymbolicTraits:(UIFontDescriptorSymbolicTraits)((D(d).symbolicTraits & ~mask) | (value & mask))];
+  return new ? TAKE(CTFontDescriptorRef, new) : NULL;
+}
+CTFontDescriptorRef CTFontDescriptorCreateCopyWithFeature(CTFontDescriptorRef d, CFNumberRef type, CFNumberRef selector) {
+  NSDictionary *one = @{KEY(kCTFontFeatureTypeIdentifierKey) : (__bridge NSNumber *)type, KEY(kCTFontFeatureSelectorIdentifierKey) : (__bridge NSNumber *)selector};
+  NSArray *old = [D(d) objectForKey:KEY(kCTFontFeatureSettingsAttribute)] ?: @[];
+  return CTFontDescriptorCreateCopyWithAttributes(d, (__bridge CFDictionaryRef)@{KEY(kCTFontFeatureSettingsAttribute) : [old arrayByAddingObject:one]});
+}
+CTFontDescriptorRef CTFontDescriptorCreateCopyWithVariation(CTFontDescriptorRef d, CFNumberRef axis, CGFloat value) {
+  if (((__bridge NSNumber *)axis).unsignedIntValue != 'wght') return TAKE(CTFontDescriptorRef, D(d));
+  static const double weights[] = {-0.8, -0.8, -0.6, -0.4, 0, 0.23, 0.3, 0.4, 0.56, 0.62, 0.62};  // for 0, 100, 200 and so on
+  double at = fmin(fmax(value / 100, 0), 9); int i = at;
+  double weight = weights[i] + (weights[i + 1] - weights[i]) * (at - i);
+  return CTFontDescriptorCreateCopyWithAttributes(d, (__bridge CFDictionaryRef)@{KEY(kCTFontTraitsAttribute) : @{KEY(kCTFontWeightTrait) : @(weight)}});
+}
+CFArrayRef CTFontCopyVariationAxes(CTFontRef f) { return NULL; }
+CFDictionaryRef CTFontCopyVariation(CTFontRef f) { return NULL; }
 bool CTFontManagerRegisterFontsForURL(CFURLRef u, CTFontManagerScope s, CFErrorRef *e) {
   if (e) *e = NULL;
   return sr_fonts_register_file(((__bridge NSURL *)u).path.fileSystemRepresentation) > 0;

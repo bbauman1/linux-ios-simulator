@@ -1,4 +1,5 @@
 #pragma once
+#include <assert.h>  // as Apple's brings along
 // Signal, vector and matrix functions, which Objective-C apps get from the Swift module. Swift has its own.
 #if !defined(__swift__) && __has_include(<Accelerate/vDSP.h>)
 #include <Accelerate/vDSP.h>

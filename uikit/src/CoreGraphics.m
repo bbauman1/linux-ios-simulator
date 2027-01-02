@@ -328,6 +328,13 @@ void CGContextDrawPath(CGContextRef c, CGPathDrawingMode m) {
   Draw(c, modes[m]);
 }
 bool CGContextIsPathEmpty(CGContextRef c) { return CGPathIsEmpty(PATH(c)); }
+CGAffineTransform CGContextGetUserSpaceToDeviceSpaceTransform(CGContextRef c) { return CGContextGetCTM(c); }
+CGPoint CGContextConvertPointToDeviceSpace(CGContextRef c, CGPoint p) { return CGPointApplyAffineTransform(p, CGContextGetCTM(c)); }
+CGPoint CGContextConvertPointToUserSpace(CGContextRef c, CGPoint p) { return CGPointApplyAffineTransform(p, CGAffineTransformInvert(CGContextGetCTM(c))); }
+CGSize CGContextConvertSizeToDeviceSpace(CGContextRef c, CGSize s) { return CGSizeApplyAffineTransform(s, CGContextGetCTM(c)); }
+CGSize CGContextConvertSizeToUserSpace(CGContextRef c, CGSize s) { return CGSizeApplyAffineTransform(s, CGAffineTransformInvert(CGContextGetCTM(c))); }
+CGRect CGContextConvertRectToDeviceSpace(CGContextRef c, CGRect r) { return CGRectApplyAffineTransform(r, CGContextGetCTM(c)); }
+CGRect CGContextConvertRectToUserSpace(CGContextRef c, CGRect r) { return CGRectApplyAffineTransform(r, CGAffineTransformInvert(CGContextGetCTM(c))); }
 CGPoint CGContextGetPathCurrentPoint(CGContextRef c) { return CGPathIsEmpty(PATH(c)) ? CGPointZero : CGPointApplyAffineTransform(CGPathGetCurrentPoint(PATH(c)), CGAffineTransformInvert(CGContextGetCTM(c))); }
 CGRect CGContextGetPathBoundingBox(CGContextRef c) { return CGPathIsEmpty(PATH(c)) ? CGRectNull : CGRectApplyAffineTransform(CGPathGetBoundingBox(PATH(c)), CGAffineTransformInvert(CGContextGetCTM(c))); }
 bool CGContextPathContainsPoint(CGContextRef c, CGPoint p, CGPathDrawingMode m) {

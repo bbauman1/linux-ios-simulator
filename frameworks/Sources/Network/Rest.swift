@@ -465,12 +465,6 @@ open class NWMultiplexGroup: NWGroupDescriptor, @unchecked Sendable {
 // let nw_browser_state_ready: nw_browser_state_t
 // let nw_browser_state_failed: nw_browser_state_t
 // let nw_browser_state_cancelled: nw_browser_state_t
-// let nw_connection_state_invalid: nw_connection_state_t
-// let nw_connection_state_waiting: nw_connection_state_t
-// let nw_connection_state_preparing: nw_connection_state_t
-// let nw_connection_state_ready: nw_connection_state_t
-// let nw_connection_state_failed: nw_connection_state_t
-// let nw_connection_state_cancelled: nw_connection_state_t
 // let nw_data_transfer_report_state_collecting: nw_data_transfer_report_state_t
 // let nw_data_transfer_report_state_collected: nw_data_transfer_report_state_t
 // let nw_endpoint_type_invalid: nw_endpoint_type_t
@@ -478,10 +472,6 @@ open class NWMultiplexGroup: NWGroupDescriptor, @unchecked Sendable {
 // let nw_endpoint_type_host: nw_endpoint_type_t
 // let nw_endpoint_type_bonjour_service: nw_endpoint_type_t
 // let nw_endpoint_type_url: nw_endpoint_type_t
-// let nw_error_domain_invalid: nw_error_domain_t
-// let nw_error_domain_posix: nw_error_domain_t
-// let nw_error_domain_dns: nw_error_domain_t
-// let nw_error_domain_tls: nw_error_domain_t
 nonisolated(unsafe) public let kNWErrorDomainPOSIX: CFString = "kNWErrorDomainPOSIX"
 nonisolated(unsafe) public let kNWErrorDomainDNS: CFString = "kNWErrorDomainDNS"
 nonisolated(unsafe) public let kNWErrorDomainTLS: CFString = "kNWErrorDomainTLS"

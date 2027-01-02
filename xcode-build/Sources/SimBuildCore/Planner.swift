@@ -242,6 +242,8 @@ public final class Planner {
 
     /// What every C++ file gets with `-include`, if the toolchain has it.
     private lazy var cxxNames = toolchain.headerSearchPaths.map { $0.appending(path: "SIMCxx.h") }.first { FileManager.default.fileExists(atPath: $0) }
+    private lazy var posixNames = toolchain.headerSearchPaths.map { $0.appending(path: "SIMPosix.h") }.first { FileManager.default.fileExists(atPath: $0) }
+    private lazy var pairNames = toolchain.headerSearchPaths.map { $0.appending(path: "SIMPairs.h") }.first { FileManager.default.fileExists(atPath: $0) }
     private func tool(_ name: String, _ arguments: [String]) -> [String] { [options.tool, "tool", name] + arguments }
 
     private func write(_ text: String, _ path: String) throws -> String {
@@ -627,17 +629,27 @@ public final class Planner {
         return try write("#if defined(__OBJC__) && !defined(__swift__)\n#import \"\(toolchain.objcFlags[place + 1])\"\n#endif\n", layout.intermediates.appending(path: "ModuleStart.h"))
     }
 
+    /// A structure doesn't keep the pictures and samples that it points to alive, as on Apple's systems, where they are C types. Here they
+    /// are objects, and Swift leaves out a structure that owns objects.
+    static func freeMediaFields(_ text: String) -> String {
+        text.replacing(#/\bstruct\b[^;{}()]*\{[^{}]*\}/#) { body in
+            body.0.replacing(#/(?m)^(\s*)((?:const )?(?:CM|CV)[A-Z]\w*Ref\b)/#) { "\($0.1)SIM_UNRETAINED \($0.2)" }
+        }
+    }
+
     /// `__attribute__((NSObject))` makes clang count references to a Core Foundation type. To Swift, those of Core Media and Core Video
     /// are classes already, and clang refuses the attribute there. So Swift reads a copy of such a header without it.
     private func objectHeaders(_ target: BuildTarget, _ layout: Layout) throws -> String? {
         let attribute = "__attribute__((NSObject))"
         let paths = Set(target.headers.filter { $0.visibility != .project }.map(\.path) + (target.headerList?.module ?? [])).sorted().filter { path in
-            notes.isTrue("has object attributes on media types", about: path) { $0.contains(attribute) && $0.contains(#/\b(CM|CV)[A-Z]\w*Ref\b/#) }
+            notes.isTrue("has object attributes on media types, or structures of them", about: path) { text in
+                text.contains(#/\b(CM|CV)[A-Z]\w*Ref\b/#) && (text.contains(attribute) || Self.freeMediaFields(text) != text)
+            }
         }
         guard !paths.isEmpty else { return nil }
         let roots: [[String: Any]] = try paths.enumerated().map { number, path in
-            let start = "#ifdef __swift__\n#define SIM_NSOBJECT\n#else\n#define SIM_NSOBJECT \(attribute)\n#endif\n#line 1\n"
-            let copy = try write(start + (readText(path) ?? "").replacingOccurrences(of: attribute, with: "SIM_NSOBJECT"),
+            let start = "#ifdef __swift__\n#define SIM_NSOBJECT\n#else\n#define SIM_NSOBJECT \(attribute)\n#endif\n#ifdef __OBJC__\n#define SIM_UNRETAINED __unsafe_unretained\n#else\n#define SIM_UNRETAINED\n#endif\n#line 1\n"
+            let copy = try write(start + Self.freeMediaFields(readText(path) ?? "").replacingOccurrences(of: attribute, with: "SIM_NSOBJECT"),
                                  layout.intermediates.appending(path: "ObjectHeaders/\(number)-\(path.lastPathComponent)"))
             return ["type": "file", "name": path, "external-contents": copy]
         }
@@ -1227,12 +1239,25 @@ public final class Planner {
         return text.matches(of: #/@import\s+(\w+)/#).map { String($0.1) }
     }
 
+    /// Whether a C++ file or a header next to it includes Core Media and the like
+    private func asksForMediaFrameworks(_ path: String) -> Bool {
+        func asks(_ path: String) -> Bool {
+            notes.isTrue("includes media frameworks", about: path) { $0.contains("include") && $0.contains(#/(?m)^\s*#\s*(include|import)\s*<(CoreMedia|CoreVideo|VideoToolbox|AVFoundation|Foundation)\//#) }
+        }
+        if asks(path) { return true }
+        let folder = path.deletingLastPathComponent
+        guard let text = readText(path) else { return false }
+        return text.matches(of: #/(?m)^\s*#\s*(?:include|import)\s*"([^"\/]+)"/#).contains { let header = folder.appending(path: String($0.1)); return Files.exists(header) && asks(header) }
+    }
+
     private func planClang(_ source: SourceFile, _ target: BuildTarget, _ layout: Layout, host: Bool,
                            flags: [String], inputs: [String]) throws -> String {
         let settings = target.settings
         let type = source.path.pathExtension
-        let isObjC = type == "m" || type == "mm"
         let isCxx = ["mm", "cc", "cpp", "cxx", "c++"].contains(type)
+        // Apple's media frameworks have headers for plain C++. Here those are Objective-C's, so such a file is compiled as Objective-C++.
+        let usesMedia = !host && isCxx && type != "mm" && toolchain.objcInterop && asksForMediaFrameworks(source.path)
+        let isObjC = type == "m" || type == "mm" || usesMedia
         let base = layout.intermediates.appending(
             path: "Clang/\(source.path.lastPathComponent)-\(stableHash(Data(source.path.utf8)).prefix(6))")
         var arguments = [isCxx ? toolchain.clangxx : toolchain.clang, "-c", source.path, "-o", base + ".o",
@@ -1246,6 +1271,7 @@ public final class Planner {
             // Plain C hides strdup, arc4random and the like in Linux's headers, never in Apple's.
             if !host, !isCxx, !standard.hasPrefix("gnu") { arguments.append("-D_DEFAULT_SOURCE") }
         }
+        if usesMedia { arguments.insert(contentsOf: ["-x", "objective-c++"], at: 1) }
         if isObjC {
             if !host { arguments += Self.platformMacros }
             arguments += toolchain.objcFlags
@@ -1278,13 +1304,17 @@ public final class Planner {
         // C++ next to Objective-C++ is written for Apple's systems, and has to agree with it on what it calls. SIMFoundation.h defines
         // __APPLE__ for Objective-C++. The version lets such code use all of the C++ library.
         if !host, isCxx, toolchain.objcInterop, target.sources.contains(where: { $0.path.pathExtension == "mm" }) {
-            arguments += [type == "mm" ? "-DSIM_APPLE_CXX=1" : "-D__APPLE__=1", "-fblocks", "-D__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__=180000",
+            arguments += [isObjC ? "-DSIM_APPLE_CXX=1" : "-D__APPLE__=1", "-fblocks", "-D__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__=180000",
                           "-DGPR_ABSEIL_SYNC=1"] // gRPC is built for Linux, and its locks have another size there than on Apple's systems.
         }
         // The C++ library of Apple's systems brings the functions of math.h along with nearly every header.
         // Apple's C++ library brings uint32_t along with most of its headers, and libraries such as GEOS forget to ask for it.
-        if !host, isCxx { arguments += ["-include", "cstdint"] }
+        if !host, isCxx { arguments += ["-include", "cstdint", "-include", "utility"] }  // the second for std::exchange
         if !host, isCxx, let names = cxxNames { arguments += ["-include", names] }
+        if !host, !isObjC, toolchain.objcInterop, let names = posixNames, notes.isTrue("uses names of Apple's C library", about: source.path, { text in
+            ["mach/", "mach-o/", "dispatch/dispatch.h", "sys/sysctl.h", "TCP_KEEPALIVE", "SO_NOSIGPIPE", "pthread_mach_thread_np", "pthread_setname_np", "sa_len", "CLOCK_UPTIME_RAW", "clock_gettime_nsec_np"].contains(where: { text.contains($0) })
+        }), !isLinuxPackage(target) { arguments += ["-I" + names.deletingLastPathComponent.appending(path: "SimDarwin")] + (notes.isTrue("has its own ifreq", about: source.path) { $0.contains("char ifr_name[") } ? ["-DSIM_OWN_IFREQ=1"] : []) + ["-include", names] }
+        if !host, isCxx, let names = pairNames, notes.isTrue("looks up pairs", about: source.path, { $0.contains("std::pair") && $0.contains(#/\b(find|contains|count|lower_bound|erase)\(\s*std::pair/#) }) { arguments += ["-include", names] }
         // With Apple's C++ library, <cmath> has these outside of std too.
         if !host, isCxx, !isObjC, notes.isTrue("asks for finite numbers without std", about: source.path, { ($0.contains("isfinite") || $0.contains("isnan") || $0.contains("isinf")) && $0.contains(#/(?m)(^|[^:\w.>])(isfinite|isnan|isinf)\(/#) }) { arguments += ["-include", "math.h"] }
         // From Apple's <sys/cdefs.h>

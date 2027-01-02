@@ -4,7 +4,6 @@ import Foundation
 import FoundationAdditions
 
 extension CNContactStore {
-  public var currentHistoryToken: Data? { get { _simKept(self, "currentHistoryToken") ?? nil } set { _simKeep(self, "currentHistoryToken", newValue) } }
 }
 extension CNContact {
   public var shortDebugDescription: String { get { _simKept(self, "shortDebugDescription") ?? "" } set { _simKeep(self, "shortDebugDescription", newValue) } }

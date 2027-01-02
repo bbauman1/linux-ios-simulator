@@ -521,18 +521,32 @@ public protocol CMAttachmentBearerProtocol {
   func propagateAttachments<T>(to: T)
 }
 extension CMAttachmentBearerProtocol {
-  public func propagateAttachments<T>(to: T) {  }
+  public func propagateAttachments<T>(to: T) { CMPropagateAttachments(self as AnyObject, destination: to as AnyObject) }
+  public var attachments: CMAttachmentBearerAttachments { CMAttachmentBearerAttachments(self as AnyObject) }
 }
+extension CMSampleBuffer: CMAttachmentBearerProtocol {}
+extension CVBuffer: CMAttachmentBearerProtocol {}
+/// The notes of one buffer. Changes go to the buffer itself.
 public struct CMAttachmentBearerAttachments: @unchecked Sendable {
-  public var propagated: [String : Any] = [:]
-  public var nonPropagated: [String : Any] = [:]
-  init() {}
-  public func merge(_ a: [String : Any], mode: CMAttachmentBearerAttachments.Mode) { _idle() }
-  public func removeAll() { _idle() }
+  let bearer: AnyObject
+  init(_ bearer: AnyObject) { self.bearer = bearer }
+  private func all(_ mode: CMAttachmentMode) -> [String : Any] { CMCopyDictionaryOfAttachments(allocator: nil, target: bearer, attachmentMode: mode) as? [String : Any] ?? [:] }
+  public var propagated: [String : Any] { all(kCMAttachmentMode_ShouldPropagate) }
+  public var nonPropagated: [String : Any] { all(kCMAttachmentMode_ShouldNotPropagate) }
+  public subscript(key: String) -> Value? {
+    get {
+      var mode: CMAttachmentMode = 0
+      return CMGetAttachment(bearer, key: key as NSString, attachmentModeOut: &mode).map { mode == kCMAttachmentMode_ShouldPropagate ? .shouldPropagate($0) : .shouldNotPropagate($0) }
+    }
+    nonmutating set { CMSetAttachment(bearer, key: key as NSString, value: newValue.map { $0.value as AnyObject }, attachmentMode: newValue?.mode == .shouldPropagate ? kCMAttachmentMode_ShouldPropagate : kCMAttachmentMode_ShouldNotPropagate) }
+  }
+  public func merge(_ a: [String : Any], mode: CMAttachmentBearerAttachments.Mode) { for (key, value) in a { self[key] = mode == .shouldPropagate ? .shouldPropagate(value) : .shouldNotPropagate(value) } }
+  public func removeAll() { CMRemoveAllAttachments(bearer) }
 }
-extension CMAttachmentBearerAttachments { public enum Value: Sendable {
-  public var value: Any { () }
-  public var mode: CMAttachmentBearerAttachments.Mode { .shouldPropagate }
+extension CMAttachmentBearerAttachments { public enum Value: @unchecked Sendable {
+  case shouldPropagate(Any), shouldNotPropagate(Any)
+  public var value: Any { switch self { case .shouldPropagate(let v), .shouldNotPropagate(let v): v } }
+  public var mode: CMAttachmentBearerAttachments.Mode { if case .shouldPropagate = self { .shouldPropagate } else { .shouldNotPropagate } }
 } }
 extension CMAttachmentBearerAttachments { public enum Mode: Sendable {
   case shouldPropagate

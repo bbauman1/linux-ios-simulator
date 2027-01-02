@@ -590,7 +590,8 @@ NSTextAttachment *SIMRoomForView(NSTextAttachmentViewProvider *p, NSDictionary *
 }
 @end
 @implementation NSTextSelectionNavigation { __weak NSTextLayoutManager *_source; }
-- (instancetype)initWithDataSource:(NSTextLayoutManager *)s { if ((self = [super init])) _source = s; return self; }
+- (instancetype)initWithDataSource:(id<NSTextSelectionDataSource>)s { if ((self = [super init]) && [(id)s isKindOfClass:NSTextLayoutManager.class]) _source = (id)s; return self; }
+- (id<NSTextSelectionDataSource>)textSelectionDataSource { return _source; }
 - (void)flushLayoutCache {}
 - (NSString *)text { return [_source simLayout].textStorage.string ?: @""; }
 static BOOL Letter(NSString *s, NSUInteger i) { return [NSCharacterSet.alphanumericCharacterSet characterIsMember:[s characterAtIndex:i]]; }
@@ -694,5 +695,64 @@ static BOOL Vertical(NSTextSelectionNavigationDirection d) { return d == NSTextS
   if (!s.textRanges.firstObject.isEmpty) return s.textRanges;
   NSTextRange *r = [self destinationSelectionForTextSelection:s direction:d destination:to extending:YES confined:NO].textRanges.firstObject;
   return !r || r.isEmpty ? @[] : @[ r ];
+}
+@end
+
+@interface NSTextSelectionNavigation (SIMUnits)
+- (NSRange)unit:(NSTextSelectionGranularity)g at:(NSUInteger)i;
+@end
+@implementation NSTextLayoutManager (NSTextSelectionDataSource)
+- (void)enumerateSubstringsFromLocation:(id<NSTextLocation>)l options:(NSStringEnumerationOptions)o usingBlock:(void (NS_NOESCAPE ^)(NSString *, NSTextRange *, NSTextRange *, BOOL *))block {
+  NSString *s = [self simLayout].textStorage.string ?: @"";
+  NSUInteger i = MIN(At(l), s.length);
+  NSRange in = o & NSStringEnumerationReverse ? NSMakeRange(0, i) : NSMakeRange(i, s.length - i);
+  [s enumerateSubstringsInRange:in options:o usingBlock:^(NSString *part, NSRange r, NSRange around, BOOL *stop) { block(part, Wrap(r), Wrap(around), stop); }];
+}
+- (NSTextRange *)textRangeForSelectionGranularity:(NSTextSelectionGranularity)g enclosingLocation:(id<NSTextLocation>)l {
+  NSString *s = [self simLayout].textStorage.string ?: @"";
+  if (g == NSTextSelectionGranularityCharacter) return At(l) < s.length ? Wrap([s rangeOfComposedCharacterSequenceAtIndex:At(l)]) : nil;
+  return s.length ? Wrap([self.textSelectionNavigation unit:g at:At(l)]) : nil;
+}
+- (NSTextSelectionNavigationWritingDirection)baseWritingDirectionAtLocation:(id<NSTextLocation>)l {
+  NSTextStorage *s = [self simLayout].textStorage;
+  if (!s.length) return NSTextSelectionNavigationWritingDirectionLeftToRight;
+  NSUInteger i = MIN(At(l), s.length - 1);
+  NSParagraphStyle *style = [s attribute:NSParagraphStyleAttributeName atIndex:i effectiveRange:NULL];
+  if (style && style.baseWritingDirection != NSWritingDirectionNatural) return style.baseWritingDirection == NSWritingDirectionRightToLeft ? NSTextSelectionNavigationWritingDirectionRightToLeft : NSTextSelectionNavigationWritingDirectionLeftToRight;
+  // The first letter with a direction decides, as Unicode has it.
+  NSString *text = s.string;
+  NSRange p = [text paragraphRangeForRange:NSMakeRange(i, 0)];
+  for (NSUInteger k = p.location; k < NSMaxRange(p); k++) {
+    unichar c = [text characterAtIndex:k];
+    if ((c >= 0x590 && c < 0x900) || (c >= 0xFB1D && c < 0xFDFE) || (c >= 0xFE70 && c < 0xFEFF)) return NSTextSelectionNavigationWritingDirectionRightToLeft;
+    if ([NSCharacterSet.letterCharacterSet characterIsMember:c]) break;
+  }
+  return NSTextSelectionNavigationWritingDirectionLeftToRight;
+}
+- (void)enumerateCaretOffsetsInLineFragmentAtLocation:(id<NSTextLocation>)l usingBlock:(void (NS_NOESCAPE ^)(CGFloat, id<NSTextLocation>, BOOL, BOOL *))block {
+  NSLayoutManager *layout = [self simLayout];
+  NSString *s = layout.textStorage.string ?: @"";
+  if (!s.length) return;
+  NSRange line;
+  [layout lineFragmentRectForGlyphAtIndex:MIN(At(l), s.length - 1) effectiveRange:&line];
+  BOOL stop = NO;
+  for (NSUInteger i = line.location; i < NSMaxRange(line) && !stop;) {
+    NSRange c = [s rangeOfComposedCharacterSequenceAtIndex:i];
+    CGFloat from = [layout simCaretAt:c.location].origin.x, to = from;
+    if ([NSCharacterSet.newlineCharacterSet characterIsMember:[s characterAtIndex:i]]) to = from;
+    else if (NSMaxRange(c) < NSMaxRange(line)) to = [layout simCaretAt:NSMaxRange(c)].origin.x;
+    else { CGRect box = [layout boundingRectForGlyphRange:c inTextContainer:self.textContainer]; to = CGRectIsEmpty(box) ? from : CGRectGetMaxX(box); }
+    block(from, Place(c.location), YES, &stop);
+    if (!stop) block(to, Place(c.location), NO, &stop);
+    i = MAX(NSMaxRange(c), i + 1);
+  }
+}
+- (NSTextRange *)lineFragmentRangeForPoint:(CGPoint)p inContainerAtLocation:(id<NSTextLocation>)l {
+  NSLayoutManager *layout = [self simLayout];
+  NSUInteger n = layout.textStorage.length;
+  if (!n || !self.textContainer) return nil;
+  NSRange line;
+  [layout lineFragmentRectForGlyphAtIndex:MIN([layout simIndexAt:p in:self.textContainer], n - 1) effectiveRange:&line];
+  return Wrap(line);
 }
 @end

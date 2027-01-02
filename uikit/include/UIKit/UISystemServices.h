@@ -73,6 +73,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy) NSArray<NSString *> *acceptableTypeIdentifiers;
 - (instancetype)initWithAcceptableTypeIdentifiers:(NSArray<NSString *> *)acceptableTypeIdentifiers;
 - (void)addAcceptableTypeIdentifiers:(NSArray<NSString *> *)acceptableTypeIdentifiers;
+/// The types that a class reads, such as NSString or UIImage
+- (instancetype)initWithTypeIdentifiersForAcceptingClass:(Class)aClass NS_SWIFT_UNAVAILABLE("Use init(forAccepting:)");
+- (void)addTypeIdentifiersForAcceptingClass:(Class)aClass NS_SWIFT_UNAVAILABLE("Use addTypeIdentifiers(forAccepting:)");
 @end
 @protocol UIPasteConfigurationSupporting <NSObject>
 @property(nullable, nonatomic, copy) UIPasteConfiguration *pasteConfiguration;

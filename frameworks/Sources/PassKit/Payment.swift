@@ -133,8 +133,8 @@ open class PKPaymentAuthorizationController: NSObject {
   }
 }
 
-@preconcurrency @MainActor open class PKPaymentAuthorizationViewController: UIViewController {
-  open class func canMakePayments() -> Bool { true }
+/*@objc(PKPaymentAuthorizationViewController)*/ @preconcurrency @MainActor open class PKPaymentAuthorizationViewController: UIViewController {
+  /*@objc*/ open class func canMakePayments() -> Bool { true }
   open class func canMakePayments(usingNetworks networks: [PKPaymentNetwork]) -> Bool { canPay(networks) }
   open class func canMakePayments(usingNetworks networks: [PKPaymentNetwork], capabilities: PKMerchantCapability) -> Bool { canPay(networks) }
   open class func supportsDisbursements() -> Bool { false }

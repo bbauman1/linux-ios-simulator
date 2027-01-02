@@ -47,6 +47,11 @@ open class NLLanguageRecognizer: NSObject {
     }
 }
 
+/// For NSLinguisticTagger in Foundation, which can't import this. The caller frees the text.
+@_cdecl("sim_dominant_language") public func _simDominantLanguage(_ text: UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>? {
+    NLLanguageRecognizer.dominantLanguage(for: String(cString: text)).flatMap { strdup($0.rawValue) }
+}
+
 /// How much speaks for each language. Empty when the text has no letters.
 private func evidence(_ text: String) -> [NLLanguage: Double] {
     var scripts: [Script: Int] = [:]

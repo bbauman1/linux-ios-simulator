@@ -65,7 +65,10 @@ public struct IPv6Address: IPAddress {
 }
 
 /// An endpoint of Network's C interface
-public final class nw_endpoint_t: NSObject, @unchecked Sendable { override init() { super.init() } }
+public final class nw_endpoint_t: NSObject, @unchecked Sendable {
+    let endpoint: NWEndpoint
+    init(_ endpoint: NWEndpoint) { self.endpoint = endpoint; super.init() }
+}
 public enum NWEndpoint: Hashable, Sendable, CustomDebugStringConvertible {
     public enum Host: Hashable, Sendable, CustomDebugStringConvertible, ExpressibleByStringLiteral {
         case name(String, NWInterface?)

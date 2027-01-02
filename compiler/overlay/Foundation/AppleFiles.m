@@ -66,8 +66,21 @@ static BOOL Try(NSError **error, void (NS_NOESCAPE ^work)(void)) {
 - (BOOL)closeAndReturnError:(NSError **)error { return Try(error, ^{ [self closeFile]; }); }
 @end
 
-const char SIMFileSource = 0;
+const char SIMFileSource = 0, SIMPressureSource = 0;
+static dispatch_source_t PressureSource(uintptr_t mask, dispatch_queue_t queue) {
+  dispatch_source_t result = dispatch_source_create(DISPATCH_SOURCE_TYPE_DATA_OR, 0, 0, queue);
+  __weak dispatch_source_t weak = result;
+  __block __weak id observer = nil;
+  observer = [NSNotificationCenter.defaultCenter addObserverForName:@"SimulatorMemoryPressure" object:nil queue:nil usingBlock:^(NSNotification *note) {
+    dispatch_source_t source = weak; id event = note.userInfo[@"event"];
+    if (!source || dispatch_source_testcancel(source)) { id old = observer; if (old) [NSNotificationCenter.defaultCenter removeObserver:old]; return; }
+    uintptr_t found = (event ? [event unsignedIntegerValue] : DISPATCH_MEMORYPRESSURE_WARN) & mask;
+    if (found) dispatch_source_merge_data(source, found);
+  }];
+  return result;
+}
 dispatch_source_t SIMSourceCreate(dispatch_source_type_t type, uintptr_t handle, uintptr_t mask, dispatch_queue_t queue) {
+  if (type == DISPATCH_SOURCE_TYPE_MEMORYPRESSURE) return PressureSource(mask, queue);
   if (type != DISPATCH_SOURCE_TYPE_VNODE) return dispatch_source_create(type, handle, mask, queue);
   int events = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
   if (events < 0) return nil;

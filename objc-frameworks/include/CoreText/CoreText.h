@@ -109,6 +109,17 @@ CT_EXTERN CTFontDescriptorRef CTFontDescriptorCreateWithAttributes(CFDictionaryR
 CT_EXTERN CTFontDescriptorRef CTFontDescriptorCreateCopyWithAttributes(CTFontDescriptorRef original, CFDictionaryRef attributes);
 CT_EXTERN CFDictionaryRef CTFontDescriptorCopyAttributes(CTFontDescriptorRef descriptor);
 CT_EXTERN CFTypeRef _Nullable CTFontDescriptorCopyAttribute(CTFontDescriptorRef descriptor, CFStringRef attribute);
+/// The fonts of a family, or the font of a name. NULL if there are none.
+CT_EXTERN CFArrayRef _Nullable CTFontDescriptorCreateMatchingFontDescriptors(CTFontDescriptorRef descriptor, CFSetRef _Nullable mandatoryAttributes);
+CT_EXTERN CTFontDescriptorRef _Nullable CTFontDescriptorCreateMatchingFontDescriptor(CTFontDescriptorRef descriptor, CFSetRef _Nullable mandatoryAttributes);
+CT_EXTERN CTFontDescriptorRef _Nullable CTFontDescriptorCreateCopyWithSymbolicTraits(CTFontDescriptorRef original, CTFontSymbolicTraits value, CTFontSymbolicTraits mask);
+CT_EXTERN CTFontDescriptorRef CTFontDescriptorCreateCopyWithFeature(CTFontDescriptorRef original, CFNumberRef featureType, CFNumberRef featureSelector);
+/// The weight changes the font's weight. Other axes change nothing.
+CT_EXTERN CTFontDescriptorRef CTFontDescriptorCreateCopyWithVariation(CTFontDescriptorRef original, CFNumberRef variationIdentifier, CGFloat variationValue);
+CT_EXTERN const CFStringRef kCTFontVariationAxisIdentifierKey, kCTFontVariationAxisMinimumValueKey, kCTFontVariationAxisMaximumValueKey, kCTFontVariationAxisDefaultValueKey, kCTFontVariationAxisNameKey;
+/// Always NULL, as for a font without axes.
+CT_EXTERN CFArrayRef _Nullable CTFontCopyVariationAxes(CTFontRef font);
+CT_EXTERN CFDictionaryRef _Nullable CTFontCopyVariation(CTFontRef font);
 
 typedef CF_ENUM(uint32_t, CTFontManagerScope) { kCTFontManagerScopeNone = 0, kCTFontManagerScopeProcess = 1, kCTFontManagerScopePersistent = 2, kCTFontManagerScopeSession = 3 };
 CT_EXTERN bool CTFontManagerRegisterFontsForURL(CFURLRef url, CTFontManagerScope scope, CFErrorRef _Nullable *_Nullable error);

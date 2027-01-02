@@ -197,6 +197,14 @@ CG_EXTERN void CGContextSetTextMatrix(CGContextRef c, CGAffineTransform t);
 CG_EXTERN CGPoint CGContextGetTextPosition(CGContextRef c);
 CG_EXTERN void CGContextSetTextPosition(CGContextRef c, CGFloat x, CGFloat y);
 CG_EXTERN CGAffineTransform CGContextGetCTM(CGContextRef c);
+/// Between the units that the app draws in and the pixels
+CG_EXTERN CGAffineTransform CGContextGetUserSpaceToDeviceSpaceTransform(CGContextRef c);
+CG_EXTERN CGPoint CGContextConvertPointToDeviceSpace(CGContextRef c, CGPoint point);
+CG_EXTERN CGPoint CGContextConvertPointToUserSpace(CGContextRef c, CGPoint point);
+CG_EXTERN CGSize CGContextConvertSizeToDeviceSpace(CGContextRef c, CGSize size);
+CG_EXTERN CGSize CGContextConvertSizeToUserSpace(CGContextRef c, CGSize size);
+CG_EXTERN CGRect CGContextConvertRectToDeviceSpace(CGContextRef c, CGRect rect);
+CG_EXTERN CGRect CGContextConvertRectToUserSpace(CGContextRef c, CGRect rect);
 CG_EXTERN void CGContextSetFillColorWithColor(CGContextRef c, CGColorRef _Nullable color);
 CG_EXTERN void CGContextSetStrokeColorWithColor(CGContextRef c, CGColorRef _Nullable color);
 CG_EXTERN void CGContextSetRGBFillColor(CGContextRef c, CGFloat r, CGFloat g, CGFloat b, CGFloat a);

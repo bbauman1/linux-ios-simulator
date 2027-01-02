@@ -211,8 +211,29 @@ typedef NS_ENUM(NSInteger, NSTextSelectionNavigationDestination) {
   NSTextSelectionNavigationDestinationParagraph, NSTextSelectionNavigationDestinationContainer, NSTextSelectionNavigationDestinationDocument,
 } NS_SWIFT_NAME(NSTextSelectionNavigation.Destination);
 typedef NS_OPTIONS(NSUInteger, NSTextSelectionNavigationModifier) { NSTextSelectionNavigationModifierExtend = 1 << 0, NSTextSelectionNavigationModifierVisual = 1 << 1, NSTextSelectionNavigationModifierMultiple = 1 << 2 } NS_SWIFT_NAME(NSTextSelectionNavigation.Modifier);
+typedef NS_ENUM(NSInteger, NSTextSelectionNavigationWritingDirection) { NSTextSelectionNavigationWritingDirectionLeftToRight, NSTextSelectionNavigationWritingDirectionRightToLeft } NS_SWIFT_NAME(NSTextSelectionNavigation.WritingDirection);
+typedef NS_ENUM(NSInteger, NSTextSelectionNavigationLayoutOrientation) { NSTextSelectionNavigationLayoutOrientationHorizontal, NSTextSelectionNavigationLayoutOrientationVertical } NS_SWIFT_NAME(NSTextSelectionNavigation.LayoutOrientation);
+/// What moving a selection asks about a text. The layout manager answers it.
+@protocol NSTextSelectionDataSource <NSObject>
+@property(nonatomic, readonly, strong) NSTextRange *documentRange;
+- (void)enumerateSubstringsFromLocation:(id<NSTextLocation>)location options:(NSStringEnumerationOptions)options usingBlock:(void (NS_NOESCAPE ^)(NSString *_Nullable substring, NSTextRange *substringRange, NSTextRange *_Nullable enclosingRange, BOOL *stop))block;
+- (nullable NSTextRange *)textRangeForSelectionGranularity:(NSTextSelectionGranularity)selectionGranularity enclosingLocation:(id<NSTextLocation>)location;
+- (nullable id<NSTextLocation>)locationFromLocation:(id<NSTextLocation>)location withOffset:(NSInteger)offset;
+- (NSInteger)offsetFromLocation:(id<NSTextLocation>)from toLocation:(id<NSTextLocation>)to;
+- (NSTextSelectionNavigationWritingDirection)baseWritingDirectionAtLocation:(id<NSTextLocation>)location;
+/// Both edges of every character in the line with that place, from the container's left
+- (void)enumerateCaretOffsetsInLineFragmentAtLocation:(id<NSTextLocation>)location usingBlock:(void (NS_NOESCAPE ^)(CGFloat caretOffset, id<NSTextLocation> location, BOOL leadingEdge, BOOL *stop))block;
+- (nullable NSTextRange *)lineFragmentRangeForPoint:(CGPoint)point inContainerAtLocation:(id<NSTextLocation>)location;
+@optional
+- (void)enumerateContainerBoundariesFromLocation:(id<NSTextLocation>)location reverse:(BOOL)reverse usingBlock:(void (NS_NOESCAPE ^)(id<NSTextLocation> location, BOOL *stop))block;
+- (NSTextSelectionNavigationLayoutOrientation)textLayoutOrientationAtLocation:(id<NSTextLocation>)location;
+@end
+@interface NSTextLayoutManager (NSTextSelectionDataSource) <NSTextSelectionDataSource>
+@end
 @interface NSTextSelectionNavigation : NSObject
-- (instancetype)initWithDataSource:(NSTextLayoutManager *)dataSource;
+/// Only a layout manager can be asked so far.
+- (instancetype)initWithDataSource:(id<NSTextSelectionDataSource>)dataSource;
+@property(nullable, nonatomic, readonly, weak) id<NSTextSelectionDataSource> textSelectionDataSource;
 @property(nonatomic) BOOL allowsNonContiguousRanges, rotatesCoordinateSystemForLayoutOrientation;
 - (void)flushLayoutCache;
 /// Text runs from left to right here, so right is forward and left is backward.

@@ -291,7 +291,7 @@ FIXES = {
     'NSDateFormatter.h': [(r'(?:nonnull|nullable)\) (?=(?:NSArray<NSString \*> \*\w+Symbols|NSString \* (?:dateFormat|AMSymbol|PMSymbol)|NSCalendar \* calendar|NSLocale \* locale|NSTimeZone \* timeZone);)', 'null_resettable) '),
                           (r'^\+ \((?:nonnull )?NSString \*\)(?= ?dateFormatFromTemplate:)', '+ (nullable NSString *)')],
     'NSNumberFormatter.h': [RESETS, (r'\(NSString \*\)(?= stringFromNumber:)', '(nullable NSString *)'),
-                            (r'nullable\) NSString \* (?=currency(Symbol|Code);)', 'null_resettable) NSString * ')],
+                            (r'nullable\) NSString \* (?=currency(Symbol|Code);)', 'null_resettable) NSString * '), (r'nonnull\) NSString\* (?=(decimal|grouping|currencyDecimal|currencyGrouping)Separator;)', 'null_resettable) NSString* ')],
     'NSDateComponentsFormatter.h': [(r'readonly, nonatomic, nullable\) NSCalendar \* calendar;', 'readwrite, nonatomic, strong, nullable, setter=setCalender:) NSCalendar * calendar;'), (r'^- \(void\) setCalender: .*$', ''), (r'\(NSString \*\)(?= stringFrom)', '(nullable NSString *)')],
     'NSDateIntervalFormatter.h': [RESETS, (r'\(NSString \*\)(?=stringFromDateInterval)', '(nullable NSString *)')],
     'NSPointerFunctions.h': [(r'^enum \{', 'typedef NS_OPTIONS(NSUInteger, NSPointerFunctionsOptions) {'), (r'^typedef\s+NSUInteger NSPointerFunctionsOptions;', '')],
@@ -522,6 +522,9 @@ def main(src, dst):
     # Not Apple's either: for Swift it would hide contentSize in extensions of scroll views.
     t, k = re.subn(r'^(\+ \(NSUInteger\) contentSizeOf: [^;]*);', r'\1 __attribute__((swift_private));', t, flags=re.M)
     if k != 1: sys.exit(f'NSObject+GNUstepBase.h: contentSizeOf: found {k} times')
+    # The same for size, width and the like: these two became size(ofContentExcluding:) and sizeOfInstance on every object.
+    t, k = re.subn(r'^(- \(NSUInteger\) sizeOf(?:ContentExcluding: [^;]*|Instance));', r'\1 __attribute__((swift_private));', t, flags=re.M)
+    if k != 2: sys.exit(f'NSObject+GNUstepBase.h: sizeOf: found {k} times')
     t = t.replace('- (NSComparisonResult) compare: (id)anObject;\n', '')  # Not Apple's, and an app may have a compare(_:) of its own
     open(p, 'w').write(t)
     f = os.path.join(dst, 'Foundation')

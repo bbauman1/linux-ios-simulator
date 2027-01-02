@@ -36,6 +36,14 @@ open class NSLinguisticTagger: NSObject {
 
   open class func availableTagSchemes(forLanguage language: String) -> [NSLinguisticTagScheme] { [.tokenType, .language, .script] }
   open class func availableTagSchemes(for unit: NSLinguisticTaggerUnit, language: String) -> [NSLinguisticTagScheme] { unit == .word ? [.tokenType, .language, .script] : [.language, .script] }
+  /// As NaturalLanguage finds it. That framework is opened only when somebody asks.
+  open class func dominantLanguage(for string: String) -> String? {
+    guard let library = dlopen("libswiftNaturalLanguage.so", RTLD_NOW) ?? dlopen("libNaturalLanguage.so", RTLD_NOW), let find = dlsym(library, "sim_dominant_language"),
+          let name = unsafeBitCast(find, to: (@convention(c) (UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>?).self)(string) else { return nil }
+    defer { free(name) }
+    return String(cString: name)
+  }
+  open var dominantLanguage: String? { string.flatMap(Self.dominantLanguage) }
   open func setOrthography(_ orthography: NSOrthography?, range: NSRange) {}
   open func stringEdited(in newRange: NSRange, changeInLength delta: Int) {}
 

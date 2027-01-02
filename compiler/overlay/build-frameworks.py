@@ -113,7 +113,7 @@ def audiotoolbox():   # C's functions, and a header for them under each of the n
 # Modules that Objective-C code imports too. The compiler writes a header with their classes, whose Swift side says what
 # is in it: /*@objc(name:)*/ becomes the attribute here, which stock Swift on Linux doesn't take.
 # compiler/overlay/objc/NAME.h has what such a header can't: structures, sets of choices and delegates, for Swift too. NAME.swift is compiled along.
-OBJC = {'AuthenticationServices', 'Contacts', 'DeviceCheck', 'LocalAuthentication', 'MapKit', 'SafariServices', 'StoreKit', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit'}
+OBJC = {'AuthenticationServices', 'Contacts', 'DeviceCheck', 'LocalAuthentication', 'MapKit', 'PassKit', 'SafariServices', 'StoreKit', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit'}
 # Of these, Objective-C gets everything that it can express, under the names in objc/NAME.names. share.py says how. objc/NAME.more.h has what comes after the classes.
 SHARED = {'_StoreKit_UIKit': [], 'GameKit': [], 'CoreMotion': [], 'SceneKit': ['SpriteKit', 'CoreImage', 'CoreVideo', 'ModelIO', 'Metal', 'IOSurface'], 'SpriteKit': ['Metal', 'IOSurface'], 'IOSurface': [], 'AVFoundation': ['CoreImage', 'CoreMedia', 'CoreVideo', 'Metal', 'IOSurface'], 'CoreMedia': ['CoreVideo', 'Metal', 'IOSurface'], 'Metal': ['IOSurface'], 'CoreVideo': ['Metal', 'IOSurface'], 'CoreImage': ['CoreVideo', 'Metal', 'IOSurface'], 'ModelIO': [], 'MetalPerformanceShaders': ['Metal'], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
 # The same for whole families: these classes with all of their children. share.py's opened() prepares them.
@@ -236,6 +236,7 @@ def header(n, files):
             moved = rf'^(?:///[^\n]*\n|SWIFT_PROTOCOL[^\n]*\n)*@protocol (?!CIFilterProtocol\b)({"|".join(kinds)})\b(?!;).*?^@end\n'
             builtins = ''.join(m[0] + '\n' for m in re.finditer(moved, t, re.M | re.S)); t = re.sub(moved, r'@protocol \1;\n', t, flags=re.M | re.S)
             t = re.sub(r'^(?:///[^\n]*\n|SWIFT_CLASS_NAMED[^\n]*\n)*@interface CITypedFilter\b.*?^@end\n', '', t, flags=re.M | re.S)   # not Apple's, and it has all those names at once
+        if n == 'Contacts': t = re.sub(r'^@interface CNFetchResult(?= )', '@interface CNFetchResult<ValueType>', t, flags=re.M)   # Swift's has no type for its value.
         open(f'{d}/{n}-Swift.h', 'w').write(t)
         with open(f'{d}/{n}.h', 'w') as f:
             f.write(f'// {n} for Objective-C. The classes are Swift ones.\n#import <Foundation/Foundation.h>\n' + (f'#import <{n}/{n}Types.h>\n' if has else '') + before + f'#import <{n}/{n}-Swift.h>\n')
@@ -268,6 +269,7 @@ def subclassed(n, text):
         if re.match(r'  (@objc\S* )?public (convenience )?init', l) or 'typealias' in l or ' enum ' in l.split('{')[0]: body[i] = re.sub(r'^  (@objc\([^)]*\)) public init', r'  \1 public dynamic init', l); continue
         if NOT_IN_OBJC.search(l.split('{')[0]): body[i] = re.sub(r'\bopen ', 'final public ', re.sub(r'@objc\S* ?', '', l), count=1)
         elif ' let ' not in re.split('[={]', l)[0]: body[i] = '  ' + ('' if '@objc' in l else '@objc ') + re.sub(r'\b(open|public)\b', r'\1 dynamic', l[2:], count=1)
+    if c == 'MTKView': text = text[:start].removesuffix('@objcMembers @preconcurrency @MainActor open') + '@preconcurrency @MainActor open' + text[start:] if text[:start].endswith('@objcMembers @preconcurrency @MainActor open') else text; start = text.find(f' class {c}:'); end = text.find('\n}\n', start)
     return text[:start] + '\n'.join(body) + text[end:]
 def linked(flags):  # The compiler would take objects and archives for Swift files.
     return [w for f in flags for w in (('-Xlinker', f) if f.endswith(('.o', '.a')) else (f,))]
@@ -308,7 +310,7 @@ def build(n):
     files = swift_files(d); classes = {c for f in files if n in OBJC for c in re.findall(r'\bclass (\w+)', open(f).read())}
     for f in files:   # Our Foundation has all that stock Swift takes from these.
         s = open(f).read(); t = re.sub(r'^(\s*)(@_exported )?import (FoundationAdditions|FoundationNetworking)$', r'\1', s, flags=re.M)
-        t = re.sub(r'canImport\((FoundationAdditions|FoundationNetworking)\)', 'true', t).replace('/*override*/', 'override')
+        t = re.sub(r'canImport\((FoundationAdditions|FoundationNetworking)\)', 'true', t).replace('/*override*/', 'override').replace('/*optional*/', 'optional')
         t = re.sub(r'/\*(@(?:non)?objc\w*(?:\([\w:]*\))?)\*/', r'\1', t)
         t = t.replace('@IBOutlet ', '')   # Marks properties for the rewriter. Their types are Swift's own.
         t = t.replace('  public static func new() -> Self {', '  override public class func new() -> Self {')

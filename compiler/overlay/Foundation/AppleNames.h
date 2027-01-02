@@ -92,6 +92,10 @@ typedef unsigned int CFStringEncoding;
 @interface NSDictionary (AppleNames)
 - (BOOL)writeToURL:(NSURL *)url error:(NSError **)error;
 @end
+@interface NSValue (AppleNames)
+/// Copies the value if it has this size.
+- (void)getValue:(void *)value size:(NSUInteger)size;
+@end
 @interface NSOutputStream (AppleNames)
 - (nullable instancetype)initWithURL:(NSURL *)url append:(BOOL)shouldAppend;
 @end
@@ -248,6 +252,7 @@ typedef struct { NSInteger majorVersion, minorVersion, patchVersion; } NSOperati
 @property(readonly) NSOperatingSystemVersion operatingSystemVersion;
 - (BOOL)isOperatingSystemAtLeastVersion:(NSOperatingSystemVersion)version;
 @property(readonly, getter=isiOSAppOnMac) BOOL iOSAppOnMac;
+@property(readonly, getter=isiOSAppOnVision) BOOL iOSAppOnVision;
 @property(readonly, getter=isMacCatalystApp) BOOL macCatalystApp;
 @property(readonly, getter=isLowPowerModeEnabled) BOOL lowPowerModeEnabled;
 @end
@@ -338,7 +343,9 @@ extern NSNotificationName const NSUndoManagerDidCloseUndoGroupNotification;
 #include <sys/signalfd.h>
 #include <sys/epoll.h>
 #include <sys/resource.h>
+#define SIM_MACROS_FOR_FOUNDATION
 #import <Foundation/SIMAppleMacros.h>  // after glibc, which has fields named __used
+#undef SIM_MACROS_FOR_FOUNDATION
 // For Swift, get-objc-compiler.sh gives glibc's macro on the command line, so that no module but this one exports it.
 #undef __nonnull
 #define __nonnull _Nonnull

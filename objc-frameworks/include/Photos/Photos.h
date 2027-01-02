@@ -159,7 +159,7 @@ typedef NSUInteger PHContentEditingInputRequestID;
 - (void)removeAssets:(id<NSFastEnumeration>)assets;
 @end
 @interface PHAssetCreationRequest : PHAssetChangeRequest
-+ (instancetype)creationRequestForAsset;
++ (instancetype)creationRequestForAsset NS_SWIFT_UNAVAILABLE("Swift has its own class of this name");
 - (void)addResourceWithType:(PHAssetResourceType)type fileURL:(NSURL *)fileURL options:(nullable PHAssetResourceCreationOptions *)options;
 - (void)addResourceWithType:(PHAssetResourceType)type data:(NSData *)data options:(nullable PHAssetResourceCreationOptions *)options;
 @end

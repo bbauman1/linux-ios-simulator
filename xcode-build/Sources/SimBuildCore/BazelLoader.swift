@@ -383,7 +383,7 @@ final class BazelLoader {
             let module = text(label, "module_name") ?? c99Identifier(text(label, "name") ?? "tool"), object = folder.appending(path: module + ".o")
             let words = flags(texts(label, "copts")) + texts(label, "defines").map { "-D" + $0 }
             let files = texts(label, "srcs").flatMap(files).filter { fileRole($0) == .swift }
-            script += "\(compiler) -O -wmo -module-name \(module) -I \(shellQuote(folder)) " + (words + files).map(shellQuote).joined(separator: " ")
+            script += "\(compiler) -O -wmo -enable-bare-slash-regex -module-name \(module) -I \(shellQuote(folder)) " + (words + files).map(shellQuote).joined(separator: " ")
             if isProgram { script += " " + objects.map(shellQuote).joined(separator: " ") + " " + texts(label, "linkopts").map(shellQuote).joined(separator: " ") + " -o \(shellQuote(program)) || exit 1\n" }
             else { script += " -parse-as-library -emit-object -emit-module -emit-module-path \(shellQuote(folder.appending(path: module + ".swiftmodule"))) -o \(shellQuote(object)) || exit 1\n"; objects.append(object) }
         }

@@ -217,6 +217,9 @@ public func CFStringCreateMutable(_ allocator: CFAllocator!, _ capacity: CFIndex
 public func CFStringCreateMutableCopy(_ allocator: CFAllocator!, _ capacity: CFIndex, _ s: CFString!) -> CFMutableString! { (s.mutableCopy() as! NSMutableString) }
 public func CFStringCreateWithCString(_ allocator: CFAllocator!, _ text: UnsafePointer<CChar>!, _ e: CFStringEncoding) -> CFString! { String(data: Data(bytes: text, count: strlen(text)), encoding: encoding(e)).map { $0 as NSString } }
 public func CFStringCreateWithBytes(_ allocator: CFAllocator!, _ bytes: UnsafePointer<UInt8>!, _ length: CFIndex, _ e: CFStringEncoding, _ external: Bool) -> CFString! { String(data: bytes.map { Data(bytes: $0, count: length) } ?? Data(), encoding: encoding(e)).map { $0 as NSString } }
+public func CFStringIsSurrogateHighCharacter(_ c: UniChar) -> Bool { UTF16.isLeadSurrogate(c) }
+public func CFStringIsSurrogateLowCharacter(_ c: UniChar) -> Bool { UTF16.isTrailSurrogate(c) }
+public func CFStringGetLongCharacterForSurrogatePair(_ high: UniChar, _ low: UniChar) -> UTF32Char { ((UTF32Char(high) &- 0xD800) << 10) &+ (UTF32Char(low) &- 0xDC00) &+ 0x10000 }
 public func CFStringCreateWithCharacters(_ allocator: CFAllocator!, _ characters: UnsafePointer<UniChar>!, _ length: CFIndex) -> CFString! { NSString(characters: characters, length: length) }
 public func CFStringCreateWithSubstring(_ allocator: CFAllocator!, _ s: CFString!, _ range: CFRange) -> CFString! { s.substring(with: ns(range)) as NSString }
 public func CFStringCreateWithFileSystemRepresentation(_ allocator: CFAllocator!, _ text: UnsafePointer<CChar>!) -> CFString! { String(cString: text) as NSString }

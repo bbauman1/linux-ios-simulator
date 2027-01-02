@@ -23,11 +23,19 @@
   return now.patchVersion >= v.patchVersion;
 }
 - (BOOL)isiOSAppOnMac { return NO; }
+- (BOOL)isiOSAppOnVision { return NO; }
 - (BOOL)isMacCatalystApp { return NO; }
 - (BOOL)isLowPowerModeEnabled { return NO; }
 @end
 @implementation NSBundle (AppleNames)
 - (NSURL *)appStoreReceiptURL { return [[self.bundleURL URLByAppendingPathComponent:@"_MASReceipt"] URLByAppendingPathComponent:@"receipt"]; }
+@end
+@implementation NSValue (AppleNames)
+- (void)getValue:(void *)value size:(NSUInteger)size {
+  NSUInteger own = 0; NSGetSizeAndAlignment(self.objCType, &own, NULL);
+  if (own != size) [NSException raise:NSInvalidArgumentException format:@"Cannot get value with size %lu. The type encoded as %s is expected to be %lu bytes", (unsigned long)size, self.objCType, (unsigned long)own];
+  [self getValue:value];
+}
 @end
 @implementation NSOperation (AppleNames)
 - (NSString *)name { return objc_getAssociatedObject(self, @selector(name)); }

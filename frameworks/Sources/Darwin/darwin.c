@@ -1,10 +1,12 @@
 #define _GNU_SOURCE
 #include <sys/xattr.h>
 #include "darwin/include/Darwin.h"
+#include <dirent.h>
 #include <limits.h>
 #include <malloc.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/mman.h>
 #include <string.h>
 #include <sys/resource.h>
 #include <sys/utsname.h>
@@ -63,6 +65,14 @@ void malloc_zone_statistics(malloc_zone_t *zone, malloc_statistics_t *statistics
   size_t used = now.uordblks + now.hblkhd, all = now.arena + now.hblkhd;
   *statistics = (malloc_statistics_t){.size_in_use = used, .max_size_in_use = used, .size_allocated = all};
 }
+size_t malloc_zone_pressure_relief(malloc_zone_t *zone, size_t goal) { (void)zone; (void)goal; malloc_trim(0); return 0; }
+static void repeat(char *target, const void *pattern, size_t size, size_t count) {
+  for (; count >= size; target += size, count -= size) memcpy(target, pattern, size);
+  memcpy(target, pattern, count);
+}
+void memset_pattern4(void *target, const void *pattern, size_t count) { repeat(target, pattern, 4, count); }
+void memset_pattern8(void *target, const void *pattern, size_t count) { repeat(target, pattern, 8, count); }
+void memset_pattern16(void *target, const void *pattern, size_t count) { repeat(target, pattern, 16, count); }
 int memset_s(void *target, size_t target_size, int value, size_t count) {
   if (!target) return EINVAL;
   size_t length = count < target_size ? count : target_size;
@@ -86,6 +96,49 @@ static bool read_file(const char *path, char *buffer, size_t size) {
   return true;
 }
 
+kern_return_t thread_info(thread_act_t thread, thread_flavor_t flavor, thread_info_t info, mach_msg_type_number_t *count) {
+  char path[64], text[1024];
+  snprintf(path, sizeof path, "/proc/self/task/%u/stat", thread);
+  if (!info || !count || !read_file(path, text, sizeof text)) return KERN_INVALID_ARGUMENT;
+  if (flavor == THREAD_IDENTIFIER_INFO && *count >= THREAD_IDENTIFIER_INFO_COUNT) {
+    thread_identifier_info_data_t result = { .thread_id = thread };
+    memcpy(info, &result, sizeof result); *count = THREAD_IDENTIFIER_INFO_COUNT;
+    return KERN_SUCCESS;
+  }
+  if (flavor != THREAD_BASIC_INFO || *count < THREAD_BASIC_INFO_COUNT) return KERN_INVALID_ARGUMENT;
+  // The name stands in brackets and can hold spaces. After it come the state and, as 12th and 13th, the times in ticks.
+  const char *rest = strrchr(text, ')'); char state; unsigned long user, system;
+  if (!rest || sscanf(rest + 1, " %c %*d %*d %*d %*d %*d %*u %*u %*u %*u %*u %lu %lu", &state, &user, &system) != 3) return KERN_FAILURE;
+  long ticks = sysconf(_SC_CLK_TCK);
+  thread_basic_info_data_t result = { .run_state = state == 'R' ? TH_STATE_RUNNING : TH_STATE_WAITING };
+  struct rusage usage;
+  if (thread == (thread_act_t)gettid() && !getrusage(RUSAGE_THREAD, &usage)) {  // finer than ticks
+    result.user_time.seconds = usage.ru_utime.tv_sec; result.user_time.microseconds = usage.ru_utime.tv_usec;
+    result.system_time.seconds = usage.ru_stime.tv_sec; result.system_time.microseconds = usage.ru_stime.tv_usec;
+  } else {
+    result.user_time.seconds = user / ticks; result.user_time.microseconds = user % ticks * 1000000 / ticks;
+    result.system_time.seconds = system / ticks; result.system_time.microseconds = system % ticks * 1000000 / ticks;
+  }
+  memcpy(info, &result, sizeof result); *count = THREAD_BASIC_INFO_COUNT;
+  return KERN_SUCCESS;
+}
+kern_return_t task_threads(task_t task, thread_act_array_t *threads, mach_msg_type_number_t *count) {
+  DIR *all = task == mach_task_self_ && threads && count ? opendir("/proc/self/task") : NULL;
+  if (!all) return KERN_INVALID_ARGUMENT;
+  size_t most = 16384, found = 0;
+  thread_act_t *list = mmap(NULL, most * sizeof *list, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+  if (list == MAP_FAILED) { closedir(all); return KERN_NO_SPACE; }
+  for (struct dirent *one; (one = readdir(all)) && found < most;) if (one->d_name[0] != '.') list[found++] = (thread_act_t)atoi(one->d_name);
+  closedir(all);
+  // Only the part that the caller will free is kept.
+  size_t page = (size_t)sysconf(_SC_PAGESIZE), used = (found * sizeof *list + page - 1) / page * page, whole = most * sizeof *list;
+  if (used < whole) munmap((char *)list + used, whole - used);
+  *threads = list; *count = (mach_msg_type_number_t)found;
+  return KERN_SUCCESS;
+}
+kern_return_t thread_suspend(thread_act_t thread) { (void)thread; return KERN_FAILURE; }
+kern_return_t thread_resume(thread_act_t thread) { (void)thread; return KERN_FAILURE; }
+pthread_t pthread_from_mach_thread_np(mach_port_t thread) { return thread == (mach_port_t)gettid() ? pthread_self() : 0; }
 kern_return_t task_info(task_name_t task, task_flavor_t flavor, task_info_t info, mach_msg_type_number_t *count) {
   if (task != mach_task_self_ || !info || !count) return KERN_INVALID_ARGUMENT;
   char status[8192];

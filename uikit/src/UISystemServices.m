@@ -116,6 +116,12 @@
 - (instancetype)init { return [self initWithAcceptableTypeIdentifiers:@[]]; }
 - (instancetype)initWithAcceptableTypeIdentifiers:(NSArray *)a { if ((self = [super init])) _acceptableTypeIdentifiers = [a copy]; return self; }
 - (void)addAcceptableTypeIdentifiers:(NSArray *)a { _acceptableTypeIdentifiers = [_acceptableTypeIdentifiers arrayByAddingObjectsFromArray:a]; }
+static NSArray *ReadTypes(Class c) {
+  SEL s = NSSelectorFromString(@"readableTypeIdentifiersForItemProvider");
+  return [c respondsToSelector:s] ? ((id (*)(id, SEL))objc_msgSend)(c, s) : @[];
+}
+- (instancetype)initWithTypeIdentifiersForAcceptingClass:(Class)c { return [self initWithAcceptableTypeIdentifiers:ReadTypes(c)]; }
+- (void)addTypeIdentifiersForAcceptingClass:(Class)c { [self addAcceptableTypeIdentifiers:ReadTypes(c)]; }
 - (id)copyWithZone:(NSZone *)z { return [[UIPasteConfiguration alloc] initWithAcceptableTypeIdentifiers:_acceptableTypeIdentifiers]; }
 @end
 @implementation UIResponder (UIPasteConfigurationSupporting)

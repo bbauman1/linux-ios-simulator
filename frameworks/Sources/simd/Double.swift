@@ -702,16 +702,47 @@ private func cosineOfHalfTurns(_ x: Double) -> Double {
   let a = x.remainder(dividingBy: 2).magnitude, s = a > 0.5 ? 1 - a : a, c = s > 0.25 ? Foundation.sin((0.5 - s) * .pi) : Foundation.cos(s * .pi)
   return a > 0.5 ? -c : c
 }
-@_disfavoredOverload public func atan2<V: SIMD>(_ x: V, _ y: V) -> V where V.Scalar == Double { _each(x, y) { Foundation.atan2($0, $1) } }
-@_disfavoredOverload public func pow<V: SIMD>(_ x: V, _ y: V) -> V where V.Scalar == Double { _each(x, y) { Foundation.pow($0, $1) } }
-@_disfavoredOverload public func fmod<V: SIMD>(_ x: V, _ y: V) -> V where V.Scalar == Double { _each(x, y) { Foundation.fmod($0, $1) } }
-@_disfavoredOverload public func remainder<V: SIMD>(_ x: V, _ y: V) -> V where V.Scalar == Double { _each(x, y) { Foundation.remainder($0, $1) } }
-@_disfavoredOverload public func hypot<V: SIMD>(_ x: V, _ y: V) -> V where V.Scalar == Double { _each(x, y) { Foundation.hypot($0, $1) } }
-@_disfavoredOverload public func copysign<V: SIMD>(_ x: V, _ y: V) -> V where V.Scalar == Double { _each(x, y) { Foundation.copysign($0, $1) } }
-@_disfavoredOverload public func nextafter<V: SIMD>(_ x: V, _ y: V) -> V where V.Scalar == Double { _each(x, y) { Foundation.nextafter($0, $1) } }
-@_disfavoredOverload public func fdim<V: SIMD>(_ x: V, _ y: V) -> V where V.Scalar == Double { _each(x, y) { Foundation.fdim($0, $1) } }
-@_disfavoredOverload public func fmin<V: SIMD>(_ x: V, _ y: V) -> V where V.Scalar == Double { _each(x, y) { Double.minimum($0, $1) } }
-@_disfavoredOverload public func fmax<V: SIMD>(_ x: V, _ y: V) -> V where V.Scalar == Double { _each(x, y) { Double.maximum($0, $1) } }
+// One for each size: beside a generic one, the compiler finds pow(a.x, 2) + 1 ambiguous when a is a point and the sum a Double.
+@_disfavoredOverload public func atan2(_ x: SIMD2<Double>, _ y: SIMD2<Double>) -> SIMD2<Double> { _each(x, y) { Foundation.atan2($0, $1) } }
+@_disfavoredOverload public func atan2(_ x: SIMD3<Double>, _ y: SIMD3<Double>) -> SIMD3<Double> { _each(x, y) { Foundation.atan2($0, $1) } }
+@_disfavoredOverload public func atan2(_ x: SIMD4<Double>, _ y: SIMD4<Double>) -> SIMD4<Double> { _each(x, y) { Foundation.atan2($0, $1) } }
+@_disfavoredOverload public func atan2(_ x: SIMD8<Double>, _ y: SIMD8<Double>) -> SIMD8<Double> { _each(x, y) { Foundation.atan2($0, $1) } }
+@_disfavoredOverload public func pow(_ x: SIMD2<Double>, _ y: SIMD2<Double>) -> SIMD2<Double> { _each(x, y) { Foundation.pow($0, $1) } }
+@_disfavoredOverload public func pow(_ x: SIMD3<Double>, _ y: SIMD3<Double>) -> SIMD3<Double> { _each(x, y) { Foundation.pow($0, $1) } }
+@_disfavoredOverload public func pow(_ x: SIMD4<Double>, _ y: SIMD4<Double>) -> SIMD4<Double> { _each(x, y) { Foundation.pow($0, $1) } }
+@_disfavoredOverload public func pow(_ x: SIMD8<Double>, _ y: SIMD8<Double>) -> SIMD8<Double> { _each(x, y) { Foundation.pow($0, $1) } }
+@_disfavoredOverload public func fmod(_ x: SIMD2<Double>, _ y: SIMD2<Double>) -> SIMD2<Double> { _each(x, y) { Foundation.fmod($0, $1) } }
+@_disfavoredOverload public func fmod(_ x: SIMD3<Double>, _ y: SIMD3<Double>) -> SIMD3<Double> { _each(x, y) { Foundation.fmod($0, $1) } }
+@_disfavoredOverload public func fmod(_ x: SIMD4<Double>, _ y: SIMD4<Double>) -> SIMD4<Double> { _each(x, y) { Foundation.fmod($0, $1) } }
+@_disfavoredOverload public func fmod(_ x: SIMD8<Double>, _ y: SIMD8<Double>) -> SIMD8<Double> { _each(x, y) { Foundation.fmod($0, $1) } }
+@_disfavoredOverload public func remainder(_ x: SIMD2<Double>, _ y: SIMD2<Double>) -> SIMD2<Double> { _each(x, y) { Foundation.remainder($0, $1) } }
+@_disfavoredOverload public func remainder(_ x: SIMD3<Double>, _ y: SIMD3<Double>) -> SIMD3<Double> { _each(x, y) { Foundation.remainder($0, $1) } }
+@_disfavoredOverload public func remainder(_ x: SIMD4<Double>, _ y: SIMD4<Double>) -> SIMD4<Double> { _each(x, y) { Foundation.remainder($0, $1) } }
+@_disfavoredOverload public func remainder(_ x: SIMD8<Double>, _ y: SIMD8<Double>) -> SIMD8<Double> { _each(x, y) { Foundation.remainder($0, $1) } }
+@_disfavoredOverload public func hypot(_ x: SIMD2<Double>, _ y: SIMD2<Double>) -> SIMD2<Double> { _each(x, y) { Foundation.hypot($0, $1) } }
+@_disfavoredOverload public func hypot(_ x: SIMD3<Double>, _ y: SIMD3<Double>) -> SIMD3<Double> { _each(x, y) { Foundation.hypot($0, $1) } }
+@_disfavoredOverload public func hypot(_ x: SIMD4<Double>, _ y: SIMD4<Double>) -> SIMD4<Double> { _each(x, y) { Foundation.hypot($0, $1) } }
+@_disfavoredOverload public func hypot(_ x: SIMD8<Double>, _ y: SIMD8<Double>) -> SIMD8<Double> { _each(x, y) { Foundation.hypot($0, $1) } }
+@_disfavoredOverload public func copysign(_ x: SIMD2<Double>, _ y: SIMD2<Double>) -> SIMD2<Double> { _each(x, y) { Foundation.copysign($0, $1) } }
+@_disfavoredOverload public func copysign(_ x: SIMD3<Double>, _ y: SIMD3<Double>) -> SIMD3<Double> { _each(x, y) { Foundation.copysign($0, $1) } }
+@_disfavoredOverload public func copysign(_ x: SIMD4<Double>, _ y: SIMD4<Double>) -> SIMD4<Double> { _each(x, y) { Foundation.copysign($0, $1) } }
+@_disfavoredOverload public func copysign(_ x: SIMD8<Double>, _ y: SIMD8<Double>) -> SIMD8<Double> { _each(x, y) { Foundation.copysign($0, $1) } }
+@_disfavoredOverload public func nextafter(_ x: SIMD2<Double>, _ y: SIMD2<Double>) -> SIMD2<Double> { _each(x, y) { Foundation.nextafter($0, $1) } }
+@_disfavoredOverload public func nextafter(_ x: SIMD3<Double>, _ y: SIMD3<Double>) -> SIMD3<Double> { _each(x, y) { Foundation.nextafter($0, $1) } }
+@_disfavoredOverload public func nextafter(_ x: SIMD4<Double>, _ y: SIMD4<Double>) -> SIMD4<Double> { _each(x, y) { Foundation.nextafter($0, $1) } }
+@_disfavoredOverload public func nextafter(_ x: SIMD8<Double>, _ y: SIMD8<Double>) -> SIMD8<Double> { _each(x, y) { Foundation.nextafter($0, $1) } }
+@_disfavoredOverload public func fdim(_ x: SIMD2<Double>, _ y: SIMD2<Double>) -> SIMD2<Double> { _each(x, y) { Foundation.fdim($0, $1) } }
+@_disfavoredOverload public func fdim(_ x: SIMD3<Double>, _ y: SIMD3<Double>) -> SIMD3<Double> { _each(x, y) { Foundation.fdim($0, $1) } }
+@_disfavoredOverload public func fdim(_ x: SIMD4<Double>, _ y: SIMD4<Double>) -> SIMD4<Double> { _each(x, y) { Foundation.fdim($0, $1) } }
+@_disfavoredOverload public func fdim(_ x: SIMD8<Double>, _ y: SIMD8<Double>) -> SIMD8<Double> { _each(x, y) { Foundation.fdim($0, $1) } }
+@_disfavoredOverload public func fmin(_ x: SIMD2<Double>, _ y: SIMD2<Double>) -> SIMD2<Double> { _each(x, y) { Double.minimum($0, $1) } }
+@_disfavoredOverload public func fmin(_ x: SIMD3<Double>, _ y: SIMD3<Double>) -> SIMD3<Double> { _each(x, y) { Double.minimum($0, $1) } }
+@_disfavoredOverload public func fmin(_ x: SIMD4<Double>, _ y: SIMD4<Double>) -> SIMD4<Double> { _each(x, y) { Double.minimum($0, $1) } }
+@_disfavoredOverload public func fmin(_ x: SIMD8<Double>, _ y: SIMD8<Double>) -> SIMD8<Double> { _each(x, y) { Double.minimum($0, $1) } }
+@_disfavoredOverload public func fmax(_ x: SIMD2<Double>, _ y: SIMD2<Double>) -> SIMD2<Double> { _each(x, y) { Double.maximum($0, $1) } }
+@_disfavoredOverload public func fmax(_ x: SIMD3<Double>, _ y: SIMD3<Double>) -> SIMD3<Double> { _each(x, y) { Double.maximum($0, $1) } }
+@_disfavoredOverload public func fmax(_ x: SIMD4<Double>, _ y: SIMD4<Double>) -> SIMD4<Double> { _each(x, y) { Double.maximum($0, $1) } }
+@_disfavoredOverload public func fmax(_ x: SIMD8<Double>, _ y: SIMD8<Double>) -> SIMD8<Double> { _each(x, y) { Double.maximum($0, $1) } }
 @_disfavoredOverload public func fma<V: SIMD>(_ x: V, _ y: V, _ z: V) -> V where V.Scalar == Double { z.addingProduct(x, y) }
 
 // Single numbers, as in simd's C header

@@ -55,7 +55,7 @@ public struct AppExtensionPoint: @unchecked Sendable {
   public init(identifier: StaticString) throws {  }
   init() {}
 }
-extension AppExtensionPoint { public struct Definition: @unchecked Sendable {
+extension AppExtensionPoint { @resultBuilder public struct Definition: @unchecked Sendable {
   init() {}
   public static func buildBlock<each T>(_ a: AppExtensionPoint.Name, _ b: repeat each T) -> AppExtensionPoint { AppExtensionPoint() }
 } }
@@ -82,7 +82,7 @@ extension AppExtensionPoint.Scope { public enum Restriction: Sendable {
 } }
 extension AppExtensionPoint { public protocol Attribute {
 } }
-extension AppExtensionPoint { public struct Bind: @unchecked Sendable {
+extension AppExtensionPoint { @resultBuilder public struct Bind: @unchecked Sendable {
   init() {}
   public static func buildBlock(_ a: AppExtensionPoint.Identifier) -> AppExtensionPoint { AppExtensionPoint() }
   public static func buildBlock(_ a: AppExtensionPoint.Identifier, _ b: AppExtensionPoint.Capabilities) -> AppExtensionPoint { AppExtensionPoint() }
@@ -118,7 +118,7 @@ extension AppExtensionPoint { public struct Capabilities: @unchecked Sendable {
   public init(_ a: @escaping () -> AppExtensionPoint.Capabilities) {  }
   init() {}
 } }
-extension AppExtensionPoint.Capabilities { public struct Builder: @unchecked Sendable {
+extension AppExtensionPoint.Capabilities { @resultBuilder public struct Builder: @unchecked Sendable {
   init() {}
   public static func buildBlock<each T>(_ a: repeat each T) -> AppExtensionPoint.Capabilities { AppExtensionPoint.Capabilities() }
   public static func buildLimitedAvailability(_ a: AppExtensionPoint.Capabilities) -> AppExtensionPoint.Capabilities { AppExtensionPoint.Capabilities() }

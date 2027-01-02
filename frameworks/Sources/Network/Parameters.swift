@@ -19,7 +19,7 @@ public enum NWError: Error, Hashable, Sendable, CustomDebugStringConvertible, Lo
     static func last(_ code: Int32 = errno) -> NWError { .posix(POSIXErrorCode(rawValue: code) ?? .EIO) }
 }
 
-open class NWProtocolOptions: @unchecked Sendable { init() {} }
+open class NWProtocolOptions: @unchecked Sendable { var isLeftOut = false; init() {} }
 open class NWProtocolMetadata: @unchecked Sendable { var definition: NWProtocolDefinition?; init() {} }
 open class NWProtocolDefinition: @unchecked Sendable { public let name: String; init(_ name: String) { self.name = name } }
 open class NWProtocol: @unchecked Sendable {}

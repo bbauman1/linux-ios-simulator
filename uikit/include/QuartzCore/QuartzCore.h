@@ -133,6 +133,7 @@ CG_EXTERN CAToneMapMode const CAToneMapModeIfSupported NS_SWIFT_NAME(CAToneMapMo
 @property(nonatomic, copy) CALayerContentsFormat contentsFormat;
 /// Kept, but not followed: the screen here shows nothing brighter than white.
 @property(nonatomic, copy) CADynamicRange preferredDynamicRange;
+@property(nonatomic) BOOL wantsExtendedDynamicRangeContent;
 @property(nonatomic, copy) CAToneMapMode toneMapMode;
 @property(nonatomic) CGFloat contentsHeadroom;
 /// Whether a layer that is turned away still shows.

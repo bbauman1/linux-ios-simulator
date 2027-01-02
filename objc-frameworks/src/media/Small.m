@@ -87,11 +87,21 @@ OSStatus VTCompressionSessionPrepareToEncodeFrames(VTCompressionSessionRef s) { 
 CVPixelBufferPoolRef VTCompressionSessionGetPixelBufferPool(VTCompressionSessionRef s) { return NULL; }
 OSStatus VTSessionSetProperty(CFTypeRef s, CFStringRef k, CFTypeRef v) { return kVTInvalidSessionErr; }
 OSStatus VTCompressionSessionEncodeFrameWithOutputHandler(VTCompressionSessionRef s, CVImageBufferRef b, CMTime t, CMTime d, CFDictionaryRef p, VTEncodeInfoFlags *f, VTCompressionOutputHandler h) { return kVTInvalidSessionErr; }
+OSStatus VTCompressionSessionEncodeFrame(VTCompressionSessionRef s, CVImageBufferRef b, CMTime t, CMTime d, CFDictionaryRef p, void *r, VTEncodeInfoFlags *f) { return kVTInvalidSessionErr; }
+OSStatus VTSessionCopyProperty(CFTypeRef s, CFStringRef k, CFAllocatorRef a, void *out) { if (out) *(CFTypeRef *)out = NULL; return kVTInvalidSessionErr; }
 OSStatus VTCompressionSessionCompleteFrames(VTCompressionSessionRef s, CMTime t) { return kVTInvalidSessionErr; }
 #define V(name) const CFStringRef kVTCompressionPropertyKey_##name = (__bridge CFStringRef)@#name;
 V(RealTime) V(ExpectedFrameRate) V(MaxKeyFrameInterval) V(AverageBitRate) V(ProfileLevel) V(H264EntropyMode)
 #undef V
 OSStatus VTCopySupportedPropertyDictionaryForEncoder(int32_t w, int32_t h, CMVideoCodecType c, CFDictionaryRef s, CFStringRef *i, CFDictionaryRef *o) { return kVTCouldNotFindVideoEncoderErr; }
+#define V(name, text) const CFStringRef kVT##name = (__bridge CFStringRef)@text;
+V(CompressionPropertyKey_AllowFrameReordering, "AllowFrameReordering") V(CompressionPropertyKey_DataRateLimits, "DataRateLimits") V(CompressionPropertyKey_MaxFrameDelayCount, "MaxFrameDelayCount") V(CompressionPropertyKey_MaxH264SliceBytes, "MaxH264SliceBytes") V(CompressionPropertyKey_MaxKeyFrameIntervalDuration, "MaxKeyFrameIntervalDuration") V(CompressionPropertyKey_MinAllowedFrameQP, "MinAllowedFrameQP") V(CompressionPropertyKey_MaxAllowedFrameQP, "MaxAllowedFrameQP") V(CompressionPropertyKey_UsingHardwareAcceleratedVideoEncoder, "UsingHardwareAcceleratedVideoEncoder") 
+V(EncodeFrameOptionKey_ForceKeyFrame, "ForceKeyFrame") V(VideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder, "EnableHardwareAcceleratedVideoEncoder") V(VideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder, "RequireHardwareAcceleratedVideoEncoder")
+V(ProfileLevel_H264_Baseline_1_3, "H264_Baseline_1_3") V(ProfileLevel_H264_Baseline_AutoLevel, "H264_Baseline_AutoLevel") V(ProfileLevel_H264_ConstrainedBaseline_AutoLevel, "H264_ConstrainedBaseline_AutoLevel") V(ProfileLevel_H264_ConstrainedHigh_AutoLevel, "H264_ConstrainedHigh_AutoLevel")
+#define L(p) V(ProfileLevel_H264_##p##_3_0, "H264_" #p "_3_0") V(ProfileLevel_H264_##p##_3_1, "H264_" #p "_3_1") V(ProfileLevel_H264_##p##_3_2, "H264_" #p "_3_2") V(ProfileLevel_H264_##p##_4_0, "H264_" #p "_4_0") V(ProfileLevel_H264_##p##_4_1, "H264_" #p "_4_1") V(ProfileLevel_H264_##p##_4_2, "H264_" #p "_4_2") V(ProfileLevel_H264_##p##_5_0, "H264_" #p "_5_0") V(ProfileLevel_H264_##p##_5_1, "H264_" #p "_5_1") V(ProfileLevel_H264_##p##_5_2, "H264_" #p "_5_2")
+L(Baseline) L(Main) L(High)
+#undef L
+#undef V
 const CFStringRef kVTProfileLevel_HEVC_Main_AutoLevel = (__bridge CFStringRef) @"HEVC_Main_AutoLevel", kVTProfileLevel_H264_High_AutoLevel = (__bridge CFStringRef) @"H264_High_AutoLevel",
                   kVTProfileLevel_H264_Main_AutoLevel = (__bridge CFStringRef) @"H264_Main_AutoLevel";
 

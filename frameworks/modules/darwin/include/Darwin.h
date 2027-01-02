@@ -104,6 +104,12 @@ typedef struct malloc_statistics_t { unsigned blocks_in_use; size_t size_in_use,
 malloc_zone_t *malloc_default_zone(void);
 /// The number of blocks isn't known and stays 0.
 void malloc_zone_statistics(malloc_zone_t *zone, malloc_statistics_t *statistics);
+/// Gives free memory back to the system. Says 0, for "nothing that is known", as malloc doesn't count it.
+size_t malloc_zone_pressure_relief(malloc_zone_t *zone, size_t goal);
+/// Repeats a pattern of 4, 8 or 16 bytes until the memory is full.
+void memset_pattern4(void *target, const void *pattern, size_t count);
+void memset_pattern8(void *target, const void *pattern, size_t count);
+void memset_pattern16(void *target, const void *pattern, size_t count);
 
 #define TASK_THREAD_TIMES_INFO 3   // here with the time of threads that have ended
 #define TASK_BASIC_INFO_64 5
@@ -156,6 +162,34 @@ typedef struct task_basic_info_64 task_basic_info_data_t;
 #define TASK_VM_INFO_COUNT ((mach_msg_type_number_t)(sizeof(task_vm_info_data_t) / sizeof(natural_t)))
 // Only the four kinds above, and only for this process.
 kern_return_t task_info(task_name_t task, task_flavor_t flavor, task_info_t info, mach_msg_type_number_t *count);
+#define THREAD_BASIC_INFO 3
+typedef natural_t thread_flavor_t;
+typedef integer_t *thread_info_t;
+struct thread_basic_info {
+  time_value_t user_time, system_time;
+  integer_t cpu_usage;
+  policy_t policy;
+  integer_t run_state, flags, suspend_count, sleep_time;
+};
+typedef struct thread_basic_info thread_basic_info_data_t;
+typedef struct thread_basic_info *thread_basic_info_t;
+#define THREAD_BASIC_INFO_COUNT ((mach_msg_type_number_t)(sizeof(thread_basic_info_data_t) / sizeof(natural_t)))
+#define TH_STATE_RUNNING 1
+#define TH_STATE_WAITING 3
+#define TH_FLAGS_IDLE 2
+/// Its share of the processor isn't known and stays 0.
+#define THREAD_IDENTIFIER_INFO 4
+struct thread_identifier_info { uint64_t thread_id, thread_handle, dispatch_qaddr; };
+typedef struct thread_identifier_info thread_identifier_info_data_t;
+typedef struct thread_identifier_info *thread_identifier_info_t;
+#define THREAD_IDENTIFIER_INFO_COUNT ((mach_msg_type_number_t)(sizeof(thread_identifier_info_data_t) / sizeof(natural_t)))
+typedef thread_act_t *thread_act_array_t;
+/// All threads of this process. The caller frees the list with vm_deallocate.
+kern_return_t task_threads(task_t task, thread_act_array_t *threads, mach_msg_type_number_t *count);
+/// One thread can't stop another on Linux, so these fail.
+kern_return_t thread_suspend(thread_act_t thread);
+kern_return_t thread_resume(thread_act_t thread);
+kern_return_t thread_info(thread_act_t thread, thread_flavor_t flavor, thread_info_t info, mach_msg_type_number_t *count);
 
 #define HOST_VM_INFO64 4
 struct vm_statistics64 {
@@ -219,6 +253,7 @@ int sysctlbyname(const char *name, void *old, size_t *old_length, void *new_valu
 int _NSGetExecutablePath(char *buffer, uint32_t *size);
 const char *getprogname(void);
 int pthread_main_np(void);
+pthread_t pthread_from_mach_thread_np(mach_port_t thread);   // NULL for any thread but the calling one
 mach_port_t pthread_mach_thread_np(pthread_t thread);   // 0 for any thread but the calling one
 #ifndef SIM_THREADID  // the compiler for Objective-C has it with pthread_t, for C
 #define SIM_THREADID

@@ -33,9 +33,9 @@ public struct PKContactField: RawRepresentable, Hashable, Sendable {
 public enum PKPaymentSummaryItemType: UInt, Sendable { case final, pending }
 public enum PKShippingType: UInt, Sendable { case shipping, delivery, storePickup, servicePickup }
 
-open class PKPaymentSummaryItem: NSObject, NSCopying {
-    open var label = ""
-    open var amount = NSDecimalNumber.zero
+/*@objc(PKPaymentSummaryItem)*/ open class PKPaymentSummaryItem: NSObject, NSCopying {
+    /*@objc*/ open var label = ""
+    /*@objc*/ open var amount = NSDecimalNumber.zero
     open var type = PKPaymentSummaryItemType.final
     public override init() {}
     public convenience init(label: String, amount: NSDecimalNumber) { self.init(label: label, amount: amount, type: .final) }
@@ -47,7 +47,7 @@ open class PKPaymentSummaryItem: NSObject, NSCopying {
     }
     open override var hash: Int { label.hashValue }
 }
-open class PKShippingMethod: PKPaymentSummaryItem { open var identifier: String?; open var detail: String?; open var dateComponentsRange: PKDateComponentsRange? }
+/*@objc(PKShippingMethod)*/ open class PKShippingMethod: PKPaymentSummaryItem { /*@objc*/ open var identifier: String?; /*@objc*/ open var detail: String?; open var dateComponentsRange: PKDateComponentsRange? }
 open class PKDisbursementSummaryItem: PKPaymentSummaryItem {}
 open class PKInstantFundsOutFeeSummaryItem: PKPaymentSummaryItem {}
 /// Money that is added whenever the balance falls below the threshold.
@@ -60,30 +60,30 @@ open class PKRecurringPaymentSummaryItem: PKPaymentSummaryItem {
 }
 open class PKDeferredPaymentSummaryItem: PKPaymentSummaryItem { open var deferredDate = Date() }
 
-open class PKContact: NSObject {
-    open var name: PersonNameComponents?
-    open var postalAddress: CNPostalAddress?
-    open var phoneNumber: CNPhoneNumber?
-    open var emailAddress: String?
+/*@objc(PKContact)*/ open class PKContact: NSObject {
+    /*@objc*/ open var name: PersonNameComponents?
+    /*@objc*/ open var postalAddress: CNPostalAddress?
+    /*@objc*/ open var phoneNumber: CNPhoneNumber?
+    /*@objc*/ open var emailAddress: String?
     open var supplementarySubLocality: String?
 }
 
-open class PKPaymentRequest: NSObject {
+/*@objc(PKPaymentRequest)*/ open class PKPaymentRequest: NSObject {
     open class func availableNetworks() -> [PKPaymentNetwork] { PKPaymentNetwork.all }
-    open var merchantIdentifier = ""
-    open var countryCode = ""
-    open var currencyCode = ""
+    /*@objc*/ open var merchantIdentifier = ""
+    /*@objc*/ open var countryCode = ""
+    /*@objc*/ open var currencyCode = ""
     open var supportedNetworks: [PKPaymentNetwork] = []
-    open var supportedCountries: Set<String>?
+    /*@objc*/ open var supportedCountries: Set<String>?
     open var merchantCapabilities: PKMerchantCapability = []
-    open var paymentSummaryItems: [PKPaymentSummaryItem] = []
+    /*@objc*/ open var paymentSummaryItems: [PKPaymentSummaryItem] = []
     open var requiredBillingContactFields: Set<PKContactField> = []
     open var requiredShippingContactFields: Set<PKContactField> = []
     open var billingContact: PKContact?
     open var shippingContact: PKContact?
-    open var shippingMethods: [PKShippingMethod]?
+    /*@objc*/ open var shippingMethods: [PKShippingMethod]?
     open var shippingType = PKShippingType.shipping
-    open var applicationData: Data?
+    /*@objc*/ open var applicationData: Data?
     open var recurringPaymentRequest: PKRecurringPaymentRequest?
     open var automaticReloadPaymentRequest: PKAutomaticReloadPaymentRequest?
     open var deferredPaymentRequest: PKDeferredPaymentRequest?
@@ -111,30 +111,30 @@ open class PKPaymentRequest: NSObject {
 }
 
 public enum PKPaymentMethodType: UInt, Sendable { case unknown, debit, credit, prepaid, store, eMoney }
-open class PKPaymentMethod: NSObject {
+/*@objc(PKPaymentMethod)*/ open class PKPaymentMethod: NSObject {
     var _name: String?, _network: PKPaymentNetwork?, _type = PKPaymentMethodType.unknown
-    open var displayName: String? { _name }
+    /*@objc*/ open var displayName: String? { _name }
     open var network: PKPaymentNetwork? { _network }
     open var type: PKPaymentMethodType { _type }
     open var secureElementPass: PKSecureElementPass? { nil }
     open var paymentPass: PKPaymentPass? { nil }
     open var billingAddress: CNContact? { nil }
 }
-open class PKPaymentToken: NSObject {
+/*@objc(PKPaymentToken)*/ open class PKPaymentToken: NSObject {
     var _method = PKPaymentMethod(), _identifier = ""
-    open var paymentMethod: PKPaymentMethod { _method }
-    open var transactionIdentifier: String { _identifier }
+    /*@objc*/ open var paymentMethod: PKPaymentMethod { _method }
+    /*@objc*/ open var transactionIdentifier: String { _identifier }
     /// Empty, as in Apple's simulator. On a device it is encrypted for the shop's bank.
-    open var paymentData: Data { Data() }
-    open var paymentNetwork: String { _method.network?.rawValue ?? "" }
-    open var paymentInstrumentName: String { _method.displayName ?? "" }
+    /*@objc*/ open var paymentData: Data { Data() }
+    /*@objc*/ open var paymentNetwork: String { _method.network?.rawValue ?? "" }
+    /*@objc*/ open var paymentInstrumentName: String { _method.displayName ?? "" }
 }
-open class PKPayment: NSObject {
+/*@objc(PKPayment)*/ open class PKPayment: NSObject {
     var _token = PKPaymentToken(), _billing: PKContact?, _shipping: PKContact?, _way: PKShippingMethod?
-    open var token: PKPaymentToken { _token }
-    open var billingContact: PKContact? { _billing }
-    open var shippingContact: PKContact? { _shipping }
-    open var shippingMethod: PKShippingMethod? { _way }
+    /*@objc*/ open var token: PKPaymentToken { _token }
+    /*@objc*/ open var billingContact: PKContact? { _billing }
+    /*@objc*/ open var shippingContact: PKContact? { _shipping }
+    /*@objc*/ open var shippingMethod: PKShippingMethod? { _way }
 }
 
 public enum PKPaymentAuthorizationStatus: Int, Sendable {

@@ -93,6 +93,8 @@ public final class NWConnection: @unchecked Sendable, CustomDebugStringConvertib
     public let endpoint: NWEndpoint, parameters: NWParameters
     let work = DispatchQueue(label: "NWConnection"), isAccepted: Bool
     private let lock = NSRecursiveLock()
+    /// For the C functions, which set the queue before the start
+    var queueForC: DispatchQueue?
     // Guarded by the lock
     private var appQueue: DispatchQueue?, now = State.setup, onState: (@Sendable (State) -> Void)?, onPath: (@Sendable (NWPath) -> Void)?
     private var onViable: (@Sendable (Bool) -> Void)?, onBetter: (@Sendable (Bool) -> Void)?, path: NWPath?

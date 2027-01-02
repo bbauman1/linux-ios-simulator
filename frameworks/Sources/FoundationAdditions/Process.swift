@@ -19,6 +19,7 @@ extension ProcessInfo {
   /// True if `SIM_LOW_POWER_MODE` is 1.
   public var isLowPowerModeEnabled: Bool { environment["SIM_LOW_POWER_MODE"] == "1" }
   public var isiOSAppOnMac: Bool { false }
+  public var isiOSAppOnVision: Bool { false }
   public var isMacCatalystApp: Bool { false }
 
   public func beginActivity(options: ActivityOptions = [], reason: String) -> any NSObjectProtocol { NSObject() }

@@ -34,6 +34,7 @@ extension NSProcessInfo {
     public static let background = Self(rawValue: 0xFF), latencyCritical = Self(rawValue: 0xFF_0000_0000), userInteractive: Self = [.userInitiated, .latencyCritical]
   }
   public var isiOSAppOnMac: Bool { false }
+  public var isiOSAppOnVision: Bool { false }
   public var isMacCatalystApp: Bool { false }
   /// Nothing sleeps here, so an activity only has to be an object.
   public func beginActivity(options: ActivityOptions = [], reason: String) -> any NSObjectProtocol { NSObject() }

@@ -157,3 +157,7 @@ typedef struct AUPresetEvent { AudioUnitScope scope; AudioUnitElement element; C
 typedef struct MusicTrackLoopInfo { MusicTimeStamp loopDuration; SInt32 numberOfLoops; } MusicTrackLoopInfo;
 typedef struct CABarBeatTime { SInt32 bar; UInt16 beat, subbeat, subbeatDivisor, reserved; } CABarBeatTime;
 typedef void (*MusicSequenceUserCallback)(void *clientData, MusicSequence sequence, MusicTrack track, MusicTimeStamp time, const MusicEventUserData *event, MusicTimeStamp from, MusicTimeStamp to);
+typedef CF_ENUM(UInt32, AUVoiceIOSpeechActivityEvent) { kAUVoiceIOSpeechActivityHasStarted = 0, kAUVoiceIOSpeechActivityHasEnded = 1 };
+typedef void (^AUVoiceIOMutedSpeechActivityEventListener)(AUVoiceIOSpeechActivityEvent event);
+typedef CF_ENUM(UInt32, AUVoiceIOOtherAudioDuckingLevel) { kAUVoiceIOOtherAudioDuckingLevelDefault = 0, kAUVoiceIOOtherAudioDuckingLevelMin = 10, kAUVoiceIOOtherAudioDuckingLevelMid = 20, kAUVoiceIOOtherAudioDuckingLevelMax = 30 };
+typedef struct AUVoiceIOOtherAudioDuckingConfiguration { Boolean mEnableAdvancedDucking; AUVoiceIOOtherAudioDuckingLevel mDuckingLevel; } AUVoiceIOOtherAudioDuckingConfiguration;

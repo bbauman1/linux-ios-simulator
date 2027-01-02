@@ -66,6 +66,9 @@ UIKIT_EXTERN UITextContentType const
 @property(nonatomic) UITextInlinePredictionType inlinePredictionType;
 @property(nonatomic) UITextMathExpressionCompletionType mathExpressionCompletionType;
 @property(nonatomic) UIWritingToolsBehavior writingToolsBehavior;
+@property(nonatomic) UIWritingToolsResultOptions allowedWritingToolsResultOptions;
+@property(nullable, nonatomic, strong) UIConversationContext *conversationContext;
+@property(nonatomic) BOOL allowsNumberPadPopover;
 /// The smart types are kept but do nothing: typed text is never changed.
 @property(nonatomic) UITextSmartQuotesType smartQuotesType;
 @property(nonatomic) UITextSmartDashesType smartDashesType;
