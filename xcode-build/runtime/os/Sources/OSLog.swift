@@ -1,5 +1,5 @@
 @_exported import os
-@_exported import Foundation
+import Foundation
 
 /// Reads what the app itself has logged since it started, up to some thousand entries.
 public final class OSLogStore: @unchecked Sendable {

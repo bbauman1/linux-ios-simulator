@@ -594,17 +594,17 @@ public enum ToolSteps {
         // Core Graphics and UIKit bring Linux's versions of these types too, and only Foundation's name for them is clear.
         let files = (crypto.contains("mode_t") || crypto.contains("off_t")) && !crypto.contains("typealias mode_t"), found = files && crypto.contains(#/(?m)^\s*(?:import \w+; )*(?:\w+ )?import Foundation\b/#)
         let types = found ? crypto.replacing(#/(^|[^\w.])(mode_t|off_t)\b/#) { "\($0.1)Foundation.\($0.2)" } : crypto
-        let combine = publishCombine(types) ?? types
+        let bindable = (namesBindable ? nameBindable(types) : nil) ?? types
+        // Most of Core Foundation's names are in Foundation here. A file may import only a few types of that by name.
+        let named = bindable.contains(#/\b(?:kCF|CF)[A-Z]/#) && !bindable.contains(#/import Foundation\b(?!\.)/#) && bindable.contains(#/import \w+ Foundation\./#)
+            ? bindable.replacing("import CoreFoundation", with: "import CoreFoundation; import Foundation", maxReplacements: 1) : bindable
+        let combine = publishCombine(named) ?? named
         let bundles = nameBundle(combine, hasOwn: hasOwnBundle) ?? combine
         // Foundation for Linux has an empty type of this name: see ComponentsStyle.swift in frameworks/.
         let spans = bundles.replacing(#/\bDate\.ComponentsFormatStyle\b/#, with: "Date._ComponentsFormatStyle")
         let versions = rewriteVersionChecks(spans, keepOpaque: true) ?? spans
         // Only for files with UIKit's names, so that all others stay as they are.
-        let pages = (text.contains(#/\bUI[A-Z]\w/#.wordBoundaryKind(.simple)) ? importUIKit(versions) : nil) ?? versions
-        let bindable = (namesBindable ? nameBindable(pages) : nil) ?? pages
-        // Most of Core Foundation's names are in Foundation here. A file may import only a few types of that by name.
-        let result = bindable.contains(#/\b(?:kCF|CF)[A-Z]/#) && !bindable.contains(#/import Foundation\b(?!\.)/#) && bindable.contains(#/import \w+ Foundation\./#)
-            ? bindable.replacing("import CoreFoundation", with: "import CoreFoundation; import Foundation", maxReplacements: 1) : bindable
+        let result = (text.contains(#/\bUI[A-Z]\w/#.wordBoundaryKind(.simple)) ? importUIKit(versions) : nil) ?? versions
         return result == original ? nil : result
     }
 
