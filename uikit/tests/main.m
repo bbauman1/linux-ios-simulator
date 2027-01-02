@@ -2781,6 +2781,11 @@ static void TestBarsAndCommands(void) {
   CHECK([fits(@[ @"ro", @"en_GB", @"en" ], @"en-US") isEqual:@[ @"en" ]] && [fits(@[ @"ro", @"en-GB" ], @"en-US") isEqual:@[ @"en-GB" ]]);
   CHECK([fits(@[ @"it", @"zh_CN", @"zh_TW" ], @"zh-Hant-HK") isEqual:@[ @"zh_TW" ]] && [fits(@[ @"zh_HK", @"zh-Hans" ], @"zh-Hans-US") isEqual:@[ @"zh-Hans" ]]);
   CHECK([fits(@[ @"ro", @"pt", @"pt_BR" ], @"pt-BR") isEqual:@[ @"pt_BR" ]] && [fits(@[ @"ro", @"nb" ], @"de") isEqual:@[ @"ro" ]] && !fits(@[], @"de").count);
+  // Base.lproj counts as the language that an app was written in.
+  NSString *small = [NSTemporaryDirectory() stringByAppendingPathComponent:@"small.bundle"];
+  for (NSString *l in @[ @"Base.lproj", @"he.lproj" ]) [NSFileManager.defaultManager createDirectoryAtPath:[small stringByAppendingPathComponent:l] withIntermediateDirectories:YES attributes:nil error:NULL];
+  [@{@"CFBundleDevelopmentRegion" : @"en"} writeToFile:[small stringByAppendingPathComponent:@"Info.plist"] atomically:YES];
+  CHECK([[NSBundle bundleWithPath:small].preferredLocalizations isEqual:@[ @"en" ]], "%s", [NSBundle bundleWithPath:small].preferredLocalizations.description.UTF8String);
   // Observed structs arrive whole
   Noted *noted = [Noted new]; noted.values = [NSMutableArray new];
   Structs *parts = [Structs new]; parts.inner = [UIScrollView new];
