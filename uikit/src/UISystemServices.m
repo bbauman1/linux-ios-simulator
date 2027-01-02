@@ -122,6 +122,14 @@
 - (void)setPasteConfiguration:(UIPasteConfiguration *)c { objc_setAssociatedObject(self, @selector(pasteConfiguration), c, OBJC_ASSOCIATION_COPY_NONATOMIC); }
 @end
 
+// Item providers belong to Swift, and the Swift side reaches them through this method. Apps in Objective-C get them as the pasteboard has them.
+@protocol SIMSwiftPaste
+- (BOOL)simPasteItems:(BOOL)paste;
+@end
+BOOL SIMPasteItems(UIResponder *r, BOOL paste) {
+  return [r respondsToSelector:@selector(simPasteItems:)] && [(id<SIMSwiftPaste>)r simPasteItems:paste];
+}
+
 #pragma mark Input controllers
 @interface SIMDocumentProxy : NSObject <UITextDocumentProxy>
 @end

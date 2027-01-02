@@ -246,6 +246,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
   NSMutableDictionary<NSArray *, NSValue *> *_asked;  // sizes that views chose
   NSMutableDictionary<NSNumber *, SIMSideways *> *_sideways;
   UICollectionLayoutListConfiguration *_wholeList;
+  BOOL _sidebar;  // the first section turned out to be one
   NSMutableArray<UICollectionViewLayoutAttributes *> *_backs;  // behind the sections of lists
   CGSize _content;
   CGFloat _width;
@@ -269,7 +270,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 }
 - (void)setConfiguration:(UICollectionViewCompositionalLayoutConfiguration *)c { _configuration = [c copy]; [self invalidateLayout]; }
 - (UIColor *)simBackground {
-  if (!_wholeList) return nil;
+  if (!_wholeList) return _sidebar ? UIColor.systemGroupedBackgroundColor : nil;
   return _wholeList.backgroundColor ?: [_wholeList grouped] || _wholeList.appearance == UICollectionLayoutListAppearanceSidebar ? UIColor.systemGroupedBackgroundColor : UIColor.systemBackgroundColor;
 }
 - (UISwipeActionsConfiguration *)simSwipeActionsAt:(NSIndexPath *)p leading:(BOOL)leading {
@@ -544,7 +545,7 @@ static void Shift(SIMCompositionalSection *s, NSUInteger item, NSUInteger other,
       NSInteger last = (NSInteger)s->_items.count - 1;
       BOOL inset = sec->_list.appearance == UICollectionLayoutListAppearanceInsetGrouped, lead = sec->_list.headerMode == UICollectionLayoutListHeaderModeFirstItemInSection;
       for (NSInteger r = 0; r <= last; r++)
-        s->_items[r].simRow = (SIMListRow){.on = YES, .first = r == (lead ? 1 : 0), .last = r == last, .header = lead && r == 0, .look = sec->_list.appearance,
+        s->_items[r].simRow = (SIMListRow){.on = YES, .first = r == (lead ? 1 : 0), .last = r == last, .header = lead && r == 0, .headed = lead && r > 0 && sec->_list.appearance >= UICollectionLayoutListAppearanceSidebar, .look = sec->_list.appearance,
           .separator = sec->_list.showsSeparators && !(lead && r == 0) && !(inset && r == last),
           .topSeparator = !Now() && sec->_list.showsSeparators && r == (lead ? 1 : 0) &&
                           (sec->_list.appearance == UICollectionLayoutListAppearanceGrouped || (sec->_list.appearance == UICollectionLayoutListAppearancePlain && sec->_list.headerMode != UICollectionLayoutListHeaderModeNone))};
@@ -552,6 +553,7 @@ static void Shift(SIMCompositionalSection *s, NSUInteger item, NSUInteger other,
     }
     y = [self addEdges:NO at:y + c.bottom width:w to:s section:i];
     s->_end = y;
+    if (i == 0 && !_wholeList && !_sidebar && sec->_list.appearance >= UICollectionLayoutListAppearanceSidebar) { _sidebar = YES; [v simFoundSidebar]; }
     // It covers the collection view's color, also far above the first section and below the last one.
     UIColor *behindColor = !sec->_list || sec->_list.appearance >= UICollectionLayoutListAppearanceSidebar ? nil : sec->_list.backgroundColor ?: [sec->_list grouped] ? UIColor.systemGroupedBackgroundColor : UIColor.systemBackgroundColor;
     if (behindColor) {
