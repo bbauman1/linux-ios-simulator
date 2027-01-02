@@ -72,6 +72,7 @@ public final class Planner {
     /// Targets that others depend on, such as an app with its unit tests.
     private var usedTargets: Set<String> = []
     private let notes: SourceNotes
+    private var largeFiles = LargeFiles()
     private var diagnostics: Diagnostics { graph.diagnostics }
 
     public init(graph: BuildGraph, load: LoadOptions, options: PlanOptions) {
@@ -118,6 +119,7 @@ public final class Planner {
             if let target = graph.targets[id], target.kind != .macro { try planOnce(target, host: false) }
         }
         notes.save()
+        largeFiles.report(diagnostics)
         plan.diagnostics = diagnostics.all
         // A newer simbuild may write something else, so its own steps run again.
         for index in plan.tasks.indices where plan.tasks[index].command.first == options.tool {
@@ -758,7 +760,7 @@ public final class Planner {
         // The compiler that knows Objective-C leaves it only little, such as casts to and from CTFont.
         let onlyCasts = toolchain.sourceRewriter.contains("--only-casts")
         let rewrites = simulated && !toolchain.sourceRewriter.isEmpty && sources.contains {
-            !$0.hasPrefix(layout.derived + "/") && (onlyCasts ? notes.isTrue("needs rewriter with interop", about: $0, ToolSteps.needsRewriterWithInterop) : notes.isTrue("needs rewriter", about: $0, ToolSteps.needsRewriter))
+            !$0.hasPrefix(layout.derived + "/") && (onlyCasts ? notes.isTrue("needs rewriter with interop or for own names", about: $0, ToolSteps.needsRewriterWithInterop) : notes.isTrue("needs rewriter", about: $0, ToolSteps.needsRewriter))
         }
         arguments += wholeModule ? ["-whole-module-optimization", "-num-threads", "4"] : ["-incremental", "-enable-batch-mode"]
         // Otherwise a lone file is treated as a script.
@@ -813,6 +815,11 @@ public final class Planner {
                 arguments += implicit.flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
                 let imported = Set(sources.flatMap(importedModules))
                 let seesOnlyImports = settings.bool("SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY")
+                // The import in shared_modules.swift shows members, but no types. Apps use `@FetchRequest` in files that import only SwiftUI.
+                if imported.isSuperset(of: ["CoreData", "SwiftUI"]), simulatorModules.contains(where: { $0.contains("/_CoreData_SwiftUI.swiftmodule") }),
+                   sources.contains(where: { notes.isTrue("fetches without Core Data", about: $0) { $0.contains(#/\b(Sectioned)?Fetch(Request|edResults)\b/#.wordBoundaryKind(.simple)) && !$0.contains(#/import\s+CoreData\b/#) } }) {
+                    arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "_CoreData_SwiftUI"]
+                }
                 // A framework's own header is seen in all its Swift files, and so is what it imports. CocoaPods writes one with UIKit for every pod.
                 if sources.contains(where: { notes.isTrue("names UIKit", about: $0) { $0.contains("UI") && $0.contains(#/\bUI[A-Z]/#.wordBoundaryKind(.simple)) } }), simulatorModules.contains(where: { $0.contains("/UIKit.swiftmodule") }),
                    // SwiftUI brings it along too, which a file that sees only what it imports has to be told.
@@ -1370,6 +1377,7 @@ public final class Planner {
                 diagnostics.warn("\(target.id): resource is missing", path: path)
                 continue
             }
+            largeFiles.look(at: path)
             let type = path.pathExtension
             if type == "mlmodel" || type == "mlpackage" || type == "xcmappingmodel", !resource.verbatim { continue }
             if type == "xcassets" || type == "icon", !resource.verbatim {

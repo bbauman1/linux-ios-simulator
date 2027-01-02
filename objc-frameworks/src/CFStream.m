@@ -8,8 +8,7 @@ NAME(kCFStreamPropertyFileCurrentOffset) NAME(kCFStreamPropertyDataWritten) NAME
 NAME(kCFStreamNetworkServiceTypeVideo) NAME(kCFStreamNetworkServiceTypeVoice)
 NAME(kCFStreamErrorHTTPDomain) NAME(kCFStreamPropertyHTTPResponseHeader) NAME(kCFStreamPropertyHTTPFinalURL) NAME(kCFStreamPropertyHTTPFinalRequest) NAME(kCFStreamPropertyHTTPShouldAutoredirect)
 NAME(kCFStreamPropertyHTTPAttemptPersistentConnection) NAME(kCFStreamPropertyHTTPProxy) NAME(kCFStreamPropertyHTTPProxyHost) NAME(kCFStreamPropertyHTTPProxyPort) NAME(kCFStreamPropertyHTTPRequestBytesWrittenCount)
-const CFStringRef kCFNetworkProxiesHTTPEnable = (__bridge const CFStringRef)@"HTTPEnable", kCFNetworkProxiesHTTPProxy = (__bridge const CFStringRef)@"HTTPProxy", kCFNetworkProxiesHTTPPort = (__bridge const CFStringRef)@"HTTPPort",
-    kCFHTTPVersion1_0 = (__bridge const CFStringRef)@"HTTP/1.0", kCFHTTPVersion1_1 = (__bridge const CFStringRef)@"HTTP/1.1", kCFHTTPVersion2_0 = (__bridge const CFStringRef)@"HTTP/2.0";
+const CFStringRef kCFNetworkProxiesHTTPEnable = (__bridge const CFStringRef)@"HTTPEnable", kCFNetworkProxiesHTTPProxy = (__bridge const CFStringRef)@"HTTPProxy", kCFNetworkProxiesHTTPPort = (__bridge const CFStringRef)@"HTTPPort";
 
 NSString *const NSStreamNetworkServiceTypeVoIP = @"kCFStreamNetworkServiceTypeVoIP", *const NSStreamNetworkServiceTypeVideo = @"kCFStreamNetworkServiceTypeVideo", *const NSStreamNetworkServiceTypeBackground = @"kCFStreamNetworkServiceTypeBackground",
     *const NSStreamNetworkServiceTypeVoice = @"kCFStreamNetworkServiceTypeVoice", *const NSStreamNetworkServiceTypeCallSignaling = @"kCFStreamNetworkServiceTypeCallSignaling";
@@ -17,88 +16,19 @@ NSString *const NSStreamNetworkServiceTypeVoIP = @"kCFStreamNetworkServiceTypeVo
 - (CFRunLoopRef)getCFRunLoop { return self == NSRunLoop.currentRunLoop ? CFRunLoopGetCurrent() : (__bridge CFRunLoopRef)self; }
 @end
 
-#pragma mark Messages
-@interface SIMHTTPMessage : NSObject <NSCopying> {
- @public BOOL _isRequest, _complete; NSString *_method, *_version, *_line; NSURL *_url; NSInteger _status; NSMutableArray<NSString *> *_names; NSMutableDictionary<NSString *, NSString *> *_values; NSMutableData *_body, *_raw;
-}
-@end
-@implementation SIMHTTPMessage
-- (instancetype)init { if ((self = [super init])) { _names = [NSMutableArray array]; _values = [NSMutableDictionary dictionary]; _version = @"HTTP/1.1"; } return self; }
-- (id)copyWithZone:(NSZone *)zone { return self; }
-- (void)set:(NSString *)value for:(NSString *)name {
-  NSString *key = name.lowercaseString; NSUInteger i = [_names indexOfObjectPassingTest:^BOOL(NSString *n, NSUInteger at, BOOL *stop) { return [n.lowercaseString isEqual:key]; }];
-  if (!value) { if (i != NSNotFound) [_names removeObjectAtIndex:i]; [_values removeObjectForKey:key]; return; }
-  if (i == NSNotFound) [_names addObject:name];
-  _values[key] = value;
-}
-- (NSDictionary *)fields { NSMutableDictionary *d = [NSMutableDictionary dictionary]; for (NSString *n in _names) d[n] = _values[n.lowercaseString]; return d; }
-- (NSString *)firstLine {
-  if (_line) return _line;
-  if (_isRequest) { NSString *path = _url.path.length ? _url.path : @"/"; return [NSString stringWithFormat:@"%@ %@%@ %@", _method, path, _url.query ? [@"?" stringByAppendingString:_url.query] : @"", _version]; }
-  return [NSString stringWithFormat:@"%@ %ld %@", _version, (long)_status, [NSHTTPURLResponse localizedStringForStatusCode:_status]];
-}
-/// Takes what came in so far. The header ends with an empty line.
-- (BOOL)append:(const UInt8 *)bytes length:(NSUInteger)n {
-  if (_complete) { if (!_body) _body = [NSMutableData data]; [_body appendBytes:bytes length:n]; return YES; }
-  if (!_raw) _raw = [NSMutableData data];
-  [_raw appendBytes:bytes length:n];
-  NSRange end = [_raw rangeOfData:[NSData dataWithBytes:"\r\n\r\n" length:4] options:0 range:NSMakeRange(0, _raw.length)];
-  if (end.location == NSNotFound) return YES;
-  NSString *text = [[NSString alloc] initWithData:[_raw subdataWithRange:NSMakeRange(0, end.location)] encoding:NSISOLatin1StringEncoding];
-  NSArray<NSString *> *lines = [text componentsSeparatedByString:@"\r\n"], *first = [lines[0] componentsSeparatedByString:@" "];
-  if (first.count < 2) return NO;
-  _line = lines[0];
-  if (_isRequest) { _method = first[0]; _url = [NSURL URLWithString:first[1]]; _version = first.count > 2 ? first[2] : @"HTTP/1.0"; } else { _version = first[0]; _status = first[1].integerValue; }
-  for (NSUInteger i = 1; i < lines.count; i++) {
-    NSRange colon = [lines[i] rangeOfString:@":"];
-    if (colon.location != NSNotFound) [self set:[[lines[i] substringFromIndex:NSMaxRange(colon)] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet] for:[lines[i] substringToIndex:colon.location]];
-  }
-  NSUInteger from = NSMaxRange(end); NSData *rest = [_raw subdataWithRange:NSMakeRange(from, _raw.length - from)]; _raw = nil; _complete = YES;
-  return rest.length ? [self append:rest.bytes length:rest.length] : YES;
-}
-@end
-#define MESSAGE(m) ((__bridge SIMHTTPMessage *)(m))
-CFHTTPMessageRef CFHTTPMessageCreateRequest(CFAllocatorRef a, CFStringRef method, CFURLRef url, CFStringRef version) {
-  SIMHTTPMessage *m = [SIMHTTPMessage new]; m->_isRequest = m->_complete = YES; m->_method = [(__bridge NSString *)method copy]; m->_url = (__bridge NSURL *)url; if (version) m->_version = (__bridge NSString *)version;
-  return (__bridge_retained CFHTTPMessageRef)m;
-}
-CFHTTPMessageRef CFHTTPMessageCreateResponse(CFAllocatorRef a, CFIndex status, CFStringRef description, CFStringRef version) {
-  SIMHTTPMessage *m = [SIMHTTPMessage new]; m->_complete = YES; m->_status = status; if (version) m->_version = (__bridge NSString *)version;
-  if (description) m->_line = [NSString stringWithFormat:@"%@ %ld %@", m->_version, (long)status, (__bridge NSString *)description];
-  return (__bridge_retained CFHTTPMessageRef)m;
-}
-CFHTTPMessageRef CFHTTPMessageCreateEmpty(CFAllocatorRef a, Boolean isRequest) { SIMHTTPMessage *m = [SIMHTTPMessage new]; m->_isRequest = isRequest; return (__bridge_retained CFHTTPMessageRef)m; }
-Boolean CFHTTPMessageAppendBytes(CFHTTPMessageRef m, const UInt8 *bytes, CFIndex n) { return [MESSAGE(m) append:bytes length:n]; }
-Boolean CFHTTPMessageIsRequest(CFHTTPMessageRef m) { return MESSAGE(m)->_isRequest; }
-Boolean CFHTTPMessageIsHeaderComplete(CFHTTPMessageRef m) { return m && MESSAGE(m)->_complete; }
-void CFHTTPMessageSetHeaderFieldValue(CFHTTPMessageRef m, CFStringRef name, CFStringRef value) { [MESSAGE(m) set:[(__bridge NSString *)value copy] for:(__bridge NSString *)name]; }
-CFStringRef CFHTTPMessageCopyHeaderFieldValue(CFHTTPMessageRef m, CFStringRef name) { return (__bridge_retained CFStringRef)MESSAGE(m)->_values[((__bridge NSString *)name).lowercaseString]; }
-CFDictionaryRef CFHTTPMessageCopyAllHeaderFields(CFHTTPMessageRef m) { return m ? (__bridge_retained CFDictionaryRef)[MESSAGE(m) fields] : NULL; }
-void CFHTTPMessageSetBody(CFHTTPMessageRef m, CFDataRef body) { MESSAGE(m)->_body = [(__bridge NSData *)body mutableCopy]; }
-CFDataRef CFHTTPMessageCopyBody(CFHTTPMessageRef m) { return (__bridge_retained CFDataRef)[MESSAGE(m)->_body copy]; }
-CFDataRef CFHTTPMessageCopySerializedMessage(CFHTTPMessageRef ref) {
-  SIMHTTPMessage *m = MESSAGE(ref); NSMutableString *s = [NSMutableString stringWithFormat:@"%@\r\n", [m firstLine]];
-  for (NSString *n in m->_names) [s appendFormat:@"%@: %@\r\n", n, m->_values[n.lowercaseString]];
-  [s appendString:@"\r\n"]; NSMutableData *d = [[s dataUsingEncoding:NSUTF8StringEncoding] mutableCopy]; if (m->_body) [d appendData:m->_body];
-  return (__bridge_retained CFDataRef)d;
-}
-CFURLRef CFHTTPMessageCopyRequestURL(CFHTTPMessageRef m) { return (__bridge_retained CFURLRef)MESSAGE(m)->_url; }
-CFStringRef CFHTTPMessageCopyRequestMethod(CFHTTPMessageRef m) { return (__bridge_retained CFStringRef)MESSAGE(m)->_method; }
-CFStringRef CFHTTPMessageCopyVersion(CFHTTPMessageRef m) { return (__bridge_retained CFStringRef)MESSAGE(m)->_version; }
-CFIndex CFHTTPMessageGetResponseStatusCode(CFHTTPMessageRef m) { return m ? MESSAGE(m)->_status : 0; }
-CFStringRef CFHTTPMessageCopyResponseStatusLine(CFHTTPMessageRef m) { return m ? (__bridge_retained CFStringRef)[MESSAGE(m) firstLine] : NULL; }
 CFDictionaryRef CFNetworkCopySystemProxySettings(void) { return (__bridge_retained CFDictionaryRef)@{}; }
 
-#pragma mark A stream that loads a message
+#pragma mark A stream that loads a message, which CFHTTPMessage.m keeps
+#define MESSAGE(m) ((__bridge CFHTTPMessageRef)(m))
 enum { Most = 1 << 20, Least = 1 << 18 };  // A radio never ends, so loading waits while this much is unread.
 @interface SIMHTTPStream : NSInputStream <NSURLSessionDataDelegate> {
- @public SIMHTTPMessage *_message, *_answer; NSMutableDictionary *_set;
+ @public id _message, _answer; NSMutableDictionary *_set;
   NSMutableData *_data; NSUInteger _at; BOOL _ended, _waits, _told, _opened; NSStreamStatus _state; NSError *_failure; NSURL *_last;
   NSURLSession *_session; NSURLSessionDataTask *_task; NSRunLoop *_loop; NSString *_mode; NSTimer *_keeper; __weak id<NSStreamDelegate> _to;
 }
 @end
 @implementation SIMHTTPStream
-- (instancetype)initWithMessage:(SIMHTTPMessage *)m { if ((self = [super init])) { _message = m; _data = [NSMutableData data]; _set = [NSMutableDictionary dictionary]; _last = m->_url; } return self; }
+- (instancetype)initWithMessage:(id)m { if ((self = [super init])) { _message = m; _data = [NSMutableData data]; _set = [NSMutableDictionary dictionary]; _last = CFBridgingRelease(CFHTTPMessageCopyRequestURL(MESSAGE(m))); } return self; }
 - (void)dealloc { [_session invalidateAndCancel]; }
 - (id<NSStreamDelegate>)delegate { return _to; }
 - (void)setDelegate:(id<NSStreamDelegate>)d { _to = d; }
@@ -127,8 +57,9 @@ enum { Most = 1 << 20, Least = 1 << 18 };  // A radio never ends, so loading wai
 }
 - (void)open {
   @synchronized (self) { if (_state != NSStreamStatusNotOpen) return; _state = NSStreamStatusOpen; }
-  NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:_message->_url]; r.HTTPMethod = _message->_method; r.HTTPBody = _message->_body; r.timeoutInterval = 60;
-  for (NSString *n in _message->_names) [r setValue:_message->_values[n.lowercaseString] forHTTPHeaderField:n];
+  NSMutableURLRequest *r = [NSMutableURLRequest requestWithURL:_last]; r.timeoutInterval = 60;
+  r.HTTPMethod = CFBridgingRelease(CFHTTPMessageCopyRequestMethod(MESSAGE(_message))); NSData *body = CFBridgingRelease(CFHTTPMessageCopyBody(MESSAGE(_message))); if (body.length) r.HTTPBody = body;
+  [(NSDictionary *)CFBridgingRelease(CFHTTPMessageCopyAllHeaderFields(MESSAGE(_message))) enumerateKeysAndObjectsUsingBlock:^(id name, id value, BOOL *stop) { [r setValue:value forHTTPHeaderField:name]; }];
   // The session keeps its delegate until it ends, which would keep an abandoned stream loading.
   NSOperationQueue *q = [NSOperationQueue new]; q.maxConcurrentOperationCount = 1;
   NSURLSessionConfiguration *c = [NSURLSessionConfiguration ephemeralSessionConfiguration];
@@ -181,8 +112,9 @@ enum { Most = 1 << 20, Least = 1 << 18 };  // A radio never ends, so loading wai
   done(follow ? request : nil);
 }
 - (void)URLSession:(NSURLSession *)s dataTask:(NSURLSessionDataTask *)t didReceiveResponse:(NSURLResponse *)r completionHandler:(void (^)(NSURLSessionResponseDisposition))done {
-  SIMHTTPMessage *m = [SIMHTTPMessage new]; m->_complete = YES; NSHTTPURLResponse *h = (NSHTTPURLResponse *)r;
-  if ([h isKindOfClass:NSHTTPURLResponse.class]) { m->_status = h.statusCode; [h.allHeaderFields enumerateKeysAndObjectsUsingBlock:^(id k, id v, BOOL *stop) { [m set:[v description] for:k]; }]; }
+  NSHTTPURLResponse *h = (NSHTTPURLResponse *)r; BOOL web = [h isKindOfClass:NSHTTPURLResponse.class];
+  id m = CFBridgingRelease(CFHTTPMessageCreateResponse(NULL, web ? h.statusCode : 0, NULL, kCFHTTPVersion1_1));
+  if (web) [h.allHeaderFields enumerateKeysAndObjectsUsingBlock:^(id k, id v, BOOL *stop) { CFHTTPMessageSetHeaderFieldValue(MESSAGE(m), (__bridge CFStringRef)k, (__bridge CFStringRef)[v description]); }];
   @synchronized (self) { _answer = m; }
   done(NSURLSessionResponseAllow);
 }
@@ -192,11 +124,11 @@ enum { Most = 1 << 20, Least = 1 << 18 };  // A radio never ends, so loading wai
 }
 - (void)URLSession:(NSURLSession *)s task:(NSURLSessionTask *)t didCompleteWithError:(NSError *)error { @synchronized (self) { if (_state == NSStreamStatusClosed) return; _ended = YES; _failure = error; } [self tell]; }
 @end
-CFReadStreamRef CFReadStreamCreateForHTTPRequest(CFAllocatorRef a, CFHTTPMessageRef request) { return (__bridge_retained CFReadStreamRef)[[SIMHTTPStream alloc] initWithMessage:MESSAGE(request)]; }
+CFReadStreamRef CFReadStreamCreateForHTTPRequest(CFAllocatorRef a, CFHTTPMessageRef request) { return (__bridge_retained CFReadStreamRef)[[SIMHTTPStream alloc] initWithMessage:(__bridge id)request]; }
 CFReadStreamRef CFReadStreamCreateForStreamedHTTPRequest(CFAllocatorRef a, CFHTTPMessageRef request, CFReadStreamRef body) {
   NSInputStream *from = (__bridge NSInputStream *)body; NSMutableData *all = [NSMutableData data]; UInt8 some[16384]; NSInteger n; [from open];
   while ((n = [from read:some maxLength:sizeof some]) > 0) [all appendBytes:some length:n];
-  MESSAGE(request)->_body = all; return CFReadStreamCreateForHTTPRequest(a, request);
+  CFHTTPMessageSetBody(request, (__bridge CFDataRef)all); return CFReadStreamCreateForHTTPRequest(a, request);
 }
 
 #pragma mark Streams

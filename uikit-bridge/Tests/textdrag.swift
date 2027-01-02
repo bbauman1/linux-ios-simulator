@@ -60,7 +60,15 @@ final class Watcher: NSObject, UITextDropDelegate, UITextDragDelegate {
             let button = UIButton(type: .system); button.isSpringLoaded = true
             precondition(button.isSpringLoaded && button.interactions.count == 1)
             precondition(UIEventAttribution(sourceIdentifier: 7, destinationURL: URL(string: "https://example.com")!, sourceDescription: "Ad", purchaser: "Shop").sourceIdentifier == 7)
-            print("textdrag: all passed"); exit(0)
+            let big = NSItemProvider(object: NSAttributedString(string: "Big", attributes: [.font: UIFont.systemFont(ofSize: 31)]))
+            precondition(big.canLoadObject(ofClass: NSAttributedString.self) && big.canLoadObject(ofClass: NSString.self) && !big.canLoadObject(ofClass: UIImage.self))
+            nonisolated(unsafe) var size: CGFloat = 0, plain = ""
+            _ = big.loadObject(ofClass: NSAttributedString.self) { text, _ in size = ((text as? NSAttributedString)?.attribute(.font, at: 0, effectiveRange: nil) as? UIFont)?.pointSize ?? 0 }
+            _ = big.loadObject(ofClass: NSString.self) { text, _ in plain = (text as? NSString).map { String(describing: $0) } ?? "" }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                precondition(size == 31 && plain == "Big", "\(size) \(plain)")
+                print("textdrag: all passed"); exit(0)
+            }
         }
     }
 }
