@@ -75,6 +75,14 @@
    "title": "Keep a list's rows as they are when one is added",
    "body": "When a row is added to a list, the rows that were there stay as they are. Each row's button usually holds the whole list in its action, so until now every new row ran every other row's button style and contents again.\n\n- A button's style runs again only when its label, role or style changes. Its action is always the newest one.\n- Modifiers that change the environment compare by the value they set, and so do `strikethrough`, `underline`, `italic`, `disabled` and `redacted`.\n\nIn a page that adds 12 rows one after the other, the last one updates 805 views instead of 1,377. A new test checks that only the new row's style runs, and that older buttons act on the newest list. All 799 SwiftUI tests and 12 test apps pass.",
    "since": 1798889819.8106058
+  },
+  {
+   "pr": 1000405,
+   "branch": "uikit/core",
+   "sha": "4153a3b23172775333b75f591e104737fd43ec78",
+   "title": "Bars over SwiftUI pages, wrapped button titles, and storyboard classes by their Objective-C names",
+   "body": "More UIKit library examples open unedited, and pages that mix UIKit and SwiftUI scroll as on iOS.\n\n- **SwiftUI inside UIKit**: bars turn solid once a SwiftUI page scrolls under them, and a swipe that starts on a UIKit view inside a SwiftUI scroll view scrolls it.\n- **Storyboards** find Swift classes by the name given in `@objc(Name)`, and so does `NSClassFromString`.\n- **Buttons** with a configuration grow taller when their title wraps. Not yet compared with Apple's simulator.\n- **Tables**: titles of grouped sections start where the rows' text does, and tables up to 320 points wide have margins of 16.\n- **Bars**: `barStyle = .black` works for toolbars and tab bars, and a navigation bar has its size while the first page loads.\n- **Smaller**: the center of a scroll view no longer moves with its content, `NSTextTab` options, and the older `CGPath(__byStroking:)` and `CGPath(__byDashing:)`.\n\nExamples that open now: GuillotineMenu, SwipeableTabBarController, QRCodeReader, Toast-Swift, reel-search, FSPagerView, DynamicButton and MKRingProgressView.\n\nTested with UIKit's Objective-C checks, all Swift tests of the bridge, and pictures of the examples.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
+   "since": 1798890230.0723574
   }
  ],
  "refused": {
@@ -102,8 +110,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798890223.8820786,
-  "beat": 1798890223.8820786
+  "since": 1798890232.4175541,
+  "beat": 1798890232.4175544
  },
  "limit": 8,
  "runs": [
@@ -419,7 +427,7 @@
   1000391,
   1000395
  ],
- "last": 1000404,
+ "last": 1000405,
  "pulls": {
   "1000077": 563,
   "1000083": 565,
