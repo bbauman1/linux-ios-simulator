@@ -439,7 +439,7 @@ open class AVCapturePhotoOutput: AVCaptureOutput, @unchecked Sendable {
   open var __supportedFlashModes: [NSNumber] { supportedFlashModes.map { NSNumber(value: $0.rawValue) } }
   /// The settings to be ready for. Nothing needs time here.
   open private(set) var preparedPhotoSettingsArray: [AVCapturePhotoSettings] = []
-  open func setPreparedPhotoSettingsArray(_ settings: [AVCapturePhotoSettings], completionHandler: (@Sendable (Bool, (any Error)?) -> Void)? = nil) {
+  @preconcurrency open func setPreparedPhotoSettingsArray(_ settings: [AVCapturePhotoSettings], completionHandler: (@Sendable (Bool, (any Error)?) -> Void)? = nil) {
     preparedPhotoSettingsArray = settings
     if let completionHandler { DispatchQueue.global().async { completionHandler(true, nil) } }
   }

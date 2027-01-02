@@ -145,6 +145,7 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
     }
 
     @Test func filesOnlyForSystemsWithObjectiveCAreKept() {
+        #expect(ToolSteps.showObjectiveC("#if canImport(ObjectiveC)\nfunc XCTExpectFailure() { dlsym(nil, \"XCTExpectFailureWithOptionsInBlock\") }\n#endif\n")?.contains("rethrows -> R { try failingBlock() }") == true)
         #expect(ToolSteps.showObjectiveC("// Name\n#if canImport(ObjectiveC)\nimport Foundation\n#if DEBUG\n#endif\nclass A {}\n#endif\n")
             == "// Name\n#if true                 \nimport Foundation\n#if DEBUG\n#endif\nclass A {}\n#endif\n")
         for other in ["#if canImport(ObjectiveC)\nlet a = 1\n#else\nlet a = 2\n#endif", "#if canImport(ObjectiveC)\nimport ObjectiveC\n#endif",
@@ -156,6 +157,9 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
     @Test func filesWithAnUnfairLockSeeDarwin() {
         #expect(ToolSteps.enumerateAtOnce("e.enumerateMatches(in: s, range: r) { }") == "e._simEnumerateMatches(in: s, range: r) { }")
         #expect(ToolSteps.enumerateAtOnce("Self.enumerateMatches(pattern, in: s)") == nil)
+        #expect(ToolSteps.enumerateAtOnce("detector.enumerateMatches(in: text) { result in }") == nil)
+        #expect(ToolSteps.enumerateAtOnce("func enumerateMatches(in text: String, match: M) { enumerateMatches(in: text, options: [], range: r) { } }")
+                == "func enumerateMatches(in text: String, match: M) { _simEnumerateMatches(in: text, options: [], range: r) { } }")
         #expect(ToolSteps.showDarwin("import Foundation\nlet t = s.st_mtimespec") == "import Darwin; import Foundation\nlet t = s.st_mtimespec")
         #expect(ToolSteps.showDarwin("#if DEBUG\n  import os\n  let n = _dyld_image_count()\n#endif") == "#if DEBUG\n  import MachO; import os\n  let n = _dyld_image_count()\n#endif")
         #expect(ToolSteps.showDarwin("import Foundation\nlet t = Darwin.close(3)") == "import Darwin; import Foundation\nlet t = Darwin.close(3)")
@@ -176,7 +180,9 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(ToolSteps.showDarwin("import Foundation\n// Not on Darwin. See com.apple.Darwin.notes") == nil)
         #expect(ToolSteps.showDarwin("#if canImport(Darwin)\nimport Darwin\n#endif") == nil)
         #expect(ToolSteps.showDarwin("#if !canImport(Darwin)\nimport CCrypto\nfunc memset_s() {}\n#endif")?.contains("#if !true ") == true)
+        #expect(ToolSteps.showDarwin("#if canImport(os)\n  import os\n  let a = _dyld_image_count()\n#endif") == "#if canImport(os)\n  import MachO; import os\n  let a = _dyld_image_count()\n#endif")
         #expect(ToolSteps.hideDarwin("#if canImport(Darwin)\nimport Darwin\n#endif") == nil)
+        #expect(ToolSteps.hideApple("#if canImport(Network)\n#elseif canImport(Glibc)\n#endif") == "#if false             \n#elseif canImport(Glibc)\n#endif")
         #expect(ToolSteps.hideDarwin("#if !canImport(Darwin)\nlet a = 1\n#endif") == "#if !false            \nlet a = 1\n#endif")
         let choice = "#if canImport(Darwin)\nlet l = os_unfair_lock()\n#endif\n#if canImport(Glibc)\nlet other = 1\n#endif"
         #expect(ToolSteps.showDarwin(choice)?.contains("#if false           \nlet other") == true)

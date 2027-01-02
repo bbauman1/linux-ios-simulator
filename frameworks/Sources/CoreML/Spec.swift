@@ -20,7 +20,7 @@ struct Message {
             }
         }
     }
-    private static func varint(_ rest: inout ArraySlice<UInt8>) throws -> UInt64 {
+    static func varint(_ rest: inout ArraySlice<UInt8>) throws -> UInt64 {
         var value: UInt64 = 0, shift: UInt64 = 0
         while let byte = rest.popFirst(), shift < 64 {
             value |= UInt64(byte & 127) << shift; shift += 7
@@ -28,7 +28,7 @@ struct Message {
         }
         throw MLModelError(.io, "The model file is broken")
     }
-    private static func fixed(_ rest: inout ArraySlice<UInt8>, _ count: Int) throws -> UInt64 {
+    static func fixed(_ rest: inout ArraySlice<UInt8>, _ count: Int) throws -> UInt64 {
         guard rest.count >= count else { throw MLModelError(.io, "The model file is broken") }
         defer { rest = rest.dropFirst(count) }
         return rest.prefix(count).reversed().reduce(0) { $0 << 8 | UInt64($1) }
@@ -37,6 +37,12 @@ struct Message {
     func has(_ field: Int) -> Bool { numbers[field] != nil || bytes[field] != nil }
     func int(_ field: Int) -> Int { Int(truncatingIfNeeded: numbers[field]?.last ?? 0) }
     func double(_ field: Int) -> Double { Double(bitPattern: numbers[field]?.last ?? 0) }
+    func float(_ field: Int) -> Float { Float(bitPattern: UInt32(truncatingIfNeeded: numbers[field]?.last ?? 0)) }
+    func floats(_ field: Int) throws -> [Float] {
+        var all = (numbers[field] ?? []).map { Float(bitPattern: UInt32(truncatingIfNeeded: $0)) }
+        for run in bytes[field] ?? [] { run.withUnsafeBytes { raw in all += (0..<raw.count / 4).map { raw.loadUnaligned(fromByteOffset: $0 * 4, as: Float.self) } } }
+        return all
+    }
     func text(_ field: Int) -> String { bytes[field]?.last.map { String(decoding: $0, as: UTF8.self) } ?? "" }
     func texts(_ field: Int) -> [String] { (bytes[field] ?? []).map { String(decoding: $0, as: UTF8.self) } }
     func message(_ field: Int) throws -> Message { try Message(bytes[field]?.last ?? []) }
@@ -54,23 +60,35 @@ struct Message {
     }
 }
 
-/// A model that is arithmetic on a few numbers: linear and logistic regression, trees, and the steps that prepare their input.
-/// Create ML makes such models from tables. Neural networks aren't run.
+/// Runs a model. Here are those that are arithmetic on a few numbers: linear and logistic regression, trees, and the steps that prepare
+/// their input. Create ML makes such models from tables. Networks.swift has the others.
 final class Runner: @unchecked Sendable {
     typealias Values = [String: MLFeatureValue]
     let inputs: [MLFeatureDescription], outputs: [MLFeatureDescription], states: [MLFeatureDescription], predicted: String, probabilities: String, metadata: Message
     private(set) var labels: [Any]?
+    typealias Memories = [String: Thing.Memory]
     private var run: (Values) throws -> Values = { $0 }
+    /// A program can read and write what the app keeps from one prediction to the next.
+    private var remembering: ((Values, Memories) throws -> Values)?
+    let structure: () throws -> MLModelStructure
+    /// The functions that the file has, and the one that is run if the app names none
+    let functions: [String]
 
-    init(_ model: Message) throws {
-        let about = try model.message(2)
-        inputs = try about.messages(1).map(MLFeatureDescription.init); outputs = try about.messages(10).map(MLFeatureDescription.init); states = try about.messages(13).map(MLFeatureDescription.init)
-        predicted = about.text(11); probabilities = about.text(12); metadata = try about.message(100)
+    convenience init(_ model: Message) throws { try self.init(model, weights: { throw MLModelError(.io, "The model's weights, \($0), are missing") }, function: nil) }
+    init(_ model: Message, weights: @escaping Weights, function: String?, code: Code? = nil) throws {
+        let whole = try model.message(2), all = try whole.messages(20), chosen = function ?? whole.text(21); functions = all.map { $0.text(1) }
+        // A file with several functions describes each of them.
+        let one = all.first { $0.text(1) == chosen } ?? (whole.has(1) || whole.has(10) ? nil : all.first)
+        if let function, one == nil, !(all.isEmpty && function == "main") { throw MLModelError(.generic, "The model has no function \(function)") }
+        metadata = try whole.message(100); structure = { try MLModelStructure(model, code, weights) }
+        let about = one ?? whole, fields = one == nil ? (1, 10, 13, 11, 12) : (2, 3, 6, 4, 5)
+        inputs = try about.messages(fields.0).map(MLFeatureDescription.init); outputs = try about.messages(fields.1).map(MLFeatureDescription.init); states = try about.messages(fields.2).map(MLFeatureDescription.init)
+        predicted = about.text(fields.3); probabilities = about.text(fields.4)
         let result = predicted.isEmpty ? outputs.first?.name ?? "" : predicted
 
         if let field = [200, 201, 202].first(where: model.has) {
             let pipeline = try field == 202 ? model.message(field) : model.message(field).message(1)
-            let steps = try pipeline.messages(1).map(Runner.init), wanted = outputs.map(\.name)
+            let steps = try pipeline.messages(1).map { try Runner($0, weights: weights, function: nil) }, wanted = outputs.map(\.name)
             labels = steps.compactMap(\.labels).last
             run = { given in
                 var all = given
@@ -141,12 +159,24 @@ final class Runner: @unchecked Sendable {
         } else if model.has(900) {
             let names = zip(inputs.map(\.name), outputs.map(\.name)).map { $0 }
             run = { given in Dictionary(uniqueKeysWithValues: names.compactMap { from, to in given[from].map { (to, $0) } }) }
+        } else if let field = [303, 403, 500].first(where: model.has) {
+            let network = try model.message(field)
+            if field == 403 { labels = try Classes(network).keys.map(\.base) }
+            run = try Self.network(network, inputs: inputs, outputs: outputs, predicted: predicted, probabilities: probabilities, isClassifier: field == 403)
+        } else if code != nil || model.has(502) {
+            let program = try Program(code ?? Code(model.message(502), weights: weights), function: chosen.isEmpty ? nil : chosen); labels = program.labels
+            remembering = Self.program(program, inputs: inputs, outputs: outputs)
+        } else if model.has(555) {
+            run = try Self.own(model.message(555), MLModelDescription(self), outputs: outputs.map(\.name))
+        } else if let other = try Self.small(model, inputs: inputs, outputs: outputs, predicted: predicted, probabilities: probabilities) {
+            run = other.run; labels = other.labels
         } else {
-            throw MLModelError(.generic, "Core ML on Linux runs regressions, trees and pipelines of them, not neural networks and other kinds of models")
+            let kinds = [2000: "text classifiers of Create ML", 2001: "word taggers of Create ML", 2002: "models on top of Apple's own picture network", 2003: "models that prepare sound", 2004: "gazetteers", 2005: "word embeddings", 2006: "models on top of Apple's own sound network", 555: "an app's own kinds of models"]
+            throw MLModelError(.generic, "Core ML on Linux doesn't run \(kinds.first { model.has($0.key) }?.value ?? "this kind of model")")
         }
     }
 
-    func callAsFunction(_ given: Values) throws -> Values { try run(given) }
+    func callAsFunction(_ given: Values, _ memories: Memories = [:]) throws -> Values { try remembering?(given, memories) ?? run(given) }
 
     // MARK: Shapes of models
     private func vector(_ body: @escaping ([Double]) throws -> Values) {
@@ -176,8 +206,8 @@ final class Runner: @unchecked Sendable {
     }
 
     // MARK: Arithmetic
-    private static func missing(_ name: String) -> MLModelError { MLModelError(.featureType, "The input has no \(name)") }
-    private static func numbers(_ value: MLFeatureValue) throws -> [Double] {
+    static func missing(_ name: String) -> MLModelError { MLModelError(.featureType, "The input has no \(name)") }
+    static func numbers(_ value: MLFeatureValue) throws -> [Double] {
         switch value.type {
         case .double: return [value.doubleValue]
         case .int64: return [Double(value.int64Value)]

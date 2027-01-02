@@ -47,7 +47,6 @@ extension CGBitmapInfo {
 }
 extension CGPath {
   public func componentsSeparated(using: CGPathFillRule) -> [CGPath] { _idle(); return [] }
-  public func intersects(_ a: CGPath, using: CGPathFillRule) -> Bool { _idle(); return false }
 }
 extension CGColor {
   public static var conversionTRCSize: CFString { "conversionTRCSize" as NSString }
@@ -358,9 +357,6 @@ nonisolated(unsafe) public let kCGUseLegacyHDREcosystem: CFString = "kCGUseLegac
 // let kCGStatusWindowLevel: CGWindowLevel
 // let kCGTornOffMenuWindowLevel: CGWindowLevel
 // let kCGUtilityWindowLevel: CGWindowLevel
-public func CGColorSpaceCreateLinearized(_ a: CGColorSpace) -> CGColorSpace? { _idle(); return nil }
-public func CGColorSpaceCreateExtended(_ a: CGColorSpace) -> CGColorSpace? { _idle(); return nil }
-public func CGColorSpaceCreateExtendedLinearized(_ a: CGColorSpace) -> CGColorSpace? { _idle(); return nil }
 public func CGContextGetEDRTargetHeadroom(_ a: CGContext) -> Float { _idle(); return 0 }
 public func CGConvertColorDataWithFormat(_ a: Int, _ b: Int, _ c: UnsafeMutableRawPointer!, _ d: CGColorDataFormat, _ e: UnsafeMutableRawPointer!, _ f: CGColorDataFormat, _ g: CFDictionary!) -> Bool { _idle(); return false }
 public func CGImageCreateCopyWithContentHeadroom(_ a: Float, _ b: CGImage) -> CGImage? { _idle(); return nil }

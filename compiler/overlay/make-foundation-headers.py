@@ -357,7 +357,7 @@ FIXES = {
     **{f'NS{n}Formatter.h': [(rf'NS_OPTIONS\(NSInteger, NS{n}FormatterUnit\)', f'NS_ENUM(NSInteger, NS{n}FormatterUnit)'),
                               (rf'^@interface NS{n}Formatter : NS(Object|Formatter)', f'@interface NS{n}Formatter : NSFormatter')] for n in ['Mass', 'Length', 'Energy']},
     'NSPredicate.h': [(r'GSBlockPredicateBlock, BOOL, id, (GS_GENERIC_CLASS\(NSDictionary,NSString\*,id\)\*)', r'GSBlockPredicateBlock, BOOL, id _Nullable, \1 _Nullable')],
-    'NSObject.h': [(r'^\+ \(BOOL\) instancesRespondToSelector:', r'+ (nonnull NSString *) description;\n\g<0>'), (r'^@property[^;]*\bclassName;', ''), (r'^- \(id\)(?= forwardingTargetForSelector:)', '- (nullable id)'), (r'^- \(IMP\)(?=\s*methodForSelector:)', '- (nullable IMP)'), (r'^- \(BOOL\) isEqual: \(id\).*', r'NS_ASSUME_NONNULL_END\n\g<0>\nNS_ASSUME_NONNULL_BEGIN'), (r'^([-+]) \(nullable id\)(?=\s*performSelector:)', r'\1 (null_unspecified id)'), (r'(?<=performSelector: )\(SEL\)aSelector', '(null_unspecified SEL)aSelector')],
+    'NSObject.h': [(r'^\+ \(BOOL\) instancesRespondToSelector:', r'+ (nonnull NSString *) description;\n+ (NSUInteger) hash;\n+ (nullable Class) superclass;\n\g<0>'), (r'^@property[^;]*\bclassName;', ''), (r'^- \(id\)(?= forwardingTargetForSelector:)', '- (nullable id)'), (r'^- \(IMP\)(?=\s*methodForSelector:)', '- (nullable IMP)'), (r'^- \(BOOL\) isEqual: \(id\).*', r'NS_ASSUME_NONNULL_END\n\g<0>\nNS_ASSUME_NONNULL_BEGIN'), (r'^([-+]) \(nullable id\)(?=\s*performSelector:)', r'\1 (null_unspecified id)'), (r'(?<=performSelector: )\(SEL\)aSelector', '(null_unspecified SEL)aSelector')],
     'NSString.h': [(r'GSNSStringEnumerationBlock, void, NSString\*', 'GSNSStringEnumerationBlock, void, NSString* _Nullable'), (r'^- \(NSString \*\)(?= stringByAddingPercentEncodingWithAllowedCharacters:)', '- (nullable NSString *)'), (r'options: \(NSUInteger\)opts', 'options: (NSStringCompareOptions)opts'),
                    (r'nullable\) (?=NSString\s*\*\s*(lastPathComponent|pathExtension);|NSArray<NSString \*> \*\s*pathComponents;)', 'nonnull) '),
                    (r'(?<=                       end: \()(?=NSUInteger \*\)parEndIndex)', 'nullable '), (r'^typedef NS_OPTIONS\(NSUInteger, NSStringCompareOptions\)\s*\{[^}]*\};', '#include <_FoundationTypes/_FoundationTypes.h>'),
@@ -517,6 +517,9 @@ def main(src, dst):
     # They return an object and never return. The compiler can't import that.
     p = os.path.join(dst, 'GNUstepBase', 'NSObject+GNUstepBase.h'); t, k = re.subn(r'^(- \(id\) \w+: \(SEL\)aSel) GS_NORETURN_METHOD;', r'\1;', open(p).read(), flags=re.M)
     if k != 3: sys.exit(f'NSObject+GNUstepBase.h: {k} methods that never return, not 3')
+    # Not Apple's either: for Swift it would hide contentSize in extensions of scroll views.
+    t, k = re.subn(r'^(\+ \(NSUInteger\) contentSizeOf: [^;]*);', r'\1 __attribute__((swift_private));', t, flags=re.M)
+    if k != 1: sys.exit(f'NSObject+GNUstepBase.h: contentSizeOf: found {k} times')
     t = t.replace('- (NSComparisonResult) compare: (id)anObject;\n', '')  # Not Apple's, and an app may have a compare(_:) of its own
     open(p, 'w').write(t)
     f = os.path.join(dst, 'Foundation')

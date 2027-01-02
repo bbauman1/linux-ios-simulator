@@ -196,6 +196,95 @@ struct GraysOnMaterialsPage: View {
     }
 }
 
+/// The same grays for text and symbols, large enough to read their color.
+struct TextsOnMaterialsPage: View {
+    private let columns: [Color] = [.white, Color(white: 0.5), .black, Color(red: 0.8, green: 0.15, blue: 0.25), Color(red: 0.1, green: 0.25, blue: 0.8), Color(red: 0.95, green: 0.8, blue: 0.1)]
+
+    var body: some View {
+        ZStack {
+            HStack(spacing: 0) { ForEach(columns.indices, id: \.self) { columns[$0] } }.ignoresSafeArea()
+            VStack(spacing: 16) {
+                texts.background(.ultraThinMaterial)
+                texts.background(.regularMaterial)
+                texts.background(.thickMaterial)
+            }
+        }
+    }
+    private var texts: some View {
+        VStack(spacing: 6) {
+            row.foregroundStyle(.primary)
+            row.foregroundStyle(.secondary)
+            row.foregroundStyle(.tertiary)
+            row.foregroundStyle(.quaternary)
+            row.foregroundStyle(Color.secondary)
+            row.foregroundStyle(.blue)
+        }
+        .font(.system(size: 26, weight: .black)).padding(.vertical, 8)
+    }
+    private var row: some View {
+        HStack(spacing: 0) { ForEach(0..<6) { _ in HStack(spacing: 4) { Text("I"); Image(systemName: "square.fill") }.frame(maxWidth: .infinity) } }
+    }
+}
+
+/// What modifiers that come after `ignoresSafeArea` cover: the view's place inside the safe area, or all that it fills. Each column
+/// ends under the status bar and the home indicator, and the numbers are the size and top that a reader behind it gets.
+struct BeyondSafeAreaPage: View {
+    private let fade = LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.3)], startPoint: .top, endPoint: .bottom)
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Color.orange.ignoresSafeArea().border(.blue, width: 4)
+            Color.orange.ignoresSafeArea().overlay(alignment: .top) { Text("Top").background(.white) }.overlay(alignment: .bottom) { Text("End").background(.white) }
+            Color.orange.opacity(0.4).ignoresSafeArea().background(.blue, in: Rectangle())
+            Color.orange.ignoresSafeArea().mask(fade)
+            Color.orange.ignoresSafeArea().clipShape(RoundedRectangle(cornerRadius: 24))
+            Color.orange.ignoresSafeArea().background { GeometryReader { Color.clear.preference(key: Places.self, value: [$0.frame(in: .global)]) } }
+            Hosted().ignoresSafeArea().mask(fade)
+        }
+        .overlayPreferenceValue(Places.self) { places in
+            if let place = places.first { Text("\(Int(place.minY)) \(Int(place.height))").padding(8).background(.white) }
+        }
+    }
+    private struct Places: PreferenceKey {
+        static let defaultValue: [CGRect] = []
+        static func reduce(value: inout [CGRect], nextValue: () -> [CGRect]) { value += nextValue() }
+    }
+    private struct Hosted: UIViewRepresentable {
+        func makeUIView(context: Context) -> UIView { let view = UIView(); view.backgroundColor = .systemPurple; return view }
+        func updateUIView(_ view: UIView, context: Context) {}
+    }
+}
+
+/// Prominent buttons in tints from white to black: which color their labels have. The bar's confirm button has the page's tint.
+struct LightTintsPage: View {
+    @State private var tint = 0
+    private let tints: [Color] = [.white, .yellow, Color(red: 0.6, green: 0.9, blue: 0.7), .mint, .orange, Color(white: 0.6), .blue, .black]
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 14) {
+                ForEach(tints.indices, id: \.self) { i in
+                    HStack(spacing: 14) {
+                        Button("Glass") {}.buttonStyle(.glassProminent)
+                        Button("", systemImage: "checkmark") {}.labelStyle(.iconOnly).buttonStyle(.glassProminent)
+                        Button("Bordered") {}.buttonStyle(.borderedProminent)
+                        Text("Own").padding(8).glassEffect(.regular.tint(tints[i]))
+                    }
+                    .tint(tints[i])
+                }
+                Button("Next tint") { tint = (tint + 1) % tints.count }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(red: 0.55, green: 0.6, blue: 0.7))
+            .navigationTitle("Tints").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Save") {}.buttonStyle(.glassProminent) }
+                ToolbarItem(placement: .confirmationAction) { Button(role: .confirm) {} }
+            }
+        }
+        .tint(tints[tint])
+    }
+}
+
 /// Glass whose content fills it with a material or a color, to show whether the light on its edge lies above the content.
 struct FilledPage: View {
     private let shape = RoundedRectangle(cornerRadius: 28)
@@ -627,5 +716,41 @@ struct BarPickerPage: View {
     }
     private var picker: some View {
         Picker("Source", selection: $choice) { Text("Music").tag(0); Text("YouTube").tag(1) }.pickerStyle(.segmented).fixedSize()
+    }
+}
+
+/// A large title in the row of the buttons, before and after scrolling, and on a second page.
+struct InlineLargePage: View {
+    var body: some View {
+        NavigationStack {
+            list("Inline Large").navigationDestination(for: Int.self) { _ in list("Second") }
+        }
+    }
+    private func list(_ title: String) -> some View {
+        List(0..<40, id: \.self) { NavigationLink("Row \($0)", value: $0) }
+            .navigationTitle(title).toolbarTitleDisplayMode(.inlineLarge)
+            .toolbar {
+                Button("Search", systemImage: "magnifyingglass") {}
+                Button("Bell", systemImage: "bell") {}
+            }
+    }
+}
+
+/// A tab with the prominent role beside two and four others, resting and chosen.
+@available(iOS 27.0, *)
+struct ProminentTabPage: View {
+    @State private var tab = 0
+    @State private var hasMore = false
+
+    var body: some View {
+        TabView(selection: $tab) {
+            Tab("Home", systemImage: "house.fill", value: 0) { Button("More tabs") { hasMore = true } }
+            Tab("Budget", systemImage: "chart.pie.fill", value: 1) { Text("Budget") }
+            if hasMore {
+                Tab("Profile", systemImage: "person.fill", value: 2) { Text("Profile") }
+                Tab("Saved", systemImage: "bookmark.fill", value: 3) { Text("Saved") }
+            }
+            Tab("Add", systemImage: "plus", value: 4, role: .prominent) { Text("Added") }
+        }
     }
 }

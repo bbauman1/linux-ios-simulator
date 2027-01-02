@@ -86,6 +86,7 @@ extension UIView.LayoutRegion {
     public class func readableContent() -> UIView.LayoutRegion { readableContent(cornerAdaptation: .none) }
     /// Where bars of the app's own go. The margins are a guess, not measured.
     public class func bar(onEdge edge: NSDirectionalRectEdge, extent: CGFloat) -> UIView.LayoutRegion { margins() }
+    public class func bar(onEdge edge: NSDirectionalRectEdge) -> UIView.LayoutRegion { margins() }
 }
 
 /// What `@Invalidating` does to a view after a change.
@@ -138,16 +139,6 @@ extension UIContentSizeCategory {
     /// The new category's place in the user info of `didChangeNotification`
     public static var newValueUserInfoKey: String { "UIContentSizeCategoryNewValueKey" }
 }
-
-// Numbers of font features, which apps get from Core Text through UIKit
-public let kNumberSpacingType = 6, kMonospacedNumbersSelector = 0, kProportionalNumbersSelector = 1
-public let kNumberCaseType = 21, kLowerCaseNumbersSelector = 0, kUpperCaseNumbersSelector = 1
-public let kStylisticAlternativesType = 35, kStylisticAltOneOnSelector = 2, kStylisticAltTwoOnSelector = 4, kStylisticAltThreeOnSelector = 6
-public let kStylisticAltFourOnSelector = 8, kStylisticAltFiveOnSelector = 10, kStylisticAltSixOnSelector = 12, kStylisticAltSevenOnSelector = 14
-public let kVerticalPositionType = 10, kNormalPositionSelector = 0, kSuperiorsSelector = 1, kInferiorsSelector = 2, kOrdinalsSelector = 3, kScientificInferiorsSelector = 4
-public let kFractionsType = 11, kNoFractionsSelector = 0, kVerticalFractionsSelector = 1, kDiagonalFractionsSelector = 2
-public let kLowerCaseType = 37, kDefaultLowerCaseSelector = 0, kLowerCaseSmallCapsSelector = 1, kLowerCasePetiteCapsSelector = 2
-public let kUpperCaseType = 38, kDefaultUpperCaseSelector = 0, kUpperCaseSmallCapsSelector = 1, kUpperCasePetiteCapsSelector = 2
 
 extension UIStoryboard {
     /// The page's class follows from where it is used.
@@ -377,8 +368,8 @@ extension UISlider.TrackConfiguration {
 extension UISlider.TrackConfiguration.Tick { public convenience init(position: Float) { self.init(position: position, title: nil, image: nil) } }
 
 extension UIGraphicsPDFRenderer {
-    public func writePDF(to url: URL, @_implicitSelfCapture withActions actions: @escaping (UIGraphicsPDFRendererContext) -> Void) throws {
-        try pdfData(actions: actions).write(to: url, options: .atomic)
+    public func writePDF(to url: URL, @_implicitSelfCapture withActions actions: (UIGraphicsPDFRendererContext) -> Void) throws {
+        try withoutActuallyEscaping(actions) { try pdfData(actions: $0).write(to: url, options: .atomic) }
     }
 }
 
@@ -397,3 +388,14 @@ extension UIButton {
 }
 @MainActor private var pointerStyles: [ObjectIdentifier: PointerStyle] = [:]
 private struct PointerStyle { weak var button: UIButton?; var style: UIButton.PointerStyleProvider }
+
+extension UISceneSessionActivationRequest {
+    public convenience init(role: UISceneSession.Role = .windowApplication, userActivity: NSUserActivity? = nil, options: UIScene.ActivationRequestOptions?) {
+        self.init(role: role); self.userActivity = userActivity; self.options = options
+    }
+    public convenience init(role: UISceneSession.Role = .windowApplication, userActivity: NSUserActivity?) { self.init(role: role, userActivity: userActivity, options: nil) }
+    public convenience init(session: UISceneSession, userActivity: NSUserActivity? = nil, options: UIScene.ActivationRequestOptions?) {
+        self.init(session: session); self.userActivity = userActivity; self.options = options
+    }
+    public convenience init(session: UISceneSession, userActivity: NSUserActivity?) { self.init(session: session, userActivity: userActivity, options: nil) }
+}

@@ -169,15 +169,12 @@ public struct Text: Equatable, Sendable {
         return result.isEmpty ? [run] : result
     }
     private static func format(_ date: Date, _ style: DateStyle, _ env: EnvironmentValues) -> String {
-        let formatter = DateFormatter()
-        (formatter.locale, formatter.timeZone, formatter.calendar) = (env.locale, env.timeZone, env.calendar)
-        switch style {
-        case .time: formatter.timeStyle = .short
-        case .date: formatter.dateStyle = .long
-        case .relative, .offset, .timer:
-            return LiveDate.text(date, style, env, now: Date())
+        let formats = DateFormats(calendar: env.calendar, locale: env.locale, timeZone: env.timeZone)
+        return switch style {
+        case .time: formats.string(date, time: .short)
+        case .date: formats.string(date, date: .long)
+        case .relative, .offset, .timer: LiveDate.text(date, style, env, now: Date())
         }
-        return formatter.string(from: date)
     }
     /// Shadows and blend modes work for a text as a whole, not for parts of it.
     fileprivate func effects(_ env: EnvironmentValues) -> StyleEffects {
@@ -206,7 +203,7 @@ private struct TextModifiersKey: EnvironmentKey { static var defaultValue: [Text
 extension EnvironmentValues { var textModifiers: [Text.Modifier] { get { self[TextModifiersKey.self] } set { self[TextModifiersKey.self] = newValue } } }
 extension View {
     /// For every text inside. What a text says itself wins.
-    private func texts(_ modifier: Text.Modifier) -> some View { transformEnvironment(\.textModifiers) { $0.append(modifier) } }
+    private func texts(_ modifier: Text.Modifier) -> some View { changeEnvironment(\.textModifiers, by: modifier) { $0.append(modifier) } }
     nonisolated public func italic(_ isActive: Bool = true) -> some View { texts(.italic(isActive)) }
     nonisolated public func underline(_ isActive: Bool = true, pattern: Text.LineStyle.Pattern = .solid, color: Color? = nil) -> some View { texts(.underline(isActive ? .init(pattern: pattern, color: color) : nil)) }
     nonisolated public func strikethrough(_ isActive: Bool = true, pattern: Text.LineStyle.Pattern = .solid, color: Color? = nil) -> some View { texts(.strikethrough(isActive ? .init(pattern: pattern, color: color) : nil)) }

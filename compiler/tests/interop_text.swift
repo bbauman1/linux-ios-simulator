@@ -13,6 +13,7 @@ parts = []; ("Hi there, you" as NSString).enumerateSubstrings(in: NSRange(locati
 t("words \(parts)", parts == ["Hi", "there", "you"])
 t("invisible \(("a\u{200B}b" as NSString).replacingOccurrences(of: "\u{200B}", with: ""))", ("a\u{200B}b" as NSString).replacingOccurrences(of: "\u{200B}", with: "") == "ab")
 t("invisible, String", "a\u{200E}b\u{FEFF}".replacingOccurrences(of: "\u{200E}", with: "").replacingOccurrences(of: "\u{FEFF}", with: "") == "ab")
+t("groups in the new text", "a1b2".replacingOccurrences(of: "([a-z])([0-9])", with: "$2$1", options: .regularExpression) == "1a2b" && "$1".replacingOccurrences(of: "1", with: "$1") == "$$1")
 let m = NSMutableArray(array: [1, 2, 3]); var n = 0; for x in m { n += (x as! Int) }; t("mutable array", n == 6)
 m.removeAllObjects(); for _ in m { n += 1 }; t("emptied", n == 6)
 for c in ["\u{200E}", "\u{FEFF}", "\u{200B}", "\u{200D}", "\u{FE0F}"] {

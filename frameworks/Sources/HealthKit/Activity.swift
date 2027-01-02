@@ -182,7 +182,7 @@ open class HKHeartbeatSeriesBuilder: HKSeriesBuilder, @unchecked Sendable {
 /// Gives a route in pieces of up to 100 places.
 open class HKWorkoutRouteQuery: HKQuery, @unchecked Sendable {
   private let route: HKWorkoutRoute, handler: @Sendable (HKWorkoutRouteQuery, [CLLocation]?, Bool, (any Error)?) -> Void
-  public init(route: HKWorkoutRoute, dataHandler: @escaping @Sendable (HKWorkoutRouteQuery, [CLLocation]?, Bool, (any Error)?) -> Void) { self.route = route; handler = dataHandler; super.init([route.sampleType], nil) }
+  @preconcurrency public init(route: HKWorkoutRoute, dataHandler: @escaping @Sendable (HKWorkoutRouteQuery, [CLLocation]?, Bool, (any Error)?) -> Void) { self.route = route; handler = dataHandler; super.init([route.sampleType], nil) }
   override func first() {
     let all = route.places; if all.isEmpty { return handler(self, [], true, nil) }
     for start in stride(from: 0, to: all.count, by: 100) { let end = min(start + 100, all.count); handler(self, Array(all[start..<end]), end == all.count, nil) }
@@ -190,7 +190,7 @@ open class HKWorkoutRouteQuery: HKQuery, @unchecked Sendable {
 }
 open class HKHeartbeatSeriesQuery: HKQuery, @unchecked Sendable {
   private let series: HKHeartbeatSeriesSample, handler: @Sendable (HKHeartbeatSeriesQuery, TimeInterval, Bool, Bool, (any Error)?) -> Void
-  public init(heartbeatSeries: HKHeartbeatSeriesSample, dataHandler: @escaping @Sendable (HKHeartbeatSeriesQuery, TimeInterval, Bool, Bool, (any Error)?) -> Void) { series = heartbeatSeries; handler = dataHandler; super.init([heartbeatSeries.sampleType], nil) }
+  @preconcurrency public init(heartbeatSeries: HKHeartbeatSeriesSample, dataHandler: @escaping @Sendable (HKHeartbeatSeriesQuery, TimeInterval, Bool, Bool, (any Error)?) -> Void) { series = heartbeatSeries; handler = dataHandler; super.init([heartbeatSeries.sampleType], nil) }
   override func first() { for (i, row) in series.rows.enumerated() { handler(self, row[0], row[1] == 1, i == series.rows.count - 1, nil) } }
 }
 /// The points of one series, one after the other.

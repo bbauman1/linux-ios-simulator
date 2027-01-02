@@ -20,6 +20,8 @@ struct CoreApp: App {
             case "labels": LabelsPage()
             case "list-widths": ListWidthsPage()
             case "grid-spans": GridSpansPage()
+            case "list-behind": ListBehindPage()
+            case "keyboard-fills": KeyboardFillsPage(mode: UserDefaults.standard.string(forKey: "mode") ?? "style")
             default: PlacesPage()
             }
         }

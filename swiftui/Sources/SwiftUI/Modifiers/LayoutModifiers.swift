@@ -195,7 +195,7 @@ extension View {
     nonisolated public func alignmentGuide(_ guide: VerticalAlignment, computeValue: @escaping (ViewDimensions) -> CGFloat) -> some View { modifyItems { GuideItem($0, id: $1, env: $2, key: guide.key, value: computeValue) } }
     nonisolated public func layoutPriority(_ value: Double) -> some View { trait { $0.layoutPriority = value } }
     nonisolated public func zIndex(_ value: Double) -> some View { trait { $0.zIndex = value } }
-    nonisolated public func tag<V: Hashable>(_ tag: V) -> some View { EnvironmentModifierView(content: self, key: \EnvironmentValues.sidebarChosen, value: 0, isSame: { _ in false }, apply: { $0 = $0.choosing(tag) }).trait { $0.tag = AnyHashable(tag) } }
+    nonisolated public func tag<V: Hashable>(_ tag: V) -> some View { EnvironmentModifierView(content: self, key: .path(\EnvironmentValues.sidebarChosen), value: 0, isSame: { _ in false }, apply: { $0 = $0.choosing(tag) }).trait { $0.tag = AnyHashable(tag) } }
     /// Without `includeOptional`, a selection of type `V?` doesn't find the view.
     nonisolated public func tag<V: Hashable>(_ tag: V, includeOptional: Bool) -> some View { self.tag(tag).trait { $0.exactTag = includeOptional ? nil : ObjectIdentifier(V.self) } }
     nonisolated public func layoutValue<K: LayoutValueKey>(key: K.Type, value: K.Value) -> some View { trait { $0.layoutValues[ObjectIdentifier(key)] = value } }
@@ -225,8 +225,8 @@ final class DecorationNode<Content: View, Decoration: View>: Node {
         let (views, isBehind, prepare): ((any View, any View), Bool, ((Node) -> Void)?) = apart { look(view, as: DecorationView<Content, Decoration>.self) { (($0.pointee.content, $0.pointee.decoration), $0.pointee.isBehind, $0.pointee.prepare) } }
         var inner = env
         // The content of `.background(.thinMaterial)` lies on it. Reuses the environment made before, to keep its identity.
-        if isBehind, env.usesGlass, env.surface != .material, (views.1 as? any MaterialHolder)?.isMaterial == true {
-            if let onMaterial, onMaterial.parent == env.id { inner = onMaterial.env } else { inner.surface = .material; onMaterial = (env.id, inner) }
+        if isBehind, let surface = (views.1 as? any MaterialHolder)?.surface, env.surface != surface {
+            if let onMaterial, onMaterial.parent == env.id { inner = onMaterial.env } else { inner.surface = surface; onMaterial = (env.id, inner) }
         }
         content = reconcile(content, views.0, inner)
         if decoration == nil, let content { prepare?(content) }
@@ -284,10 +284,10 @@ extension RenderContext {
     }
 }
 /// Fills a shape with a style, for the shape-taking forms of background and overlay.
-protocol MaterialHolder { var isMaterial: Bool { get } }
+protocol MaterialHolder { var surface: Surface? { get } }
 struct StyledShape<S: Shape, Style: ShapeStyle>: View, MaterialHolder {
     let shape: S, style: Style, fill: FillStyle
-    nonisolated var isMaterial: Bool { style is Material || (style as? AnyShapeStyle)?.style is Material }
+    nonisolated var surface: Surface? { (style as? Material ?? (style as? AnyShapeStyle)?.style as? Material).map { $0.level == 0 ? .thinMaterial : .material } }
     var body: some View { shape.fill(style, style: fill) }
 }
 extension View {

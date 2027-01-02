@@ -118,6 +118,7 @@ extern id SIMFilter(NSString *type);
 extern void SIMReactToTouch(UIView *view, BOOL down, CGFloat radius, CGFloat tint);
 // The gray of a disabled button whose glass has this tint (UIButton.m).
 extern UIColor *SIMOffOnGlass(UIColor *tint, UITraitCollection *t);
+extern UIColor *SIMLabelOnTintInBar(UIColor *tint, UITraitCollection *t);
 /// A piece of glass for UIKit's own bars and buttons: a capsule, except for the frosted kind.
 // The tabs of a wide window: names in a row at the top, or a list in a sidebar.
 @class UITabBarItem, UITab, UITabBarController;
@@ -544,6 +545,9 @@ extern id SIMDropPlaceholder(UIScrollView *list, SIMPlaceholders *places, UIDrag
 - (void)simDrag:(UITableViewCell *)cell by:(UITouch *)touch;
 - (void)simPerform:(UIContextualAction *)action from:(UIView *)source;
 @end
+@interface UITableViewController (SIMRefresh)
+- (void)simPlaceRefreshControl;  // one that was given before the table was there
+@end
 @interface UITableViewCell ()
 @property(nonatomic, copy) NSString *simReuse;
 /// Room for the index bar.
@@ -636,6 +640,8 @@ UIView *SIMViewOfTab(id tab);  // a UITab or UITabBarItem
 @end
 @interface UIAlertController ()
 - (void)simTappedOutside;
+/// A question of the system, in the system's language and not in the app's.
+@property(nonatomic) BOOL simIsSystems;
 /// Shown as a popover beside its source (action sheets on iOS 26 and later).
 @property(nonatomic, readonly) BOOL simInPopover;
 @property(nonatomic, readonly) NSArray<UIView *> *simParts;
