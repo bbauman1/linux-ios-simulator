@@ -250,7 +250,7 @@ open class SCNRenderer: NSObject, SCNSceneRenderer, _SCNRendering {
 
   // MARK: Frames
 
-  private var full = 0.0, coarse = false
+  private var full = 0.0, coarse = false, changing = false, still = 0.0
   private var link: CADisplayLink?, last = 0.0, seen = -1, times: [Double] = []
   open override func didMoveToWindow() { super.didMoveToWindow(); if window == nil { link?.invalidate(); link = nil } else { run() } }
   open override func layoutSubviews() { super.layoutSubviews(); _core.size = bounds.size; setNeedsDisplay()
@@ -263,8 +263,10 @@ open class SCNRenderer: NSObject, SCNSceneRenderer, _SCNRendering {
   @objc private func tick(_ link: CADisplayLink) {
     let now = link.timestamp, seconds = last == 0 ? 0 : min(now - last, 0.1); last = now; _core.size = bounds.size
     cover(now, seconds); let moved = _core.step(seconds)
-    // Coarser pixels while something moves, if whole frames take too long; sharp again when it rests
-    let rough = moved && (full > 1.0 / 40 || coarse); if coarse, !rough { setNeedsDisplay() }; coarse = rough
+    // Coarser pixels while something moves, if whole frames take too long; sharp again when it rests. A finger or the app itself moves
+    // things too: then something changes from one frame to the next, and a single change is drawn sharp at once.
+    let changed = Changes.count != seen, moves = moved || changed && changing; changing = changed; still = moves ? 0 : still + seconds
+    let rough = coarse ? moves || still < 0.15 : moves && full > 1.0 / 40; if coarse, !rough { setNeedsDisplay() }; coarse = rough
     if moved || rendersContinuously || Changes.count != seen { seen = Changes.count; times.append(now); setNeedsDisplay() }
     times.removeAll { $0 < now - 1 }
   }
