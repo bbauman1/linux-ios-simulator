@@ -542,7 +542,8 @@ public enum ToolSteps {
         }
         if let named = importNamedDarwin(text) { return named }
         if text.contains("_dyld_"), !text.contains(#/import (?:MachO|Darwin)\b/#) {
-            return text.replacing(#/(?m)^[ \t]*import /#, with: "import MachO; import ", maxReplacements: 1)
+            // The first import can be inside an #if, as in the Composable Architecture's warnings.
+            return text.replacing(#/(?m)^([ \t]*)import /#, maxReplacements: 1) { "\($0.1)import MachO; import " }
         }
         // Apple's AVFoundation brings the log.
         if text.contains("OSLog."), text.contains("import AVFoundation"), !text.contains(#/import (?:os|OSLog)\b/#) {
@@ -624,7 +625,8 @@ public enum ToolSteps {
         let bundles = nameBundle(combine, hasOwn: hasOwnBundle) ?? combine
         // Foundation for Linux has an empty type of this name: see ComponentsStyle.swift in frameworks/.
         let spans = bundles.replacing(#/\bDate\.ComponentsFormatStyle\b/#, with: "Date._ComponentsFormatStyle")
-        let versions = rewriteVersionChecks(spans, keepOpaque: true) ?? spans
+        let images = spans.contains("_dyld_") ? showDarwin(spans) ?? spans : spans
+        let versions = rewriteVersionChecks(images, keepOpaque: true) ?? images
         let properties = nameHiddenProperties(versions) ?? versions
         // Only for files with UIKit's names, so that all others stay as they are.
         let result = (text.contains(#/\bUI[A-Z]\w/#.wordBoundaryKind(.simple)) ? importUIKit(properties) : nil) ?? properties

@@ -28,6 +28,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)decodeRestorableStateWithCoder:(NSCoder *)coder;
 @end
 @interface UIViewController (UIStateRestoration)
+@property(nullable, nonatomic, strong) Class<UIViewControllerRestoration> restorationClass;
 - (void)encodeRestorableStateWithCoder:(NSCoder *)coder;
 - (void)decodeRestorableStateWithCoder:(NSCoder *)coder;
 - (void)applicationFinishedRestoringState;

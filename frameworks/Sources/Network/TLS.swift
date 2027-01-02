@@ -71,8 +71,8 @@ public enum tls_ciphersuite_t: UInt16, Sendable {
 #else
 public typealias tls_ciphersuite_t = FoundationNetworking.tls_ciphersuite_t
 #endif
-/// The class behind DispatchData on Apple's systems. The compiler that knows Objective-C has it in Dispatch.
-#if !SIM_OBJC_RUNTIME
+#if !SIM_OBJC_RUNTIME // there Dispatch has it
+/// The class behind DispatchData on Apple's systems
 public typealias __DispatchData = DispatchData
 #endif
 public let TLS_PSK_WITH_AES_128_GCM_SHA256: Int = 0x00A8

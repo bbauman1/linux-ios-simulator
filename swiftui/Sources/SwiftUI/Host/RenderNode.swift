@@ -150,7 +150,7 @@ struct DrawingStep {
         var shortcut: KeyboardShortcut?
         var keyExtras: KeyExtras?
         var accessibility: AccessibilityProperties?
-        var coveredEdges: EdgeInsets?
+        var coveredEdges: EdgeInsets?, veiledEdges: VeiledEdges?
         var resetsAnimation = false
         var transition: NodeTransition?
         var childRemoval: [TransitionPart]?
@@ -305,6 +305,11 @@ struct DrawingStep {
         get { rare.coveredEdges }
         set { if newValue == nil && rare.coveredEdges == nil { return }; rare.coveredEdges = newValue }
     }
+    /// How far bars that veil what scrolls under them reach over the view. Only from `_tellingCoveredEdges`.
+    public var veiledEdges: VeiledEdges? {
+        get { rare.veiledEdges }
+        set { if newValue == nil && rare.veiledEdges == nil { return }; rare.veiledEdges = newValue }
+    }
     public var accessibility: AccessibilityProperties? {
         get { rare.accessibility }
         set { if newValue == nil && rare.accessibility == nil { return }; rare.accessibility = newValue }
@@ -351,6 +356,9 @@ struct DrawingStep {
         set { if newValue == nil && rare.morph == nil { return }; rare.morph = newValue }
     }
 }
+
+/// How far bars reach over a view from its edges, and the height of the one at the top without what is above it.
+@_spi(Host) public struct VeiledEdges: Hashable, Sendable { public var top: CGFloat, bottom: CGFloat, ownTop: CGFloat }
 
 /// Makes content blurrier and fainter from one side of an area to the other. The values are evenly spaced over the fade, and the
 /// last ones go on after it. The glows say how much of a second, wider blur is added.
@@ -439,6 +447,8 @@ struct DrawingStep {
     var reorderPlaces: (own: ReorderPlace, next: ReorderPlace)?
     /// Whether a list row passes taps anywhere in the row to this.
     var fillsRow = false
+    /// What a tap did before it also counted for the other buttons in the row.
+    var onOwnTap: (() -> Void)?
     public struct TextInput {
         public var id: Int
         public var get: () -> String, set: (String) -> Void
@@ -642,11 +652,18 @@ extension RenderNode {
             single.frame = [area.minX, area.minY, area.width, area.height].map { Double($0) }
             result = [single]
         case .combineChildren:
+            // Buttons in the label of a button, link or switch stay elements of their own. Measured on iOS 18.0 and 27.2.
+            var inner: [AccessibilityElement] = []
+            if let role = properties.role, role == "button" || role == "link" || role == "switch", !AccessibilityElement.isTested {
+                let isButton = { (one: AccessibilityElement) in one.role == "button" || one.role == "link" }
+                if result.contains(where: { !isButton($0) }) { inner = result.filter(isButton); result.removeAll(where: isButton) }
+            }
             let identifier = result.compactMap(\.identifier).first, parts = result
             result = [element(properties.role ?? "genericElement", label: joinedLabel(), value: result.compactMap(\.value).first)]
             if properties.identifier == nil { result[0].identifier = identifier }
             // Combining keeps what the parts can do.
             result[0].actions = parts.flatMap(\.actions)
+            result[0].children = inner
             result[0].hint = parts.lazy.compactMap(\.hint).first
             // A test finds a button by the text in it too.
             if AccessibilityElement.isTested, properties.role == "button" || properties.role == "link" { result[0].children = parts }
@@ -804,6 +821,17 @@ extension RenderNode {
         return isInside || contentShape?.contains(local) == true ? mine() : nil
     }
 
+    /// A plane that is turned in space, as a matrix: from where its origin and its two directions go.
+    func projection(_ angle: Double, _ axis: [Double], _ z: CGFloat, _ perspective: CGFloat) -> [Double] {
+        let distance = max(frame.width, frame.height) / max(perspective, 1e-6), origin = Self.rotate(.zero, z, angle, axis)
+        func row(_ p: CGPoint) -> [CGFloat] {
+            let q = Self.rotate(p, z, angle, axis)
+            return [q.x - origin.x, q.y - origin.y, -(q.z - origin.z) / distance]
+        }
+        let matrix = row(CGPoint(x: 1, y: 0)) + row(CGPoint(x: 0, y: 1)) + [origin.x, origin.y, 1 - (origin.z + z) / distance]
+        return matrix.map { Double($0) }
+    }
+
     private func untransformed(_ point: CGPoint) -> CGPoint {
         transforms.reversed().reduce(point) { point, transform in
             switch transform {
@@ -816,16 +844,8 @@ extension RenderNode {
                 let d = point - c
                 return CGPoint(x: c.x + d.x * cos(angle) + d.y * sin(angle), y: c.y - d.x * sin(angle) + d.y * cos(angle))
             case .rotation3D(let angle, let axis, let anchor, let z, let perspective):
-                // The plane's projection as a matrix, from where its origin and its two directions go.
-                let distance = max(frame.width, frame.height) / max(perspective, 1e-6)
                 let c = CGPoint(x: frame.minX + frame.width * anchor.x, y: frame.minY + frame.height * anchor.y)
-                let origin = Self.rotate(.zero, z, angle, axis)
-                func row(_ p: CGPoint) -> [CGFloat] {
-                    let q = Self.rotate(p, z, angle, axis)
-                    return [q.x - origin.x, q.y - origin.y, -(q.z - origin.z) / distance]
-                }
-                let matrix = row(CGPoint(x: 1, y: 0)) + row(CGPoint(x: 0, y: 1)) + [origin.x, origin.y, 1 - (origin.z + z) / distance]
-                return inverse(of: matrix.map { Double($0) }).map { (point - c).applying($0) + c } ?? CGPoint(x: -1e9, y: -1e9)
+                return inverse(of: projection(angle, axis, z, perspective)).map { (point - c).applying($0) + c } ?? CGPoint(x: -1e9, y: -1e9)
             case .matrix(let m): return inverse(of: m).map { (point - frame.origin).applying($0) + frame.origin } ?? CGPoint(x: -1e9, y: -1e9)
             case .wheel(let place):
                 let c = CGPoint(x: frame.midX, y: frame.midY)
