@@ -4537,6 +4537,14 @@ static void TestOwnViewsInBars(void) {
   vc.navigationItem.leftBarButtonItems = @[ tall ];
   [w layoutIfNeeded];
   CHECK(fabs(tall.customView.bounds.size.height - 44) < 0.5);
+  UIView *title = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, 60)];
+  vc.navigationItem.titleView = title;
+  for (int i = 0; i < 2; i++) {
+    [n.navigationBar setNeedsLayout];
+    [w layoutIfNeeded];
+    CHECK(fabs(title.bounds.size.height - 44) < 0.5 && fabs([title convertRect:title.bounds toView:n.navigationBar].origin.y) < 0.5, @"%@", NSStringFromCGRect(title.frame));
+  }
+  vc.navigationItem.titleView = nil;
   UIBarButtonItem *e = Own(30, 30), *f = Own(40, 30), *g = Own(30, 30);
   UIBarButtonItem *space = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:nil];
   n.toolbarHidden = NO;
