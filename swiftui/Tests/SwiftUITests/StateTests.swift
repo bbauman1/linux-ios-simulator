@@ -19,6 +19,26 @@ import Testing
         #expect(h.bodyCount(Quiet.self) == 1)
         #expect(h.labels.contains("child 1"))
     }
+    // An object without @Published properties announces its changes itself.
+    @Test func objectThatAnnouncesItsOwnChanges() {
+        final class Loader: ObservableObject { var text = "waiting" }
+        struct Page: View { @StateObject var loader: Loader; var body: some View { Text(loader.text) } }
+        let loader = Loader(), h = host(Page(loader: loader))
+        #expect(h.labels == ["waiting"])
+        #expect(loader.objectWillChange === loader.objectWillChange)
+        loader.objectWillChange.send()
+        loader.text = "loaded"
+        h.render()
+        #expect(h.labels == ["loaded"])
+        // Objects that come and go don't hand their publishers on.
+        var seen = [ObservableObjectPublisher]()
+        for _ in 0..<300 {
+            let one = Loader(), publisher = one.objectWillChange
+            #expect(!seen.contains { $0 === publisher })
+            seen.append(publisher)
+        }
+        #expect(loader.objectWillChange === loader.objectWillChange)
+    }
     @Test func bindingUpdatesChildWithoutParent() {
         struct Child: View { @Binding var on: Bool; var body: some View { Button(on ? "on" : "off") { on.toggle() } } }
         struct Parent: View { @State var on = false; var body: some View { Child(on: $on) } }
