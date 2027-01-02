@@ -1668,6 +1668,11 @@ static void TestEffects(void) {
 - (UIBarPosition)positionForBar:(id<UIBarPositioning>)bar { return UIBarPositionTopAttached; }
 @end
 static void TestTallText(void) {
+  // A new cell has only its content view, as libraries expect that move its subviews.
+  UITableViewCell *fresh = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
+  CHECK(fresh.subviews.count == 1 && fresh.subviews[0] == fresh.contentView && [NSStringFromClass(fresh.contentView.class) isEqual:@"UITableViewCellContentView"]);
+  UIView *under = [UIView new]; fresh.backgroundView = under; [fresh layoutIfNeeded];
+  CHECK(fresh.subviews.count > 2 && fresh.subviews[0] == under && [fresh.subviews indexOfObject:fresh.contentView] == 2);
   // A bar that an app places itself ends at its own edges, unless its delegate says that it is attached to the top.
   UINavigationBar *loose = [[UINavigationBar alloc] initWithFrame:CGRectMake(0, 60, 393, 44)];
   [gWindow.rootViewController.view addSubview:loose]; [loose layoutIfNeeded];
