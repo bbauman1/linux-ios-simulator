@@ -84,9 +84,9 @@
   {
    "pr": 1000282,
    "branch": "xcode-build/small-fixes",
-   "sha": "8a6f9e667d7e66d9693f1edcb60f64160ce0839b",
-   "title": "Fixes from BookPlayer and isowords: tab bars, shaders, replaced libraries and Git LFS",
-   "body": "Fixes found with the open source apps BookPlayer and isowords.\n\n- SwiftUI: a tab bar keeps its background above a list when the app has an inset of its own over the bar.\n- Shaders: fields of a struct can have first values, such as `int side = -1;`. SceneKit's shader modifiers write their varyings this way, and were drawn in magenta.\n- simbuild: when a project's Git LFS files weren't downloaded, it says how many and where to run `git lfs pull`.\n- simbuild: Objective-C classes of libraries that only exist compiled for Apple's systems now answer the methods in their headers. They do nothing and return nothing, where the app stopped with \"unrecognized selector\" before.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
+   "sha": "6054e207ebd8ceebd7073ca7fe438952488e4de0",
+   "title": "Fixes from BookPlayer and isowords: tab bars, shaders and Git LFS",
+   "body": "Fixes found with the open source apps BookPlayer and isowords.\n\n- SwiftUI: a tab bar keeps its background above a list when the app has an inset of its own over the bar.\n- Shaders: fields of a struct can have first values, such as `int side = -1;`. SceneKit's shader modifiers write their varyings this way, and were drawn in magenta.\n- simbuild: when a project's Git LFS files weren't downloaded, it says how many and where to run `git lfs pull`.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
    "since": 1798860183.2445552
   }
  ],
@@ -114,8 +114,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798860791.0500903,
-  "beat": 1798860791.0500903
+  "since": 1798860797.0795758,
+  "beat": 1798860797.0795758
  },
  "limit": 8,
  "runs": [
