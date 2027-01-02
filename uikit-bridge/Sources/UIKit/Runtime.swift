@@ -3,6 +3,7 @@
 @_exported import CoreImage
 @_exported import UniformTypeIdentifiers
 @_exported import UserNotifications  // UIKit has scene actions for its responses, so it brings it along on iOS
+@_exported import Accessibility  // its announcements come along with UIKit on iOS
 @_exported import CoreText  // UIKit brings its functions along on iOS
 @_exported import FoundationAdditions  // part of Foundation on iOS
 import SimObjC
