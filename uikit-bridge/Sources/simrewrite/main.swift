@@ -1286,7 +1286,8 @@ final class Rewriter: SyntaxVisitor {
            let t = m.base {
             if let call = t.as(FunctionCallExprSyntax.self), call.calledExpression.trimmedDescription == "type", call.arguments.count == 1, call.arguments.first?.label?.text == "of" {
                 edits.append((range(n), "String(reflecting: \(t.trimmedDescription))"))
-            } else if let name = t.as(DeclReferenceExprSyntax.self)?.baseName.text, name.first?.isUppercase == true, module[name]?.names.contains("description()") != true {
+            } else if let name = t.as(DeclReferenceExprSyntax.self)?.baseName.text, name.first?.isUppercase == true, module[name]?.names.contains("description()") != true,
+                      name != "Self" || !module.values.contains(where: { $0.names.contains("description()") }) {  // `Self` may be one that names itself.
                 edits.append((range(n), "String(reflecting: \(name).self)"))
             }
         }
