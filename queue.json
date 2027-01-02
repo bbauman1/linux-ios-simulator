@@ -145,6 +145,14 @@
    "title": "tapsim widgets: an app's widgets and Live Activities beside the running app",
    "body": "`tapsim widgets <app folder>` shows an app's widgets, controls and Live Activities in a session of its own, beside the running app. It finds the widget extension by itself and gives it the app's data.\n\nUntil now they could be opened with `--target <name>`, but in a data folder of their own, so they never saw what the app had saved. They also didn't hear from it: notifications of the Darwin center stayed inside one program.\n\n- Darwin notifications now reach other programs with the same home folder, through a socket in it. So `WidgetCenter.reloadAllTimelines()` and changes to a Live Activity show up in the widgets at once.\n- The app's defaults are on disk before its widgets look, and the widgets read them again.\n- Text in the Dynamic Island is white by default, as on iOS. It was black on black.\n- `frameworks/README.md` and `tapsim help` describe the command.\n\nTested with a small step counter: its widget and Live Activity follow each tap in the app, and the activity goes away when the app ends it. New tests cover the notifications between programs and how the extension is found.",
    "since": 1798864448.016849
+  },
+  {
+   "pr": 1000306,
+   "branch": "uikit-bridge/swift-6.4",
+   "sha": "8d5cadd4b4257e9d5b135dc1cad5a212a00fbf2e",
+   "title": "Swift 6.4.4 for apps without Objective-C",
+   "body": "The normal route, for apps without Objective-C, moves from Swift 6.3.3 to 6.4.4. Newer apps already need it: `any Type?` without parentheses is an error in 6.3.3, and some long arithmetic that 6.3.3 gives up on compiles in a second or two.\n\n- The toolchain comes from the official image swift:6.4.4-noble, pinned by its digest for both kinds of machine, as before.\n- Our small changes to Foundation apply to the source of 6.4.4. One is new: `#Predicate` of 6.4 accepts `localizedStandardContains`, `caseInsensitiveCompare` and one more only in Apple's Foundation, so we build that macro ourselves with them allowed.\n- The source rewriter leaves out what 6.4 does by itself.\n- Apps with Objective-C stay on their own compiler with Swift 6.3.3 for now. So code that both compile (swiftui/, frameworks/, parts of uikit-bridge/) must stay within 6.3. The check before each merge builds the shared parts with that compiler.\n\nThe first setup after this change builds everything again.\n\nTested with main of about 03:50 UTC:\n- All parts build.\n- 17 test apps give the usual results. 04-settings-swiftui stopped once while other builds ran (\"no text field has focus\") and passed twice by itself.\n- The tests of Foundation's additions, Core Graphics, picture metadata, Core Data and web sockets pass, and six of the bridge's tests.\n- All 13 apps of scripts/outside-apps.txt build and open.\n\nNot tested: a setup on an ARM machine, and apps with Objective-C after this change, which use their own compiler.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
+   "since": 1798864608.703629
   }
  ],
  "refused": {
@@ -171,8 +179,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798864618.5488977,
-  "beat": 1798864618.548898
+  "since": 1798864625.5353615,
+  "beat": 1798864625.5353615
  },
  "limit": 8,
  "runs": [
@@ -514,7 +522,7 @@
   1000290,
   1000293
  ],
- "last": 1000305,
+ "last": 1000306,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
