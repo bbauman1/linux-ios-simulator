@@ -141,6 +141,7 @@ int main(int argc, char **argv) {
     BadgeViewController *b = [BadgeViewController new];
     [b loadViewIfNeeded];
     CHECK([b.badge.text isEqual:@"Badge"] && b.view.bounds.size.width == 120);
+    CHECK(b.badge.userInteractionEnabled);  // unless the file says no
     UIVisualEffectView *blur = (UIVisualEffectView *)b.view.subviews.lastObject;
     CHECK([blur isKindOfClass:[UIVisualEffectView class]] && [blur.effect isEqual:[UIBlurEffect effectWithStyle:UIBlurEffectStyleLight]] && blur.frame.origin.x == 60);
     // A page from a storyboard in a framework, whose own view says that constraints place it, fills the container that holds it.

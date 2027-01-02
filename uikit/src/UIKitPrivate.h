@@ -135,6 +135,7 @@ NSString *SIMSpokenSymbol(UIImage *image);  // for buttons without a name
 @property(class, nonatomic, readonly) CGFloat width;
 @property(nonatomic) BOOL covers;  // lies over the page
 - (void)showTabs:(NSArray<UITab *> *)tabs selected:(UITab *)selected;
+- (void)simForget;  // makes the rows again next time, also where the tabs are the same
 @property(nonatomic, weak) UITabBarController *owner;
 - (void)simEnds;  // the views above, below and at the bottom changed
 - (void)simScrollTo:(CGFloat)y animated:(BOOL)animated;
@@ -152,7 +153,9 @@ NSString *SIMSpokenSymbol(UIImage *image);  // for buttons without a name
 - (void)hide:(int)column;
 - (void)next;
 - (BOOL)shows:(int)column;
-- (CGFloat)widthOf:(int)column;
+- (CGFloat)widthOf:(int)column;  // 3 is the one on the right
+@property(nonatomic) BOOL inspects;
+- (void)setInspects:(BOOL)on animated:(BOOL)animated;
 @property(nonatomic) NSInteger chosen;  // a UISplitViewControllerDisplayMode, or 0 for the split view's own wish
 @property(nonatomic, readonly) NSInteger mode, behavior;
 - (void)setChosen:(NSInteger)mode animated:(BOOL)animated;
@@ -904,6 +907,7 @@ static inline UIImage *_Nullable SIMTinted(UIImage *_Nullable i) {
   return i && !i.symbolImage && i.renderingMode == UIImageRenderingModeAutomatic ? [i imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate] : i;
 }
 @interface UISplitViewController (SIMPages)
+- (void)simTellColumn:(UISplitViewControllerColumn)column shows:(BOOL)shows did:(BOOL)did;
 @property(nonatomic, readonly) BOOL simCarriesPages;
 @end
 
