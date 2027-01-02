@@ -4316,6 +4316,66 @@ static void TestSizesWhilePreparing(void) {
 @implementation AsideView
 - (UIEdgeInsets)layoutMargins { return self.frame.origin.x != 0 ? before : super.layoutMargins; }
 @end
+// A page whose content lies in a stack inside a stack: viewDidLayoutSubviews has to come once more when that has its size (Mantis).
+@interface DeepPage : UIViewController
+@property(nonatomic, strong) UIView *deep;
+@property(nonatomic) CGSize heard;
+@property(nonatomic) int times;
+@end
+@implementation DeepPage
+- (void)viewDidLoad {
+  [super viewDidLoad];
+  self.deep = [UIView new];
+  UIStackView *inner = [[UIStackView alloc] initWithArrangedSubviews:@[ self.deep ]], *outer = [[UIStackView alloc] initWithArrangedSubviews:@[ inner ]];
+  inner.translatesAutoresizingMaskIntoConstraints = outer.translatesAutoresizingMaskIntoConstraints = NO;
+  [self.view addSubview:outer];
+  UILayoutGuide *g = self.view.safeAreaLayoutGuide;
+  [NSLayoutConstraint activateConstraints:@[ [outer.topAnchor constraintEqualToAnchor:g.topAnchor], [outer.bottomAnchor constraintEqualToAnchor:g.bottomAnchor],
+                                             [outer.leftAnchor constraintEqualToAnchor:g.leftAnchor], [outer.rightAnchor constraintEqualToAnchor:g.rightAnchor] ]];
+}
+- (void)viewDidLayoutSubviews { [super viewDidLayoutSubviews]; self.times++; self.heard = self.deep.bounds.size; }
+@end
+static void TestDeepPage(void) {
+  FreshRoot();
+  DeepPage *p = [DeepPage new];
+  p.modalPresentationStyle = UIModalPresentationFullScreen;
+  [gWindow.rootViewController presentViewController:p animated:NO completion:nil];
+  SIMHostAdvance(1 / 60.0);
+  CHECK(p.heard.width > 300 && p.heard.height > 600);
+  CHECK(p.times == 2);
+  [gWindow.rootViewController dismissViewControllerAnimated:NO completion:nil];
+  SIMHostAdvance(1 / 60.0);
+}
+
+// A photo cropper's cover: a view of 1000 points with a hole of 4 points, scaled until the hole fits the crop (Mantis).
+static void TestScaledHole(NSString *dir) {
+  for (int kind = 0; kind < 6; kind++) {  // a blur with a mask view, a plain view with one, and a shape layer
+    UIView *root = FreshRoot();
+    root.backgroundColor = UIColor.greenColor;
+    UIView *v = kind == 0 || kind > 2 ? [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleDark]] : [UIView new];
+    if (kind == 1) v.backgroundColor = [UIColor colorWithWhite:0.95 alpha:0.98];
+    v.frame = CGRectMake(196.5 - 500, 426 - 500, 1000, 1000);
+    CAShapeLayer *m = [CAShapeLayer layer];
+    UIBezierPath *path = [UIBezierPath bezierPathWithRect:v.bounds];
+    [path appendPath:[UIBezierPath bezierPathWithRect:CGRectMake(498, 498, 4, 4)]];
+    path.usesEvenOddFillRule = YES;
+    m.path = path.CGPath; m.fillRule = kCAFillRuleEvenOdd; m.fillColor = UIColor.blackColor.CGColor; m.opacity = kind == 2 ? 0.5 : 0.98;
+    if (kind == 2) [v.layer addSublayer:m];
+    else if (kind != 3) {
+      UIView *mask = [[UIView alloc] initWithFrame:v.bounds];
+      mask.clipsToBounds = YES;
+      [mask.layer addSublayer:m];
+      v.maskView = mask;
+    }
+    [root addSubview:v];
+    v.transform = kind == 4 ? CGAffineTransformIdentity : kind == 5 ? CGAffineTransformMakeScale(10, 10) : CGAffineTransformMakeScale(75, 100);
+    CFTimeInterval t = CACurrentMediaTime();
+    SIMHostAdvance(1 / 60.0);
+    SIMHostWritePNG([dir stringByAppendingPathComponent:[NSString stringWithFormat:@"hole-%d.png", kind]]);
+    fprintf(stderr, "HOLE %d %.0f ms\n", kind, (CACurrentMediaTime() - t) * 1000);
+  }
+}
+
 // Where an app's own views and buttons stand in bars, measured on an iPhone 16 with iOS 18.0.
 static UIBarButtonItem *Own(CGFloat w, CGFloat h) {
   UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, w, h)];
@@ -12243,6 +12303,7 @@ int main(int argc, char **argv) {
       if (argc > 3) {  // one test alone, while working on it
         gWindow = UIApplication.sharedApplication.keyWindow ?: gWindow;
         if (!strcmp(argv[3], "title")) TestTitleMenu(dir);
+        if (!strcmp(argv[3], "hole")) TestScaledHole(dir);
         if (!strcmp(argv[3], "peek")) TestPeeking(dir);
         if (!strcmp(argv[3], "controlmenus")) TestControlMenus();
         if (!strcmp(argv[3], "tables")) TestTableMembers(dir);
@@ -12298,7 +12359,7 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);
