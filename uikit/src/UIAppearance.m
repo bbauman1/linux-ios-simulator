@@ -1,4 +1,4 @@
-#define _GNU_SOURCE 1
+#define _GNU_SOURCE
 // Appearance proxies, and names that apps use but that do nothing on a simulated device.
 #import "UIKitPrivate.h"
 #import "UIBarAppearancePrivate.h"

@@ -13,6 +13,7 @@ struct AlbumQuery: EntityQuery {
   func entities(for ids: [String]) async throws -> [AlbumEntity] { Self.all.filter { ids.contains($0.id) } }
   func suggestedEntities() async throws -> [AlbumEntity] { Self.all }
 }
+@AppEntity(schema: .audio.warmupAudioQueueResult) struct WarmUpResult: TransientAppEntity { var displayRepresentation: DisplayRepresentation { "Ready" } }
 @AppEnum(schema: .photos.filterType) enum FilterType: String {
   case vivid, noir
   static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [.vivid: "Vivid", .noir: "Noir"]
@@ -101,4 +102,12 @@ struct Recipes: EntityQuery { func entities(for ids: [Int]) async throws -> [Rec
     same(AppSchema(.photos.openAlbum as _AppSchemaIntent)._schema, "photos.openAlbum", "a schema knows its name")
     finish("Schemas")
   }
+}
+
+/// An answer made on the spot has properties too, and no identity.
+private struct Playing: TransientAppEntity {
+  static let typeDisplayRepresentation: TypeDisplayRepresentation = "Playing"
+  @Property(title: "Title") var title: String
+  @Property(title: "Author") var author: String?
+  var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(title)") }
 }
