@@ -351,6 +351,7 @@ public struct CIImageRepresentationOption: RawRepresentable, Hashable, Sendable 
 /// Draws on the processor.
 public final class CIContext: NSObject, @unchecked Sendable {
   public init(options: [CIContextOption: Any]? = nil) { plain = options?[.workingColorSpace] is NSNull; plainOutput = plain || options?[.outputColorSpace] is NSNull }
+  public override convenience init() { self.init(options: nil) }
   /// Without a working space nothing is converted; without one for the output, results keep the light they were worked out in.
   private let plain: Bool, plainOutput: Bool
   private func lines(_ image: CIImage, _ area: Area) -> Line {

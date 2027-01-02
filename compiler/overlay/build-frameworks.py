@@ -230,6 +230,11 @@ def header(n, files):
         t = re.sub(r'/\* SIMD(\d+)<(\w+)> \*/', lambda m: f'simd_{words[m[2]]}{m[1]}' if m[2] in words else m[0], t)
         # For code that isn't compiled with modules
         before = ''.join(f'#if __has_include(<{m}/{m}.h>)\n#import <{m}/{m}.h>\n#endif\n' for m in dict.fromkeys(re.findall(r'^@import (\w+);', t, re.M) + SHARED.get(n, [])) if m not in ('Foundation', 'ObjectiveC')) if n in SHARED else ''
+        builtins = ''
+        if n == 'CoreImage':   # Apple has the filters' own protocols in a header that an app asks for. Their names, such as angle, would get in the way of other objects'.
+            kinds = re.findall(r'^public protocol (CI\w+)', ''.join(open(f'{fw}/Sources/CoreImage/{f}.swift').read() for f in ('Builtins', 'MoreBuiltins')), re.M)
+            moved = rf'^(?:///[^\n]*\n|SWIFT_PROTOCOL[^\n]*\n)*@protocol (?!CIFilterProtocol\b)({"|".join(kinds)})\b(?!;).*?^@end\n'
+            builtins = ''.join(m[0] + '\n' for m in re.finditer(moved, t, re.M | re.S)); t = re.sub(moved, r'@protocol \1;\n', t, flags=re.M | re.S)
         open(f'{d}/{n}-Swift.h', 'w').write(t)
         with open(f'{d}/{n}.h', 'w') as f:
             f.write(f'// {n} for Objective-C. The classes are Swift ones.\n#import <Foundation/Foundation.h>\n' + (f'#import <{n}/{n}Types.h>\n' if has else '') + before + f'#import <{n}/{n}-Swift.h>\n')
@@ -239,7 +244,7 @@ def header(n, files):
             made = open(f'{here}/objc/{n}.m').read().split('\n// header\n') if os.path.exists(f'{here}/objc/{n}.m') else ['']
             if len(made) > 1:   # Categories are declared as they are written there.
                 f.write('#ifndef __swift__\nNS_ASSUME_NONNULL_BEGIN\n' + re.sub(r'^([-+] .*?) \{.*\}$', r'\1;', made[1], flags=re.M).replace('@implementation', '@interface').replace('NS_ASSUME_NONNULL_END', '').strip() + '\nNS_ASSUME_NONNULL_END\n#endif\n')
-        for h in PARTS.get(n, '').split(): open(f'{d}/{h}.h', 'w').write(f'#import <{n}/{n}.h>\n')
+        for h in PARTS.get(n, '').split(): open(f'{d}/{h}.h', 'w').write(f'#import <{n}/{n}.h>\n' + (f'#ifndef __swift__\n{builtins}#endif\n' if h == 'CIFilterBuiltins' else ''))
         if n == 'AVFoundation':   # Its sound half has a name of its own, for #import and @import.
             os.makedirs(f'{inc}/AVFAudio', exist_ok=True); open(f'{inc}/AVFAudio/module.modulemap', 'w').write('module AVFAudio [system] {\n  header "AVFAudio.h"\n  export *\n  link "swiftAVFoundation"\n}\n')
             for h in PARTS[n].split():

@@ -29,6 +29,11 @@ extension AVAssetTrack {
 extension AVCaptureDeviceInput {
   @objc(portsWithMediaType:sourceDeviceType:sourceDevicePosition:) public func _objc_ports(_ t: AVMediaType?, _ d: AVCaptureDevice.DeviceType?, _ p: AVCaptureDevice.Position) -> [AVCaptureInput.Port] { ports(for: t, sourceDeviceType: d, sourceDevicePosition: p) }
 }
+// The forms without a block, which Swift can't call anymore
+extension AVPlayerItem {
+  @objc(seekToTime:) public func _objc_seek(_ t: CMTime) { seek(to: t, completionHandler: nil) }
+  @objc(seekToTime:toleranceBefore:toleranceAfter:) public func _objc_seek(_ t: CMTime, _ b: CMTime, _ a: CMTime) { seek(to: t, toleranceBefore: b, toleranceAfter: a, completionHandler: nil) }
+}
 extension AVMutableCompositionTrack {
   @objc(setSegments:) public func _objc_set(segments s: [AVCompositionTrackSegment]?) { segments = s }
 }

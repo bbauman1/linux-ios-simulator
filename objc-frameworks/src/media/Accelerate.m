@@ -152,6 +152,35 @@ vImage_Error vImageExtractChannel_ARGB8888(const vImage_Buffer *src, const vImag
     for (size_t x = 0; x < dst->width; x++) ROW(dst, y)[x] = ROW(src, y)[x * 4 + channel];
   return kvImageNoError;
 }
+// at: where red, green, blue and alpha go among the four bytes
+static vImage_Error widen(const vImage_Buffer *src, const vImage_Buffer *alphas, uint8_t alpha, const vImage_Buffer *dst, bool premultiply, const int at[4]) {
+  if (!src || !dst || !src->data || !dst->data) return kvImageNullPointerArgument;
+  if (dst->width > src->width || dst->height > src->height) return kvImageRoiLargerThanInputBuffer;
+  // From the end, so that one buffer can be both
+  for (size_t y = dst->height; y-- > 0;)
+    for (size_t x = dst->width; x-- > 0;) {
+      const uint8_t *s = (const uint8_t *)ROW(src, y) + x * 3, a = alphas && alphas->data ? ROW(alphas, y)[x] : alpha, c[3] = {s[0], s[1], s[2]};
+      uint8_t *d = (uint8_t *)ROW(dst, y) + x * 4;
+      for (int i = 0; i < 3; i++) d[at[i]] = premultiply ? (c[i] * a + 127) / 255 : c[i];
+      d[at[3]] = a;
+    }
+  return kvImageNoError;
+}
+static vImage_Error narrow(const vImage_Buffer *src, const vImage_Buffer *dst, int r, int g, int b) {
+  if (!src || !dst || !src->data || !dst->data) return kvImageNullPointerArgument;
+  if (dst->width > src->width || dst->height > src->height) return kvImageRoiLargerThanInputBuffer;
+  for (size_t y = 0; y < dst->height; y++)
+    for (size_t x = 0; x < dst->width; x++) {
+      const uint8_t *s = (const uint8_t *)ROW(src, y) + x * 4, c[3] = {s[r], s[g], s[b]};
+      memcpy((uint8_t *)ROW(dst, y) + x * 3, c, 3);
+    }
+  return kvImageNoError;
+}
+vImage_Error vImageConvert_RGB888toARGB8888(const vImage_Buffer *s, const vImage_Buffer *as, Pixel_8 a, const vImage_Buffer *d, bool p, vImage_Flags f) { return widen(s, as, a, d, p, (int[]){1, 2, 3, 0}); }
+vImage_Error vImageConvert_RGB888toRGBA8888(const vImage_Buffer *s, const vImage_Buffer *as, Pixel_8 a, const vImage_Buffer *d, bool p, vImage_Flags f) { return widen(s, as, a, d, p, (int[]){0, 1, 2, 3}); }
+vImage_Error vImageConvert_RGB888toBGRA8888(const vImage_Buffer *s, const vImage_Buffer *as, Pixel_8 a, const vImage_Buffer *d, bool p, vImage_Flags f) { return widen(s, as, a, d, p, (int[]){2, 1, 0, 3}); }
+vImage_Error vImageConvert_RGBA8888toRGB888(const vImage_Buffer *s, const vImage_Buffer *d, vImage_Flags f) { return narrow(s, d, 0, 1, 2); }
+vImage_Error vImageConvert_BGRA8888toRGB888(const vImage_Buffer *s, const vImage_Buffer *d, vImage_Flags f) { return narrow(s, d, 2, 1, 0); }
 vImage_Error vImageOverwriteChannels_ARGB8888(const vImage_Buffer *channel, const vImage_Buffer *src, const vImage_Buffer *dst, uint8_t mask, vImage_Flags flags) {
   if (!channel || !src || !dst || !channel->data || !src->data || !dst->data) return kvImageNullPointerArgument;
   if (dst->width > src->width || dst->height > src->height || dst->width > channel->width || dst->height > channel->height) return kvImageRoiLargerThanInputBuffer;

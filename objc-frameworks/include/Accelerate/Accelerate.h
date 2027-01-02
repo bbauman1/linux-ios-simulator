@@ -59,6 +59,12 @@ typedef uint8_t Pixel_8;
 typedef uint8_t Pixel_88[2];
 typedef uint16_t Pixel_16U, Pixel_ARGB_16U[4];
 typedef float Pixel_F, Pixel_FFFF[4];
+/// Three bytes to four. The alpha comes from `alphas`, if it is given, or is the same everywhere.
+CF_EXPORT vImage_Error vImageConvert_RGB888toARGB8888(const vImage_Buffer *src, const vImage_Buffer *alphas, Pixel_8 alpha, const vImage_Buffer *dst, bool premultiply, vImage_Flags flags);
+CF_EXPORT vImage_Error vImageConvert_RGB888toRGBA8888(const vImage_Buffer *src, const vImage_Buffer *alphas, Pixel_8 alpha, const vImage_Buffer *dst, bool premultiply, vImage_Flags flags);
+CF_EXPORT vImage_Error vImageConvert_RGB888toBGRA8888(const vImage_Buffer *src, const vImage_Buffer *alphas, Pixel_8 alpha, const vImage_Buffer *dst, bool premultiply, vImage_Flags flags);
+CF_EXPORT vImage_Error vImageConvert_RGBA8888toRGB888(const vImage_Buffer *src, const vImage_Buffer *dst, vImage_Flags flags);
+CF_EXPORT vImage_Error vImageConvert_BGRA8888toRGB888(const vImage_Buffer *src, const vImage_Buffer *dst, vImage_Flags flags);
 // Scaling as vImageScale_ARGB8888 does it, for other kinds of pixels.
 CF_EXPORT vImage_Error vImageScale_ARGB16U(const vImage_Buffer *src, const vImage_Buffer *dst, void *_Nullable temp, vImage_Flags flags);
 CF_EXPORT vImage_Error vImageScale_ARGBFFFF(const vImage_Buffer *src, const vImage_Buffer *dst, void *_Nullable temp, vImage_Flags flags);
