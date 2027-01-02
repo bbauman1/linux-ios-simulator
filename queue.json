@@ -137,7 +137,9 @@
    "sha": "ffeba246e37ff56815a8691f68fe9bf6ab5a1949",
    "title": "VideoToolbox makes H.264 and reads H.264, HEVC, MPEG-4, AV1 and VP9",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\nSwift's VideoToolbox knew only JPEG. With the libavcodec that comes with ffmpeg it now\n\n- makes H.264: bit rate, frame rate, profile, level, distance between key frames, forced key frames, quality. One picture comes out for each that goes in, without B frames. `VTCompressionSessionGetPixelBufferPool` gives a pool of the right kind;\n- reads H.264, HEVC, MPEG-4, AV1 and VP9, with the settings in a box (from files) or as parameter sets (from a network);\n- answers `VTCopySupportedPropertyDictionaryForEncoder`, so that apps that ask for HEVC fall back to H.264 instead of taking an error for a yes.\n\nWithout ffmpeg only JPEG works, as before.\n\nAlso: decoding into full range pixel buffers (420f) kept the numbers of the limited range, so colors were a little pale, in Objective-C too. And two notification names of AVSampleBufferDisplayLayer.\n\nTested: the new `VideoCodecTests` makes 16 pictures in two pixel formats and reads them back in two ways and two formats, comparing colors, times and key frames. One picture each of HEVC, MPEG-4, AV1 and VP9, made with ffmpeg, came out in the right color.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
-   "since": 1798898503.9302826
+   "since": 1798898503.9302826,
+   "ok": "ffeba246e37ff56815a8691f68fe9bf6ab5a1949",
+   "on": "272b7f05d9cd7e3b76707e409cb82d9c2d26bf33"
   },
   {
    "pr": 1000442,
@@ -178,23 +180,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798900192.5540528,
-  "beat": 1798900192.5540528
+  "since": 1798900198.1662536,
+  "beat": 1798900198.1662536
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "c3f3488a",
-   "kind": "check",
-   "prs": [
-    1000441
-   ],
-   "shas": [
-    "ffeba246e37ff56815a8691f68fe9bf6ab5a1949"
-   ],
-   "since": 1798898510.0927687,
-   "beat": 1798900132.2699356
-  },
   {
    "by": "939a0859",
    "kind": "check",
