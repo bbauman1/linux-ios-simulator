@@ -483,7 +483,7 @@ final class PackageLoader {
         let major = Int(toolsVersion.split(separator: ".").first ?? "5") ?? 5
         let language = languages.filter { ["4", "4.2", "5", "6"].contains($0) }.max() ?? (major >= 6 ? "6" : "5")
 
-        let standIn = kind == .binary ? standIn(for: name, json, identity: identity, directory: directory)
+        let standIn = kind == .binary ? rustLibrary(name, json) != nil ? nil : standIn(for: name, json, identity: identity, directory: directory)
             : isCrashReporter ? headerStandIn(for: name, json, identity: identity, directory: directory) : nil
         if standIn != nil { kind = .packageModule }
         guard let root = standIn?.folder ?? targetDirectory(name, type: type, json, directory) else {
@@ -610,6 +610,10 @@ final class PackageLoader {
             guard let list = dependency.values.first as? [Any], applies(list.last, to: identity, traits: traits) else { continue }
             pending.append((target, identity, dependency))
         }
+    }
+
+    private func rustLibrary(_ name: String, _ json: [String: Any]) -> RustLibrary? {
+        OwnLibrary.path(for: name) == nil ? (json["url"] as? String).flatMap { RustLibrary(target: name, address: $0) } : nil
     }
 
     /// Where a binary target's xcframework or artifact bundle is.

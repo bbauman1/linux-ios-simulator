@@ -458,7 +458,7 @@ struct Test: ParsableCommand {
 struct Tool: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Steps that a build plan calls.", shouldDisplay: false,
-        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, StringSymbolNames.self, Strings.self, Nib.self, DataModel.self, MappingModel.self, DataModelClasses.self, ModelClass.self, IntentClasses.self, FindTests.self, CompileManifest.self, CompileSwift.self, NameClasses.self, Link.self, ConvertLibrary.self,
+        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, StringSymbolNames.self, Strings.self, Nib.self, DataModel.self, MappingModel.self, DataModelClasses.self, ModelClass.self, IntentClasses.self, FindTests.self, CompileManifest.self, CompileSwift.self, NameClasses.self, Link.self, ConvertLibrary.self, RustLibrary.self,
                       PrepareSources.self, RunScript.self])
 
     struct Copy: ParsableCommand {
@@ -594,6 +594,13 @@ struct Tool: ParsableCommand {
         @Argument var clang: String
         @Argument var archiver: String
         func run() throws { try ToolSteps.convertLibrary(library, to: output, support: support, clang: clang, archiver: archiver) }
+    }
+
+    struct RustLibrary: ParsableCommand {
+        static let configuration = CommandConfiguration(commandName: "rust-library")
+        @Argument var name: String
+        @Argument var address: String
+        func run() throws { try ToolSteps.rustLibrary(name, address: address) }
     }
 
     struct FindTests: ParsableCommand {

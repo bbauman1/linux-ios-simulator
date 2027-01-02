@@ -224,5 +224,30 @@ import Testing
         let plan = try JSONDecoder().decode(BuildPlan.self, from: Data(contentsOf: URL(fileURLWithPath: folder + "/out/plan.json")))
         let program = try #require(plan.tasks.first { $0.description == "Link Tool" }).outputs[0]
         #expect(try runProcess([program]).output == "12 12\n")
+        // A shared one is found in its place.
+        try FileManager.default.removeItem(atPath: folder + "/libraries/Blocked/libblocked.a")
+        #expect(try runProcess(["clang", "-shared", "-fPIC", folder + "/blocked.c", "-o", folder + "/libraries/Blocked/libblocked.so"]).status == 0)
+        let again = try runProcess(["env", "SIM_LIBRARIES=" + folder + "/libraries", Bundle.main.bundlePath + "/simbuild", "build", folder + "/Package", "-o", folder + "/out2", "--toolchain", folder + "/toolchain.json"])
+        #expect(again.status == 0, "\(again.output)\(again.errors)")
+        #expect(try runProcess([program.replacingOccurrences(of: folder + "/out/", with: folder + "/out2/")]).output == "12 12\n")
+    }
+
+    /// Mozilla's libraries have their versions in the address of the download.
+    @Test func rustLibraries() {
+        let night = "https://firefox-ci-tc.services.mozilla.com/api/index/v1/task/project.application-services.v2.swift.164.20261230050353/artifacts/public/build/MozillaRustComponents.xcframework.zip"
+        #expect(RustLibrary(target: "MozillaRustComponents", address: night)?.version == "20261230050353")
+        #expect(RustLibrary(target: "FocusRustComponents", address: "https://archive.mozilla.org/pub/app-services/releases/164.0/FocusRustComponents.xcframework.zip")?.version == "164.0")
+        #expect(RustLibrary(target: "Other", address: night) == nil)
+    }
+
+    /// Scripts that were written on a Mac
+    @Test func programsOfAMac() throws {
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try write("let version = \"164.0.2026\"\nnone\n", "text")
+        try write(#"grep -E -o "\d+\.\d+" text; grep -o "[\d.]*6" text; grep -Po '\d{4}' text; env -i A=1 bash -c 'grep -cE "\d" text'"#, "script.sh")
+        let text = try JSONEncoder().encode(ScriptSpec(shell: "/bin/bash", script: folder + "/script.sh", directory: folder, environment: [:], outputs: []))
+        try text.write(to: URL(fileURLWithPath: folder + "/spec.json"))
+        let run = try runProcess([Bundle.main.bundlePath + "/simbuild", "tool", "run-script", "--spec", folder + "/spec.json", "--stamp", folder + "/stamp"])
+        #expect(run.output == "164.0\n164.0.2026\n2026\n1\n", "\(run.errors)")
     }
 }

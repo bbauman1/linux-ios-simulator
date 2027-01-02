@@ -251,6 +251,11 @@ public enum ToolSteps {
         try JSONDecoder().decode(InfoPlistSpec.self, from: read(spec)).write(to: output)
     }
 
+    public static func rustLibrary(_ name: String, address: String) throws {
+        guard let library = RustLibrary(target: name, address: address) else { throw SimBuildError("\(name) has no known source in Rust") }
+        try library.build()
+    }
+
     public static func runScript(spec path: String, stamp: String) throws {
         let spec = try JSONDecoder().decode(ScriptSpec.self, from: read(path))
         let process = Process()
@@ -262,6 +267,14 @@ public enum ToolSteps {
         process.currentDirectoryURL = URL(fileURLWithPath: spec.directory)
         var environment = ProcessInfo.processInfo.environment
         for (name, value) in spec.environment where name != "PATH" && name != "HOME" { environment[name] = value }
+        // Scripts start others with an empty environment, where the programs below must be found too.
+        let tools = try MacTools.writeReplacements(to: stamp + "-tools")
+        environment["PATH"] = tools + ":" + (environment["PATH"] ?? "/usr/local/bin:/usr/bin:/bin")
+        if let text = readText(spec.script), text.contains(#/\benv -i\s/#) {
+            let copy = stamp + "-script.sh"
+            try Files.writeIfChanged(text.replacing(#/\benv -i(?=\s)/#) { _ in "env -i PATH=\"$PATH\"" }, to: copy)
+            process.arguments = shell + [copy]
+        }
         process.environment = environment
         for output in spec.outputs {
             try FileManager.default.createDirectory(atPath: output.deletingLastPathComponent, withIntermediateDirectories: true)

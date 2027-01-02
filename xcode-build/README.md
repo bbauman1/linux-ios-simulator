@@ -108,8 +108,11 @@ libraries with Objective-C or Swift in them, C++ that needs Apple's standard lib
 library brings a Swift interface, simbuild writes a stand-in with the same names that does nothing, so that the app builds without it.
 
 If such a library can't be downloaded or converted, but its source is public, build it for Linux yourself and set `SIM_LIBRARIES` to a
-folder with one item for each binary target: `<target>/` with the static library (`.a`) and, if the download has headers, `include/`
+folder with one item for each binary target: `<target>/` with the library (`.a` or `.so`) and, if the download has headers, `include/`
 with them and a `module.modulemap`. An `<target>.xcframework` there works too.
+
+Mozilla's components in Rust (`MozillaRustComponents`, `FocusRustComponents`) are always built from their source, the first time a version
+is needed. That takes 5 to 15 minutes and needs Rust, and the result stays in `~/.cache/tapsim/rust`.
 
 ## CocoaPods
 

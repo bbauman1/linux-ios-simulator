@@ -24,11 +24,12 @@ struct OwnLibrary {
         headers = Files.isDirectory(folder) ? folder : nil
     }
 
-    /// A module map may name the library too. A shared one stays where it is.
+    /// A module map may name the library too.
     var linkFlags: [String] {
-        let folder = archives[0].deletingLastPathComponent
-        return ["-L" + folder] + archives + (archives.contains { $0.pathExtension == "so" } ? ["-Xlinker", "-rpath", "-Xlinker", folder] : [])
+        ["-L" + archives[0].deletingLastPathComponent] + archives.map { $0.pathExtension == "so" ? "-l:" + $0.lastPathComponent : $0 }
     }
+    /// Where a program looks for shared ones, which stay in their place.
+    var runPaths: [String] { archives.contains { $0.pathExtension == "so" } ? [archives[0].deletingLastPathComponent] : [] }
     var moduleMap: String? { headers.map { $0.appending(path: "module.modulemap") }.flatMap { Files.exists($0) ? $0 : nil } }
     var clangFlags: [String] { (headers.map { ["-I" + $0] } ?? []) + (moduleMap.map { ["-fmodule-map-file=" + $0] } ?? []) }
 }

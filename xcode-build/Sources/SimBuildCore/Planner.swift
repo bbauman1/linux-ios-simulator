@@ -34,6 +34,8 @@ public final class Planner {
         var objcFlags: [String] = []
         var objects: [String] = []
         var linkFlags: [String] = []
+        /// Folders of shared libraries that stay in their place
+        var runPaths: [String] = []
         /// Files that `linkFlags` name and the build makes.
         var linkInputs: [String] = []
         /// Objects with the short names of Swift classes, for Objective-C code in all that links to this.
@@ -1345,6 +1347,10 @@ public final class Planner {
         flags += allLibraries.flatMap { linkClosure(of: $0).statics }.flatMap { outputs[$0]?.linkFlags.filter { $0.hasPrefix("-L") } ?? [] }
         var seen: Set<String> = []
         arguments += flags.filter { seen.insert($0).inserted }
+        var places: Set<String> = []
+        for path in (links.statics + allLibraries.flatMap { linkClosure(of: $0).statics }).flatMap({ outputs[$0]?.runPaths ?? [] }) where places.insert(path).inserted {
+            arguments += ["-Xlinker", "-rpath", "-Xlinker", path]
+        }
         if needsCxx { arguments.append("-lstdc++") }
         arguments += last.flatMap { ["-Xlinker", $0] }
         let objectList = try responseFile(allObjects, layout.intermediates.appending(path: "link-objects.rsp"))
@@ -1363,7 +1369,18 @@ public final class Planner {
             output.clangFlags = own.clangFlags
             output.interface = own.moduleMap.map { [$0] } ?? []
             output.linkFlags = own.linkFlags
+            output.runPaths = own.runPaths
             output.linkInputs = own.archives
+            return output
+        }
+        if !host, let library = target.binaryAddress.flatMap({ RustLibrary(target: target.name, address: $0) }) {
+            add("Build \(target.name) from its source in Rust", tool("rust-library", [target.name, target.binaryAddress ?? ""]), inputs: [], outputs: [library.library, library.moduleMap])
+            output.clangFlags = ["-I" + library.headers, "-fmodule-map-file=" + library.moduleMap]
+            output.interface = [library.moduleMap]
+            output.linkFlags = ["-L" + library.folder, "-l:" + library.library.lastPathComponent]
+            output.runPaths = [library.folder]
+            output.linkInputs = [library.library]
+            output.completion = [library.library, library.moduleMap]
             return output
         }
         do {
@@ -1699,6 +1716,48 @@ extension Files {
 }
 
 enum MacTools {
+    /// Programs that are different on a Mac, for its scripts: `grep -E` knows `\d` there, and an archive's program for Macs is the one for Linux here.
+    static func writeReplacements(to folder: String) throws -> String {
+        let find = #"self=$(dirname "$0"); PATH=$(printf %s "$PATH" | tr : '\n' | while read -r p; do [ "$p" = "$self" ] || printf '%s:' "$p"; done)"#
+        let programs = ["grep": #"""
+            #!/bin/bash
+            \#(find)
+            words=()
+            for word in "$@"; do
+              case $word in
+                -*) ;;
+                *'\d'*) case " $* " in *" -P"*|*" -F"*) ;; *)
+                  while [[ $word =~ ^(.*\[[^]]*)\\d(.*)$ ]]; do word=${BASH_REMATCH[1]}0-9${BASH_REMATCH[2]}; done
+                  word=${word//\\d/[0-9]};; esac;;
+              esac
+              words+=("$word")
+            done
+            exec grep "${words[@]}"
+
+            """#, "unzip": #"""
+            #!/bin/bash
+            \#(find)
+            words=("$@"); list=
+            for i in "${!words[@]}"; do
+              case ${words[i]} in
+                *-apple-darwin/*)
+                  [ -n "$list" ] || for zip in "$@"; do case $zip in *.zip) list=$(unzip -Z1 "$zip");; esac; done
+                  rest=${words[i]#*-apple-darwin/}
+                  found=$(printf '%s\n' "$list" | grep -xE "$(uname -m)-[a-z]+-linux-(musl|gnu)/$rest" | sort -r | head -1)
+                  [ -z "$found" ] || words[i]=$found;;
+              esac
+            done
+            exec unzip "${words[@]}"
+
+            """#]
+        for (name, text) in programs {
+            let path = folder.appending(path: name)
+            try Files.writeIfChanged(text, to: path)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path)
+        }
+        return folder
+    }
+
     private static let names = ["xcrun", "xcodebuild", "xcode-select", "osascript", "plutil", "PlistBuddy", "codesign",
                                 "dsymutil", "lipo", "agvtool", "sips", "ditto", "defaults", "security", "genstrings",
                                 "otool", "install_name_tool", "actool", "ibtool", "momc", "open", "brew"]
