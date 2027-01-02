@@ -50,6 +50,12 @@ extension Notebook {
     convenience init(usingTextLayoutManager: Bool) { self.init(frame: CGRect(x: 0, y: 0, width: 5, height: 5), textContainer: nil); isOwn = true }
 }
 
+// An initializer like one that UIKit has as a class method
+final class Notebook: UITextView { var pages = [1: "one"]; var isOwn = false }
+extension Notebook {
+    convenience init(usingTextLayoutManager: Bool) { self.init(frame: CGRect(x: 0, y: 0, width: 5, height: 5), textContainer: nil); isOwn = true }
+}
+
 @main struct Test {
     @MainActor static func main() {
         let base = Base(), below = Below(), other = Other(), all: [UIViewController] = [base, below, other]

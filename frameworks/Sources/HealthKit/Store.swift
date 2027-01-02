@@ -165,6 +165,8 @@ open class HKHealthStore: NSObject, @unchecked Sendable {
   open func earliestPermittedSampleDate() -> Date { Date(timeIntervalSince1970: 0) }
   private var database: Database { .shared }
   /// Says whether the app may write. Whether it may read stays hidden, as in Apple's.
+  /// iOS 27. Nobody can limit here how far back an app may read, so no type has such a date.
+  open func earliestAuthorizedSampleDate(for types: Set<HKObjectType>) async throws -> [HKObjectType: Date] { [:] }
   open func authorizationStatus(for type: HKObjectType) -> HKAuthorizationStatus {
     switch database.lock.withLock({ database.share[type.identifier] }) { case nil: .notDetermined; case true?: .sharingAuthorized; case false?: .sharingDenied }
   }
