@@ -197,7 +197,7 @@ typedef NS_ENUM(NSInteger, UIBarButtonItemVisibilityPriority) { UIBarButtonItemV
 @end
 
 #pragma mark Parts of a view to lay out in
-typedef NS_ENUM(NSInteger, UIViewLayoutRegionAdaptivityAxis) { UIViewLayoutRegionAdaptivityAxisNone, UIViewLayoutRegionAdaptivityAxisHorizontal, UIViewLayoutRegionAdaptivityAxisVertical };
+typedef NS_ENUM(NSInteger, UIViewLayoutRegionAdaptivityAxis) { UIViewLayoutRegionAdaptivityAxisNone, UIViewLayoutRegionAdaptivityAxisHorizontal, UIViewLayoutRegionAdaptivityAxisVertical } NS_SWIFT_NAME(UIViewLayoutRegion.AdaptivityAxis);
 /// The safe area, the margins or the readable width. A phone has no window buttons in its corners, so staying clear of corners changes nothing.
 @interface UIViewLayoutRegion : NSObject <NSCopying>
 + (instancetype)safeAreaLayoutRegionWithCornerAdaptation:(UIViewLayoutRegionAdaptivityAxis)adaptivityAxis NS_SWIFT_NAME(safeArea(cornerAdaptation:));

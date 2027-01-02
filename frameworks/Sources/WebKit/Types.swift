@@ -142,21 +142,40 @@ public enum WKDownloadRedirectPolicy: Int, Sendable { case cancel = 0, allow }
   /// The page that the download came from
   open private(set) weak var webView: WKWebView?
   init(_ r: URLRequest?, from page: WKWebView) { originalRequest = r; webView = page }
-  @preconcurrency open func cancel(_ completionHandler: (@MainActor @Sendable (Data?) -> Void)? = nil) { isOver = true; task?.cancel(); completionHandler?(nil) }
-  private var task: URLSessionTask?, isOver = false
+  @preconcurrency open func cancel(_ completionHandler: (@MainActor @Sendable (Data?) -> Void)? = nil) { isOver = true; session?.invalidateAndCancel(); session = nil; completionHandler?(nil) }
+  /// Counts the bytes that have come.
+  public let progress = Progress(totalUnitCount: 0)
+  private var session: URLSession?, isOver = false
   /// Called right after the app got the download, so that its delegate is set.
   func start() {
     DispatchQueue.main.async { [self] in
       guard let request = originalRequest, !isOver else { return }
-      task = URLSession.shared.downloadTask(with: request) { file, response, error in
-        // The session removes its file when this returns.
-        let kept = FileManager.default.temporaryDirectory.appendingPathComponent("WKDownload-" + UUID().uuidString), isKept = file.map { (try? FileManager.default.moveItem(at: $0, to: kept)) != nil } ?? false
-        DispatchQueue.main.async { self.loaded(isKept ? kept : nil, response, error) }
-      }
-      task?.resume()
+      let session = URLSession(configuration: .default, delegate: Loader(self), delegateQueue: nil)
+      self.session = session
+      session.downloadTask(with: request).resume()
+      session.finishTasksAndInvalidate()
+    }
+  }
+  private final class Loader: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+    let download: WKDownload, progress: Progress
+    private var file: URL?
+    init(_ d: WKDownload) { download = d; progress = d.progress }
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytes: Int64, totalBytesWritten written: Int64, totalBytesExpectedToWrite expected: Int64) {
+      if progress.totalUnitCount != expected { progress.totalUnitCount = expected }
+      progress.completedUnitCount = written
+    }
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
+      // The session removes its file when this returns.
+      let kept = FileManager.default.temporaryDirectory.appendingPathComponent("WKDownload-" + UUID().uuidString)
+      if (try? FileManager.default.moveItem(at: location, to: kept)) != nil { file = kept }
+    }
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
+      let file = file, response = task.response
+      DispatchQueue.main.async { self.download.loaded(file, response, error) }
     }
   }
   private func loaded(_ file: URL?, _ response: URLResponse?, _ error: (any Error)?) {
+    session = nil
     func drop() { if let file { try? FileManager.default.removeItem(at: file) } }
     guard !isOver, let delegate else { drop(); return }
     guard let file, let response else { drop(); delegate.download(self, didFailWithError: error ?? URLError(.unknown), resumeData: nil); return }
