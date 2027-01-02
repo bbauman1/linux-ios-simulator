@@ -1,17 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000231,
-   "branch": "apps/untried-swiftui-3",
-   "sha": "174d5add4c83f4cd0d32dfb9f587b1383ed71fb2",
-   "title": "Apps with Objective-C packages, Lottie from source, and files left out by pattern",
-   "body": "Third round of fixes from building open source SwiftUI apps unedited, this time mostly apps whose packages bring Objective-C.\n\n- Foundation for the Objective-C compiler: delayed requests of URLSession, task priorities, `Scanner.scanHexInt64`, `kern_return_t`, sendable `DispatchWorkItemFlags`\n- UIKit: `CIColor(color:)` and `UIColor(ciColor:)`, spring animations take closures that don't escape, `UIImageReader.Configuration.preferredThumbnailSize` has Apple's name\n- SwiftUI: `_AspectRatioLayout`, which image packages apply by name\n- Projects: files under `#if canImport(Network)` may use Darwin, swift-crypto leaves its own library out as on iOS, macros see Foundation's texts without an import, closures with defaults over several lines in stand-ins for binary packages\n- Apps that ask for Lottie's finished library (lottie-spm) get its open source of the same version, so animations play\n- `EXCLUDED_SOURCE_FILE_NAMES` and `INCLUDED_SOURCE_FILE_NAMES`, which apps for iPhone and Mac use; colors and pictures in namespaced asset folders have names on `Color` and `UIColor` too\n- Modules of Objective-C packages see Core Foundation and the other names that Apple's Foundation brings\n- Packages with shaders still run their other build plugins, as SwiftTerm needs\n- `Slider` has the type of its value labels, `OutlineGroup` starts from one root as well as from a list, the environment has `keyboardShortcut`, and `.opacity()` is a style of its own\n- Core Graphics makes color spaces from profiles in Objective-C (`CGColorSpaceCreateWithICCData`), and `Bundle.appStoreReceiptURL` exists for Swift with that compiler\n- Finished libraries: found for packages with capital letters in their address, and stand-ins keep static values, designated initializers and the protocols of their headers\n- `transaction(value:)`, `Path(roundedRect:cornerSize:)`, `onAppIntentExecution`, `UNNotificationResponse.targetScene`, and notification delegates whose completion handlers are `@Sendable`\n- Snippets of App Intents that show a view, and `fseeko` and `ftello` with Apple's `off_t`\n- A package that uses a module of another package without declaring it is built after that one, as Xcode's shared folder of products allows\n- UIKit's floating cursor for apps with their own text input, `URLProtocol.removeProperty`, `NSDictionary.allKeys` as a property, `CFHash`, `CGContext.convertToDeviceSpace` and `lchmod` with the Objective-C compiler, the types of `AudioUnit.h`\n- That compiler gets more help from the source rewriter: functions with a `CTFont` take a `UIFont`, tables of Metal textures, `mode_t` in files that also import Dispatch, optional calls to a watch session's delegate, and two `self.init` in one initializer\n- `NSMultipleUnderlyingErrorsKey` and `abs` inside extensions of `CGFloat` with that compiler, options for `initializeCloudKitSchema`, and OpenGL's types through Core Video\n- Code for UIKit that can also be built on Linux takes Darwin's C library\n- A gradient with a calculated opacity in `background` and `overlay` is no longer ambiguous, app shortcuts can have only a picture, and key paths to Core Data's history work with Objective-C\n- With that compiler a request keeps more than its first property, and undo managers tell when a group of changes is closed\n- Apps find the device's model in `SIMULATOR_MODEL_IDENTIFIER`, as in Apple's simulator, and `_SYS_NAMELEN` exists\n- `DateFormatter.monthSymbols` and the 19 properties like it are `[String]!` and `String!`, as Apple declares them, so `formatter.monthSymbols?[0]` compiles. With the Objective-C compiler, `calendar`, `locale`, `timeZone` and `dateFormat` too. `if let names = formatter.monthSymbols` still doesn't compile with Swift's own Foundation.\n- `CustomizableToolbarContent`, `EnvironmentalModifier` and `AnimatableModifier` belong to the main actor themselves, so extensions of them may use `@ToolbarContentBuilder` and `@ViewBuilder`\n- A color as high as the safe area that ignores its top edge, the usual way to color the bar of a `NavigationView`, sat half under the bar when the bar ended at a third of a point\n\nKnown difference: with the Objective-C compiler, a date formatter's `locale` names its calendar once one was set (`en_US@calendar=gregorian`).\n\nChecked by building and opening the apps without a network. The 721 tests of SwiftUI, 230 checks of FoundationAdditions, the 143 of xcode-build and those of UIKit pass.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
-   "since": 1798847615.1681187,
-   "ok": "174d5add4c83f4cd0d32dfb9f587b1383ed71fb2",
-   "on": "ed8a715bfd216e08204749ee3886f2eb8b8a01e4",
-   "pull": 679
-  },
-  {
    "pr": 1000229,
    "branch": "compiler/interop",
    "sha": "e43a415fa1db90ae434e035402f7cd3c474a4df5",
@@ -22,17 +11,6 @@
    "on": "ed8a715bfd216e08204749ee3886f2eb8b8a01e4"
   },
   {
-   "pr": 1000237,
-   "branch": "metal/petal",
-   "sha": "c1d2734fa7deca7d1fe9dc2088e5fff124aaa704",
-   "title": "AVFoundation brings simd, one DarwinBoolean, and shader header folders as in Xcode",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nThree small faults found while trying MetalPetal, an open source video library in Objective-C and Swift.\n\n**Fixed**\n- `import AVFoundation` also brings simd, as on Apple's platforms, so `simd_clamp` works without another import. `AVCameraCalibrationData` has its two matrices.\n- With the Objective-C compiler, `DarwinBoolean` existed twice and was ambiguous in files that see both Foundation and simd. It is one type now.\n- Relative folders in `MTL_HEADER_SEARCH_PATHS` were looked up from the build folder. Now they are seen from the project's folder, as in Xcode, and `/**` works there too.\n\n**Not yet**\n- MetalPetal itself doesn't build: its Objective-C headers hand out Metal's objects, and Swift code sees Metal's types as different ones from Objective-C's.\n\n**Tests**\nThe xcode-build tests pass (137, with a new check of the shader folders). A small file that only imports AVFoundation compiles and runs, and AVFoundation and everything on it builds with both compilers. CloudKit does not build with the Objective-C compiler on main either; branch compiler/interop changes that file.\n\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
-   "since": 1798848330.2408721,
-   "ok": "c1d2734fa7deca7d1fe9dc2088e5fff124aaa704",
-   "on": "40cfa7c0b608e0e7397c63e295a35d1074a8e62b",
-   "pull": 681
-  },
-  {
    "pr": 1000238,
    "branch": "xcode-build/schemes",
    "sha": "530b8296c8b35f4f96cc4cad528373806dc34078",
@@ -41,17 +19,6 @@
    "since": 1798848497.2955406,
    "ok": "530b8296c8b35f4f96cc4cad528373806dc34078",
    "on": "40cfa7c0b608e0e7397c63e295a35d1074a8e62b"
-  },
-  {
-   "pr": 1000239,
-   "branch": "swiftui/merge",
-   "sha": "e6349e3899119ac1f51ee6e79e2f3316959cd858",
-   "title": "Wheels, cards, sheets and segmented pickers move and measure as on iOS",
-   "body": "SwiftUI moves more like iOS, from Apple's recordings.\n\n- A thrown date wheel coasts like a scroll view and stops on a row. It draws every row it passes, and its value changes once it rests.\n- Scrolling starts 10 points behind the finger.\n- Rows of cards and pages snap into place with the recorded spring.\n- On iOS 27 a dragged sheet turns from glass to solid halfway up.\n- Segmented pickers are as wide as Apple's, leave their neighbors room, and show symbols at the size of body text.\n- The page below a full sheet on iOS 18 keeps the window's color. It was see-through, so its edge was black.\n- New reference captures: page \"segments\" in 18-details-swiftui, and thrown wheels in 10-calendar-swiftui.\n\nTests: all SwiftUI tests with and without the frameworks, and the ten test apps and the glass app compared with their reference pictures.\n\nAlso:\n- A change inside an open sheet updates only the sheet, not the page below it.\n- Views that read their children (tabs, pickers, lists) are rebuilt only when those children change. A popover on a tab of the iOS 27 tab bar made the screen update without end.",
-   "since": 1798848507.148181,
-   "ok": "e6349e3899119ac1f51ee6e79e2f3316959cd858",
-   "on": "40cfa7c0b608e0e7397c63e295a35d1074a8e62b",
-   "pull": 680
   },
   {
    "pr": 1000240,
@@ -269,9 +236,6 @@
  ],
  "failed": [],
  "landed": [
-  1000043,
-  1000048,
-  1000043,
   1000048,
   1000050,
   1000051,
@@ -468,7 +432,10 @@
   1000227,
   1000230,
   1000228,
-  1000236
+  1000236,
+  1000231,
+  1000239,
+  1000237
  ],
  "last": 1000249,
  "pulls": {
