@@ -75,6 +75,13 @@ open class MXMetricPayload: NSObject, @unchecked Sendable {
   open var applicationExitMetrics: MXAppExitMetric? { nil }
   open var networkTransferMetrics: MXNetworkTransferMetric? { nil }
   open var signpostMetrics: [MXSignpostMetric]? { nil }
+  open var applicationTimeMetrics: MXAppRunTimeMetric? { nil }
+  open var gpuMetrics: MXGPUMetric? { nil }
+  open var cellularConditionMetrics: MXCellularConditionMetric? { nil }
+  open var locationActivityMetrics: MXLocationActivityMetric? { nil }
+  open var displayMetrics: MXDisplayMetric? { nil }
+  open var animationMetrics: MXAnimationMetric? { nil }
+  open var diskSpaceUsageMetrics: MXDiskSpaceUsageMetric? { nil }
   open var metaData: MXMetaData? { nil }
   open func jsonRepresentation() -> Data { Data("{}".utf8) }
   open func dictionaryRepresentation() -> [AnyHashable: Any] { [:] }
@@ -112,6 +119,7 @@ open class MXDiagnosticPayload: NSObject, @unchecked Sendable {
   open var hangDiagnostics: [MXHangDiagnostic]? { nil }
   open var cpuExceptionDiagnostics: [MXCPUExceptionDiagnostic]? { nil }
   open var diskWriteExceptionDiagnostics: [MXDiskWriteExceptionDiagnostic]? { nil }
+  open var appLaunchDiagnostics: [MXAppLaunchDiagnostic]? { nil }
   open var timeStampBegin: Date { .distantPast }
   open var timeStampEnd: Date { .distantPast }
   open func jsonRepresentation() -> Data { Data("{}".utf8) }

@@ -172,6 +172,12 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     var hits: Int32 = 1; same(OSAtomicIncrement32(&hits), 2, "atomic, with both modules"); same(NSEC_PER_SEC / 1000, 1_000_000, "nanoseconds")
     let images = (0..<_dyld_image_count()).map { String(cString: _dyld_get_image_name($0)) }
     check(images.first?.hasSuffix("/test") == true && images.contains { $0.contains("Darwin.so") } && _dyld_get_image_name(100_000) == nil, "loaded images")
+    let home = String(cString: _dyld_get_image_name(0)).split(separator: "/").dropLast().joined(separator: "/"), file = "/" + home + "/archived-expanded-entitlements.xcent"
+    FileManager.default.createFile(atPath: file, contents: Data("rights".utf8)); defer { try? FileManager.default.removeItem(atPath: file) }
+    var bytes: UInt = 0
+    let header = UnsafeRawPointer(_dyld_get_image_header(0)!).assumingMemoryBound(to: mach_header_64.self), rights = getsectiondata(header, "__TEXT", "__entitlements", &bytes)
+    same(rights.map { String(decoding: UnsafeBufferPointer(start: $0, count: Int(bytes)), as: UTF8.self) }, "rights", "the app's entitlements")
+    check(getsectiondata(header, "__TEXT", "__text", &bytes) == nil && bytes == 0 && _dyld_get_image_header(1) == nil, "no other section")
     var moment = time_t(86_400 * 365); let parts = gmtime(&moment)!
     check(parts.pointee.tm_year == 71 && parts.pointee.tm_mon == 0 && parts.pointee.tm_mday == 1 && localtime(&moment) != nil, "gmtime and localtime")
     let local = localtime(&moment); var written = [CChar](repeating: 0, count: 20)

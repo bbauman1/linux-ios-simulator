@@ -45,11 +45,31 @@ public var LC_ENCRYPTION_INFO_64: Int32 { 0x2c }
 public struct encryption_info_command { public var cmd: UInt32 = 0, cmdsize: UInt32 = 0, cryptoff: UInt32 = 0, cryptsize: UInt32 = 0, cryptid: UInt32 = 0; public init() {} }
 public struct encryption_info_command_64 { public var cmd: UInt32 = 0, cmdsize: UInt32 = 0, cryptoff: UInt32 = 0, cryptsize: UInt32 = 0, cryptid: UInt32 = 0, pad: UInt32 = 0; public init() {} }
 public var MH_MAGIC_64: UInt32 { 0xfeed_facf }
-public func _dyld_get_image_header(_ index: UInt32) -> UnsafePointer<mach_header>? { nil }
+/// The program itself gets a header without load commands, so that code finds the app's entitlements (see `getsectiondata`). Libraries have none.
+public func _dyld_get_image_header(_ index: UInt32) -> UnsafePointer<mach_header>? { index == 0 ? UnsafeRawPointer(mainHeader).assumingMemoryBound(to: mach_header.self) : nil }
+nonisolated(unsafe) private let mainHeader: UnsafeMutablePointer<mach_header_64> = {
+  let header = UnsafeMutablePointer<mach_header_64>.allocate(capacity: 1)
+  header.initialize(to: mach_header_64()); header.pointee.magic = MH_MAGIC_64; header.pointee.filetype = 2
+  return header
+}()
 /// Apple calls these for each image with such a header.
 public func _dyld_register_func_for_add_image(_ function: ((UnsafePointer<mach_header>?, Int) -> Void)?) {}
 public func _dyld_register_func_for_remove_image(_ function: ((UnsafePointer<mach_header>?, Int) -> Void)?) {}
 public var SEG_TEXT: String { "__TEXT" }
 public var SEG_DATA: String { "__DATA" }
-/// No image here has such a header, so there is no section to find.
-public func getsectiondata(_ header: UnsafePointer<mach_header_64>?, _ segment: UnsafePointer<CChar>?, _ section: UnsafePointer<CChar>?, _ size: UnsafeMutablePointer<UInt>?) -> UnsafeMutablePointer<UInt8>? { size?.pointee = 0; return nil }
+/// The one section that can be asked for is where the simulator keeps an app's entitlements: simbuild writes them next to the program.
+public func getsectiondata(_ header: UnsafePointer<mach_header_64>?, _ segment: UnsafePointer<CChar>?, _ section: UnsafePointer<CChar>?, _ size: UnsafeMutablePointer<UInt>?) -> UnsafeMutablePointer<UInt8>? {
+  guard let header, header == UnsafePointer(mainHeader), let segment, let section, strcmp(segment, SEG_TEXT) == 0, strcmp(section, "__entitlements") == 0, let found = entitlements
+  else { size?.pointee = 0; return nil }
+  size?.pointee = UInt(found.count); return found.baseAddress
+}
+nonisolated(unsafe) private let entitlements: UnsafeMutableBufferPointer<UInt8>? = {
+  guard let name = _dyld_get_image_name(0) else { return nil }
+  let folder = String(cString: name).split(separator: "/", omittingEmptySubsequences: false).dropLast().joined(separator: "/")
+  guard let file = fopen(folder + "/archived-expanded-entitlements.xcent", "r") else { return nil }
+  defer { fclose(file) }
+  fseek(file, 0, SEEK_END); let size = ftell(file); rewind(file)
+  guard size > 0 else { return nil }
+  let bytes = UnsafeMutableBufferPointer<UInt8>.allocate(capacity: size)
+  return fread(bytes.baseAddress!, 1, size, file) == size ? bytes : nil
+}()

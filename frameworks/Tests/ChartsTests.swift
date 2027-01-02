@@ -116,6 +116,11 @@ private struct Sliding: View {
     compare("dots of three colors") { PointMark(x: .value("x", $0), y: .value("y", $0 % 7)).foregroundStyle(by: .value("k", kinds[$0 % 3])) }
     compare("rectangles") { RectangleMark(x: .value("x", $0), y: .value("y", $0 % 7)).foregroundStyle(by: .value("v", $0)) }
 
+    let violin = cover(Chart([0.5, 1, 0.5].indices, id: \.self) { y in
+      AreaMark(xStart: .value("x", 1 - [0.5, 1, 0.5][y]), xEnd: .value("x", 1 + [0.5, 1, 0.5][y]), y: .value("y", y), series: .value("s", "a"))
+    }.chartXScale(domain: 0...3).chartYScale(domain: 0...2))
+    same(violin.places.contains(CGRect(x: 0, y: 0, width: 200, height: 200)), true, "a lying area")
+
     // A dot that goes away doesn't send the others to their neighbors' places, and new ones are there at once.
     let window = Window(), host = ViewHost(size: CGSize(width: 300, height: 200), rootView: Sliding(window: window))
     host.playsAnimatedValues = true

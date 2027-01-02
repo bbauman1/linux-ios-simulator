@@ -47,19 +47,22 @@ enum StringSymbols {
         return text
     }
 
-    /// "Alert.PhotoAccess" is `alertPhotoAccess`, "TITLE" is `title`, "ISOSpeedRatings" is `isospeedRatings` and "Len35mmFilm %lld" is `len35MmFilm`:
-    /// "You've" is `youve`, and otherwise a word starts after anything that is no letter, after a digit, and at a capital after a small letter.
+    /// "Alert.PhotoAccess" is `alertPhotoAccess`, "TITLE" is `title`, "ISOSpeedRatings" is `isospeedRatings`, "Len35mmFilm %lld" is `len35MmFilm`,
+    /// "You've" is `youve` and "the API on macOS 26" is `theApiOnMacOS26`: a word starts after anything that is no letter and after a digit.
+    /// The capitals that it starts with become one, or none in the first word, and those inside it stay.
     static func symbol(_ key: String) -> String {
         let plain = key.replacing(placeholder) { $0.0 == "%%" ? "%%" : " " }
         var words: [String] = [], last: Character = " "
         for c in plain where c != "'" && c != "’" {
             defer { last = c }
             guard c.isLetter || c.isNumber else { continue }
-            let starts = !(last.isLetter || last.isNumber) || (last.isNumber != c.isNumber) || (last.isLowercase && c.isUppercase)
-            if starts { words.append("") }
-            words[words.count - 1] += c.lowercased()
+            if !(last.isLetter || last.isNumber) || last.isNumber != c.isNumber { words.append("") }
+            words[words.count - 1].append(c)
         }
-        let name = words.enumerated().map { $0 == 0 ? $1 : $1.prefix(1).uppercased() + $1.dropFirst() }.joined()
+        let name = words.enumerated().map { place, word in
+            let capitals = word.prefix { $0.isUppercase }, small = capitals.lowercased() + word.dropFirst(capitals.count)
+            return place == 0 ? small : small.prefix(1).uppercased() + small.dropFirst()
+        }.joined()
         return name.first?.isNumber == true ? "_" + name : name
     }
 

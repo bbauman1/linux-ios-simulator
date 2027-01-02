@@ -299,11 +299,17 @@ enum SwiftInterface {
         var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)[...]
         // Names of Apple's modules that ours don't have
         lines = lines.map { $0.replacingOccurrences(of: "SwiftUICore.", with: "SwiftUI.").replacingOccurrences(of: "CoreFoundation.CG", with: "CoreGraphics.CG")
-            .replacingOccurrences(of: "Foundation.ObservableObject", with: "Combine.ObservableObject") }[...]
+            .replacingOccurrences(of: "Foundation.ObservableObject", with: "Combine.ObservableObject")
+            .replacingOccurrences(of: "ObjectiveC.NSObject", with: "Foundation.NSObject") }[...]
         let nodes = parse(&lines)
         var writer = Writer(module: module, hasHeaders: hasHeaders, superclasses: superclasses, demands: demands)
         writer.collect(nodes, in: "")
         writer.write(nodes, in: nil, path: "", indent: "")
+        // Only the compiler with Objective-C has headers, and only there NSObject can be made from its type.
+        let empty = !writer.output.contains { $0.contains("_empty(") } ? "" : """
+            /// An object of a class from the headers, whether or not they let apps make one
+            func _empty<Value>(_ type: Value.Type) -> Value { ((type as Any) as! Foundation.NSObject.Type).init() as! Value }
+            """
         return """
             // Written by simbuild from the interface of \(module), which only exists as a finished library for Apple's machines.
             import CoreGraphics
@@ -317,8 +323,7 @@ enum SwiftInterface {
               guard Swift.MemoryLayout<Value>.size == Swift.MemoryLayout<Swift.Int>.size else { _standIn(name) }
               return Swift.unsafeBitCast(0, to: Value.self)
             }
-            /// An object of a class from the headers, whether or not they let apps make one
-            func _empty<Value>(_ type: Value.Type) -> Value { ((type as Any) as! Foundation.NSObject.Type).init() as! Value }
+            \(empty)
             @inline(never) func _standIn(_ name: Swift.String) -> Swift.Never {
               Swift.fatalError("\\(name) is not available: \(module) only exists as a finished library for Apple's machines.")
             }

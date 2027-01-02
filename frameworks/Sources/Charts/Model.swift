@@ -244,7 +244,7 @@ struct ChartModel {
   func point(_ placed: Placed, in size: CGSize) -> CGPoint? {
     let mark = placed.mark
     var center = CGPoint(x: size.width / 2, y: size.height / 2)
-    if let datum = mark.x { guard let place = x.position(datum.center, in: size.width) else { return nil }; center.x = place }
+    if let datum = mark.x { guard let place = x.position(mark.kind == .area && mark.xEnd != nil ? placed.x!.1 : datum.center, in: size.width) else { return nil }; center.x = place }
     if let ends = placed.y { guard let place = y.position(mark.kind == .area ? ends.1 : mark.y!.center, in: size.height) else { return nil }; center.y = place }
     if let place = mark.place, let index = placeNames.firstIndex(of: place.by.value), let room = x.band(in: size.width) {
       let all = place.span.size(in: room, automatic: room * 0.7)

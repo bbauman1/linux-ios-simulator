@@ -85,6 +85,13 @@ public final class CIImage: NSObject, NSCopying, @unchecked Sendable {
   /// `lines` is called once for each drawing, in the thread that draws; what it returns is called from several.
   init(_ extent: CGRect, lines: @escaping (Area) -> Line) { self.extent = extent; self.lines = lines; render = { Pixels($0, lines($0)) } }
   public func copy(with zone: NSZone? = nil) -> Any { self }
+  /// The same picture with other properties, which files written from it get.
+  public func settingProperties(_ properties: [AnyHashable: Any]) -> CIImage {
+    let new = CIImage(extent, lines: lines)
+    new.keepsSquares = keepsSquares; new.cgImage = cgImage; new.written = written; new.pixelBuffer = pixelBuffer; new.texture = texture
+    new.properties = Dictionary(properties.compactMap { key, value in (key as? String).map { ($0, value) } }) { $1 }
+    return new
+  }
 
   /// A picture without a size
   public override convenience init() { self.init(.null) { Pixels($0) } }
@@ -438,7 +445,8 @@ public final class CIContext: NSObject, @unchecked Sendable {
   func file(_ image: CIImage, _ type: String, _ options: [CIImageRepresentationOption: Any]) -> Data? {
     let data = NSMutableData()
     guard let made = createCGImage(image, from: image.extent), let writer = CGImageDestinationCreateWithData(data, type as NSString, 1, nil) else { return nil }
-    CGImageDestinationAddImage(writer, made, Dictionary(uniqueKeysWithValues: options.map { ($0.key.rawValue, $0.value) }) as NSDictionary)
+    let settings = Dictionary(uniqueKeysWithValues: options.map { ($0.key.rawValue, $0.value) })
+    CGImageDestinationAddImage(writer, made, image.properties.merging(settings) { $1 } as NSDictionary)
     return CGImageDestinationFinalize(writer) ? data as Data : nil
   }
   public func pngRepresentation(of image: CIImage, format: CIFormat, colorSpace: CGColorSpace, options: [CIImageRepresentationOption: Any] = [:]) -> Data? { file(image, "public.png", options) }

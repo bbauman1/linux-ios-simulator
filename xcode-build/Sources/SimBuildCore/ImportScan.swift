@@ -71,6 +71,7 @@ public struct ImportReport: Codable {
                 let isNegated = term.hasPrefix("!"), name = term.drop { $0 == "!" }
                 if name.hasPrefix("os("), name.hasSuffix(")") { return (name == "os(iOS)") != isNegated }
                 if let conditions, isPlain(name) { return conditions.contains(String(name)) != isNegated }
+                if name == "targetEnvironment(simulator)" { return !isNegated }
                 if name == "DEBUG" { return true }  // Either way: an import that a release build doesn't need does no harm.
                 return !isNegated && ["UIKit", "SwiftUI", "Foundation", "Network", "CryptoKit"].contains { name == "canImport(\($0))" }
             } }

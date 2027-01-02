@@ -570,7 +570,10 @@ private struct PlotView: View {
   private func series(_ members: [ChartModel.Placed], _ key: SeriesKey, _ size: CGSize) -> [Item] {
     let found = members.compactMap { placed in model.point(placed, in: size).map { (placed, $0) } }
     guard let first = found.first?.0.mark else { return [] }
-    let points = found.map(\.1), base: [CGPoint] = key.isArea ? found.map { CGPoint(x: $0.1.x, y: $0.0.y.flatMap { model.y.position($0.0, in: size.height) } ?? size.height) } : []
+    let points = found.map(\.1), base: [CGPoint] = !key.isArea ? [] : found.map { placed, point in
+      if placed.mark.xEnd != nil { return CGPoint(x: placed.x.flatMap { model.x.position($0.0, in: size.width) } ?? 0, y: point.y) }
+      return CGPoint(x: point.x, y: placed.y.flatMap { model.y.position($0.0, in: size.height) } ?? size.height)
+    }
     let all = points + base, minX = all.map(\.x).min()!, minY = all.map(\.y).min()!
     let rect = CGRect(x: minX, y: minY, width: all.map(\.x).max()! - minX, height: all.map(\.y).max()! - minY)
     func local(_ points: [CGPoint]) -> [CGPoint] { points.map { CGPoint(x: $0.x - minX, y: $0.y - minY) } }

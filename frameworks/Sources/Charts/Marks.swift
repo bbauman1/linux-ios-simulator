@@ -207,6 +207,9 @@ public struct AreaMark: ChartContent {
   public init<X: Plottable, Y: Plottable, S: Plottable>(x: PlottableValue<X>, y: PlottableValue<Y>, series: PlottableValue<S>, stacking: MarkStackingMethod = .standard) { self.init(x: x, y: y, stacking: stacking); mark.series = series.datum }
   public init<X: Plottable, Y: Plottable>(x: PlottableValue<X>, yStart: PlottableValue<Y>, yEnd: PlottableValue<Y>) { mark = .init(.area, x: x.datum, y: yStart.datum, yEnd: yEnd.datum) }
   public init<X: Plottable, Y: Plottable, S: Plottable>(x: PlottableValue<X>, yStart: PlottableValue<Y>, yEnd: PlottableValue<Y>, series: PlottableValue<S>) { self.init(x: x, yStart: yStart, yEnd: yEnd); mark.series = series.datum }
+  /// Lying: from one place to another along x, as in a violin plot.
+  public init<X: Plottable, Y: Plottable>(xStart: PlottableValue<X>, xEnd: PlottableValue<X>, y: PlottableValue<Y>) { mark = .init(.area, x: xStart.datum, xEnd: xEnd.datum, y: y.datum) }
+  public init<X: Plottable, Y: Plottable, S: Plottable>(xStart: PlottableValue<X>, xEnd: PlottableValue<X>, y: PlottableValue<Y>, series: PlottableValue<S>) { self.init(xStart: xStart, xEnd: xEnd, y: y); mark.series = series.datum }
   public var _marks: [_ChartMark] { [mark] }
   public var body: Never { return fatalError() }
 }

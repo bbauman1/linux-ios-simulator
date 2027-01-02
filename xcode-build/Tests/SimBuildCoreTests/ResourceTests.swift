@@ -234,7 +234,8 @@ import Testing
     @Test func namesForStrings() throws {
         for (key, name) in ["Alert.PhotoAccess": "alertPhotoAccess", "TITLE": "title", "greeting_hello": "greetingHello", "Batch.NItemsSelected %lld": "batchNitemsSelected",
                             "ISOSpeedRatings": "isospeedRatings", "FocalLenIn35mmFilm": "focalLenIn35MmFilm", "Program.Shutter speed priority AE": "programShutterSpeedPriorityAe",
-                            "Error.iCloud": "errorICloud", "Flash.Auto, Red-eye reduction": "flashAutoRedEyeReduction", "%lld": "", "2 of 3": "_2Of3", "You've copied %lld times": "youveCopiedTimes"] {
+                            "Error.iCloud": "errorICloud", "Flash.Auto, Red-eye reduction": "flashAutoRedEyeReduction", "%lld": "", "2 of 3": "_2Of3", "You've copied %lld times": "youveCopiedTimes",
+                            "3D charts using Chart3D API\navailable on iOS 26+ / macOS 26+": "_3DChartsUsingChart3DApiAvailableOnIOS26MacOS26"] {
             #expect(StringSymbols.symbol(key) == name)
         }
         let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
@@ -266,6 +267,7 @@ import Testing
         #expect(ImportReport.requires("Darwin", "#if !LAB_PAD\nimport Darwin\n#endif", conditions: ["DEBUG"]) && !ImportReport.requires("Darwin", "#if LAB_PAD && DEBUG\nimport Darwin\n#endif", conditions: ["DEBUG"]))
         #expect(ImportReport.requires("Darwin", "#if MAC\nimport AppKit\n#else\nimport Darwin\n#endif", conditions: []) && !requires("#if !LAB_PAD\nimport Darwin\n#endif"))
         #expect(requires("import Foundation\nimport Darwin.C\n"))
+        #expect(requires("#if os(macOS)\nimport Security\n#elseif targetEnvironment(simulator)\nimport Darwin\n#endif") && !requires("#if !targetEnvironment(simulator)\nimport Darwin\n#endif"))
         #expect(requires("#if os(iOS) || os(macOS)\nimport Darwin\n#else\nimport Glibc\n#endif"))
         #expect(requires("#if os(Linux)\nimport Glibc\n#else\nimport Darwin\n#endif"))
         #expect(!requires("#if canImport(Glibc)\nimport Glibc\n#else\nimport Darwin\n#endif") && !requires("#if !os(Linux)\n#else\nimport Darwin\n#endif"))
