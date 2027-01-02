@@ -6,7 +6,7 @@ class BaseDelegate: UIResponder, UIApplicationDelegate {
     init(name: String) { self.name = name; super.init() }
     func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         let model = UIKit._new(Model.self) as? Model
-        let passed = name == "own" && a.delegate === self && model?.name == "model"
+        let passed = name == "own" && a.delegate === self && model?.name == "model" && make(Line.self).tag == 7 && make(Page.self).title == "page" && make(Plain.self).tag == 0
         print(passed ? "own-init: passed" : "FAILED \(name) \(model?.name ?? "none")")
         exit(passed ? 0 : 1)
     }
@@ -20,3 +20,15 @@ final class Model: BaseModel { @objc init() { super.init(name: "model") } }
 @main enum Test {
     static func main() { exit(UIApplicationMain(CommandLine.argc, CommandLine.unsafeArgv, nil, NSStringFromClass(AppDelegate.self))) }
 }
+// As Runestone makes its views: the class has no init(frame:), and the generic code knows only UIView
+@MainActor func make<View: UIView>(_ type: View.Type) -> View { View() }
+@MainActor func make<Page: UIViewController>(_ type: Page.Type) -> Page { Page() }
+final class Line: UIView {
+    init() { super.init(frame: .zero); tag = 7 }
+    required init?(coder: NSCoder) { fatalError() }
+}
+final class Page: UIViewController {
+    init() { super.init(nibName: nil, bundle: nil); title = "page" }
+    required init?(coder: NSCoder) { fatalError() }
+}
+final class Plain: UIView {}

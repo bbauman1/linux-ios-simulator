@@ -25,7 +25,7 @@ struct TypeInfo { var isClass = false, isGeneric = false, isPrivate = false; var
     /// For a class: what it says it inherits from first, and where its body starts.
     var parent = "", body = 0, parentRange = 0..<0, hasInit = false
     /// It has an `@objc init()` that overrides nothing in Swift. Objective-C's `init` still means this one.
-    var hasOwnInit = false
+    var hasOwnInit = false, hasBareInit = false  // `@objc init()`, and one without the mark
     /// In a generic type, a private class with no actions stays private and gets no table: its members may need other private types.
     var staysPrivate: Bool { isPrivate && actions.isEmpty && outlets.isEmpty }
     var needsTable: Bool { isClass && (inherits || !actions.isEmpty) } }
@@ -322,6 +322,7 @@ final class Collector: SyntaxVisitor {
         if !path.isEmpty { types[path.joined(separator: "."), default: TypeInfo()].hasInit = true; types[path.joined(separator: ".")]!.names.insert(swiftName("init", labels(n.signature.parameterClause)))
             let isPlain = n.signature.parameterClause.parameters.isEmpty && n.signature.effectSpecifiers == nil && n.optionalMark == nil && n.genericParameterClause == nil
             if isPlain, argument(of: n.attributes, "objc") != nil, !n.modifiers.contains(where: { $0.name.text == "override" }) { types[path.joined(separator: ".")]!.hasOwnInit = true }
+            if isPlain, !isOverride(n.modifiers), !isUnavailable(n) { types[path.joined(separator: ".")]!.hasBareInit = true }
         }
         return .skipChildren
     }
@@ -1692,7 +1693,8 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
         let names = t.names.subtracting(t.late.filter { optionals[swiftName($0.name, $0.labels)] != nil && !mayAnswer($0) }.map { swiftName($0.name, $0.labels) })
         let members = actions.isEmpty ? "[:]" : "m", make = actions.isEmpty ? "" : "\nvar m: [String: @MainActor @Sendable (\(type), UIKit._SIMArguments) -> Any?] = [:]\n\(actions.joined())"
         out += when(t.condition, "extension \(name) { nonisolated \(generic ? "" : "fileprivate ")static func \(f)() { \(make)UIKit._simMembers(\(type).self, [\(names.sorted().map { "\"\($0)\"" }.joined(separator: ", "))], \(members)) } }")
-        if t.hasOwnInit, !generic, isClass {
+        // `init()` of a view or controller replaces UIKit's without the word override, so generic code that only knows UIView reaches it: `View()`
+        if t.hasOwnInit || t.hasBareInit && isFromUIKit(name), !generic, isClass {
             out += when(t.condition, "extension \(name) { nonisolated fileprivate static func \(f)_new() { UIKit._simInit(\(name).self) { \(name)() } } }")
             calls.append(when(t.condition, "\(name).\(f)_new()"))
         }
