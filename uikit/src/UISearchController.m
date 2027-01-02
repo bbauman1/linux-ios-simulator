@@ -165,8 +165,6 @@
     _inside = [UIView new];  // cuts the text off at the end of the glass while the field grows
     [self addSubview:_inside];
     [_inside addSubview:_searchTextField];
-    // SwiftUI apps that wrap one get a bar of its own height, not one that fills the screen
-    [self setContentHuggingPriority:UILayoutPriorityDefaultHigh forAxis:UILayoutConstraintAxisVertical];
     if (SIMSystemVersion() >= 26) [self simUpdateGlass];
   }
   return self;

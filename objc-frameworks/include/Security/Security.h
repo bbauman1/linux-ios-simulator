@@ -23,6 +23,11 @@ CF_EXPORT OSStatus SecItemDelete(CFDictionaryRef query);
 #pragma clang arc_cf_code_audited end
 /// The system's library checks a server before an app is asked, and there is no trust object then. Without one the answer is no.
 CF_EXPORT bool SecTrustEvaluateWithError(SecTrustRef trust, CFErrorRef CF_RETURNS_RETAINED *error);
+typedef CF_ENUM(uint32_t, SecTrustResultType) {
+  kSecTrustResultInvalid = 0, kSecTrustResultProceed = 1, kSecTrustResultDeny = 3, kSecTrustResultUnspecified = 4,
+  kSecTrustResultRecoverableTrustFailure = 5, kSecTrustResultFatalTrustFailure = 6, kSecTrustResultOtherError = 7,
+};
+CF_EXPORT OSStatus SecTrustEvaluate(SecTrustRef trust, SecTrustResultType *result);
 typedef CF_ENUM(uint32_t, SecPadding) { kSecPaddingNone = 0, kSecPaddingPKCS1 = 1, kSecPaddingOAEP = 2 };
 CF_EXPORT size_t SecKeyGetBlockSize(SecKeyRef key);
 CF_EXPORT OSStatus SecKeyEncrypt(SecKeyRef key, SecPadding padding, const uint8_t *in, size_t inLength, uint8_t *out, size_t *outLength);

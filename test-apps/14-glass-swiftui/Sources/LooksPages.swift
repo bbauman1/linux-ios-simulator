@@ -170,6 +170,91 @@ struct ControlsOnGlassPage: View {
     }
 }
 
+/// The system's grays on three materials over columns of different colors. What a gray changes shows next to it, between the rows.
+struct GraysOnMaterialsPage: View {
+    private let columns: [Color] = [.white, Color(white: 0.5), .black, Color(red: 0.8, green: 0.15, blue: 0.25), Color(red: 0.1, green: 0.25, blue: 0.8), Color(red: 0.95, green: 0.8, blue: 0.1)]
+
+    var body: some View {
+        ZStack {
+            HStack(spacing: 0) { ForEach(columns.indices, id: \.self) { columns[$0] } }.ignoresSafeArea()
+            VStack(spacing: 16) {
+                grays.background(.ultraThinMaterial)
+                grays.background(.regularMaterial)
+                grays.background(.thickMaterial)
+            }
+        }
+    }
+    private var grays: some View {
+        VStack(spacing: 18) {
+            Rectangle().fill(.primary.opacity(0.3))
+            Rectangle().fill(.secondary)
+            Rectangle().fill(.secondary.opacity(0.3))
+            Rectangle().fill(.tertiary)
+            Rectangle().fill(.quaternary)
+        }
+        .frame(height: 5 * 16 + 4 * 18).padding(.vertical, 18)
+    }
+}
+
+/// What modifiers that come after `ignoresSafeArea` cover: the view's place inside the safe area, or all that it fills. Each column
+/// ends under the status bar and the home indicator, and the numbers are the size and top that a reader behind it gets.
+struct BeyondSafeAreaPage: View {
+    private let fade = LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.3)], startPoint: .top, endPoint: .bottom)
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Color.orange.ignoresSafeArea().border(.blue, width: 4)
+            Color.orange.ignoresSafeArea().overlay(alignment: .top) { Text("Top").background(.white) }.overlay(alignment: .bottom) { Text("End").background(.white) }
+            Color.orange.opacity(0.4).ignoresSafeArea().background(.blue, in: Rectangle())
+            Color.orange.ignoresSafeArea().mask(fade)
+            Color.orange.ignoresSafeArea().clipShape(RoundedRectangle(cornerRadius: 24))
+            Color.orange.ignoresSafeArea().background { GeometryReader { Color.clear.preference(key: Places.self, value: [$0.frame(in: .global)]) } }
+            Hosted().ignoresSafeArea().mask(fade)
+        }
+        .overlayPreferenceValue(Places.self) { places in
+            if let place = places.first { Text("\(Int(place.minY)) \(Int(place.height))").padding(8).background(.white) }
+        }
+    }
+    private struct Places: PreferenceKey {
+        static let defaultValue: [CGRect] = []
+        static func reduce(value: inout [CGRect], nextValue: () -> [CGRect]) { value += nextValue() }
+    }
+    private struct Hosted: UIViewRepresentable {
+        func makeUIView(context: Context) -> UIView { let view = UIView(); view.backgroundColor = .systemPurple; return view }
+        func updateUIView(_ view: UIView, context: Context) {}
+    }
+}
+
+/// Prominent buttons in tints from white to black: which color their labels have. The bar's confirm button has the page's tint.
+struct LightTintsPage: View {
+    @State private var tint = 0
+    private let tints: [Color] = [.white, .yellow, Color(red: 0.6, green: 0.9, blue: 0.7), .mint, .orange, Color(white: 0.6), .blue, .black]
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 14) {
+                ForEach(tints.indices, id: \.self) { i in
+                    HStack(spacing: 14) {
+                        Button("Glass") {}.buttonStyle(.glassProminent)
+                        Button("", systemImage: "checkmark") {}.labelStyle(.iconOnly).buttonStyle(.glassProminent)
+                        Button("Bordered") {}.buttonStyle(.borderedProminent)
+                        Text("Own").padding(8).glassEffect(.regular.tint(tints[i]))
+                    }
+                    .tint(tints[i])
+                }
+                Button("Next tint") { tint = (tint + 1) % tints.count }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(red: 0.55, green: 0.6, blue: 0.7))
+            .navigationTitle("Tints").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Save") {}.buttonStyle(.glassProminent) }
+                ToolbarItem(placement: .confirmationAction) { Button(role: .confirm) {} }
+            }
+        }
+        .tint(tints[tint])
+    }
+}
+
 /// Glass whose content fills it with a material or a color, to show whether the light on its edge lies above the content.
 struct FilledPage: View {
     private let shape = RoundedRectangle(cornerRadius: 28)

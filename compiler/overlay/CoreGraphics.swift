@@ -92,6 +92,7 @@ extension CGColorSpace {
 
 public enum CGImageByteOrderInfo: UInt32, Sendable { case orderMask = 0x7000, orderDefault = 0, order16Little = 0x1000, order32Little = 0x2000, order16Big = 0x3000, order32Big = 0x4000 }
 extension CGBitmapInfo {
+  public init(alpha: CGImageAlphaInfo, component: CGImageComponentInfo, byteOrder: CGImageByteOrderInfo = .orderDefault) { self.init(rawValue: alpha.rawValue | component.rawValue | byteOrder.rawValue) }
   public init(alpha: CGImageAlphaInfo, byteOrder: CGImageByteOrderInfo = .orderDefault) { self.init(rawValue: alpha.rawValue | byteOrder.rawValue) }
 }
 
@@ -391,6 +392,8 @@ extension CGContext: CustomStringConvertible {
 extension CGImage {
   public var shouldInterpolate: Bool { true }
   public var decode: UnsafePointer<CGFloat>? { nil }
+  public var contentHeadroom: Float { 1 }
+  public var pixelFormatInfo: CGImagePixelFormatInfo { .packed }
 }
 
 // Lists of numbers, as Apple writes them

@@ -64,6 +64,10 @@ static id gDelegate;  // see SIMHostLaunchWith
 static void (^gLaunched)(void);
 
 @implementation UIScreen
+- (CGRect)applicationFrame {
+  CGFloat top = UIApplication.sharedApplication.statusBarFrame.size.height;
+  return UIEdgeInsetsInsetRect(self.bounds, UIEdgeInsetsMake(top, 0, 0, 0));
+}
 + (UIScreen *)mainScreen {
   static UIScreen *s; static dispatch_once_t once;
   dispatch_once(&once, ^{ s = [UIScreen new]; });
@@ -403,6 +407,7 @@ static void Layout(void);
   __weak UIWindow *_keyBefore;
   BOOL _hadKey;
   id _delegateOwner;
+  NSArray *_mainNib;  // what the app's main XIB holds
   UISceneSession *_session;
   BOOL _ownScene;  // the app knows nothing of scenes: it still has one, without a delegate
   NSInteger _ignoring;
@@ -541,12 +546,18 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 
 - (void)simLaunch:(id<UIApplicationDelegate>)d {
   SIMListenForBanners();
+  // Apps from before storyboards name a XIB. Its owner is the app, and it holds the delegate and the window.
+  NSString *nib = SIMInfo(@"NSMainNibFile");
+  if (nib.length && !SIMInfo(@"UIMainStoryboardFile") && !SIMInfo(@"UIApplicationSceneManifest") && !gLaunched) {
+    [self simMakeOwnScene];
+    _mainNib = [[UINib nibWithNibName:nib bundle:nil] instantiateWithOwner:self options:nil];
+    if (self.delegate && d == (id)self) d = self.delegate;  // a class named in UIApplicationMain counts more
+  }
   _delegateOwner = d;
   self.delegate = d;
-  NSBundle *b = NSBundle.mainBundle;
   BOOL asks = [d respondsToSelector:@selector(application:configurationForConnectingSceneSession:options:)];
   BOOL scenes = asks || SIMInfo(@"UIApplicationSceneManifest");
-  if (!scenes && !gLaunched) [self simMakeOwnScene];
+  if (!scenes && !gLaunched && !_mainNib) [self simMakeOwnScene];
   NSString *main = scenes ? nil : SIMInfo(@"UIMainStoryboardFile");
   UIWindow *w = main.length ? [self simOpen:[UIStoryboard storyboardWithName:main bundle:nil] scene:nil for:d] : nil;
   if ([d respondsToSelector:@selector(application:willFinishLaunchingWithOptions:)]) [d application:self willFinishLaunchingWithOptions:nil];

@@ -942,6 +942,43 @@ static void glass_text() {
         sr_release(root);
     }
 }
+// Glass over a page where little moves is worked out again only where it has to be. Nobody sees a difference.
+static void glass_over_small_changes() {
+    const int w = 380, h = 420;
+    const SrGlass kinds[] = {SR_GLASS_REGULAR, SR_GLASS_REGULAR, SR_GLASS_CLEAR, SR_GLASS_FROSTED, SR_GLASS_KEYBOARD};
+    for (int k = 0; k < 5; k++) {
+        const SrGlassShape shapes[] = {{sr_rect(20, 30, 340, 250), 40}, {sr_rect(40, 300, 160, 50), 25}};
+        SrGlassStyle style = {kinds[k], k == 1, {0, 0, 0, 0}, 0};
+        SrGlassCache *kept = sr_glass_cache_create();
+        double times[2] = {};
+        int most = 0;
+        for (int frame = 0; frame < 24; frame++) {
+            Pixels seen[2];
+            for (int once = 0; once < 2; once++) {
+                SrContext *c = sr_context_create_bitmap(w * 2, h * 2, 2);
+                for (int i = 0; i < 6; i++) {
+                    sr_context_set_fill_color(c, i % 2 ? SrColor{.9, .92, 1, 1} : SrColor{.3, .5, .9, 1});
+                    sr_context_fill_rect(c, sr_rect(0, i * 70, w, 70));
+                }
+                // Dots that fall, all of them still for a while, and once the whole page changes.
+                const int step = frame < 12 ? frame : frame < 16 ? 12 : frame;
+                sr_context_set_fill_color(c, frame == 19 ? SrColor{1, .2, .1, 1} : SrColor{0, .1, .2, 1});
+                for (int i = 0; i < 3; i++) sr_context_fill_rect(c, sr_rect(50 + i * 110, 40 + i * 60 + step * 5, 9, 9));
+                if (frame == 19) sr_context_fill_rect(c, sr_rect(0, 0, w, h));
+                const auto from = std::chrono::steady_clock::now();
+                sr_context_fill_glass(c, shapes, 2, &style, 1, once ? nullptr : kept);
+                SrImage *i = sr_context_copy_image(c);
+                if (frame > 4 && frame < 12) times[once] += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count() / 7;
+                seen[once] = read(i);
+                sr_release(i); sr_release(c);
+            }
+            for (size_t i = 0; i < seen[0].v.size(); i++) most = std::max(most, std::abs((int)seen[0].v[i] - (int)seen[1].v[i]));
+        }
+        printf("glass over small changes, kind %d: %d levels off at most, %.2f ms instead of %.2f\n", (int)kinds[k], most, times[0], times[1]);
+        CHECK(most <= 2);
+        sr_release(kept);
+    }
+}
 static void glass_layers() {
     const SrColor white = {1, 1, 1, 1}, black = {0, 0, 0, 1};
     // White above, black below: glass across the edge.
@@ -5770,6 +5807,7 @@ int main() {
     orientation();
     layers();
     glass_layers();
+    glass_over_small_changes();
     glass_text();
     glass_shade();
     glass_rim();

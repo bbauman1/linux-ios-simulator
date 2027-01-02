@@ -73,15 +73,30 @@ extension RenderNode {
         }
     }
 }
-func inverse(of m: [Double]) -> [Double]? {
+extension RenderNode {
+    /// `placement` for a node whose frame is at `place` in other coordinates: three rows, for x, y and the origin. Nil if nothing moves.
+    @_spi(Host) public func projection(at place: CGRect) -> [Double]? {
+        guard transforms.contains(where: { !$0.isAtRest }) else { return nil }
+        var node = RenderNode.group(id: id, frame: place, [])
+        node.transforms = transforms
+        return node.placement.values
+    }
+}
+@_spi(Host) public func inverse(of m: [Double]) -> [Double]? {
     let c = [m[4] * m[8] - m[5] * m[7], m[2] * m[7] - m[1] * m[8], m[1] * m[5] - m[2] * m[4],
              m[5] * m[6] - m[3] * m[8], m[0] * m[8] - m[2] * m[6], m[2] * m[3] - m[0] * m[5],
              m[3] * m[7] - m[4] * m[6], m[1] * m[6] - m[0] * m[7], m[0] * m[4] - m[1] * m[3]]
     let d = m[0] * c[0] + m[1] * c[3] + m[2] * c[6]
     return abs(d) < 1e-12 ? nil : c.map { $0 / d }
 }
+/// First `a`, then `b`
+@_spi(Host) public func multiply(_ a: [Double], _ b: [Double]) -> [Double] {
+    var result = [Double](repeating: 0, count: 9)
+    for row in 0..<3 { for column in 0..<3 { for k in 0..<3 { result[row * 3 + column] += a[row * 3 + k] * b[k * 3 + column] } } }
+    return result
+}
 extension CGPoint {
-    func applying(_ m: [Double]) -> CGPoint {
+    @_spi(Host) public func applying(_ m: [Double]) -> CGPoint {
         let x = Double(x), y = Double(y), w = x * m[2] + y * m[5] + m[8]
         guard abs(w) > 1e-9 else { return CGPoint(x: -1e9, y: -1e9) }
         return CGPoint(x: (x * m[0] + y * m[3] + m[6]) / w, y: (x * m[1] + y * m[4] + m[7]) / w)
