@@ -94,6 +94,11 @@ run("attributed texts", 3000) { i in
 }
 let stamps = DateFormatter(); stamps.locale = Locale(identifier: "en_US_POSIX"); stamps.timeZone = dates.timeZone; stamps.dateFormat = "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'"
 var oneCalendar = Calendar(identifier: .gregorian); oneCalendar.timeZone = dates.timeZone!
+let iso = ISO8601DateFormatter()
+run("one ISO 8601 formatter", 3000) { i in
+  let text = String(format: "2026-%02d-%02dT%02d:10:20Z", 1 + i % 12, 1 + i % 28, i % 24)
+  return iso.date(from: text).map(iso.string(from:)) == text
+}
 run("reading dates with one formatter and one calendar", 3000) { [oneCalendar] i in
   let text = String(format: "2026-%02d-%02dT%02d:10:20.000Z", 1 + i % 12, 1 + i % 28, i % 24)
   guard let date = stamps.date(from: text), stamps.string(from: date) == text else { return false }
