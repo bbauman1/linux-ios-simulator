@@ -737,6 +737,7 @@ struct InlineLargePage: View {
 }
 
 /// A tab with the prominent role beside two and four others, resting and chosen.
+@available(iOS 27.0, *)
 struct ProminentTabPage: View {
     @State private var tab = 0
     @State private var hasMore = false
