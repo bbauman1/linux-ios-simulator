@@ -99,7 +99,7 @@ swift_module DeviceCheck Sources/DeviceCheck -swift-version 6 &
 swift_module Playgrounds Sources/Playgrounds -swift-version 6 &
 (after FoundationAdditions; swift_module AppTrackingTransparency Sources/AppTrackingTransparency -swift-version 5) &
 for name in AdSupport CoreTelephony WatchConnectivity CoreBluetooth AdServices PushKit Accounts CFNetwork; do swift_module "$name" Sources/"$name" -swift-version 5 & done
-swift_module CoreMotion Sources/CoreMotion -swift-version 6 &
+(after FoundationAdditions; swift_module CoreMotion Sources/CoreMotion -swift-version 6) &
 (after Darwin; swift_module MetricKit Sources/MetricKit -swift-version 5 -I "$out/darwin/os" -L "$out/darwin/os" -Xlinker -rpath -Xlinker '$ORIGIN/darwin/os') &
 swift_module CoreAudioTypes Sources/CoreAudioTypes -swift-version 5
 swift_module CoreAudio Sources/CoreAudio -swift-version 5 &

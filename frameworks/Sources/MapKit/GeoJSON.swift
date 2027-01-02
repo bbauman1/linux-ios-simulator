@@ -4,14 +4,14 @@ import Foundation
 /// What MKGeoJSONDecoder finds: features, and shapes outside of features.
 public protocol MKGeoJSONObject: NSObjectProtocol {}
 extension MKShape: MKGeoJSONObject {}
-public final class MKGeoJSONFeature: NSObject, MKGeoJSONObject, @unchecked Sendable {
+/*@objc(MKGeoJSONFeature)*/ /*@objcMembers*/ public final class MKGeoJSONFeature: NSObject, MKGeoJSONObject, @unchecked Sendable {
   public let identifier: String?, properties: Data?, geometry: [any MKShape & MKGeoJSONObject]
   init(identifier: String?, properties: Data?, geometry: [any MKShape & MKGeoJSONObject]) { self.identifier = identifier; self.properties = properties; self.geometry = geometry }
 }
 /// Several points as one shape.
-/*@objc(MKMultiPointShape)*/ open class MKMultiPointShape: MKMultiPoint, @unchecked Sendable {}
+/*@objc(MKMultiPointShape)*/ /*@objcMembers*/ open class MKMultiPointShape: MKMultiPoint, @unchecked Sendable {}
 
-public final class MKGeoJSONDecoder: NSObject {
+/*@objc(MKGeoJSONDecoder)*/ /*@objcMembers*/ public final class MKGeoJSONDecoder: NSObject {
   public override init() {}
   public func decode(_ data: Data) throws -> [any MKGeoJSONObject] {
     guard let object = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) else { throw MKError(.decodingFailed) }
