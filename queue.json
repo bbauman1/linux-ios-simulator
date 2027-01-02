@@ -149,6 +149,14 @@
    "title": "More names for apps with Objective-C packages, and ONNX Runtime's Linux library",
    "body": "Names and behavior that more open source apps with Objective-C packages need:\n\n- NSFileHandle: readabilityHandler and writeabilityHandler with the Objective-C compiler\n- Mach-O: segment_command, uuid_command and their constants; the 32-bit magic numbers\n- Files: O_SYMLINK, and F_PUNCHHOLE with fpunchhole_t, which really frees the space\n- Core Data: `self.init(context:)` in extensions of NSManagedObject makes an object of the right class\n- CGBitmapInfo.byteOrderDefault with the Objective-C compiler, which hid an option that is zero\n- AVAudioSession's ports for line in, line out, DisplayPort and others; animated artwork closures as Apple declares them\n- Packages with a compiled ONNX Runtime use its official Linux release, fetched on the user's machine when the app is built\n- Compiled frameworks that have C headers and no module can be imported\n- timingsafe_bcmp was ambiguous where Foundation and Darwin are both imported (DarwinTests didn't compile)\n\nTests: DarwinTests, interop_files, interop_coredata_threads, interop_structs, macho, StandInTests, ManifestTests.\n\nAlso:\n- UIControl.enumerateEventHandlers with a target and its selector as a pair, UIButton.ConfigurationUpdateHandler, NSLocale.regionCode and languageIdentifier\n- CMAudioFormatDescriptionGetFormatList, GetRichestDecodableFormat and GetMostCompatibleFormat; OutputStream.toMemory() with its type\n- sysconf and pathconf take the names of their values as they are\n- A function that an app marks `obsoleted:` yields to Apple's own\n- Enums that a compiled library's Swift half declares are defined once (Sentry)\n- A main storyboard opens in the window that the app's delegate has ready, also when Info.plist has a scene manifest without any scene in it",
    "since": 1798892165.0833113
+  },
+  {
+   "pr": 1000414,
+   "branch": "uikit-bridge/swift-6.4.4",
+   "sha": "088ae9f691cd45262868d1fbac06aba419cb24b9",
+   "title": "Swift 6.4.4 for apps without Objective-C",
+   "body": "The normal route, for apps without Objective-C, moves from Swift 6.3.3 to 6.4.4. Newer apps already need it: `any Type?` without parentheses is an error in 6.3.3, and some long arithmetic that 6.3.3 gives up on compiles in a second or two.\n\n- The toolchain comes from the official image swift:6.4.4-noble, pinned by its digest for both kinds of machine, as before.\n- Our small changes to Foundation apply to the source of 6.4.4. One is new: `#Predicate` of 6.4 accepts `localizedStandardContains`, `caseInsensitiveCompare` and one more only in Apple's Foundation, so we build that macro ourselves with them allowed.\n- The source rewriter leaves out what 6.4 does by itself.\n- Apps with Objective-C stay on their own compiler with Swift 6.3.3 for now. So code that both compile (swiftui/, frameworks/, parts of uikit-bridge/) must stay within 6.3. The check before each merge builds the shared parts with that compiler.\n\nThe first setup after this change builds everything again. scripts/fetch-swift.py replaces the older version, which it used to keep. The compiler for Objective-C is still built with 6.3.3.\n\nOur macros (SwiftUI's and SwiftData's) are built with 6.4.4 but also loaded by the compiler for apps with Objective-C. A protocol of swift-syntax that only the newer one has stopped that, so they throw a plain error now.\n\nTested with main of about 11:30 UTC together with uikit-bridge/entity-search:\n- All parts build, also those for apps with Objective-C.\n- All 107 programs of uikit-bridge/Tests and all tests of the frameworks pass.\n- The test apps give the usual results.\n- All apps of scripts/outside-apps.txt build and open.\n- An app with Objective-C packages (Mastodon's official one) built and opened with main of 07:40 UTC.\n\nNot tested: a setup on an ARM machine.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
+   "since": 1798892304.9803967
   }
  ],
  "refused": {
@@ -176,8 +184,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798892313.780032,
-  "beat": 1798892313.780032
+  "since": 1798892319.71701,
+  "beat": 1798892319.7170103
  },
  "limit": 8,
  "runs": [
@@ -479,7 +487,7 @@
   1000399,
   1000403
  ],
- "last": 1000413,
+ "last": 1000414,
  "pulls": {
   "1000088": 567,
   "1000087": 568,
