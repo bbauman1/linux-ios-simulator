@@ -8,6 +8,8 @@ final class DarwinSignals: @unchecked Sendable {
   static let shared = DarwinSignals()
   private let folder: Int32  // -1 outside of tapsim, where the home folder is the user's own
   private let own = String(getpid())
+  /// SOCK_DGRAM | SOCK_CLOEXEC | SOCK_NONBLOCK. The names have another type with the compiler for Objective-C.
+  private static let kind: Int32 = 2 | 0o2000000 | 0o4000
   private let lock = NSLock()
   private var source: (any DispatchSourceRead)?
 
@@ -29,7 +31,7 @@ final class DarwinSignals: @unchecked Sendable {
   func listen(_ heard: @escaping @Sendable (String) -> Void) {
     lock.lock(); defer { lock.unlock() }
     guard folder >= 0, source == nil else { return }
-    let it = socket(AF_UNIX, Int32(SOCK_DGRAM.rawValue | SOCK_CLOEXEC.rawValue | SOCK_NONBLOCK.rawValue), 0)
+    let it = socket(AF_UNIX, Self.kind, 0)
     guard it >= 0 else { return }
     unlinkat(folder, own, 0)
     guard with(own, { bind(it, $0, $1) }) == 0 else { close(it); return }
@@ -51,7 +53,7 @@ final class DarwinSignals: @unchecked Sendable {
     }
     closedir(list)
     guard !others.isEmpty else { return }
-    let it = socket(AF_UNIX, Int32(SOCK_DGRAM.rawValue | SOCK_CLOEXEC.rawValue | SOCK_NONBLOCK.rawValue), 0)
+    let it = socket(AF_UNIX, Self.kind, 0)
     guard it >= 0 else { return }
     defer { close(it) }
     let bytes = Array(name.utf8)
