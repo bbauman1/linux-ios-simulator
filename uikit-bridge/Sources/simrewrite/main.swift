@@ -1962,6 +1962,7 @@ func isFromUIKit(_ name: String) -> Bool {
     while let next = all[at]?.parent, !next.isEmpty, seen.insert(at).inserted { at = next }
     return at != name && at.hasPrefix("UI") && isFramework(at)
 }
+let moduleHasUIKit = parsed.contains { String(decoding: $0.1, as: UTF8.self).contains(#/(?m)^[^\/\n]*\bimport UIKit\b/#) }
 let written = try spread(parsed) { (f, bytes, tree, types) -> (String, String)? in
     let r = Rewriter(all, declared, framework)
     r.usesErrorKeys = String(decoding: bytes, as: UTF8.self).contains("NSError.UserInfoKey")
@@ -1972,7 +1973,9 @@ let written = try spread(parsed) { (f, bytes, tree, types) -> (String, String)? 
     let wantsUIKit = r.usesUIKitNames && !r.imports.isDisjoint(with: ["SwiftUI", "StoreKit"]) || r.usesSelector && !r.imports.isDisjoint(with: ["Foundation", "ObjectiveC", "SwiftUI", "StoreKit"])
     // These bring UIKit with them, so their delegates can be written without importing it
     let bringUIKit: Set = ["AuthenticationServices", "AVFoundation", "AVKit", "MediaPlayer", "MessageUI", "MetalKit", "Photos", "PhotosUI", "QuartzCore", "QuickLook", "SafariServices", "WebKit"]
-    let usesUIKit = original.contains("import UIKit") || wantsUIKit || !r.imports.isDisjoint(with: bringUIKit) || types.contains { !$0.value.actions.isEmpty || !$0.value.extended.isEmpty && isFramework($0.key) || $0.value.isClass && isFromUIKit($0.key) }
+    // Swift also finds UIKit's delegate protocols when only another file of the module imports UIKit
+    let takesCalls = moduleHasUIKit && original.contains(#/(?m)^[^\/\n]*\b(?:class|extension)\b[^{\n]*:[^{]*?\bUI[A-Z]\w*(?:Delegate\w*|DataSource\w*|Updating|Responder)\b/#.wordBoundaryKind(.simple))
+    let usesUIKit = original.contains("import UIKit") || takesCalls || wantsUIKit || !r.imports.isDisjoint(with: bringUIKit) || types.contains { !$0.value.actions.isEmpty || !$0.value.extended.isEmpty && isFramework($0.key) || $0.value.isClass && isFromUIKit($0.key) }
     if usesUIKit {
         for (name, t) in types.sorted(by: { $0.key < $1.key }) where t.isClass {
             // See _SIMResponder. A subclass of it could not call its `super.init()`
