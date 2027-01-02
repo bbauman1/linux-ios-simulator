@@ -95,14 +95,6 @@
    "on": "575dfba52efc76ab2c75de0c018401f9b2d5a293"
   },
   {
-   "pr": 1000297,
-   "branch": "apps/untried-swiftui-7",
-   "sha": "7cb5d11622418b2fd065a85bc41765df9b3dbd64",
-   "title": "Stand-ins for finished libraries hand out empty objects",
-   "body": "Libraries that only exist as finished frameworks for Apple's machines get a stand-in, made from their headers and Swift interface. Its Swift functions that return an object of one of the library's Objective-C classes (`SentrySDK.capture(message:)` returns a `SentryId`, for example) stopped the app with \"is not available\". They now return an empty object of that class, and a plain `NSError` where one is asked for.\n\nWith this, an open source expense tracker opens and works through its first screens. It reports a missing file to Sentry at its first start.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
-   "since": 1798863087.0533323
-  },
-  {
    "pr": 1000298,
    "branch": "ipad/apps-3",
    "sha": "5c747c705593b73af967b333459eabaf1c1d1144",
@@ -172,28 +164,17 @@
   "1000222": "it conflicts with main in compiler/overlay/UIKit/UIKit.swift, swiftui/Sources/SwiftUI/Style/Color.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/Planner.swift, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
   "1000223": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Controls.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
   "1000224": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h, compiler/overlay/build-frameworks.py, compiler/overlay/make-foundation-headers.py, compiler/overlay/objc/DeviceCheck.h, compiler/tests/objc_frameworks.m, compiler/tests/swift.sh, frameworks/Sources/DeviceCheck/DeviceCheck.swift, objc-frameworks/include/Security/Security.h. Merge origin/main into your branch, commit, and run this again",
-  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000297": "setup or the test apps fail on your branch together with main at d27eda7. If main alone fails too, tell the thread that owns the part. The end of the output:\n01-hello-uikit: works. 0.5% of pixels differ in the middle one of 3 shots, 0.5% in the worst (initial-light)\n26-saving-swiftui: runs. No Apple screenshots to compare with\n03-contacts-swiftui: stops. Scenario 3, {\"type\":\"an\"}: The app refused \"text\": no text field has focus\n26-saving-uikit: runs. No Apple screenshots to compare with"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798864607.4628363,
-  "beat": 1798864607.4628363
+  "since": 1798864609.9170601,
+  "beat": 1798864609.9170601
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "a71a6476",
-   "kind": "check",
-   "prs": [
-    1000297
-   ],
-   "shas": [
-    "7cb5d11622418b2fd065a85bc41765df9b3dbd64"
-   ],
-   "since": 1798863101.0756812,
-   "beat": 1798864514.9951453
-  },
   {
    "by": "13bd75f8",
    "kind": "check",
