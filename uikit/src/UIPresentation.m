@@ -5,6 +5,9 @@
 
 static UIColor *Pair(UIColor *l, UIColor *d) { return [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return t.userInterfaceStyle == UIUserInterfaceStyleDark ? d : l; }]; }
 static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
+@protocol SIMInk
+- (CGRect)simInk;
+@end
 BOOL SIMHasSource(UIPopoverPresentationController *p) { return p.sourceItem || p.barButtonItem || p.sourceView; }
 static BOOL Is(UIViewController *vc, Class c) { return [vc isKindOfClass:c]; }
 
@@ -173,9 +176,18 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   _content.layer.mask = nil;
 }
 - (UIEdgeInsets)room { return UIEdgeInsetsMake(_arrow == UIPopoverArrowDirectionUp ? kArrow : 0, _arrow == UIPopoverArrowDirectionLeft ? kArrow : 0, _arrow == UIPopoverArrowDirectionDown ? kArrow : 0, _arrow == UIPopoverArrowDirectionRight ? kArrow : 0); }
+- (UIRectCorner)corners {
+  if (_custom || Glass() || _arrow == UIPopoverArrowDirectionUnknown) return UIRectCornerAllCorners;
+  BOOL up = _arrow == UIPopoverArrowDirectionUp, down = _arrow == UIPopoverArrowDirectionDown, left = _arrow == UIPopoverArrowDirectionLeft;
+  CGRect b = UIEdgeInsetsInsetRect(self.bounds, self.room);
+  CGFloat near = _tip - (up || down ? b.origin.x : b.origin.y), far = (up || down ? b.size.width : b.size.height) - near;
+  UIRectCorner first = down ? UIRectCornerBottomLeft : up || left ? UIRectCornerTopLeft : UIRectCornerTopRight, last = up ? UIRectCornerTopRight : left ? UIRectCornerBottomLeft : UIRectCornerBottomRight;
+  return UIRectCornerAllCorners & ~((near < Bubble() + 15.5 ? first : 0) | (far < Bubble() + 15.5 ? last : 0));
+}
 - (UIBezierPath *)outline:(CGFloat)overlap {
   CGRect b = UIEdgeInsetsInsetRect(self.bounds, self.room);
-  UIBezierPath *p = [UIBezierPath bezierPathWithRoundedRect:b cornerRadius:MIN(Bubble(), MIN(b.size.width, b.size.height) / 2)];
+  CGFloat round = MIN(Bubble(), MIN(b.size.width, b.size.height) / 2);
+  UIBezierPath *p = self.corners == UIRectCornerAllCorners ? [UIBezierPath bezierPathWithRoundedRect:b cornerRadius:round] : [UIBezierPath bezierPathWithRoundedRect:b byRoundingCorners:self.corners cornerRadii:CGSizeMake(round, round)];
   if (_arrow == UIPopoverArrowDirectionUnknown) return p;
   // Drawn pointing down from the origin, then turned and moved into place.
   UIBezierPath *a = [UIBezierPath bezierPath];
@@ -212,6 +224,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   _shadow.frame = _content.frame = all;
   if (_glass) _content.frame = b;  // on iOS 27 the arrow is no room for contents
   _plate.frame = b;
+  _plate.layer.maskedCorners = (CACornerMask)(self.corners & 15);  // the same bits
   _nook.hidden = _arrow == UIPopoverArrowDirectionUnknown || (_glass && !_fill);
   _glass.frame = b;
   [_glass pointTo:_arrow along:_tip - (_arrow == UIPopoverArrowDirectionUp || _arrow == UIPopoverArrowDirectionDown ? b.origin.x : b.origin.y) height:kArrow];
@@ -324,7 +337,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 // Measured on iOS 18.0: the sheet starts 10 points below the safe area, and the
 // screen behind shrinks to the safe area's top with 16 points free at each side.
 // iOS 27: a sheet over another one of full height starts 10 points below its top.
-- (CGFloat)top { return _stage.window.safeAreaInsets.top + (Glass() && !self.under ? 0 : 10); }
+- (CGFloat)top { return _stage.window.safeAreaInsets.top + (SIMHasWindowButtons() ? 44 : Glass() && !self.under ? 0 : 10); }  // a narrow window's buttons stay in view
 - (SIMPresentation *)under {
   if (!Glass() || _wide || !self.sheet) return nil;
   SIMPresentation *p = _below.simPresenter.simPresentation;
@@ -521,7 +534,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
       _UIPopoverView *v = (id)_card;
       CGSize z = v.bounds.size;
       CGFloat x = v.tip - z.width / 2, y = z.height / 2;
-      if (v.arrow == UIPopoverArrowDirectionUp) y = -y;
+      if (v.arrow == UIPopoverArrowDirectionUp || v.arrow == UIPopoverArrowDirectionUnknown) y = -y;
       else if (v.arrow == UIPopoverArrowDirectionLeft) { x = -z.width / 2; y = v.tip - z.height / 2; }
       else if (v.arrow == UIPopoverArrowDirectionRight) { x = z.width / 2; y = v.tip - z.height / 2; }
       v.transform = open ? CGAffineTransformIdentity : CGAffineTransformMake(0.1, 0, 0, 0.1, x * 0.9, y * 0.9);
@@ -559,6 +572,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   id item = c.sourceItem ?: c.barButtonItem;
   UIView *source = [item isKindOfClass:[UIBarButtonItem class]] ? SIMViewOfBarItem(w, item) : [item isKindOfClass:[UIView class]] ? item : item ? SIMViewOfTab(item) : c.sourceView;
   CGRect from = source ? [source convertRect:item || CGRectIsNull(c.sourceRect) ? source.bounds : c.sourceRect toView:_stage] : CGRectMake(CGRectGetMidX(_stage.bounds), CGRectGetMidY(_stage.bounds), 0, 0);
+  if (!Glass() && SIMIsPad() && [item isKindOfClass:[UIBarButtonItem class]] && [source respondsToSelector:@selector(simInk)]) from = [source convertRect:[(id<SIMInk>)source simInk] toView:_stage];
   UIEdgeInsets m = c.popoverLayoutMargins, s = w.safeAreaInsets;
   CGRect room = UIEdgeInsetsInsetRect(_stage.bounds, UIEdgeInsetsMake(MAX(m.top, s.top), MAX(m.left, s.left), MAX(m.bottom, s.bottom), MAX(m.right, s.right)));
   CGSize z = _shown.preferredContentSize;
@@ -574,6 +588,19 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   CGFloat space[4] = {CGRectGetMaxY(room) - CGRectGetMaxY(from), CGRectGetMinY(from) - CGRectGetMinY(room), CGRectGetMaxX(room) - CGRectGetMaxX(from), CGRectGetMinX(from) - CGRectGetMinX(room)};
   // On the roomier side above or below; beside only if neither takes it whole. In a wide window beside comes first, except for buttons in bars.
   UIPopoverArrowDirection ok = c.permittedArrowDirections & UIPopoverArrowDirectionAny ?: UIPopoverArrowDirectionAny;
+  // On an iPad with iOS 27 it comes out of a bar button and covers it.
+  if (Glass() && SIMIsPad() && !own && [item isKindOfClass:[UIBarButtonItem class]]) {
+    CGRect all = CGRectInset(_stage.bounds, 10, 10);
+    z = CGSizeMake(MIN(z.width, all.size.width), MIN(z.height, CGRectGetMaxY(all) - CGRectGetMinY(from)));
+    v.arrow = c.arrowDirection = UIPopoverArrowDirectionUnknown;
+    v.fill = c.backgroundColor;
+    v.transform = CGAffineTransformIdentity;
+    v.frame = CGRectMake(floor(MAX(CGRectGetMinX(all), MIN(CGRectGetMidX(from) - z.width / 2, CGRectGetMaxX(all) - z.width))), CGRectGetMinY(from), z.width, z.height);
+    v.tip = CGRectGetMidX(from) - v.frame.origin.x;
+    [v setNeedsLayout];
+    [v layoutIfNeeded];
+    return;
+  }
   int side = -1, order[4] = {space[0] > space[1] ? 0 : 1, space[0] > space[1] ? 1 : 0, space[2] >= space[3] ? 2 : 3, space[2] >= space[3] ? 3 : 2};
   if (SIMIsPad()) {
     BOOL bar = [item isKindOfClass:[UIBarButtonItem class]];
@@ -590,7 +617,8 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   if (tall) r = CGRectMake(floor(MAX(CGRectGetMinX(room), MIN(mid.x - z.width / 2, CGRectGetMaxX(room) - z.width))), side == 0 ? CGRectGetMaxY(from) : CGRectGetMinY(from) - z.height - point, z.width, z.height + point);
   else r = CGRectMake(side == 2 ? CGRectGetMaxX(from) : CGRectGetMinX(from) - z.width - point, floor(MAX(CGRectGetMinY(room), MIN(mid.y - z.height / 2, CGRectGetMaxY(room) - z.height))), z.width + point, z.height);
   v.arrow = c.arrowDirection = 1 << side;
-  CGFloat edge = Bubble() + 15.5, along = tall ? z.width : z.height;
+  // On an iPad with iOS 18 the arrow may reach into a corner, which is square then.
+  CGFloat edge = 15.5 + (SIMIsPad() && !Glass() ? 0 : Bubble()), along = tall ? z.width : z.height;
   v.tip = MAX(MIN(edge, along / 2), MIN(ceil(tall ? mid.x - r.origin.x : mid.y - r.origin.y), MAX(along - edge, along / 2)));
   v.fill = c.backgroundColor;
   v.transform = CGAffineTransformIdentity;
@@ -819,6 +847,8 @@ void SIMAdaptPresentations(UIViewController *below) {
   return nil;
 }
 - (UIViewController *)presentingViewController { return self.simRoot.simPresenter; }
+// iOS presents only when the app's own code has returned. Until then an app may still say where a popover points.
+static __weak UIViewController *SIMWaited;
 - (void)presentViewController:(UIViewController *)vc animated:(BOOL)a completion:(void (^)(void))done {
   UIViewController *root = self.simRoot;
   UIWindow *w = root.viewIfLoaded.window;
@@ -834,6 +864,17 @@ void SIMAdaptPresentations(UIViewController *below) {
     vc.simController = [t presentationControllerForPresentedViewController:vc presentingViewController:root sourceViewController:self];
   c = vc.presentationController;
   c.presentingViewController = root;
+  BOOL choices = Is(vc, [UIAlertController class]) && ((UIAlertController *)vc).preferredStyle == UIAlertControllerStyleActionSheet, asked = NO;
+  if (SIMIsPad() && (choices || Resolve(vc, c, w.traitCollection) == UIModalPresentationPopover) && !SIMHasSource(vc.popoverPresentationController)) {
+    if (SIMWaited != vc) {
+      dispatch_async(dispatch_get_main_queue(), ^{ SIMWaited = vc; [self presentViewController:vc animated:a completion:done]; SIMWaited = nil; });
+      return;
+    }
+    if ((asked = [c.delegate respondsToSelector:@selector(prepareForPopoverPresentation:)])) [(id)c.delegate prepareForPopoverPresentation:(id)c];
+    // On an iPad this is a mistake that stops the app, so it must not go unnoticed here. On iOS 27 choices are in the middle instead.
+    if (!SIMHasSource(vc.popoverPresentationController) && !(choices && Glass()))
+      [NSException raise:NSGenericException format:@"%@ is presented as a popover, but nothing says where. On an iPad, set the sourceItem, the barButtonItem or the sourceView of its popoverPresentationController.", vc];
+  }
   SIMPresentation *p = [SIMPresentation new];
   p.below = root; p.controller = c;
   p.style = Resolve(vc, c, w.traitCollection);
@@ -842,7 +883,7 @@ void SIMAdaptPresentations(UIViewController *below) {
   if (!alert && vc.modalPresentationStyle != UIModalPresentationCustom && p.style != UIModalPresentationPopover && [c.delegate respondsToSelector:@selector(presentationController:viewControllerForAdaptivePresentationStyle:)])
     vc = [c.delegate presentationController:c viewControllerForAdaptivePresentationStyle:p.style] ?: vc;
   p.shown = vc;
-  if (p.popover && [c.delegate respondsToSelector:@selector(prepareForPopoverPresentation:)]) [(id)c.delegate prepareForPopoverPresentation:(id)c];
+  if (p.popover && !asked && [c.delegate respondsToSelector:@selector(prepareForPopoverPresentation:)]) [(id)c.delegate prepareForPopoverPresentation:(id)c];
   c.simPresentation = p;
   if (p.sheet != c) { p.sheet.simPresentation = p; p.sheet.presentingViewController = root; }
   BOOL adapted = !alert && vc.modalPresentationStyle == UIModalPresentationPopover && !p.popover;

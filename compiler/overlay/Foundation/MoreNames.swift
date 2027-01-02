@@ -62,6 +62,7 @@ public struct URLUbiquitousItemDownloadingStatus: RawRepresentable, Hashable, Se
 }
 extension URLResourceValues {
   public var ubiquitousItemDownloadingStatus: URLUbiquitousItemDownloadingStatus? { nil }
+  public var ubiquitousItemIsShared: Bool? { nil }
   public var ubiquitousItemIsDownloading: Bool? { nil }
   public var ubiquitousItemIsUploaded: Bool? { nil }
   public var ubiquitousItemIsUploading: Bool? { nil }
@@ -74,6 +75,7 @@ extension NSDecimalNumber {
   public convenience init(value: Float) { self.init(string: "\(value)") }
   public convenience init(value: Int) { self.init(string: "\(value)") }
 }
+public func NSDecimalIsNotANumber(_ number: UnsafePointer<Decimal>) -> Bool { number.pointee.isNaN }
 
 // MARK: Numbers out of NSNumber
 extension Int {

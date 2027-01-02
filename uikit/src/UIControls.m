@@ -429,7 +429,7 @@ NSString *SIMFirstText(UIView *v) {
   if (_move.horizontal || _move.vertical) { _label.frame = CGRectOffset(_label.frame, _move.horizontal, _move.vertical); _image.frame = CGRectOffset(_image.frame, _move.horizontal, _move.vertical); }
   if (_shift.width || _shift.height) { _label.frame = CGRectOffset(_label.frame, _shift.width, _shift.height); _image.frame = CGRectOffset(_image.frame, _shift.width, _shift.height); }
 }
-- (UIFont *)simFont:(BOOL)on { return [UIFont systemFontOfSize:_owner.simOnGlass ? 15 : 13 weight:on ? UIFontWeightSemibold : Now() ? UIFontWeightMedium : UIFontWeightRegular]; }
+- (UIFont *)simFont:(BOOL)on { return [UIFont systemFontOfSize:_owner.simOnGlass ? 15 : 13 weight:_owner.simOnGlass ? UIFontWeightRegular : on ? UIFontWeightSemibold : Now() ? UIFontWeightMedium : UIFontWeightRegular]; }
 - (void)simUpdate {
   _label.font = [self simFont:_on];
   _label.textColor = _image.tintColor = _off ? UIColor.tertiaryLabelColor : UIColor.labelColor;
@@ -617,7 +617,8 @@ NSString *SIMFirstText(UIView *v) {
 - (CGFloat)simContent:(UISegment *)s {
   CGFloat least = Now() ? 32 : 0;
   if (!s.label) return MAX(ceil(s.image.intrinsicContentSize.width - 1e-6) + 18, least);
-  UIFont *f = [self titleTextAttributesForState:UIControlStateNormal][NSFontAttributeName] ?: [UIFont systemFontOfSize:[s simFont:NO].pointSize weight:UIFontWeightMedium];
+  UIFont *f = [self titleTextAttributesForState:UIControlStateNormal][NSFontAttributeName] ?: [UIFont systemFontOfSize:[s simFont:NO].pointSize weight:_simOnGlass ? UIFontWeightRegular : UIFontWeightMedium];
+  if (_simOnGlass) return ceil([s.label.text ?: @"" sizeWithAttributes:@{NSFontAttributeName : f}].width) + 17;  // in the bar of an iPad with iOS 27.2
   return MAX(ceil([s.label.text ?: @"" sizeWithAttributes:@{NSFontAttributeName : f}].width + 55 / 3.0 - 1e-6), least);
 }
 - (CGRect)simRect:(NSInteger)i {
@@ -682,10 +683,10 @@ NSString *SIMFirstText(UIView *v) {
     else if (_apportionsSegmentWidthsByContent) set += [self simContent:s];
     else { equal++; widest = MAX(widest, [self simContent:s]); }
   }
-  return CGSizeMake(set + widest * equal + (Now() || !n ? 0 : n - 1), 31);
+  return CGSizeMake(set + widest * equal + (Now() || !n ? 0 : n - 1), _simOnGlass ? 48 : 31);
 }
-- (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(self.intrinsicContentSize.width, 32); }
-- (UIEdgeInsets)alignmentRectInsets { return UIEdgeInsetsMake(0, 0, 1, 0); }
+- (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(self.intrinsicContentSize.width, _simOnGlass ? 48 : 32); }
+- (UIEdgeInsets)alignmentRectInsets { return UIEdgeInsetsMake(0, 0, _simOnGlass ? 0 : 1, 0); }
 - (CGPoint)simTouch:(NSSet *)ts { CGPoint p = [[ts anyObject] locationInView:self]; p.x = [self simAcross:p.x]; return p; }
 - (NSInteger)simAt:(CGPoint)p {
   for (NSInteger i = 0; i < (NSInteger)_segments.count; i++) if (p.x < CGRectGetMaxX([self simRect:i])) return i;

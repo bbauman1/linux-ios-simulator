@@ -257,6 +257,16 @@ public func _new(_ type: AnyClass) -> AnyObject {
 }
 /// The same for a view, as `[[cls alloc] initWithFrame:frame]`.
 @MainActor public func _new(_ type: UIView.Type, frame: CGRect) -> UIView { let v = _new(type) as! UIView; v.frame = frame; return v }
+/// `[[cls alloc] initWithFrame:frame collectionViewLayout:layout]`, and the same for tables, whose class is only known when the app runs.
+@MainActor public func _new(_ type: UICollectionView.Type, frame: CGRect, collectionViewLayout layout: UICollectionViewLayout) -> UICollectionView {
+    let p = so_alloc(_classes.objc(for: type)), s = so_sel("initWithFrame:collectionViewLayout:")
+    return _made(unsafeBitCast(so_lookup(p, nil, s), to: (@convention(c) (_P, _P, SO4, _P?) -> _P?).self)(p, s, _c4(frame), layout._o))
+}
+@MainActor public func _new(_ type: UITableView.Type, frame: CGRect, style: UITableView.Style) -> UITableView {
+    let p = so_alloc(_classes.objc(for: type)), s = so_sel("initWithFrame:style:")
+    return _made(unsafeBitCast(so_lookup(p, nil, s), to: (@convention(c) (_P, _P, SO4, Int) -> _P?).self)(p, s, _c4(frame), style.rawValue))
+}
+private func _made<T>(_ new: _P?) -> T { let o = _wrap(new!) as! T; so_release(new!); return o }
 func _symbol(_ name: String) -> _P? { dlsym(nil, name) }
 
 // MARK: Classes

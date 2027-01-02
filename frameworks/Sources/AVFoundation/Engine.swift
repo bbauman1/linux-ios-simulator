@@ -81,6 +81,7 @@ open class AVAudioFormat: NSObject, @unchecked Sendable {
     var one = formatDescription.audioStreamBasicDescription ?? AVAudioNode.standard.streamDescription.pointee; let count = max(1, one.mChannelsPerFrame); one.mChannelsPerFrame = count
     let made = AVAudioFormat(streamDescription: &one, channelLayout: count > 2 ? AVAudioChannelLayout(layoutTag: kAudioChannelLayoutTag_DiscreteInOrder | count) : nil)!
     self.init(made.commonFormat, made.sampleRate, made.channelCount, made.isInterleaved, made.channelLayout, made.other)
+    magicCookie = formatDescription.magicCookie
   }
   open var isStandard: Bool { commonFormat == .pcmFormatFloat32 && !isInterleaved }
   var width: Int { switch commonFormat { case .pcmFormatInt16: 2; case .pcmFormatFloat64: 8; case .otherFormat: Int(other!.mBitsPerChannel / 8); default: 4 } }

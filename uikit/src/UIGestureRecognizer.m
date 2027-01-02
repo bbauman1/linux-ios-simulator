@@ -145,7 +145,7 @@
       case UITouchPhaseMoved: [self touchesMoved:set withEvent:e]; break;
       case UITouchPhaseEnded: [self touchesEnded:set withEvent:e]; break;
       case UITouchPhaseCancelled: [self touchesCancelled:set withEvent:e]; break;
-      case UITouchPhaseStationary: break;
+      default: break;
     }
   }
 }

@@ -241,6 +241,14 @@ public func simulatorLanguages(from available: [String], for wanted: [String]?) 
   [Languages.match(available, wanted ?? Languages.wanted) ?? available.first].compactMap { $0 }
 }
 
+#if SIM_OBJC_RUNTIME
+/// compiler/overlay/Foundation/AppleNames.m asks these for NSBundle's methods.
+@_cdecl("SIMBundleLanguages") public func _simBundleLanguages(_ bundle: Bundle) -> NSArray { Languages.chosen(bundle) as NSArray }
+@_cdecl("SIMMatchingLanguages") public func _simMatchingLanguages(_ available: NSArray, _ wanted: NSArray?) -> NSArray {
+  simulatorLanguages(from: available.compactMap { $0 as? String }, for: wanted?.compactMap { $0 as? String }) as NSArray
+}
+#endif
+
 /// One entry of a .stringsdict: a format with variables such as `%#@items@`, each with a text for every plural category.
 struct PluralFormat {
   let entry: [String: Any], arguments: [String.LocalizationValue.Argument], locale: Locale
