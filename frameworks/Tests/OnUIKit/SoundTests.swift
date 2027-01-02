@@ -50,6 +50,8 @@ final class Watcher: NSObject {
     let before = files(), effect = try! Data(contentsOf: c), began = Date(), pool = (0..<10).map { _ in try! AVAudioPlayer(data: Data(effect)) }, took = -began.timeIntervalSinceNow
     check(took < 0.3, "ten players after \(took) s"); check(pool.allSatisfy { abs($0.duration - 0.4) < 0.01 && $0.data == effect && $0.url == nil }, "all alike")
     heard = hear(0.8) { pool[0].play(); pool[9].play() }; near(heard.seconds, 0.4, 0.06, "from memory"); check(heard.tone(1300) > 0.3, "two at once")
+    class Fading: AVAudioPlayer { private var isFading = false; convenience init(named url: URL) throws { try self.init(contentsOf: url, fileTypeHint: nil) } }
+    check((try? Fading(named: a))?.duration == player.duration && (try? Fading(data: Data(contentsOf: a))) != nil && (try? Fading(contentsOf: URL(fileURLWithPath: "/nothing"))) == nil, "a subclass has the initializers")
     let other = try! AVAudioPlayer(data: Data(contentsOf: a)); near(other.duration, 0.5, 0.01, "another sound"); heard = hear(0.8) { other.play() }; check(heard.tone(500) > 0.2 && heard.tone(1300) < 0.01, "not the one before")
     check(files().isSubset(of: before), "no files left"); check(ear.played.contains("sound without a name"), "its name in the list")
     for nothing in [Data(), Data("no sound at all".utf8), Data(count: 5000)] { check((try? AVAudioPlayer(data: nothing)) == nil, "not a sound") }
