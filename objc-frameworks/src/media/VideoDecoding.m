@@ -6,11 +6,12 @@ V(kVTVideoDecoderSpecification_EnableHardwareAcceleratedVideoDecoder) V(kVTVideo
 #undef V
 #if SIM_HAS_LIBAVCODEC
 #include <libavcodec/avcodec.h>
+#include <libavutil/opt.h>
 #include <libswscale/swscale.h>
 
 @interface SIMDecoder : NSObject {
 @public
-  AVCodecContext *codec; AVFrame *frame; AVPacket *packet; struct SwsContext *scaler;
+  AVCodecContext *codec; AVFrame *frame; AVPacket *packet; struct SwsContext *scaler; int made[5];
   id format, attributes;
   OSType wanted;
   VTDecompressionOutputCallbackRecord callback;
@@ -82,11 +83,19 @@ static CVPixelBufferRef copyPicture(SIMDecoder *d) {
   if (CVPixelBufferCreate(NULL, f->width, f->height, d->wanted, (__bridge CFDictionaryRef)d->attributes, &b)) return NULL;
   // The names with a J mean full range, which is set below. The scaler warns about them.
   const int plain = f->format == AV_PIX_FMT_YUVJ420P ? AV_PIX_FMT_YUV420P : f->format == AV_PIX_FMT_YUVJ422P ? AV_PIX_FMT_YUV422P : f->format == AV_PIX_FMT_YUVJ444P ? AV_PIX_FMT_YUV444P : f->format;
-  d->scaler = sws_getCachedContext(d->scaler, f->width, f->height, plain, f->width, f->height, bgra ? AV_PIX_FMT_BGRA : AV_PIX_FMT_NV12, SWS_BILINEAR | SWS_ACCURATE_RND, NULL, NULL, NULL);
+  const BOOL newFull = bgra || d->wanted == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange;
+  const int want[5] = {f->width, f->height, plain, full, newFull};
+  if (!d->scaler || memcmp(want, d->made, sizeof want)) {  // The ranges have to be known from the start, or it may choose a shortcut that leaves the numbers as they are.
+    sws_freeContext(d->scaler); d->scaler = sws_alloc_context(); memcpy(d->made, want, sizeof want);
+    const struct { const char *name; int value; } all[] = {{"srcw", f->width}, {"srch", f->height}, {"src_format", plain}, {"src_range", full}, {"dstw", f->width}, {"dsth", f->height},
+      {"dst_format", bgra ? AV_PIX_FMT_BGRA : AV_PIX_FMT_NV12}, {"dst_range", newFull}, {"sws_flags", SWS_BILINEAR | SWS_ACCURATE_RND}};
+    for (int i = 0; i < 9; i++) av_opt_set_int(d->scaler, all[i].name, all[i].value, 0);
+    if (sws_init_context(d->scaler, NULL, NULL) < 0) { sws_freeContext(d->scaler); d->scaler = NULL; }
+  }
   if (!d->scaler) { CVPixelBufferRelease(b); return NULL; }
   // Unmarked pictures: large ones are BT.709 and small ones BT.601
   const int space = f->colorspace == AVCOL_SPC_BT709 || (f->colorspace == AVCOL_SPC_UNSPECIFIED && f->height >= 720) ? SWS_CS_ITU709 : f->colorspace == AVCOL_SPC_BT2020_NCL ? SWS_CS_BT2020 : SWS_CS_ITU601;
-  sws_setColorspaceDetails(d->scaler, sws_getCoefficients(space), full, sws_getCoefficients(space), bgra || d->wanted == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, 0, 1 << 16, 1 << 16);
+  sws_setColorspaceDetails(d->scaler, sws_getCoefficients(space), full, sws_getCoefficients(space), newFull, 0, 1 << 16, 1 << 16);
   CVPixelBufferLockBaseAddress(b, 0);
   uint8_t *to[4] = {CVPixelBufferIsPlanar(b) ? CVPixelBufferGetBaseAddressOfPlane(b, 0) : CVPixelBufferGetBaseAddress(b), CVPixelBufferIsPlanar(b) ? CVPixelBufferGetBaseAddressOfPlane(b, 1) : NULL};
   int rows[4] = {(int)(CVPixelBufferIsPlanar(b) ? CVPixelBufferGetBytesPerRowOfPlane(b, 0) : CVPixelBufferGetBytesPerRow(b)), CVPixelBufferIsPlanar(b) ? (int)CVPixelBufferGetBytesPerRowOfPlane(b, 1) : 0};

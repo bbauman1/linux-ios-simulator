@@ -44,6 +44,7 @@ public:
     }
     uint64_t sum = 0;
     bool known = true;
+    SkIRect reach = SkIRect::MakeEmpty();  // all that is drawn, as far as its clips let it. A recording's own bounds leave those out
     std::vector<uint64_t> take_sums() { return std::move(sums_); }
     std::vector<ReaderSum> take_readers() {
         // What is drawn more than once can't be told apart later.
@@ -125,8 +126,15 @@ private:
         SkMatrix matrix = SkMatrix::I();
         SkIRect clip = SkIRect::MakeEmpty(), touched = SkIRect::MakeEmpty();
     };
+    void reaches(const SkRect *r, const SkPaint *p) {
+        const SkMatrix m = this->getTotalMatrix();
+        SkIRect there = this->getDeviceClipBounds();
+        SkRect room;
+        if (r && (!p || p->canComputeFastBounds()) && !m.hasPerspective() && !there.intersect(m.mapRect(p ? p->computeFastBounds(*r, &room) : *r).makeOutset(2, 2).roundOut())) return;
+        reach.join(there);
+    }
     bool unseen(const SkRect &r, const SkPaint *p) {
-        if (!partly_) return false;
+        if (!partly_) { reaches(&r, p); return false; }
         SkRect room;
         // In a layer with a filter, Skia's clip already includes what the filter brings in.
         if ((!p || p->canComputeFastBounds()) && this->quickReject(p ? p->computeFastBounds(r, &room) : r)) return true;
@@ -140,7 +148,7 @@ private:
         bool seen = true;
         SkIRect area = SkIRect::MakeEmpty(), below = SkIRect::MakeEmpty();
         // All that the clip leaves
-        explicit Each(Fingerprint *f) : f(*f) { if (f->strip_) start(f->getDeviceClipBounds()); else f->draws(); }
+        explicit Each(Fingerprint *f) : f(*f) { if (f->strip_) start(f->getDeviceClipBounds()); else f->draws(), f->reaches(nullptr, nullptr); }
         Each(Fingerprint *f, const SkRect &r, const SkPaint *p) : f(*f) {
             if (!f->strip_) { seen = !f->unseen(r, p); return; }
             const SkMatrix m = f->getTotalMatrix();
@@ -232,6 +240,7 @@ private:
         const bool plain = !rec.fPaint || (rec.fPaint->isSrcOver() && !rec.fPaint->getColorFilter() && (!rec.fPaint->getImageFilter() || is_soft(rec.fPaint->getImageFilter())));
         Group g{before, !plain};
         if (strip_) begin_layer(rec, g, plain);
+        else if (!plain || rec.fSaveLayerFlags || (rec.fPaint && rec.fPaint->getImageFilter())) reaches(nullptr, nullptr);
         groups_.push_back(std::move(g));
         return Base::getSaveLayerStrategy(rec);
     }
@@ -326,6 +335,8 @@ private:
             auto *live = static_cast<LiveDrawable *>(d);
             const uint64_t key = live->key;
             const SkMatrix m = this->getTotalMatrix();
+            // It reads all of this, also where a clip keeps it from drawing.
+            if (live->whole == kAnywhere || m.hasPerspective()) reaches(nullptr, nullptr); else reach.join(m.mapRect(live->whole).makeOutset(4, 4).roundOut());
             const SkRect r = m.mapRect(live->whole).makeOffset(-from_), cut = m.mapRect(live->area).makeOffset(-from_);
             const float step = std::max(1.f, 2 * std::min(std::fabs(m.getScaleX()) + std::fabs(m.getSkewX()), std::fabs(m.getScaleY()) + std::fabs(m.getSkewY())));
             auto edge = [&](float all, float seen) { return std::fabs(all - seen) < 0.01f ? 1 << 30 : (int)std::floor(std::clamp(seen, -1e6f, 1e6f) / step); };
@@ -334,11 +345,15 @@ private:
             if (!key || m.hasPerspective()) known = false;
             add('G', key, at);
         } else if (is_rows(d)) {
+            const SkRect all = d->getBounds();
+            reaches(&all, nullptr);
             const SkRect r = this->getTotalMatrix().mapRect(d->getBounds()).makeOffset(-from_);
             const int at[4] = {near(r.left()), near(r.top()), near(r.right()), near(r.bottom())};
             add('g', rows_key(d), at);
         } else if (const auto look = tilted_look(d)) {
             const SkMatrix m = SkMatrix::Concat(this->getTotalMatrix(), look->matrix);
+            const SkRect all = d->getBounds();
+            reaches(&all, nullptr);
             if (m.hasPerspective()) { known = false; return; }
             add('t', near(m.getTranslateX() - from_.x()), near(m.getTranslateY() - from_.y()));
             tilted(*look, SkMatrix::MakeAll(m.getScaleX(), m.getSkewX(), 0, m.getSkewY(), m.getScaleY(), 0, 0, 0, 1));
@@ -388,9 +403,10 @@ private:
 std::list<KeptLayer> &layers() { static thread_local auto &l = *new std::list<KeptLayer>; return l; }
 }  // namespace
 
-std::optional<uint64_t> fingerprint(const std::function<void(SkCanvas *)> &draw, SkPoint from, const SkIRect *seen) {
+std::optional<uint64_t> fingerprint(const std::function<void(SkCanvas *)> &draw, SkPoint from, const SkIRect *seen, SkIRect *reach) {
     Fingerprint f(from, seen);
     draw(&f);
+    if (reach) *reach = f.reach;
     if (!f.known) return {};
     return f.sum;
 }

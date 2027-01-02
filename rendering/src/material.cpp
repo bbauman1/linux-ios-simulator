@@ -375,6 +375,11 @@ static bool is_clear(const SkBitmap &in, SkIRect r) {
     return true;
 }
 
+SkColor4f plain_material(const SrMaterial &m, float opacity) {
+    const auto plain = [&](int k) { return std::clamp((float)(m.curve[0] + m.tint[k]), 0.0f, 1.0f); };
+    return {plain(0), plain(1), plain(2), opacity};
+}
+
 // Works on the canvas's own pixels, without the copies that a layer takes. Recordings and turned canvases have to use the filter.
 static bool draw_directly(SkCanvas *canvas, const SrMaterial &m, const SkRect &area, float opacity) {
     const SkMatrix matrix = canvas->getTotalMatrix();
@@ -393,9 +398,8 @@ static bool draw_directly(SkCanvas *canvas, const SrMaterial &m, const SkRect &a
     in.installPixels(info, pixels, stride);
     // With nothing behind it, as in a group with a mask, it is the same color all over.
     if (is_clear(in, SkIRect::MakeSize(box.size()).makeOffset(box.topLeft() - origin))) {
-        const auto plain = [&](int k) { return std::clamp((float)(m.curve[0] + m.tint[k]), 0.0f, 1.0f); };
         SkPaint paint;
-        paint.setColor4f({plain(0), plain(1), plain(2), opacity});
+        paint.setColor4f(plain_material(m, opacity));
         canvas->save();
         canvas->resetMatrix();
         canvas->drawRect(SkRect::Make(box), paint);
