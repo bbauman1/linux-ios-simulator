@@ -37,6 +37,7 @@ import SwiftUI
             case "wrap-share": WrapSharePage()
             case "wrap-pairs": WrapPairsPage()
             case "button-lines": ButtonLinesPage()
+            case "button-corners": ButtonCornersPage()
             case "edges": EdgesPage()
             case "grids": GridsPage()
             case "spacing": SpacingPage()
@@ -591,6 +592,60 @@ struct ButtonLinesPage: View {
             }
             .toolbar(.hidden, for: .navigationBar)
         }
+    }
+}
+
+/// How round filled buttons are, by the height of their label, the size of the control and the font.
+struct ButtonCornersPage: View {
+    private func column(_ size: ControlSize, _ heights: [CGFloat]) -> some View {
+        VStack(spacing: 6) {
+            ForEach(heights, id: \.self) { height in
+                Button {} label: { Color.clear.frame(width: 50, height: height) }.buttonStyle(.borderedProminent)
+            }
+        }
+        .controlSize(size)
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 8) {
+                column(.mini, [10, 20, 40, 80])
+                column(.small, [10, 20, 40, 80])
+                column(.regular, [10, 14, 20, 30, 40, 80])
+                column(.large, [10, 20, 40, 80])
+            }
+            HStack(alignment: .top, spacing: 8) {
+                VStack(spacing: 6) {
+                    Button("caption") {}.font(.caption)
+                    Button("body") {}
+                    Button("title") {}.font(.title)
+                    Button("two\nlines") {}
+                }
+                .buttonStyle(.borderedProminent)
+                VStack(spacing: 6) {
+                    Button("caption") {}.font(.caption)
+                    Button("body") {}
+                    Button("title") {}.font(.title)
+                    Button("two\nlines") {}
+                }
+                .buttonStyle(.bordered)
+                VStack(spacing: 6) {
+                    Button("shape") {}.buttonBorderShape(.roundedRectangle)
+                    Button("two\nlines") {}.buttonBorderShape(.roundedRectangle)
+                    Button("small") {}.controlSize(.small)
+                    Button("two\nlines") {}.controlSize(.small)
+                    Button("mini") {}.controlSize(.mini)
+                }
+                .buttonStyle(.borderedProminent)
+                VStack(spacing: 6) {
+                    Toggle("one", isOn: .constant(true))
+                    Toggle("two\nlines", isOn: .constant(true))
+                    Toggle("large", isOn: .constant(true)).controlSize(.large)
+                    Toggle("small", isOn: .constant(true)).controlSize(.small)
+                }
+                .toggleStyle(.button)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }
 
