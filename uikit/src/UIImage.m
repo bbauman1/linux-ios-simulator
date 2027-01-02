@@ -577,7 +577,27 @@ NSString *SIMPhotosFolder(void) {
   NSString *home = @(getenv("CFFIXED_USER_HOME") ?: getenv("HOME") ?: "");
   return [home.length ? home : NSHomeDirectory() stringByAppendingPathComponent:@"Photos"];
 }
+// Saving needs the user's permission. Swift's Photos asks and remembers, so that the app sees the answer there too.
+static void Answered(void *context, _Bool allowed) {
+  void (^then)(NSError *) = (__bridge_transfer id)context;
+  NSError *e = allowed ? nil : [NSError errorWithDomain:@"ALAssetsLibraryErrorDomain" code:-3310 userInfo:@{NSLocalizedDescriptionKey : @"Data unavailable", NSLocalizedFailureReasonErrorKey : @"The user has denied the application access to their media."}];
+  dispatch_async(dispatch_get_main_queue(), ^{ then(e); });
+}
+void SIMBeforeAddingPhotos(void (^then)(NSError *)) {
+  static void (*ask)(void *, void (*)(void *, _Bool)); static dispatch_once_t once;
+  dispatch_once(&once, ^{ void *photos = dlopen("libPhotos.so", RTLD_LAZY); if (photos) ask = dlsym(photos, "simAskToAddPhotos"); });
+  void *context = (__bridge_retained void *)[then copy];
+  if (ask) ask(context, Answered);
+  else Answered(context, strcmp(getenv("SIM_PHOTOS_ACCESS") ?: "", "deny") != 0);
+}
+static void SavePhoto(UIImage *i, id target, SEL done, void *context);
 void UIImageWriteToSavedPhotosAlbum(UIImage *i, id target, SEL done, void *context) {
+  SIMBeforeAddingPhotos(^(NSError *refused) {
+    if (!refused) SavePhoto(i, target, done, context);
+    else if (target && done) ((void (*)(id, SEL, UIImage *, NSError *, void *))[target methodForSelector:done])(target, done, i, refused, context);
+  });
+}
+static void SavePhoto(UIImage *i, id target, SEL done, void *context) {
   NSString *dir = SIMPhotosFolder();
   NSFileManager *fm = NSFileManager.defaultManager;
   NSError *error = nil;
