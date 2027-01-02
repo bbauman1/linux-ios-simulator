@@ -19,6 +19,7 @@
 #include "include/effects/SkRuntimeEffect.h"
 #include "src/core/SkBitmapCache.h"
 #include "src/core/SkCanvasPriv.h"
+#include "src/core/SkChecksum.h"
 #include "src/core/SkMipmap.h"
 #include "src/image/SkImage_Base.h"
 #include "src/shaders/SkShaderBase.h"
@@ -30,6 +31,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <chrono>
 #include <list>
 #include <mutex>
 
@@ -199,6 +201,8 @@ static size_t old_srgb(const uint8_t *p, size_t length) {
 std::unique_ptr<SkCodec> open_codec(const void *data, size_t length) {
     if (!data || !length) return nullptr;
     static const SkCodecs::Decoder decoders[] = {SkPngDecoder::Decoder(), SkJpegDecoder::Decoder(), SkWebpDecoder::Decoder()};
+    const std::vector<uint8_t> plain = plain_png(data, length);
+    if (!plain.empty()) data = plain.data(), length = plain.size();
     sk_sp<SkData> bytes;
     if (const size_t at = old_srgb((const uint8_t *)data, length)) {
         static const uint8_t srgb[13] = {0, 0, 0, 1, 's', 'R', 'G', 'B', 0, 0xAE, 0xCE, 0x1C, 0xE9};
@@ -208,6 +212,45 @@ std::unique_ptr<SkCodec> open_codec(const void *data, size_t length) {
     } else bytes = SkData::MakeWithCopy(data, length);
     return SkCodec::MakeFromData(std::move(bytes), decoders);
 }
+// Some apps load the same photo from its file whenever a view is worked out. iOS decodes one only when it is first shown, and a chip
+// helps with that. Here, a file that comes twice within a few seconds keeps its pixels for a while.
+namespace {
+class Decoded {
+public:
+    static uint64_t key(const void *data, size_t length) { return length < 4096 ? 0 : SkChecksum::Hash64(data, length, length) | 1; }
+    sk_sp<SkImage> find(uint64_t key) {
+        std::lock_guard lock(mutex_);
+        trim();
+        for (Entry &e : all_) if (e.key == key) { e.used = Clock::now(); return e.image; }
+        return nullptr;
+    }
+    void add(uint64_t key, const sk_sp<SkImage> &image) {
+        std::lock_guard lock(mutex_);
+        const auto known = std::find_if(all_.begin(), all_.end(), [&](const Entry &e) { return e.key == key; });
+        if (known == all_.end()) all_.push_back({key, nullptr, Clock::now()});
+        else if (image->imageInfo().computeMinByteSize() <= kMost) known->image = image;
+        trim();
+    }
+    void trim_now() { std::lock_guard lock(mutex_); trim(); }
+
+private:
+    using Clock = std::chrono::steady_clock;
+    struct Entry { uint64_t key; sk_sp<SkImage> image; Clock::time_point used; };
+    static constexpr size_t kMost = 128 << 20;
+    void trim() {
+        if (all_.empty()) return;
+        const auto now = Clock::now();
+        std::erase_if(all_, [&](const Entry &e) { return now - e.used > std::chrono::seconds(5); });
+        std::stable_sort(all_.begin(), all_.end(), [](const Entry &a, const Entry &b) { return a.used > b.used; });
+        size_t bytes = 0;
+        std::erase_if(all_, [&](const Entry &e) { return e.image && (bytes += e.image->imageInfo().computeMinByteSize()) > kMost; });
+    }
+    std::mutex mutex_;
+    std::vector<Entry> all_;
+};
+Decoded &decoded() { static Decoded *d = new Decoded; return *d; }
+}  // namespace
+void trim_decoded_images() { decoded().trim_now(); }
 // Two threads at most work out images that were made for later, and end when there are no more.
 static void work_soon(std::shared_ptr<SoonImage::Work> work) {
     static auto &lock = *new std::mutex;
@@ -233,9 +276,13 @@ static SrImage *create_encoded(const void *data, size_t length, double scale, bo
 SrImage *sr_image_create_encoded(const void *data, size_t length, double scale) { return create_encoded(data, length, scale, false); }
 SrImage *sr_image_create_encoded_soon(const void *data, size_t length, double scale) { return create_encoded(data, length, scale, true); }
 static SrImage *create_encoded(const void *data, size_t length, double scale, bool soon) {
+    if (!data) return nullptr;
+    const uint64_t key = Decoded::key(data, length);
+    if (key) if (auto known = decoded().find(key)) return wrap_image(std::move(known), scale);
     if (HeifFile::is_heif(data, length)) {
         SrImageFile *f = sr_image_file_open(data, length);
         SrImage *i = f ? sr_image_file_copy_frame(f, 0, 0) : nullptr, *out = sr_image_copy_with_scale(i, scale);
+        if (key && out) decoded().add(key, out->image);
         sr_release(i), sr_release(f);
         return out;
     }
@@ -257,8 +304,12 @@ static SrImage *create_encoded(const void *data, size_t length, double scale, bo
     if (!b.tryAllocPixels(rgba_info(codec->dimensions().width(), codec->dimensions().height()))) return nullptr;
     if (soon && (int64_t)b.width() * b.height() > 20000) {
         auto work = std::make_shared<SoonImage::Work>();
-        work->run = [b, codec = std::shared_ptr<SkCodec>(std::move(codec))] { if (const auto r = codec->getPixels(b.pixmap()); r != SkCodec::kSuccess && r != SkCodec::kIncompleteInput) b.pixmap().erase(SK_ColorTRANSPARENT); };
         b.setImmutable();
+        work->run = [b, key, codec = std::shared_ptr<SkCodec>(std::move(codec))] {
+            const auto r = codec->getPixels(b.pixmap());
+            if (r != SkCodec::kSuccess && r != SkCodec::kIncompleteInput) b.pixmap().erase(SK_ColorTRANSPARENT);
+            else if (key && r == SkCodec::kSuccess) decoded().add(key, b.asImage());
+        };
         auto *made = wrap_image(b.asImage(), scale);
         made->image.set(made->image.ready(), work);
         work_soon(std::move(work));
@@ -267,7 +318,9 @@ static SrImage *create_encoded(const void *data, size_t length, double scale, bo
     auto result = codec->getPixels(b.pixmap());
     if (result != SkCodec::kSuccess && result != SkCodec::kIncompleteInput) return nullptr;
     b.setImmutable();
-    return wrap_image(b.asImage(), scale);
+    auto image = b.asImage();
+    if (key && image && result == SkCodec::kSuccess) decoded().add(key, image);
+    return wrap_image(std::move(image), scale);
 }
 int32_t sr_image_encoded_orientation(const void *data, size_t length) {
     if (auto f = HeifFile::open(data, length)) return f->orientation;

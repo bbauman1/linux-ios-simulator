@@ -66,6 +66,7 @@
 }
 - (UIEditingInteractionConfiguration)editingInteractionConfiguration { return UIEditingInteractionConfigurationDefault; }
 - (void)simRunUndo:(dispatch_block_t)b { b(); }
+- (void)dealloc {}  // its own, for apps that swap it
 @end
 
 // Swift apps have an undo manager of their own, which the Swift side reaches through this method.

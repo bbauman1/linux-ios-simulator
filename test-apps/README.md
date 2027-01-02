@@ -131,6 +131,9 @@ Clips (`<name>-light.mp4`) are recorded with `simctl io recordVideo`. Their fram
   (0.42, 0, 0.58, 1). A spring with `duration` d and `bounce` b is a damped spring with angular frequency 2π/d and damping ratio 1 − b,
   so it is still moving when d has passed. SwiftUI follows the same curves, with coarser frame times.
 
+- `phases-<lane>.trace.json`: on the `plain` lanes a phase animator starts the next phase as soon as the last one has ended. The other lanes rest
+  in between, up to twice the phase's duration, because of the page's own animatable modifier that writes the trace.
+
 ## Scrolling
 
 `scroll-probe` logs a plain `UIScrollView` on iOS 18.0: every touch, the pan's velocity, the values at release, and

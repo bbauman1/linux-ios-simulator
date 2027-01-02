@@ -39,4 +39,8 @@ import Testing
         #expect(paint(VStack { Text("a") }.foregroundStyle(ForegroundStyle().opacity(0.5))) != nil)
         #expect(paint(VStack { Text("a") }.foregroundStyle(HierarchicalShapeStyle.secondary.opacity(0.5))) != nil)
     }
+    @Test func filtersAtRestChangeNothing() {
+        for resting: ColorMatrix in [.hueRotation(0), .saturation(1), .brightness(0), .contrast(1)] { #expect(resting.changesNothing) }
+        for other: ColorMatrix in [.saturation(1.01), .brightness(0.01), .hueRotation(0.01), .invert] { #expect(!other.changesNothing) }
+    }
 }
