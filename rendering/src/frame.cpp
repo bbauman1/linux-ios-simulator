@@ -525,11 +525,18 @@ public:
     Search() : SkNWayCanvas(1 << 20, 1 << 20) { this->translate(1 << 19, 1 << 19); }
     bool found = false, images = false;  // `images`: or large gradients, which may have a copy
     bool layers = false;
+    bool reads = false;  // of what was found, something reads pixels, and is not only blurred
     static bool in(const SkPicture *p) { Search s; p->playback(&s); return s.found; }
 
 private:
-    SaveLayerStrategy getSaveLayerStrategy(const SaveLayerRec &rec) override { layers = true, found |= needs_all(rec) || blurs(rec); return SkNWayCanvas::getSaveLayerStrategy(rec); }
-    void onDrawDrawable(SkDrawable *d, const SkMatrix *m) override { if (is_whole(d)) found |= in(((Whole *)d)->picture.get()); else found |= !is_prepared(d); }
+    SaveLayerStrategy getSaveLayerStrategy(const SaveLayerRec &rec) override {
+        layers = true, found |= needs_all(rec) || blurs(rec), reads |= needs_all(rec) || (rec.fSaveLayerFlags & SkCanvas::kInitWithPrevious_SaveLayerFlag);
+        return SkNWayCanvas::getSaveLayerStrategy(rec);
+    }
+    void onDrawDrawable(SkDrawable *d, const SkMatrix *m) override {
+        if (is_whole(d)) { Search s; ((Whole *)d)->picture->playback(&s); found |= s.found, reads |= s.reads; }
+        else if (!is_prepared(d)) found = reads = true;
+    }
     void onDrawPicture(const SkPicture *p, const SkMatrix *, const SkPaint *) override { p->playback(this); }
     void onDrawImageRect2(const SkImage *i, const SkRect &from, const SkRect &, const SkSamplingOptions &s, const SkPaint *, SrcRectConstraint c) override { images |= is_whole_image(i, from, s) || c == kFast_SrcRectConstraint; }
     void onDrawRect(const SkRect &r, const SkPaint &p) override { images |= (is_large_gradient(p, SkRect::MakeWH(1e4f, 1e4f)) || is_row_gradient(p)) && !r.isEmpty(); }
@@ -1056,6 +1063,7 @@ private:
     // With the pixels in reach, and everything before it drawn. `area`: where it reads and draws, in pixels. Strips without a part of
     // it wait, so that they can draw more at once: going through all of the memory again and again takes most of the time.
     void read(const std::function<void(SkCanvas *)> &draw, const SkRect &area = kAnywhere) {
+        if (records_) { failed_ = true; return; }
         TRACE(trace, "alone");
         finish();
         const SkRect rows = area.makeOutset(2, 2);
@@ -1308,6 +1316,25 @@ private:
         std::copy(numbers.begin(), numbers.end(), key.begin() + 2);
         return key;
     }
+    // What a layer shows, with everything blurred in it worked out. Then the layer needs no picture of its own, nor do the layers
+    // around it: all are drawn in strips at once. Nothing if something else in it reads pixels.
+    sk_sp<SkDrawable> flattened(SkDrawable *content) {
+        Search search;
+        content->draw(&search);
+        if (search.reads) return nullptr;
+        TRACE(trace, "flat layer");
+        FrameCanvas inside(surface_);
+        inside.records_ = true, inside.screen_ = screen_;
+        content->draw(&inside);
+        inside.finish();
+        if (inside.failed_ || !inside.readers_.empty() || !inside.fades_.empty()) return nullptr;
+        SkPictureRecorder recorder;
+        SkRTreeFactory bounds;
+        SkCanvas *c = recorder.beginRecording(SkRect::MakeLTRB(-1e6f, -1e6f, 1e6f, 1e6f), &bounds);
+        for (const Part &p : inside.waiting_) c->save(), p.calls->draw(c), c->restore();
+        soon_.insert(soon_.end(), inside.soon_.begin(), inside.soon_.end());
+        return recorder.finishRecordingAsDrawable();
+    }
     void end_layer(const SkM44 &matrix, bool backdrop) {
         removeAll();
         sk_sp<SkDrawable> content = layer_.finishRecordingAsDrawable();
@@ -1318,6 +1345,7 @@ private:
         // Where something in the layer reads pixels, the layer gets a frame of its own. Then only that is drawn alone.
         SkIRect area, needed, most;
         sk_sp<SkImage> image;
+        bool is_flat = false;
         KeptLayer *kept = nullptr;
         // The same for a wide blur, or each strip would have to draw a lot around it as well.
         const bool soft = is_soft(outer_.paint.getImageFilter());
@@ -1391,11 +1419,16 @@ private:
                 main->restore();
                 return;
             }
-            const bool take_it = !image && !kept && !soft && !shader && !varies && !area.isEmpty() && outer_.paint.isSrcOver() && outer_.paint.getAlpha() == 255 &&
+            if (alone_ && !image && !kept && !soft && !shader && !varies && !outer_.needs_all) if (auto flat = flattened(content.get())) {
+                content = std::move(flat);
+                alone_ = false, is_flat = true;
+            }
+            const bool take_it = !is_flat && !image && !kept && !soft && !shader && !varies && !area.isEmpty() && outer_.paint.isSrcOver() && outer_.paint.getAlpha() == 255 &&
                                  !outer_.paint.getColorFilter() && !outer_.paint.getImageFilter() && !outer_.flags && can_take(area);
             if (take_it) area = SkIRect::MakeWH(surface_->width(), surface_->height());
-            // A small one that isn't kept is drawn beside the page, before the strips that show it.
-            if (SkPixmap here; alone_ && !image && !kept && !take_it && !soft && !shader && !varies && !area.isEmpty() && outer_.paint.isSrcOver() && !outer_.paint.getImageFilter() && !outer_.flags && surface_->peekPixels(&here)) {
+            // A small one that isn't kept is drawn beside the page, before the strips that show it. That takes one core, so a large one isn't.
+            const bool fair = (int64_t)area.width() * area.height() * 4 < (int64_t)surface_->width() * surface_->height();
+            if (SkPixmap here; fair && alone_ && !image && !kept && !take_it && !soft && !shader && !varies && !area.isEmpty() && outer_.paint.isSrcOver() && !outer_.paint.getImageFilter() && !outer_.flags && surface_->peekPixels(&here)) {
                 if (auto [own, old] = uncleared_surface(area.size()); own) {
                     auto inside = std::make_shared<FrameCanvas>(own, false, true, old);
                     inside->lies_on(*this, area.topLeft());
@@ -1418,7 +1451,7 @@ private:
                 }
             }
             main = recorder_.getRecordingCanvas();
-            if (image) {}
+            if (image || is_flat) {}
             else if (auto [own, old] = area.isEmpty() ? std::pair<sk_sp<SkSurface>, bool>() : uncleared_surface(area.size()); own) {
                 TRACE(trace, "own picture, %d x %d%s%s", area.width(), area.height(), alone_ ? ", read" : "", soft ? ", soft" : "");
                 // Pictures in it have to be exact too, as it may stay for long.
@@ -1530,12 +1563,15 @@ private:
         if (erases) finish(), start(), main = recorder_.getRecordingCanvas();
         const SkIRect there = erases ? filled() : SkIRect::MakeEmpty();
         const size_t before = waiting_.size();
-        SkPictureRecorder all;
-        SkRTreeFactory bounds;
-        draw(all.beginRecording(SkRect::MakeLTRB(-1e6f, -1e6f, 1e6f, 1e6f), &bounds));
         main->save();
         main->setMatrix(SkM44());
-        draw_whole(main, all.finishRecordingAsPicture());
+        if (is_flat) draw(main);  // not as a picture, which would hold blurs that aren't worked out yet
+        else {
+            SkPictureRecorder all;
+            SkRTreeFactory bounds;
+            draw(all.beginRecording(SkRect::MakeLTRB(-1e6f, -1e6f, 1e6f, 1e6f), &bounds));
+            draw_whole(main, all.finishRecordingAsPicture());
+        }
         main->restore();
         if (!erases) return;
         finish(), start();
@@ -1817,6 +1853,7 @@ private:
     SkIRect used_ = SkIRect::MakeEmpty();
     bool in_layers_ = false;  // the recording has layers
     bool alone_ = false;  // something in the layer reads pixels
+    bool records_ = false, failed_ = false;  // see flattened()
     struct { std::optional<SkRect> bounds; SkPaint paint; uint32_t flags = 0; bool needs_all = false, backdrop = false; SkIRect clip = SkIRect::MakeEmpty(); bool in_rect = false; } outer_;  // `clip`: before it began, and whether that is all of it
     const Level *closing_ = nullptr;
 };
@@ -1827,6 +1864,7 @@ static std::atomic<uint64_t> begun{1};
 std::unique_ptr<Frame> Frame::make(sk_sp<SkSurface> s, bool fresh) {
     begun++;
     trim_kept_layers();
+    trim_decoded_images();
     return s ? std::unique_ptr<Frame>(new Frame(std::move(s), fresh)) : nullptr;
 }
 std::shared_ptr<void> trace_frame(int width, int height) {

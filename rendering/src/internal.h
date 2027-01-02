@@ -185,6 +185,7 @@ SkIRect soft_beyond(const SkImageFilter *, const SkMatrix &, SkIRect clear);  //
 std::array<float, 9> soft_numbers(const SkImageFilter *);  // all there is to know about it
 bool casts_shadow(const SkImageFilter *);  // a soft_shadow, which leaves the picture itself as it is
 // The same filter for a picture at `at`, with the blur done. Draw a rect with it, without a matrix. `seen`: what may be asked for.
+uint64_t shader_key(const SkImageFilter *);  // of one of these: the same for the same function, numbers and place
 bool is_shader(const SkImageFilter *);  // one of SwiftUI's shader effects, on what is drawn itself
 sk_sp<SkImage> shader_applied(const SkImageFilter *, const SkMatrix &, const SkImage *, SkIPoint at, SkIRect seen, SkIPoint *where);
 sk_sp<SkImageFilter> soft_prepared(const SkImageFilter *, const SkMatrix &, sk_sp<SkImage>, SkIPoint at, SkIRect seen, bool once = false);  // `once`: for one frame
