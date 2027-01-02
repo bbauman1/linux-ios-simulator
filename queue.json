@@ -126,7 +126,9 @@
    "title": "Animations that are meant to stay come back with their layer",
    "body": "Core Animation keeps animations with `removedOnCompletion = NO` when their layer leaves the screen, so they are still there when it comes back. Ours ended all of them. In Lottie's example app, paused previews in a list turned into black shapes once their rows had scrolled away and back.\n\nAnimations that stay now: paused ones, ones that have ended and hold their last value, and ones without an end. One that a delegate or a transaction's completion block waits for still ends when its layer leaves, because nothing moves it off the screen.\n\nTested with UIKit's own tests (1,307 checks), including a new one for a view that leaves and comes back twice.",
    "since": 1798885888.4072356,
-   "hurry": false
+   "hurry": false,
+   "ok": "2612ba16b96a886fcd62138cc0303eb660e40a04",
+   "on": "30f63496a1451436cb10369cca21275bb03ceaa4"
   },
   {
    "pr": 1000391,
@@ -162,23 +164,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798887514.073802,
-  "beat": 1798887514.0738022
+  "since": 1798887522.7231956,
+  "beat": 1798887522.7231958
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "22a9791d",
-   "kind": "check",
-   "prs": [
-    1000390
-   ],
-   "shas": [
-    "2612ba16b96a886fcd62138cc0303eb660e40a04"
-   ],
-   "since": 1798886000.7842453,
-   "beat": 1798887424.7275722
-  },
   {
    "by": "f87c6a92",
    "kind": "check",
