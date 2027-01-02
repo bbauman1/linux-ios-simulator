@@ -140,4 +140,35 @@ import Testing
         host.render()
         #expect(host.bodyCounts[ObjectIdentifier(Page.self)] == 2 && host.bodyCounts[ObjectIdentifier(Label.self)] == before)
     }
+    /// The button of each row holds the whole list. It stays as it is when a row is added, and does what the newest one would.
+    @Test func keepsRowsWhenOneIsAdded() {
+        final class Looks { var made = 0, counted = 0 }
+        struct Style: ButtonStyle {
+            let looks: Looks
+            func makeBody(configuration: Configuration) -> some View { looks.made += 1; return configuration.label.padding(4) }
+        }
+        struct Page: View {
+            @State var names = ["one", "two"]
+            let looks: Looks
+            var body: some View { VStack { Rows(names: names, looks: looks); Button("more") { names.append("three") } } }
+        }
+        struct Rows: View {
+            let names: [String], looks: Looks
+            var body: some View {
+                ForEach(names, id: \.self) { name in
+                    Button { looks.counted = names.count } label: {
+                        HStack { Text(name).lineLimit(1).strikethrough(false).foregroundStyle(.secondary); Text("x").disabled(true) }
+                    }
+                    .buttonStyle(Style(looks: looks)).accessibilityLabel(name)
+                }
+            }
+        }
+        let looks = Looks(), host = ViewHost(size: CGSize(width: 300, height: 300), rootView: Page(looks: looks))
+        host.render()
+        let made = looks.made
+        #expect(made == 2 && host.tap(host.element(label: "more")))
+        host.render()
+        #expect(looks.made == made + 1 && host.element(label: "three") != nil)
+        #expect(host.tap(host.element(label: "one")) && looks.counted == 3)
+    }
 }
