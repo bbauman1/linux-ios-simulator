@@ -747,6 +747,12 @@ public final class Planner {
                     name != "Security" || sources.contains { notes.isTrue("uses Security", about: $0) { $0.contains(#/\b((Sec|kSec|errSec|SSL|kSSL|errSSL|CMS)[A-Z]|(sec|tls|SEC)_|tls[A-Z]|URLCredential\b|serverTrust\b)/#.wordBoundaryKind(.simple)) } }
                 }
                 arguments += implicit.flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
+                // Code for Linux names what it needs of Foundation one by one, with the networking part from a module of its own.
+                // Where Foundation is whole, as in the Objective-C toolchain, that module doesn't exist.
+                if !toolchain.implicitImports.contains("FoundationNetworking"), !throughHeaders,
+                   sources.contains(where: { notes.isTrue("names FoundationNetworking", about: $0) { $0.contains("FoundationNetworking") } }) {
+                    arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "Foundation"]
+                }
                 let imported = Set(sources.flatMap(importedModules))
                 let seesOnlyImports = settings.bool("SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY")
                 // A framework's own header is seen in all its Swift files, and so is what it imports. CocoaPods writes one with UIKit for every pod.
