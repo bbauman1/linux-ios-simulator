@@ -105,6 +105,16 @@ int main(int argc, char **argv) {
     SIMHostWritePNG([dir stringByAppendingPathComponent:@"board-sheet.png"]);
     Tap(@"Done");
     CHECK([gLog.lastObject isEqual:@"back"] && !n.presentedViewController);
+    // The same where the page that takes the unwind is two levels down, in a navigation controller inside a tab bar.
+    [gLog removeAllObjects];
+    UITabBarController *tabs = [UITabBarController new];
+    w.rootViewController = tabs;
+    tabs.viewControllers = @[ n ];
+    SIMHostAdvance(0.1);
+    Tap(@"Add");
+    CHECK(tabs.presentedViewController);
+    Tap(@"Done");
+    CHECK([gLog.lastObject isEqual:@"back"] && !tabs.presentedViewController);
 
     UIStoryboard *s = [UIStoryboard storyboardWithName:@"Main" bundle:nil];
     CHECK([[s instantiateViewControllerWithIdentifier:@"List"] isKindOfClass:[ListController class]]);

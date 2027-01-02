@@ -108,6 +108,11 @@ final class Delegate: UIResponder, UIApplicationDelegate {
         let error: any Error = CocoaError(.fileNoSuchFile)
         check(String(format: "%@ %d", error as CVarArg, 3 as CVarArg).hasSuffix(" 3"), "an error in a text")
 
+        let block: @convention(block) (Int) -> [NSNumber]? = { [NSNumber(value: $0)] }
+        check(block(3)?.first == 3, "a block with Swift's types")
+        if let months = DateFormatter().shortMonthSymbols { check(months.count == 12, "names that may be missing on Apple's") }
+        let secondary = UITapGestureRecognizer(); check(secondary.buttonMaskRequired == .primary, "a tap's button")
+
         UIApplicationMain(CommandLine.argc, CommandLine.unsafeArgv, nil, NSStringFromClass(Delegate.self))
     }
 }

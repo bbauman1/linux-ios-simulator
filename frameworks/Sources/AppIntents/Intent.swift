@@ -237,7 +237,12 @@ public struct AppIntentError: Error, Sendable, CustomLocalizedStringResourceConv
 extension String {
   public struct IntentInputOptions: Sendable {
     public enum CapitalizationType: Sendable { case none, words, sentences, allCharacters }
-    public init(keyboardType: Int = 0, capitalizationType: CapitalizationType = .sentences, multiline: Bool = false, autocorrect: Bool = true, smartQuotes: Bool = true, smartDashes: Bool = true) {}
+    /// UIKeyboardType's names. UIKit isn't imported here, and no keyboard is shown, because nobody is asked for a value.
+    public enum _KeyboardType: Sendable {
+      case `default`, asciiCapable, numbersAndPunctuation, URL, numberPad, phonePad, namePhonePad, emailAddress, decimalPad, twitter, webSearch, asciiCapableNumberPad
+    }
+    public init<K: RawRepresentable>(keyboardType: K, capitalizationType: CapitalizationType = .sentences, multiline: Bool = false, autocorrect: Bool = true, smartQuotes: Bool = true, smartDashes: Bool = true) where K.RawValue == Int {}
+    public init(keyboardType: _KeyboardType = .default, capitalizationType: CapitalizationType = .sentences, multiline: Bool = false, autocorrect: Bool = true, smartQuotes: Bool = true, smartDashes: Bool = true) {}
   }
 }
 public enum InputConnectionBehavior: Sendable { case `default`, never, connectToPreviousIntentResult }
