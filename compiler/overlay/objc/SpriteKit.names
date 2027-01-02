@@ -1,0 +1,286 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+SKAction
+ animate(with:timePerFrame:) animateWithTextures:timePerFrame:
+ animate(with:timePerFrame:resize:restore:) animateWithTextures:timePerFrame:resize:restore:
+ animate(withWarps:times:) animateWithWarps:times:
+ animate(withWarps:times:restore:) animateWithWarps:times:restore:
+ applyAngularImpulse(_:duration:) applyAngularImpulse:duration:
+ applyForce(_:at:duration:) applyForce:atPoint:duration:
+ applyForce(_:duration:) applyForce:duration:
+ applyImpulse(_:duration:) applyImpulse:duration:
+ applyTorque(_:duration:) applyTorque:duration:
+ changePlaybackRate(by:duration:) changePlaybackRateBy:duration:
+ changePlaybackRate(to:duration:) changePlaybackRateTo:duration:
+ changeVolume(by:duration:) changeVolumeBy:duration:
+ changeVolume(to:duration:) changeVolumeTo:duration:
+ colorize(with:colorBlendFactor:duration:) colorizeWithColor:colorBlendFactor:duration:
+ colorize(withColorBlendFactor:duration:) colorizeWithColorBlendFactor:duration:
+ customAction(withDuration:actionBlock:) customActionWithDuration:actionBlock:
+ fadeAlpha(by:duration:) fadeAlphaBy:duration:
+ fadeAlpha(to:duration:) fadeAlphaTo:duration:
+ fadeIn(withDuration:) fadeInWithDuration:
+ fadeOut(withDuration:) fadeOutWithDuration:
+ follow(_:asOffset:orientToPath:duration:) followPath:asOffset:orientToPath:duration:
+ follow(_:asOffset:orientToPath:speed:) followPath:asOffset:orientToPath:speed:
+ follow(_:duration:) followPath:duration:
+ follow(_:speed:) followPath:speed:
+ group(_:) group:
+ init(named:) actionNamed:
+ init(named:duration:) actionNamed:duration:
+ move(by:duration:) moveBy:duration:
+ move(to:duration:) moveTo:duration:
+ moveBy(x:y:duration:) moveByX:y:duration:
+ moveTo(x:duration:) moveToX:duration:
+ moveTo(y:duration:) moveToY:duration:
+ perform(_:onTarget:) performSelector:onTarget:
+ playSoundFileNamed(_:waitForCompletion:) playSoundFileNamed:waitForCompletion:
+ repeatForever(_:) repeatActionForever:
+ resize(byWidth:height:duration:) resizeByWidth:height:duration:
+ resize(toHeight:duration:) resizeToHeight:duration:
+ resize(toWidth:duration:) resizeToWidth:duration:
+ resize(toWidth:height:duration:) resizeToWidth:height:duration:
+ reversed() reversedAction
+ rotate(byAngle:duration:) rotateByAngle:duration:
+ rotate(toAngle:duration:) rotateToAngle:duration:
+ rotate(toAngle:duration:shortestUnitArc:) rotateToAngle:duration:shortestUnitArc:
+ run(_:) runBlock:
+ run(_:onChildWithName:) runAction:onChildWithName:
+ run(_:queue:) runBlock:queue:
+ scale(by:duration:) scaleBy:duration:
+ scale(to:duration:) scaleToSize:duration:
+ scaleX(by:y:duration:) scaleXBy:y:duration:
+ scaleX(to:duration:) scaleXTo:duration:
+ scaleX(to:y:duration:) scaleXTo:y:duration:
+ scaleY(to:duration:) scaleYTo:duration:
+ sequence(_:) sequence:
+ setTexture(_:) setTexture:
+ setTexture(_:resize:) setTexture:resize:
+ speed(by:duration:) speedBy:duration:
+ speed(to:duration:) speedTo:duration:
+ stereoPan(by:duration:) stereoPanBy:duration:
+ stereoPan(to:duration:) stereoPanTo:duration:
+ wait(forDuration:) waitForDuration:
+ wait(forDuration:withRange:) waitForDuration:withRange:
+ warp(to:duration:) warpTo:duration:
+SKAudioNode
+ init(coder:) initWithCoder:
+ init(fileNamed:) initWithFileNamed:
+ init(url:) initWithURL:
+ isPositional positional
+SKCameraNode
+ contains(_:) containsNode:
+SKConstraint
+ distance(_:to:) distance:toPoint:
+ distance(_:to:in:) distance:toPoint:inNode:
+ orient(to:in:offset:) orientToPoint:inNode:offset:
+ orient(to:offset:) orientToPoint:offset:
+ positionX(_:) positionX:
+ positionX(_:y:) positionX:Y:
+ positionY(_:) positionY:
+ zRotation(_:) zRotation:
+SKEmitterNode
+ advanceSimulationTime(_:) advanceSimulationTime:
+SKFieldNode
+ customField(evaluationBlock:) customFieldWithEvaluationBlock:
+ isEnabled enabled
+ isExclusive exclusive
+ linearGravityField(withVector:) linearGravityFieldWithVector:
+ noiseField(withSmoothness:animationSpeed:) noiseFieldWithSmoothness:animationSpeed:
+ turbulenceField(withSmoothness:animationSpeed:) turbulenceFieldWithSmoothness:animationSpeed:
+ velocityField(withVector:) velocityFieldWithVector:
+SKKeyframeSequence
+ addKeyframeValue(_:time:) addKeyframeValue:time:
+ getKeyframeTime(for:) getKeyframeTimeForIndex:
+ getKeyframeValue(for:) getKeyframeValueForIndex:
+ init(capacity:) initWithCapacity:
+ init(keyframeValues:times:) initWithKeyframeValues:times:
+ removeKeyframe(at:) removeKeyframeAtIndex:
+ sample(atTime:) sampleAtTime:
+ setKeyframeTime(_:for:) setKeyframeTime:forIndex:
+ setKeyframeValue(_:for:) setKeyframeValue:forIndex:
+SKLabelNode
+ init(attributedText:) labelNodeWithAttributedText:
+ init(fontNamed:) initWithFontNamed:
+ init(text:) labelNodeWithText:
+SKLightNode
+ isEnabled enabled
+SKNode
+ action(forKey:) actionForKey:
+ addChild(_:) addChild:
+ atPoint(_:) nodeAtPoint:
+ childNode(withName:) childNodeWithName:
+ contains(_:) containsPoint:
+ convert(_:from:) convertPoint:fromNode:
+ convert(_:to:) convertPoint:toNode:
+ enumerateChildNodes(withName:using:) enumerateChildNodesWithName:usingBlock:
+ inParentHierarchy(_:) inParentHierarchy:
+ init(coder:) initWithCoder:
+ insertChild(_:at:) insertChild:atIndex:
+ intersects(_:) intersectsNode:
+ isHidden hidden
+ isPaused paused
+ isUserInteractionEnabled userInteractionEnabled
+ move(toParent:) moveToParent:
+ nodes(at:) nodesAtPoint:
+ removeAction(forKey:) removeActionForKey:
+ removeChildren(in:) removeChildrenInArray:
+ run(_:) runAction:
+ run(_:completion:) runAction:completion:
+ run(_:withKey:) runAction:withKey:
+ setScale(_:) setScale:
+SKPhysicsBody
+ applyAngularImpulse(_:) applyAngularImpulse:
+ applyForce(_:) applyForce:
+ applyForce(_:at:) applyForce:atPoint:
+ applyImpulse(_:) applyImpulse:
+ applyImpulse(_:at:) applyImpulse:atPoint:
+ applyTorque(_:) applyTorque:
+ init(bodies:) bodyWithBodies:
+ init(circleOfRadius:) bodyWithCircleOfRadius:
+ init(circleOfRadius:center:) bodyWithCircleOfRadius:center:
+ init(edgeChainFrom:) bodyWithEdgeChainFromPath:
+ init(edgeFrom:to:) bodyWithEdgeFromPoint:toPoint:
+ init(edgeLoopFrom:) bodyWithEdgeLoopFromRect:
+ init(polygonFrom:) bodyWithPolygonFromPath:
+ init(rectangleOf:) bodyWithRectangleOfSize:
+ init(rectangleOf:center:) bodyWithRectangleOfSize:center:
+ init(texture:alphaThreshold:size:) bodyWithTexture:alphaThreshold:size:
+ init(texture:size:) bodyWithTexture:size:
+ isDynamic dynamic
+ isResting resting
+SKPhysicsContactDelegate
+ didBegin(_:) didBeginContact:
+ didEnd(_:) didEndContact:
+SKPhysicsJointFixed
+ joint(withBodyA:bodyB:anchor:) jointWithBodyA:bodyB:anchor:
+SKPhysicsJointLimit
+ joint(withBodyA:bodyB:anchorA:anchorB:) jointWithBodyA:bodyB:anchorA:anchorB:
+SKPhysicsJointPin
+ joint(withBodyA:bodyB:anchor:) jointWithBodyA:bodyB:anchor:
+SKPhysicsJointSliding
+ joint(withBodyA:bodyB:anchor:axis:) jointWithBodyA:bodyB:anchor:axis:
+SKPhysicsJointSpring
+ joint(withBodyA:bodyB:anchorA:anchorB:) jointWithBodyA:bodyB:anchorA:anchorB:
+SKPhysicsWorld
+ add(_:) addJoint:
+ body(alongRayStart:end:) bodyAlongRayStart:end:
+ body(at:) bodyAtPoint:
+ body(in:) bodyInRect:
+ enumerateBodies(alongRayStart:end:using:) enumerateBodiesAlongRayStart:end:usingBlock:
+ enumerateBodies(at:using:) enumerateBodiesAtPoint:usingBlock:
+ enumerateBodies(in:using:) enumerateBodiesInRect:usingBlock:
+ remove(_:) removeJoint:
+ sampleFields(at:) sampleFieldsAt:
+SKRange
+ init(constantValue:) rangeWithConstantValue:
+ init(lowerLimit:) rangeWithLowerLimit:
+ init(lowerLimit:upperLimit:) initWithLowerLimit:upperLimit:
+ init(upperLimit:) rangeWithUpperLimit:
+ init(value:variance:) rangeWithValue:variance:
+ withNoLimits() rangeWithNoLimits
+SKReferenceNode
+ didLoad(_:) didLoadReferenceNode:
+ init(coder:) initWithCoder:
+ init(fileNamed:) referenceNodeWithFileNamed:
+SKRegion
+ contains(_:) containsPoint:
+ infinite() infiniteRegion
+ init(path:) initWithPath:
+ init(radius:) initWithRadius:
+ init(size:) initWithSize:
+SKScene
+ convertPoint(fromView:) convertPointFromView:
+ convertPoint(toView:) convertPointToView:
+ didChangeSize(_:) didChangeSize:
+ didMove(to:) didMoveToView:
+ init(size:) initWithSize:
+ update(_:) update:
+ willMove(from:) willMoveFromView:
+SKSceneDelegate
+ didApplyConstraints(for:) didApplyConstraintsForScene:
+ didEvaluateActions(for:) didEvaluateActionsForScene:
+ didFinishUpdate(for:) didFinishUpdateForScene:
+ didSimulatePhysics(for:) didSimulatePhysicsForScene:
+ update(_:for:) update:forScene:
+SKShader
+ addUniform(_:) addUniform:
+ init(fileNamed:) shaderWithFileNamed:
+ init(source:) initWithSource:
+ init(source:uniforms:) initWithSource:uniforms:
+ removeUniformNamed(_:) removeUniformNamed:
+ uniformNamed(_:) uniformNamed:
+SKShapeNode
+ init(circleOfRadius:) shapeNodeWithCircleOfRadius:
+ init(ellipseIn:) shapeNodeWithEllipseInRect:
+ init(ellipseOf:) shapeNodeWithEllipseOfSize:
+ init(path:) shapeNodeWithPath:
+ init(path:centered:) shapeNodeWithPath:centered:
+ init(points:count:) shapeNodeWithPoints:count:
+ init(rect:) shapeNodeWithRect:
+ init(rect:cornerRadius:) shapeNodeWithRect:cornerRadius:
+ init(rectOf:) shapeNodeWithRectOfSize:
+ init(rectOf:cornerRadius:) shapeNodeWithRectOfSize:cornerRadius:
+ init(splinePoints:count:) shapeNodeWithSplinePoints:count:
+ isAntialiased antialiased
+SKSpriteNode
+ init(coder:) initWithCoder:
+ init(color:size:) initWithColor:size:
+ init(imageNamed:) initWithImageNamed:
+ init(texture:) initWithTexture:
+ init(texture:color:size:) initWithTexture:color:size:
+ init(texture:size:) spriteNodeWithTexture:size:
+ scale(to:) scaleToSize:
+SKTexture
+ applying(_:) textureByApplyingCIFilter:
+ cgImage() CGImage
+ generatingNormalMap() textureByGeneratingNormalMap
+ init(cgImage:) textureWithCGImage:
+ init(data:size:) textureWithData:size:
+ init(image:) textureWithImage:
+ init(imageNamed:) textureWithImageNamed:
+ init(noiseWithSmoothness:size:grayscale:) textureNoiseWithSmoothness:size:grayscale:
+ init(rect:in:) textureWithRect:inTexture:
+ preload(_:withCompletionHandler:) preloadTextures:withCompletionHandler:
+ preload(completionHandler:) preloadWithCompletionHandler:
+SKTextureAtlas
+ init(dictionary:) atlasWithDictionary:
+ init(named:) atlasNamed:
+ preload(completionHandler:) preloadWithCompletionHandler:
+ preloadTextureAtlases(_:withCompletionHandler:) preloadTextureAtlases:withCompletionHandler:
+ preloadTextureAtlasesNamed(_:withCompletionHandler:) preloadTextureAtlasesNamed:withCompletionHandler:
+ textureNamed(_:) textureNamed:
+SKTransition
+ crossFade(withDuration:) crossFadeWithDuration:
+ doorsCloseHorizontal(withDuration:) doorsCloseHorizontalWithDuration:
+ doorsCloseVertical(withDuration:) doorsCloseVerticalWithDuration:
+ doorsOpenHorizontal(withDuration:) doorsOpenHorizontalWithDuration:
+ doorsOpenVertical(withDuration:) doorsOpenVerticalWithDuration:
+ doorway(withDuration:) doorwayWithDuration:
+ fade(with:duration:) fadeWithColor:duration:
+ fade(withDuration:) fadeWithDuration:
+ flipHorizontal(withDuration:) flipHorizontalWithDuration:
+ flipVertical(withDuration:) flipVerticalWithDuration:
+ moveIn(with:duration:) moveInWithDirection:duration:
+ push(with:duration:) pushWithDirection:duration:
+ reveal(with:duration:) revealWithDirection:duration:
+SKUniform
+ init(name:) initWithName:
+ init(name:float:) initWithName:floatVector4:
+ init(name:texture:) initWithName:texture:
+ init(name:vectorFloat2:) initWithName:vectorFloat2:
+ init(name:vectorFloat3:) initWithName:vectorFloat3:
+ init(name:vectorFloat4:) initWithName:vectorFloat4:
+SKView
+ convert(_:from:) convertPoint:fromScene:
+ convert(_:to:) convertPoint:toScene:
+ isAsynchronous asynchronous
+ isPaused paused
+ presentScene(_:) presentScene:
+ presentScene(_:transition:) presentScene:transition:
+ texture(from:) textureFromNode:
+ texture(from:crop:) textureFromNode:crop:
+SKViewDelegate
+ view(_:shouldRenderAtTime:) view:shouldRenderAtTime:
+SKWarpGeometryGrid
+ destPosition(at:) destPositionAtIndex:
+ sourcePosition(at:) sourcePositionAtIndex:

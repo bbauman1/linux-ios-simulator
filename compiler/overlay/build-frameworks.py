@@ -103,6 +103,15 @@ def shared(n, files=None):
     read = lambda p: open(p).read() if os.path.exists(p) else ''
     return share.Shared({f: refs.prepare(n, re.sub(r'^#if !canImport\(\w+\)\n(?:(?!#(?:else|if|endif)).*\n)*#endif\n', '', open(f).read(), flags=re.M)) for f in files or swift_files(folder(n))}, read(f'{here}/objc/{n}.names'), read(own(n)), [shared(o) for o in SHARED[n]], n == 'Metal')
 OBJC |= set(SHARED)
+# Headers that code also imports by themselves. Each brings the whole framework.
+PARTS = {
+    'IOSurface': 'IOSurfaceRef IOSurfaceObjC IOSurfaceAPI',
+    'Metal': 'MTLArgument MTLBinaryArchive MTLBlitCommandEncoder MTLBuffer MTLCaptureManager MTLCommandBuffer MTLCommandEncoder MTLCommandQueue MTLComputeCommandEncoder MTLComputePipeline MTLDefines MTLDepthStencil '
+             'MTLDevice MTLDrawable MTLEvent MTLFence MTLHeap MTLLibrary MTLPixelFormat MTLRenderCommandEncoder MTLRenderPass MTLRenderPipeline MTLResource MTLSampler MTLStageInputOutputDescriptor MTLTexture MTLTypes MTLVertexDescriptor',
+    'MetalKit': 'MTKMesh MTKTextureLoader MTKView',
+    'CoreVideo': 'CVBase CVBuffer CVHostTime CVImageBuffer CVMetalTexture CVMetalTextureCache CVPixelBuffer CVPixelBufferIOSurface CVPixelBufferPool CVPixelFormatDescription CVReturn',
+    'CoreImage': 'CIColor CIContext CIDetector CIFeature CIFilter CIFilterBuiltins CIImage CIImageProcessor CIKernel CIRenderDestination CISampler CIVector',
+}
 # Modules that objc-frameworks/ has for Objective-C code. A header that Swift reads through another one gets only objc/NAME.h, because the rest are C's forms
 # of what the Swift module has.
 IN_C = {'CoreText', 'ImageIO', 'MobileCoreServices'}
@@ -178,6 +187,7 @@ def header(n, files):
             f.write(f'// {n} for Objective-C. The classes are Swift ones.\n#import <Foundation/Foundation.h>\n' + (f'#import <{n}/{n}Types.h>\n' if has else '') + before + f'#import <{n}/{n}-Swift.h>\n')
             if head: f.write('#ifndef __swift__  // Swift has these from its own module.\n' + '\n'.join(head) + '\n#endif\n')
             if os.path.exists(more): f.write(open(more).read())
+        for h in PARTS.get(n, '').split(): open(f'{d}/{h}.h', 'w').write(f'#import <{n}/{n}.h>\n')
         module(f'{n}.h', *([f'{n}Types.h'] if has else []), f'{n}-Swift.h')
     return [*flags, '-emit-objc-header-path', f'{d}/{n}-Swift.h'], finish
 def subclassed(n, text):
