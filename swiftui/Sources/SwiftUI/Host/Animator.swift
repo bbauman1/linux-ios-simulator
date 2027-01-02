@@ -548,6 +548,13 @@ import Foundation
             let leaving = node.isDrawing ? [] : ghosts[node.id] ?? []
             func gone(_ id: Int?) -> [RenderNode] { leaving.filter { $0.after == id }.map { move(spun($0.node, time), $0.presence, time) } }
             result.children = node.isDrawing ? node.children : leaving.isEmpty ? node.children.map { present($0, time) } : gone(nil) + node.children.flatMap { [present($0, time)] + gone($0.id) }
+            if let pixel = node.interaction?.pixel, leaving.isEmpty {
+                // Animations of the position move the content by whole pixels too, counted from where it ends.
+                for (index, child) in node.children.enumerated() where records[child.id]?.motions.isEmpty == false && result.children[index].frame.size == child.frame.size {
+                    let way = result.children[index].frame.origin - child.frame.origin
+                    result.children[index].frame.origin = child.frame.origin + CGPoint(x: (way.x / pixel).rounded() * pixel, y: (way.y / pixel).rounded() * pixel)
+                }
+            }
         }
         if let spoke = node.spoke { result.opacity *= Spinner.opacity(of: spoke, at: time) / Spinner.opacity(of: spoke) }
         if applyingPresence, let presence = record?.presence, !presence.motions.isEmpty { return move(result, presence, time) }

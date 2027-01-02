@@ -209,6 +209,7 @@ final class ScrollItem: UnaryItem {
         targets?.frames = []
         let environment = env, origin = context.origin + rect.origin, behavior = behavior, targets = targets, paging = paging, page = page, margins = margins, pageSize = rect.size, isRTL = isRightToLeft
         interaction.scrollAxes = axes
+        interaction.pixel = 1 / env.displayScale
         (interaction.scrollPosition, interaction.scrollLimit, interaction.isRightToLeft, interaction.onStretch) = (position, limit, isRightToLeft, setStretch)
         // Content that fits doesn't move at all, if the app wants that.
         let isStill = !env.isScrollEnabled || (!axes.contains(.vertical) || env.verticalScrollBounceBehavior == .basedOnSize && limit.y == 0) && (!axes.contains(.horizontal) || env.horizontalScrollBounceBehavior == .basedOnSize && limit.x == 0)
@@ -592,7 +593,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         let edge: CGFloat = usesGlass && isSidebar ? 16 : usesGlass || !isWide ? (isInset && narrow > 0 ? 16 : 20) : isSidebar ? 8 : 16, look = RowLook(margin: edge, isBare: isSidebar || isMiddle, isMiddle: isMiddle, floats: columnFloats)
         // On iOS 18.0 a list that is below another view starts as it does without a bar.
         let isAway = isBelowOther && !usesGlass
-        let top: CGFloat = isPlain || hasSmallTitles || !isAway && title?.isLarge.get() == true && !(usesGlass && title?.isSearching.get() == true) ? 0 : 20
+        let top: CGFloat = isPlain || hasSmallTitles || title?.hasNoListMargin.get() == true || !isAway && title?.isLarge.get() == true && !(usesGlass && title?.isSearching.get() == true) ? 0 : 20
         let hasBar = !isAway && (title.map { !$0.hasNoBar.get() } ?? (isWide && !usesGlass)), hasCards = isInset && (rowSpacing ?? 0) > 0, radius: CGFloat = usesGlass ? 26 : 10
         // Above and below, the app's margins come on top of the list's own. At the sides they take their place (from memory).
         let around = EdgeInsets(top: margins.top, leading: isPlain ? margins.leading : 0, bottom: margins.bottom, trailing: isPlain ? margins.trailing : 0)

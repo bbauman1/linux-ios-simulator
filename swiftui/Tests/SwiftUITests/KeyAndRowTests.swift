@@ -78,6 +78,23 @@ import Testing
         drag(plain, "Ann", -100, at: 0)
         #expect(!plain.labels.contains("Trash"))
     }
+    /// As in an app's own pictures of iOS 27: the title shares the row with the buttons, and the prominent tab has its own button at the end.
+    @Test(arguments: [18, 27]) func largeTitlesInTheBar(ios: Int) throws {
+        let h = phone(NavigationStack { Color.red.navigationTitle("Home").toolbarTitleDisplayMode(.inlineLarge).toolbar { Button("Add") {} } }, ios: ios)
+        let title = try #require(h.element(label: "Home")?.frame), button = try #require(h.element(label: "Add")?.frame)
+        #expect(title[0] < 20 && title[3] > 36 && abs(title[1] + title[3] / 2 - button[1] - button[3] / 2 - (ios == 18 ? 12 : 0)) < 2)
+    }
+    @Test func prominentTabs() throws {
+        let h = phone(TabView {
+            Tab("One", systemImage: "house") { Text("First") }
+            Tab("Add", systemImage: "plus", role: .prominent) { Text("Added") }
+            Tab("Two", systemImage: "bell") { Text("Second") }
+        }, ios: 27)
+        let add = try #require(h.element(label: "Add")?.frame), two = try #require(h.element(label: "Two")?.frame)
+        #expect(add[0] > two[0] + two[2] && add[2] == 62)
+        h.tap(try #require(h.element(label: "Add")))
+        #expect(h.labels.contains("Added"))
+    }
     @Test func newerToolbarNames() {
         struct V: View {
             var body: some View {

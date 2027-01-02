@@ -1,1 +1,1 @@
-module Painter { header "Painter.h" export * }
+module Painter { header "Painter.h" header "Game.h" export * }
