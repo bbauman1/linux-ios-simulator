@@ -71,6 +71,7 @@ public final class Planner {
     private var headerImportsFound: [String: [String]] = [:]
     /// The modules that the headers in a folder of a package `@import`
     private var headerModuleImports: [String: Set<String>] = [:]
+    private var targetModuleImports: [String: Set<String>] = [:]
     /// Targets that others depend on, such as an app with its unit tests.
     private var usedTargets: Set<String> = []
     private let notes: SourceNotes
@@ -516,7 +517,7 @@ public final class Planner {
             struct Overlay: Encodable { var version = 0; var roots: [[String: String]] }
             ownHeaders = ["-ivfsoverlay", try write(jsonText(Overlay(roots: files)) + "\n", layout.intermediates.appending(path: "own-headers.yaml"))]
         }
-        let sourceFlags = withoutUnusedModuleMaps(clangFlags + objcFlags, clang.map(\.path), hasSwift: swiftHeader != nil)
+        let sourceFlags = withoutUnusedModuleMaps(clangFlags + objcFlags, clang.map(\.path), target)
         for source in clang {
             let isObjC = ["m", "mm"].contains(source.path.pathExtension)
             output.objects.append(try planClang(source, target, layout, host: key.host, flags: ownHeaders + sourceFlags + (isObjC ? bundleHeader : []),
@@ -1147,13 +1148,13 @@ public final class Planner {
         + ["-D__nullable=_Nullable", "-D__null_unspecified=_Null_unspecified"]
 
     /// A module is compiled without what SIMFoundation.h brings, and headers written for Apple's Foundation miss Core Foundation's types
-    /// then. So Objective-C reads the headers of a package as text, and as a module only when something says `@import`. The header that
-    /// Swift writes for the target's own classes does so for each Swift module that they use, and isn't there yet.
-    private func withoutUnusedModuleMaps(_ flags: [String], _ sources: [String], hasSwift: Bool) -> [String] {
+    /// then. So Objective-C reads the headers of a package as text, and as a module only when something says `@import`.
+    func withoutUnusedModuleMaps(_ flags: [String], _ sources: [String], _ target: BuildTarget) -> [String] {
         let option = "-fmodule-map-file="
         guard toolchain.objcInterop, flags.contains(where: { $0.hasPrefix(option) }) else { return flags }
         var used: Set<String> = []
         for path in sources { used.formUnion(moduleImports(path)) }
+        used.formUnion(projectModuleImports(target))
         for flag in flags where flag.hasPrefix("-I") {
             let folder = String(flag.dropFirst(2))
             guard folder.contains("/checkouts/") else { continue }
@@ -1164,11 +1165,25 @@ public final class Planner {
         }
         return flags.filter { flag in
             guard flag.hasPrefix(option), let text = readText(String(flag.dropFirst(option.count))) else { return true }
-            if hasSwift, flag.hasSuffix("/swift.modulemap") { return true }
             let names = text.matches(of: #/\bmodule\s+"?([\w.]+)/#).map { String($0.1) }
             return names.isEmpty || names.contains(where: used.contains)
         }
     }
+    /// What the headers of a project's own target and of those it builds on import. The header of their Swift classes imports
+    /// the modules that the Swift code does.
+    private func projectModuleImports(_ target: BuildTarget) -> Set<String> {
+        if let known = targetModuleImports[target.id] { return known }
+        targetModuleImports[target.id] = [] // for circles
+        guard target.package == nil else { return [] }
+        var found = Set((target.headers.map(\.path) + target.projectHeaders).flatMap(moduleImports))
+        for source in target.sources where source.path.pathExtension == "swift" {
+            found.formUnion(importedModules(source.path))
+        }
+        for dependency in target.dependencies { if let other = graph.targets[dependency.id] { found.formUnion(projectModuleImports(other)) } }
+        targetModuleImports[target.id] = found
+        return found
+    }
+
     private func moduleImports(_ path: String) -> [String] {
         guard let text = readText(path), text.contains("@import") else { return [] }
         return text.matches(of: #/@import\s+(\w+)/#).map { String($0.1) }
