@@ -1,0 +1,55 @@
+#import "Game.h"
+@implementation Ship { NSMutableArray *_log; }
+- (instancetype)initWithTexture:(SKTexture *)texture color:(UIColor *)color size:(CGSize)size {
+  if ((self = [super initWithTexture:texture color:color size:size])) { _log = [NSMutableArray array]; _shots = 3; self.name = @"ship"; }
+  return self;
+}
+- (void)setPosition:(CGPoint)position { [super setPosition:position]; [_log addObject:[NSValue valueWithCGPoint:position]]; }
+- (void)dealloc { if (_onGone) _onGone(); }
+@end
+@implementation Flock
+- (CGFloat)alpha { _asked += 1; return [super alpha]; }
+@end
+@implementation GameScene
+- (instancetype)initWithSize:(CGSize)size {
+  if ((self = [super initWithSize:size])) {
+    self.backgroundColor = [SKColor blackColor]; self.physicsWorld.gravity = CGVectorMake(0, -10); self.physicsWorld.contactDelegate = self;
+    _ship = [Ship spriteNodeWithColor:[SKColor redColor] size:CGSizeMake(20, 20)];
+    _ship.position = CGPointMake(50, 50);
+    [self addChild:_ship];
+    Flock *flock = [Flock node]; flock.name = @"flock"; flock.position = CGPointMake(10, 10); [self addChild:flock];
+    SKSpriteNode *bird = [SKSpriteNode spriteNodeWithColor:[SKColor greenColor] size:CGSizeMake(10, 10)]; bird.name = @"bird"; [flock addChild:bird];
+    [_ship runAction:[SKAction sequence:@[[SKAction moveByX:20 y:0 duration:1], [SKAction runBlock:^{ self.actions += 1; }]]] withKey:@"move"];
+  }
+  return self;
+}
+- (void)didMoveToView:(SKView *)view { _shownIn = view; }
+- (void)didChangeSize:(CGSize)old { _sizes += 1; }
+- (void)update:(NSTimeInterval)now { _updates += 1; }
+- (void)didSimulatePhysics { _physics += 1; }
+@end
+BOOL SIMGameKinds(void) {
+  Ship *ship = [Ship spriteNodeWithImageNamed:@"nothing"], *plain = [[Ship alloc] init]; GameScene *scene = [GameScene sceneWithSize:CGSizeMake(10, 20)]; Ship *twin = [ship copy];
+  return [ship isMemberOfClass:[Ship class]] && ship.shots == 3 && [plain isMemberOfClass:[Ship class]] && plain.shots == 3 && [scene isMemberOfClass:[GameScene class]] && scene.size.height == 20 && scene.ship.scene == scene
+      && twin && [[scene childNodeWithName:@"//bird"] inParentHierarchy:scene] && [[SKShapeNode shapeNodeWithCircleOfRadius:5] isMemberOfClass:[SKShapeNode class]];
+}
+
+@implementation Rocket
+- (instancetype)init { if ((self = [super init])) { _fuel = 7; self.geometry = [SCNBox boxWithWidth:1 height:2 length:1 chamferRadius:0]; } return self; }
+- (void)setPosition:(SCNVector3)position { _moves++; super.position = position; }
+@end
+@implementation Space
+- (instancetype)init { if ((self = [super init])) { _rocket = [Rocket node]; _rocket.position = SCNVector3Make(1, 2, 3); [self.rootNode addChildNode:_rocket]; } return self; }
+@end
+BOOL SIMSpaceKinds(void) {
+  __weak Rocket *gone = nil;
+  @autoreleasepool {
+    Space *space = [Space scene]; Rocket *rocket = space.rocket; gone = rocket;
+    if (![space isKindOfClass:Space.class] || ![rocket isKindOfClass:Rocket.class] || rocket.fuel != 7 || rocket.moves != 1) return NO;
+    if (rocket.parentNode != space.rootNode || rocket.worldPosition.y != 2 || space.rootNode.childNodes.firstObject != rocket) return NO;
+    SCNVector3 low, high; [rocket getBoundingBoxMin:&low max:&high];
+    if (low.y != -1 || high.y != 1) return NO;
+    [rocket removeFromParentNode]; if (rocket.parentNode || space.rootNode.childNodes.count) return NO;
+  }
+  return gone == nil;
+}

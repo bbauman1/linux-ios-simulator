@@ -112,14 +112,14 @@ NUMBERS = {'Int': 'NSInteger', 'UInt': 'NSUInteger', 'Bool': 'BOOL', 'Float': 'f
            'Int32': 'int32_t', 'UInt32': 'uint32_t', 'Int64': 'int64_t', 'UInt64': 'uint64_t', 'CGFloat': 'CGFloat'}
 FIELDS = {'Int': 'NSUInteger', 'UInt': 'unsigned long', 'ObjCBool': 'BOOL', 'SIMD2<Float>': 'simd_float2', 'SIMD4<Float>': 'simd_float4'}  # of structures
 VALUES = {'NSRange', 'CGAffineTransform', 'CGImagePropertyOrientation', 'CGVector', 'CGSize', 'CGPoint', 'CGRect', 'TimeInterval', 'CFTimeInterval', 'Void'}
-OBJECTS = {'String', 'Data', 'URL', 'Error', 'Any', 'AnyObject', 'NSObject', 'NSNumber', 'NSError', 'Date', 'Bundle', 'NSObjectProtocol', 'DispatchQueue', 'IOSurfaceRef', 'NSZone', 'CGImage', 'CGColorSpace', 'UIView', 'UIImage', 'CALayer', 'RunLoop', 'RunLoop.Mode', 'NSCoder', 'AnyHashable', 'AnyClass', 'CGContext', 'CGColor', 'NSValue', 'CGPath', 'UIColor', 'NSAttributedString', 'NSMutableDictionary', 'NSMutableData', 'UITouch', 'UIEvent', 'Selector', 'ObjCBool', 'Self', 'URLRequest', 'UIBezierPath'}
+OBJECTS = {'String', 'Data', 'URL', 'Error', 'Any', 'AnyObject', 'NSObject', 'NSNumber', 'NSError', 'Date', 'Bundle', 'NSObjectProtocol', 'DispatchQueue', 'IOSurfaceRef', 'NSZone', 'CGImage', 'CGColorSpace', 'UIView', 'UIImage', 'CALayer', 'RunLoop', 'RunLoop.Mode', 'NSCoder', 'AnyHashable', 'AnyClass', 'CGContext', 'CGColor', 'NSValue', 'CGPath', 'UIColor', 'NSAttributedString', 'NSMutableDictionary', 'NSMutableData', 'UITouch', 'UIEvent', 'Selector', 'ObjCBool', 'Self', 'URLRequest', 'UIBezierPath', 'OperationQueue', 'UIViewController', 'UIWindow'}
 POINTERS = {'UnsafeRawPointer', 'UnsafeMutableRawPointer', 'OpaquePointer'}
 
 class Shared:
     def __init__(s, files, names, given='', others=(), parts=False):
         """files: {path: text}; names: the lines of objc/NAME.names; given: objc/NAME.h; others: the modules that this one builds on.
         parts: Objective-C also gets protocols that it can express only in part. A class of an app's own can't be one of those."""
-        s.files = {f: declarations(apart(t)) for f, t in files.items()}; s.all = [d for l in s.files.values() for d in l]; s.names = {}; s.left = []; table = None; alone = set()
+        s.files = {f: declarations(apart(t)) for f, t in files.items()}; s.all = [d for l in s.files.values() for d in l]; s.names = {}; s.left = []; s.roots = []; s.tops = {}; table = None; alone = set()
         for l in names.split('\n'):
             if l.startswith('#') or not l.strip(): continue
             if l.startswith('-'): alone.add(l[1:].strip()); continue   # a protocol that stays Swift's
@@ -255,7 +255,7 @@ class Shared:
             n = todo.pop()
             if n in seen: continue
             seen.add(n)
-            for k in ([m.key + '#' + m.params[0][2].replace('any ', '')] if m.params else []) + [m.key]:   # Two methods can differ only in a type.
+            for k in [m.key + '#' + p[2].replace('any ', '') for p in m.params] + [m.key]:   # Two methods can differ only in a type.
                 if k in s.names.get(n, {}): return s.names[n][k]
             d = s.protocols.get(n) or s.classes.get(n)
             if d: todo += d.parents
@@ -293,6 +293,36 @@ class Shared:
         if i != len(m.params) or not all(s.fits(t) for _, t in out): return None
         sig = ', '.join(f'_ {a}: {t}' for a, t in out); ret = f' -> {m.type}' if m.type else ''
         return f'@objc({n}) func {name}({sig}){" throws" if m.throws else ""}{ret}', (f'{"try " if m.throws else ""}{call}({", ".join(args)})', None)
+
+    # MARK: Classes that Objective-C code makes subclasses of
+    def family(s, roots): return {n for n in s.classes if {n, *s.line(s.classes[n])} & set(roots)}
+    def opened(s, files, roots):
+        """files, in which the members of these classes and of their children are found by their Objective-C names or can't be overridden. A subclass
+        written in Objective-C lacks Swift's table of methods, so a call through it would end anywhere."""
+        if not roots: return files
+        family = s.family(roots); every = {f: declarations(t) for f, t in files.items()}; own = [d for l in every.values() for d in l if d.kind == 'class' and d.name in family]
+        over = {m.key for d in own for m in d.members if m.kind and 'override' in m.modifiers}
+        return {f: '\n'.join(s.dynamic(d, over) if d in own else d.text for d in l) + '\n' for f, l in every.items()}
+    def dynamic(s, d, over):
+        s.inside = d.name; text = d.text
+        for m in d.members:
+            if m.kind not in ('func', 'var', 'init', 'subscript') or {'static', 'final', 'override'} & set(m.modifiers): continue
+            head, rest = m.text[:m.at], m.text[m.at:]; closed = '@nonobjc' in head
+            if m.kind == 'init':
+                if not m.shown or not all(s.fits(p[2]) for p in m.params): continue
+                # One that Objective-C makes with a method of the class gets a name that only Swift uses.
+                if closed: head = head.replace('@nonobjc ', f'@objc({s.hidden_init(m)}) ')
+                new = head + 'dynamic ' + rest
+            elif m.key in over and not m.shown: new = head.replace('@nonobjc ', '') + f'@objc(_sim_{m.name}{":" + "".join(p[0] + ":" for p in m.params[1:]) if m.params else ""}) dynamic ' + rest
+            elif 'open' in m.modifiers and not closed and (m.kind == 'var' and not m.type or s.keeps(d.name, m)): new = head + 'dynamic ' + rest
+            elif m.kind == 'var' and m.several or 'class' in m.modifiers and not m.shown: new = head + 'final ' + rest
+            else: new = head + 'final ' + re.sub(r'\bopen\b', 'public', rest, count=1)
+            text = text.replace(m.text, new, 1)
+        return text + ''.join('\n' + t for (c, _), t in s.tops.items() if c == d.name)
+    def hidden_init(s, m): return 'initSim' + ''.join('_' + (p[0] if p[0] != '_' else '') + ':' for p in m.params) + ('_error:' if m.throws else '')
+    def outside(s, type, d):
+        """A type with what the class has in itself named in full"""
+        return re.sub(rf'(?<![\w.]){WORD}', lambda m: f'{d.name}.{m[0]}' if re.search(rf'\b(typealias|struct|enum|class) {m[0]}\b', d.body) else m[0], type)
 
     # MARK: The changed Swift
     def above(s, name):
@@ -364,7 +394,7 @@ class Shared:
     def renamed(s, d, text, shims):
         """text, in which the members of a class or of an extension have their Objective-C names. What those need beside them goes to shims."""
         s.inside = d.name; asked = {m.name for c in s.classes.values() if c.name == d.name for q in c.parents for p in s.above(q) for m in s.protocols[p].members if s.protocols[p].public}   # whose getters have their names from there
-        used = s.used.setdefault(d.name, set()); vars = {m.name for m in d.members if m.kind == 'var'}
+        used = s.used.setdefault(d.name, set()); asked_as = {s.selector(d.name, m) for m in d.members if m.kind in ('var', 'let')}; vars = {m.name for m in d.members if m.kind == 'var'}
         for m in d.members:
             n = re.match(r'(\w+)', m.code.split('struct ', 1)[-1]) if m.kind == 'struct' else None
             if n and d.name + n[1] in s.words: text = text.replace(m.text, f'\n  public typealias {n[1]} = {d.name}{n[1]}', 1); continue
@@ -375,10 +405,17 @@ class Shared:
                 text = text.replace(m.text, m.text[:m.at] + '@nonobjc ' + m.text[m.at:], 1); continue
             if m.kind == 'init' and not m.shown and not {'override', 'required'} & set(m.modifiers): text = text.replace(m.text, m.text[:m.at] + '@nonobjc ' + m.text[m.at:], 1)
             if not m.shown or m.kind not in ('func', 'var', 'let', 'init') or 'override' in m.modifiers or '@_implements' in m.text: continue
+            if m.kind == 'func' and not m.params and m.name in asked_as - {None} | {'version'}: text = text.replace(m.text, m.text[:m.at] + '@nonobjc ' + m.text[m.at:], 1); continue   # A property or NSObject has this name there.
             n = s.selector(d.name, m)
             if m.kind == 'init' and n and not n.startswith('init'):   # Objective-C makes it with a method of the class.
                 if n not in used and all(s.fits(p[2]) and '...' not in p[2] for p in m.params) and not m.generic and not m.isasync:
                     f = '?' if re.search(r'\binit[?!]', m.code) and not m.throws else ''
+                    if d.name in s.family(s.roots) and not m.throws:   # A child of the class gets one of its own kind.
+                        p = f'_Make{d.name}{len(s.tops)}'; s.tops.setdefault((d.name, n), f'@objc private protocol {p} {{ @objc({s.hidden_init(m)}) init{f}(' + ', '.join(f'{q[0] + " " if q[0] != q[1] else ""}{q[1]}: {s.outside(q[2], d)}' for q in m.params) + ') }')
+                        shims.append(f'  @objc({n}) public class func _objc_{n.replace(":", "_")}(' + ', '.join(f'_ {q[1]}: {q[2]}' for q in m.params) + f') -> Self{f} {{ {"" if f else "unsafeBitCast("}unsafeBitCast(self as AnyClass, to: (any {p}.Type).self).init('
+                                     + ', '.join(('' if q[0] == '_' else q[0] + ': ') + q[1] for q in m.params) + f'){".map { unsafeBitCast($0, to: Self.self) }" if f else ", to: Self.self)"} }}'); used.add(n)
+                        if 'required' not in m.modifiers: text = text.replace(m.text, m.text[:m.at] + '@nonobjc ' + m.text[m.at:], 1)
+                        continue
                     over = 'override ' if any(n in s.names.get(c, {}).values() for c in s.line(d)) else ''
                     shims.append(f'  @objc({n}) public {over}class func _objc_{n.replace(":", "_")}(' + ', '.join(f'_ {p[1]}: {p[2]}' for p in m.params) + f'){" throws" if m.throws else ""} -> {d.name}{f} {{ {"try " if m.throws else ""}{d.name}('
                                  + ', '.join(('' if p[0] == '_' else p[0] + ': ') + p[1] for p in m.params) + ') }'); used.add(n)

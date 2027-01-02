@@ -5,8 +5,8 @@ import ModelIO
 import QuartzCore
 import simd
 
-extension SCNScene { @objc(scene) public class func _objc_make() -> SCNScene { SCNScene() } }
-extension SCNNode { @objc(node) public class func _objc_make() -> SCNNode { SCNNode() } }
+extension SCNScene { @objc(scene) public class func _objc_make() -> Self { unsafeBitCast((self as NSObject.Type).init(), to: Self.self) } }
+extension SCNNode { @objc(node) public class func _objc_make() -> Self { unsafeBitCast((self as NSObject.Type).init(), to: Self.self) } }
 extension SCNGeometry { @objc(geometry) public class func _objc_empty() -> SCNGeometry { SCNGeometry() } }
 extension SCNMaterial { @objc(material) public class func _objc_make() -> SCNMaterial { SCNMaterial() } }
 extension SCNLight { @objc(light) public class func _objc_make() -> SCNLight { SCNLight() } }

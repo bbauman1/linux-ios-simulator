@@ -1,5 +1,6 @@
 # The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
 SKAction
+ scale(to:duration:)#CGFloat scaleTo:duration:
  animate(with:timePerFrame:) animateWithTextures:timePerFrame:
  animate(with:timePerFrame:resize:restore:) animateWithTextures:timePerFrame:resize:restore:
  animate(withWarps:times:) animateWithWarps:times:
@@ -70,6 +71,7 @@ SKAudioNode
 SKCameraNode
  contains(_:) containsNode:
 SKConstraint
+ orient(to:offset:)#SKNode orientToNode:offset:
  distance(_:to:) distance:toPoint:
  distance(_:to:in:) distance:toPoint:inNode:
  orient(to:in:offset:) orientToPoint:inNode:offset:
@@ -129,6 +131,7 @@ SKNode
  run(_:withKey:) runAction:withKey:
  setScale(_:) setScale:
 SKPhysicsBody
+ init(edgeLoopFrom:)#CGPath bodyWithEdgeLoopFromPath:
  applyAngularImpulse(_:) applyAngularImpulse:
  applyForce(_:) applyForce:
  applyForce(_:at:) applyForce:atPoint:

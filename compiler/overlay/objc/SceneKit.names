@@ -131,6 +131,7 @@ SCNMaterial
  isLitPerPixel litPerPixel
  lightingModel lightingModelName
 SCNMaterialProperty
+ precomputedLightingEnvironmentContents(with:)#Data precomputedLightingEnvironmentContentsWithData:error:
  init(contents:) materialPropertyWithContents:
  precomputedLightingEnvironmentContents(with:) precomputedLightingEnvironmentContentsWithURL:error:
  precomputedLightingEnvironmentData(forContents:device:) precomputedLightingEnvironmentDataForContents:device:error:

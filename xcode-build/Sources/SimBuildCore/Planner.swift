@@ -1246,6 +1246,8 @@ public final class Planner {
             if !toolchain.targetTriple.isEmpty { arguments += ["-target", toolchain.targetTriple] }
             arguments += toolchain.linkFlags
             for path in toolchain.librarySearchPaths { arguments += ["-L", path, "-Xlinker", "-rpath", "-Xlinker", path] }
+            // Apple's linker finds these in libSystem. Swift's objects ask for them by themselves, but an app in Objective-C has none.
+            if toolchain.objcInterop { arguments += ["-ldispatch", "-lm"] }
         }
         var seen: Set<String> = []
         arguments += flags.filter { seen.insert($0).inserted }

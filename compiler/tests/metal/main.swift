@@ -63,3 +63,28 @@ MainActor.assumeIsolated {
   precondition(middle[0] > 200 && middle[1] < 80 && corner[0] < 20, "\(middle) \(corner)")
   print("ok SceneKit from Objective-C")
 }
+// Games written in Objective-C derive their scenes and nodes from SpriteKit's classes, which are Swift's.
+MainActor.assumeIsolated {
+  var gone = false
+  do {
+    precondition(SIMGameKinds())
+    precondition(SIMSpaceKinds()); print("ok Objective-C derives from SCNNode and SCNScene")
+    let scene = GameScene(size: CGSize(width: 100, height: 100)), renderer = SKRenderer(device: MTLCreateSystemDefaultDevice()!)
+    scene.ship.onGone = { gone = true }
+    renderer.scene = scene
+    for i in 0...90 { renderer.update(atTime: Double(i) / 60) }
+    precondition(scene.updates >= 90 && scene.physics >= 90 && scene.actions == 1, "\(scene.updates) \(scene.physics) \(scene.actions)")
+    precondition(abs(scene.ship.position.x - 70) < 0.01 && scene.ship.shots == 3, "\(scene.ship.position)")
+    precondition(scene.nodes(at: CGPoint(x: 70, y: 50)).first is Ship && scene["ship"].count == 1 && scene.calculateAccumulatedFrame().width >= 100)
+    let view = SKView(frame: CGRect(x: 0, y: 0, width: 100, height: 100)); view.presentScene(scene)
+    precondition(scene.shownIn === view && view.scene === scene && scene.view === view)
+    let picture = view.texture(from: scene)!.cgImage(), flock = scene.childNode(withName: "flock") as! Flock
+    let paper = CGContext(data: nil, width: 100, height: 100, bitsPerComponent: 8, bytesPerRow: 400, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    paper.draw(picture, in: CGRect(x: 0, y: 0, width: 100, height: 100)); let p = paper.data!.assumingMemoryBound(to: UInt8.self)
+    let at = { (x: Int, y: Int) in [p[(99 - y) * 400 + x * 4], p[(99 - y) * 400 + x * 4 + 1], p[(99 - y) * 400 + x * 4 + 2]] }
+    precondition(at(70, 50) == [255, 0, 0] && at(10, 10) == [0, 255, 0] && at(40, 80) == [0, 0, 0], "\(at(70, 50)) \(at(10, 10)) \(at(40, 80))")
+    precondition(flock.asked > 0); scene.shownIn = nil; view.presentScene(nil); renderer.scene = nil
+  }
+  precondition(gone, "the scene stays in memory")
+  print("ok Objective-C derives from SKScene, SKSpriteNode and SKNode")
+}

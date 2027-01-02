@@ -98,10 +98,13 @@ def coreaudiotypes(): modules('CoreAudioCTypes', 'CoreMIDITypes'); return []
 # compiler/overlay/objc/NAME.h has what such a header can't: structures, sets of choices and delegates, for Swift too. NAME.swift is compiled along.
 OBJC = {'AuthenticationServices', 'DeviceCheck', 'LocalAuthentication', 'MapKit', 'SafariServices', 'StoreKit', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit'}
 # Of these, Objective-C gets everything that it can express, under the names in objc/NAME.names. share.py says how. objc/NAME.more.h has what comes after the classes.
-SHARED = {'SceneKit': ['SpriteKit', 'CoreImage', 'CoreVideo', 'ModelIO', 'Metal', 'IOSurface'], 'SpriteKit': ['Metal', 'IOSurface'], 'IOSurface': [], 'Metal': ['IOSurface'], 'CoreVideo': ['Metal', 'IOSurface'], 'CoreImage': ['CoreVideo', 'Metal', 'IOSurface'], 'ModelIO': [], 'MetalPerformanceShaders': ['Metal'], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
+SHARED = {'GameKit': [], 'CoreMotion': [], 'SceneKit': ['SpriteKit', 'CoreImage', 'CoreVideo', 'ModelIO', 'Metal', 'IOSurface'], 'SpriteKit': ['Metal', 'IOSurface'], 'IOSurface': [], 'Metal': ['IOSurface'], 'CoreVideo': ['Metal', 'IOSurface'], 'CoreImage': ['CoreVideo', 'Metal', 'IOSurface'], 'ModelIO': [], 'MetalPerformanceShaders': ['Metal'], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
+# The same for whole families: these classes with all of their children. share.py's opened() prepares them.
+FAMILIES = {'SpriteKit': ['SKNode', 'SKView'], 'SceneKit': ['SCNNode', 'SCNView', 'SCNScene']}
 def shared(n, files=None):
     read = lambda p: open(p).read() if os.path.exists(p) else ''
-    return share.Shared({f: refs.prepare(n, re.sub(r'^#if !canImport\(\w+\)\n(?:(?!#(?:else|if|endif)).*\n)*#endif\n', '', open(f).read(), flags=re.M)) for f in files or swift_files(folder(n))}, read(f'{here}/objc/{n}.names'), read(own(n)), [shared(o) for o in SHARED[n]], n == 'Metal')
+    s = share.Shared({f: refs.prepare(n, re.sub(r'^#if !canImport\(\w+\)\n(?:(?!#(?:else|if|endif)).*\n)*#endif\n', '', open(f).read(), flags=re.M)) for f in files or swift_files(folder(n))}, read(f'{here}/objc/{n}.names'), read(own(n)), [shared(o) for o in SHARED[n]], n == 'Metal')
+    s.roots = FAMILIES.get(n, []); return s
 OBJC |= set(SHARED)
 # Headers that code also imports by themselves. Each brings the whole framework.
 PARTS = {
@@ -140,13 +143,17 @@ def header(n, files):
     d = f'{inc}/{n}'; os.makedirs(d, exist_ok=True); types = own(n); more = f'{here}/objc/{n}.more.h'
     if n in SHARED:
         s = shared(n, files); s.bridged = n in refs.CLASSES; types = f'{tmp}/{n}/{n}Types.h'
-        for f, t in s.write().items(): open(f, 'w').write(subclassed(n, t))
+        for f, t in s.opened(s.write(), s.roots).items(): open(f, 'w').write(subclassed(n, t))
         with open(types, 'w') as f: f.write((open(own(n)).read() if os.path.exists(own(n)) else '#import <Foundation/Foundation.h>\n') + '\n'.join(s.header) + '\n')
     has = os.path.exists(types); flags = []; parts = ''; exports = '  export *\n'
     if n in SHARED:   # Only what the Swift module passes on too. Core Video's users don't get all of Metal's operators.
         exports = ''.join(f'  export {m}\n' for m in sorted({'Foundation', *{'MetalKit': ['UIKit'], 'SceneKit': ['Metal', 'SpriteKit', 'UIKit']}.get(n, []), *re.findall(r'^@_exported import (\w+)', '\n'.join(open(f).read() for f in files), re.M)}))
     def module(*names):
-        with open(d + '/module.modulemap', 'w') as f: f.write(f'module {n} [system] {{\n' + ''.join(f'  header "{h}"\n' for h in names) + f'{parts}{exports}  link "swift{n}"\n}}\n')
+        # Compiles of other modules read every map beside theirs, also while this one changes. So it changes in one step, and always
+        # has the same length, because clang asks for a file's length before it opens it.
+        text = (f'module {n} [system] {{\n' + ''.join(f'  header "{h}"\n' for h in names) + f'{parts}{exports}  link "swift{n}"\n}}\n')
+        with open(d + '/map.new', 'w') as f: f.write(text.ljust(8191) + '\n')
+        os.replace(d + '/map.new', d + '/module.modulemap')
     old = f'{fw}/modules/{n}/module.modulemap'
     if os.path.exists(old): parts = ''.join(re.findall(r'^  module .*\n', open(old).read(), re.M))
     for h in (f'{n}.h', f'{n}-Swift.h'): os.path.exists(f'{d}/{h}') and os.remove(f'{d}/{h}')
@@ -155,7 +162,11 @@ def header(n, files):
         module(f'{n}.h'); return ['-import-underlying-module'] if has else [], lambda: None
     if has: shutil.copy(types, f'{d}/{n}Types.h'); module(f'{n}Types.h'); flags += ['-import-underlying-module']
     head, body = constants(n, files); numbers = []
-    if n in SHARED: body += s.constants
+    if n in SHARED:
+        body += s.constants
+        for f in files:   # Notification.Name.SomethingDidHappen
+            for name, text in re.findall(r'^ *(?:extension (?:NS)?Notification\.Name \{ *)?(?:public )?static let (\w+) = (?:NS)?Notification\.Name\(("[^"]+")\)', open(f).read(), re.M):
+                if name[0].isupper(): head.append(f'extern NSString *const {name};'); body.append(f'NSString *const {name} = @{text};')
     if n in refs.CLASSES:
         texts = [open(f).read() for f in files]; named = s.plain | dict.fromkeys(re.findall(r'NS_ENUM\(\w+, (\w+)\)', '\n'.join(s.header)))
         head, numbers, body = refs.constants(texts); body += s.constants; swift, c, left = refs.functions(n, [refs.prepare(n, open(f).read()) for f in swift_files(folder(n))], named); head += ['#pragma clang arc_cf_code_audited begin', *c, '#pragma clang arc_cf_code_audited end']; s.left += left
@@ -166,15 +177,16 @@ def header(n, files):
         subprocess.run(['clang', *objc_flags(), '-c', f'{tmp}/{n}/constants.m', '-o', f'{tmp}/{n}/constants.o'], check=True); flags += [f'{tmp}/{n}/constants.o']
     if os.path.exists(f'{here}/objc/{n}.m'):
         subprocess.run(['clang', *objc_flags(), '-c', f'{here}/objc/{n}.m', '-o', f'{tmp}/{n}/{n}ForObjC.o'], check=True); flags += [f'{tmp}/{n}/{n}ForObjC.o']
-    if n in SUBCLASSED:
-        c = SUBCLASSED[n]
+    parents = [SUBCLASSED[n]] if n in SUBCLASSED else sorted(s.family(s.roots)) if n in FAMILIES else []
+    if parents:
         subprocess.run([*CLANG, '-c', here + '/objc/allocate.c', '-o', f'{tmp}/{n}/allocate.o'], check=True)
         # Clang looks for a parent class under the first name, which our compiler doesn't give to classes written in Swift.
-        flags += [f'{tmp}/{n}/allocate.o', '-Xlinker', '--wrap=objc_allocWithZone', '-Xlinker', f'--defsym=._OBJC_CLASS_{c}=OBJC_CLASS_$_{c}']
+        flags += [f'{tmp}/{n}/allocate.o', '-Xlinker', '--wrap=objc_allocWithZone', *(w for c in parents for w in ('-Xlinker', f'--defsym=._OBJC_CLASS_{c}=OBJC_CLASS_$_{c}'))]
     if os.path.exists(f'{here}/objc/{n}.swift'): shutil.copy(f'{here}/objc/{n}.swift', f'{tmp}/{n}/{n}ForObjC.swift'); flags += [f'{tmp}/{n}/{n}ForObjC.swift']
     def finish():
-        t = open(f'{d}/{n}-Swift.h').read(); c = SUBCLASSED.get(n)
-        if c: t = re.sub(r'__attribute__\(\(objc_subclassing_restricted\)\) ?', '', t); t = re.sub(rf'^SWIFT_CLASS_NAMED\("{c}"\)(?=\n@interface {c} )', f'SWIFT_COMPILE_NAME("{c}")', t, flags=re.M)   # Another module's header can have set the macro.
+        t = open(f'{d}/{n}-Swift.h').read()
+        if n in SUBCLASSED: t = re.sub(r'__attribute__\(\(objc_subclassing_restricted\)\) ?', '', t)
+        for c in parents: t = re.sub(rf'^SWIFT_CLASS_NAMED\("{c}"\)(?=\n@interface {c} )', f'SWIFT_COMPILE_NAME("{c}")', t, flags=re.M)   # Another module's header can have set the macro.
         if has:  # C functions that the types' header declares with their real types
             real = set(re.findall(r'\b(\w+)\(', '\n'.join([open(f'{d}/{n}Types.h').read(), *head])))
             t = re.sub(r'^SWIFT_EXTERN [^;\n]*?\b(\w+)\([^;\n]*;\n', lambda m: '' if m[1] in real else m[0], t, flags=re.M)
@@ -258,7 +270,7 @@ def build(n):
         if t != s: open(f, 'w').write(t)
     try: objc, finish = header(n, files)
     except subprocess.CalledProcessError as e: log.write(f'{e}: error: the constants of {n} did not compile'); return False
-    objc = [f for f in objc if f not in extra]
+    objc = [f for f in objc if f == '-Xlinker' or f not in extra]
     common = [E['SWIFTC'], *flags, '-wmo', '-swift-version', '5', '-enable-bare-slash-regex', '-suppress-warnings', '-D', 'SIM_OBJC_RUNTIME', '-parse-as-library', '-emit-module', '-enable-experimental-feature', 'SymbolLinkageMarkers']
     r = subprocess.run([*common, E.get('OPT', '-O'), '-emit-library',
         '-module-name', n, '-module-link-name', 'swift' + n, '-emit-module-path', f'{inc}/{n}.swiftmodule', '-o', f'{out}/lib/libswift{n}.so', '-L', E['UIKIT_LIB'],
