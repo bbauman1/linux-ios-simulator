@@ -1,7 +1,6 @@
 #define _GNU_SOURCE
 #include <sys/xattr.h>
 #include "darwin/include/Darwin.h"
-#include <dirent.h>
 #include <limits.h>
 #include <malloc.h>
 #include <math.h>
@@ -131,65 +130,6 @@ kern_return_t task_info(task_name_t task, task_flavor_t flavor, task_info_t info
   if (*count < least) return KERN_INVALID_ARGUMENT;
   if (*count > full) *count = full;
   memcpy(info, &result, *count * sizeof(natural_t));
-  return KERN_SUCCESS;
-}
-
-// MARK: Threads
-// The lists given out, so that vm_deallocate never frees anything else. Apps hold one at a time.
-static void *lists[64];
-static pthread_mutex_t lists_lock = PTHREAD_MUTEX_INITIALIZER;
-kern_return_t task_threads(task_t task, thread_act_array_t *list, mach_msg_type_number_t *count) {
-  if (task != mach_task_self_ || !list || !count) return KERN_INVALID_ARGUMENT;
-  DIR *folder = opendir("/proc/self/task");
-  if (!folder) return KERN_FAILURE;
-  size_t room = 64, used = 0;
-  thread_act_t *all = malloc(room * sizeof *all);
-  for (struct dirent *one; all && (one = readdir(folder));) {
-    if (one->d_name[0] == '.') continue;
-    if (used == room) { thread_act_t *more = realloc(all, (room *= 2) * sizeof *all); if (!more) break; all = more; }
-    all[used++] = (thread_act_t)strtoul(one->d_name, NULL, 10);
-  }
-  closedir(folder);
-  if (!all) return KERN_NO_SPACE;
-  pthread_mutex_lock(&lists_lock);
-  for (size_t i = 0; i < sizeof lists / sizeof *lists; i++) if (!lists[i]) { lists[i] = all; break; }
-  pthread_mutex_unlock(&lists_lock);
-  *list = all; *count = (mach_msg_type_number_t)used;
-  return KERN_SUCCESS;
-}
-kern_return_t vm_deallocate(task_t task, vm_address_t address, vm_size_t size) {
-  (void)size;
-  if (task != mach_task_self_) return KERN_INVALID_ARGUMENT;
-  pthread_mutex_lock(&lists_lock);
-  for (size_t i = 0; i < sizeof lists / sizeof *lists; i++) if (lists[i] && lists[i] == (void *)address) { free(lists[i]); lists[i] = NULL; break; }
-  pthread_mutex_unlock(&lists_lock);
-  return KERN_SUCCESS;
-}
-kern_return_t thread_info(thread_act_t thread, thread_flavor_t flavor, thread_info_t info, mach_msg_type_number_t *count) {
-  if (flavor != THREAD_BASIC_INFO || !info || !count || *count < THREAD_BASIC_INFO_COUNT) return KERN_INVALID_ARGUMENT;
-  char path[64], text[1024], state; unsigned long user, kernel; unsigned long long begun;
-  snprintf(path, sizeof path, "/proc/self/task/%u/stat", thread);
-  const char *rest = read_file(path, text, sizeof text) ? strrchr(text, ')') : NULL;   // names can hold spaces and brackets
-  if (!rest || sscanf(rest + 1, " %c %*d %*d %*d %*d %*d %*u %*u %*u %*u %*u %lu %lu %*d %*d %*d %*d %*d %*d %llu", &state, &user, &kernel, &begun) != 4) return KERN_INVALID_ARGUMENT;
-  double tick = 1.0 / (double)sysconf(_SC_CLK_TCK), now = (double)clock_gettime_nsec_np(CLOCK_BOOTTIME) / 1e9, work = (double)(user + kernel) * tick;
-  // What each thread had done when it was last asked about
-  static struct { thread_act_t thread; double when, work; int usage; } last[256];
-  static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
-  pthread_mutex_lock(&lock);
-  size_t slot = thread % (sizeof last / sizeof *last);
-  if (last[slot].thread != thread || last[slot].work > work) { last[slot].thread = thread; last[slot].when = (double)begun * tick; last[slot].work = 0; last[slot].usage = 0; }
-  double passed = now - last[slot].when;
-  if (passed >= 0.1) {   // ticks are a hundredth of a second
-    double share = (work - last[slot].work) / passed;
-    last[slot].usage = (int)((share > 1 ? 1 : share) * TH_USAGE_SCALE); last[slot].when = now; last[slot].work = work;
-  }
-  int usage = last[slot].usage;
-  pthread_mutex_unlock(&lock);
-  double in_user = (double)user * tick, in_kernel = (double)kernel * tick;
-  struct thread_basic_info result = {
-    .user_time = { (integer_t)in_user, (integer_t)((in_user - (integer_t)in_user) * 1e6) }, .system_time = { (integer_t)in_kernel, (integer_t)((in_kernel - (integer_t)in_kernel) * 1e6) },
-    .cpu_usage = usage, .policy = 1, .run_state = state == 'R' ? TH_STATE_RUNNING : state == 'D' ? TH_STATE_UNINTERRUPTIBLE : state == 'T' ? TH_STATE_STOPPED : TH_STATE_WAITING };
-  memcpy(info, &result, sizeof result); *count = THREAD_BASIC_INFO_COUNT;
   return KERN_SUCCESS;
 }
 
