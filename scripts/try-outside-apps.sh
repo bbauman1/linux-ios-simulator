@@ -29,6 +29,7 @@ os.execv(sys.argv[1], sys.argv[1:])' "$here/try-outside-apps.sh" --open "$@"
 fi
 
 download() { # name address commit
+  if [ "$2" = here ]; then mkdir -p "$work/$1" && cp -r "$here/$3/." "$work/$1/"; return; fi   # an app of this repository, in scripts/<commit>
   [ "$(git -C "$work/$1" rev-parse -q --verify HEAD 2> /dev/null)" = "$3" ] && return
   rm -rf "${work:?}/$1"; git init -q "$work/$1" || return
   for wait in 0 5 20; do
