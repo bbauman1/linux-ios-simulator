@@ -193,6 +193,14 @@
    "title": "Edited rows named as on iOS, and quicker moving shapes",
    "body": "Small SwiftUI improvements for lists and moving pages.\n\n- The marks of a list in editing have the names, roles and sizes from Apple's accessibility tree (\"remove\" with the identifier minus.circle.fill, and \"Reorder\" as a button as high as the row). Handles can be grabbed along their whole height.\n- Shapes that stay the same keep their layout while a page moves: 600 moving circles take 8% less processor time a frame.\n\nChecked: all SwiftUI tests with and without the system frameworks, and 86 pictures of five test apps are unchanged.",
    "since": 1798866893.155697
+  },
+  {
+   "pr": 1000322,
+   "branch": "viewer/objc-complete",
+   "sha": "e99fab9c31e9a9b80e3f5db13668f48a12be3d57",
+   "title": "No release when frameworks don't compile for apps with Objective-C",
+   "body": "When some frameworks didn't compile with the compiler for Objective-C, the release went on with a warning, and apps that need them would have stopped working with an update. AVFoundation and 35 others were broken that way on main for a while, and no check said so.\n\nNow the release stops there and shows which frameworks are missing and their first errors.\n\nTested by running the new lines on a log with the message and one without.",
+   "since": 1798866907.6094203
   }
  ],
  "refused": {
@@ -219,8 +227,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798866916.6979175,
-  "beat": 1798866916.6979177
+  "since": 1798866922.572795,
+  "beat": 1798866922.572795
  },
  "limit": 8,
  "runs": [
@@ -588,7 +596,7 @@
   1000300,
   1000308
  ],
- "last": 1000321,
+ "last": 1000322,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
