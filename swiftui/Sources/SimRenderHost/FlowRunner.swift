@@ -140,7 +140,7 @@ private func isRightToLeft() -> Bool {
                         symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, hasSymbol: Symbols.exists, rootView: makeRootView())
         host.playsAnimatedValues = isRecording
         _ = host.render()
-        host.enter(.active)
+        host.entersActiveNext()
         settle(0.2)
     }
     /// Scrolls the middle of the screen up and down and prints how long each part of a frame takes, as the live host does them.

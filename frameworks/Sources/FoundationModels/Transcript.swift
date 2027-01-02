@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreImage
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
@@ -63,6 +64,11 @@ public struct Attachment<Content>: Sendable where Content: Sendable {
 extension Attachment: PromptRepresentable where Content == ImageAttachmentContent {
   public init(_ image: CGImage, orientation: CGImagePropertyOrientation? = nil) { self.init(ImageAttachmentContent(image: .init(image, orientation: orientation))) }
   public init(imageURL: URL, orientation: CGImagePropertyOrientation? = nil) { self.init(ImageAttachmentContent(image: .init(imageURL: imageURL, orientation: orientation))) }
+  public init(_ image: CIImage, orientation: CGImagePropertyOrientation? = nil) {
+    // An image without an end, or an empty one, can't be a picture.
+    let size = image.extent.isInfinite || image.extent.isEmpty ? CGRect(x: 0, y: 0, width: 1, height: 1) : image.extent
+    self.init(CIContext().createCGImage(image, from: size)!, orientation: orientation)
+  }
   public var promptRepresentation: Prompt { return Prompt(segments: [.attachment(.init(content: .image(content.image), label: label))]) }
 }
 

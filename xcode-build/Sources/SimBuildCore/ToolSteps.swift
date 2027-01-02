@@ -142,17 +142,43 @@ public enum ToolSteps {
             // Swiftly puts itself in place of every tool, and refuses to be started by a tool that it started. Its swiftc says where the real one is.
             if real.lastPathComponent == "swiftly" { places = [try resourceFolder(of: compiler).deletingLastPathComponent.deletingLastPathComponent.appending(path: "bin")] }
         }
+        let command = command + librariesForObjectiveC(command)
         if let tool = places.map({ $0.appending(path: "swift-autolink-extract") }).first(where: FileManager.default.isExecutableFile(atPath:)) {
             setenv(autolinkVariable, tool, 1)
             setenv("SWIFT_DRIVER_SWIFT_AUTOLINK_EXTRACT_EXEC", try FileManager.default.destinationOfSymbolicLink(atPath: "/proc/self/exe"), 1)
-        }
-        try replaceProcess(with: command + librariesForObjectiveC(command))
+        } else if let status = try linkInSteps(command) { exit(status) }
+        try replaceProcess(with: command)
     }
 
     /// Flags for frameworks that only Objective-C files import. Clang notes their libraries in the objects in a way that Linux's linker passes over.
     static func librariesForObjectiveC(_ command: [String]) -> [String] {
         let words = command.flatMap { $0.hasPrefix("@") ? splitWords(readText(String($0.dropFirst())) ?? "") : [$0] }
         return Set(words.filter { $0.hasSuffix(".o") }.flatMap { linkedLibraries(of: $0) }.filter { $0.hasPrefix("swift") }).sorted().map { "-l" + $0 }
+    }
+
+    /// The older Swift driver in the compiler for Objective-C always starts its own tool. But it tells which two programs it would run, the
+    /// one that collects the names and the linker, so they are run here. Nil if it says anything else.
+    private static func linkInSteps(_ command: [String]) throws -> Int32? {
+        let jobs = try runProcess(command + ["-driver-print-jobs"]).output.split(separator: "\n").map { line in
+            // Long lists are in a file that is gone by now, and repeated behind a #.
+            let parts = line.components(separatedBy: " # "), words = splitWords(parts[0])
+            return parts.count > 1 && words.count == 2 && words[1].hasPrefix("@") ? words.prefix(1) + splitWords(parts.dropFirst().joined(separator: " # ")) : words
+        }
+        guard jobs.count == 2, jobs[0].first?.lastPathComponent == "swift-autolink-extract", let option = jobs[0].lastIndex(of: "-o"), option + 1 < jobs[0].count else { return nil }
+        let list = jobs[0][option + 1] + ".rsp"
+        defer { for file in [list, jobs[0][option + 1]] { try? FileManager.default.removeItem(atPath: file) } }
+        func write(_ words: some Sequence<String>) throws {
+            let lines = words.map { "\"" + $0.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\"\n" }
+            try Data(lines.joined().utf8).write(to: URL(fileURLWithPath: list))
+        }
+        try write(jobs[0].dropFirst())
+        let status = try extractAutolink(with: jobs[0][0], ["@" + list])
+        guard status == 0 else { return status }
+        try write(jobs[1].dropFirst())
+        let linker = Process()
+        linker.executableURL = URL(fileURLWithPath: jobs[1][0]); linker.arguments = ["@" + list]
+        try linker.run(); linker.waitUntilExit()
+        return linker.terminationStatus
     }
 
     /// `usr/lib/swift` of the toolchain.

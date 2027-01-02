@@ -78,6 +78,14 @@ private let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent(
         for name in ["swiftc", "swift-autolink-extract"] { try FileManager.default.createSymbolicLink(atPath: folder + "/bin/" + name, withDestinationPath: "swiftly") }
         let proxied = try runProcess([tool, "tool", "link", "--", folder + "/bin/swiftc", "-o", folder + "/twice"] + objects)
         #expect(proxied.status == 0, "\(proxied.output)\(proxied.errors)")
+
+        // The compiler for Objective-C has the older driver, and a script in front of it. That driver can't be told to use another tool.
+        try Files.writeIfChanged("#!/bin/sh\nSWIFT_USE_OLD_DRIVER=1 exec '\(real)' -use-ld=lld \"$@\"\n", to: folder + "/old driver/swiftc")
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder + "/old driver/swiftc")
+        let old = try runProcess([tool, "tool", "link", "--", folder + "/old driver/swiftc", "-Xlinker", "--trace", "-o", folder + "/three times"] + objects)
+        try #require(old.status == 0, "\(old.output)\(old.errors)")
+        #expect((old.output + old.errors).split(separator: "\n").filter { $0.hasSuffix("/libFoundation.so") }.count == 1)
+        #expect(try runProcess([folder + "/three times"]).output == "true\n")
     }
 
     @Test(arguments: ["Debug", "Release"]) func buildsAndRuns(configuration: String) throws {
@@ -150,6 +158,50 @@ private let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent(
         #expect(try same("--scheme", "Fast") == "--configuration Release")
         #expect(try same("--scheme", "Fast", "--configuration", "Debug") == "")
         #expect(try same("--target", "SamplerTests") == "--target SamplerTests")
+    }
+
+    /// Each scheme had a folder of its own in older releases. The real command runs here, with a viewer and builds that do nothing.
+    @Test func dataOfASchemeMovesToTheSharedFolder() throws {
+        let home = NSTemporaryDirectory() + "keep-data-" + UUID().uuidString, app = home + "/Sampler", apps = home + "/.sim/apps/"
+        defer { try? FileManager.default.removeItem(atPath: home) }
+        func write(_ text: String, _ path: String, runs: Bool = false) throws {
+            try Files.writeIfChanged(text, to: home + "/" + path)
+            if runs { try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: home + "/" + path) }
+        }
+        try write("", "viewer/src/build.ts"); try write("{}", ".sim/toolchain.json")
+        try write("#!/bin/bash\necho \"$3\"\n", "viewer/bin/simview", runs: true)
+        try write("#!/bin/bash\nexec '\(Bundle.main.bundlePath)/simbuild' \"$@\"\n", ".sim/build/simbuild/release/simbuild", runs: true)
+        try FileManager.default.copyItem(atPath: fixture, toPath: app)
+        let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().path
+        try FileManager.default.copyItem(atPath: repo + "/tapsim", toPath: home + "/tapsim")
+        /// The name that older releases gave the folder
+        func old(_ options: String) throws -> String {
+            try apps + "Sampler-" + runProcess(["/bin/bash", "-c", "printf %s \"$(realpath \"$1\") $2\" | sha256sum | cut -c1-8", "-", app, options]).output.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        func run(_ options: String...) throws -> String {
+            let ran = try runProcess(["/bin/bash", home + "/tapsim", "run", app] + options)
+            return try #require(ran.output.split(separator: "\n").last.map(String.init), "\(ran)")
+        }
+        func note(in folder: String) -> String? { readText(folder + "/Data/app.sampler/Documents/note") }
+        func save(_ text: String, in folder: String, minutesAgo: Double) throws {
+            let file = folder + "/Data/app.sampler/Documents/note"
+            try Files.writeIfChanged(text, to: file)
+            for path in [file, folder + "/Data/app.sampler/Documents", folder + "/Data/app.sampler", folder + "/Data"] {
+                try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -60 * minutesAgo)], ofItemAtPath: path)
+            }
+        }
+        // Nothing in the shared folder yet
+        try save("from a scheme", in: old("--scheme Sampler"), minutesAgo: 20)
+        let shared = try run("--scheme", "Sampler")
+        #expect(try shared != old("--scheme Sampler") && note(in: shared) == "from a scheme" && note(in: old("--scheme Sampler")) == nil)
+        #expect(try run() == shared && run("--scheme", "Sampler") == shared && note(in: shared) == "from a scheme")
+        // What was used longer ago stays where it is, and what was used later comes first. Nothing is deleted.
+        try save("older", in: old("--scheme Sampler --configuration Debug"), minutesAgo: 30)
+        #expect(try run("--scheme", "Sampler", "--configuration", "Debug") == shared && note(in: shared) == "from a scheme")
+        #expect(try note(in: old("--scheme Sampler --configuration Debug")) == "older")
+        try save("newer", in: old("--scheme Sampler --configuration Debug"), minutesAgo: 10)
+        #expect(try run("--scheme", "Sampler", "--configuration", "Debug") == shared && note(in: shared) == "newer")
+        #expect(readText(shared + "/Data.other-scheme/app.sampler/Documents/note") == "from a scheme")
     }
 
     @Test func startsWithWhatTheSchemeSays() throws {
