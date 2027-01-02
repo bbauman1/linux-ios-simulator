@@ -3,8 +3,7 @@
 @_exported import Foundation
 @_exported import UIKit
 @_exported import CoreGraphics
-import AudioToolbox
-@_exported import class AudioToolbox.AUAudioUnitViewConfiguration
+@_exported import AudioToolbox
 
 func _missing<T>(_ what: String = #function) -> T { fatalError("CoreAudioKit: \(what) is not available on Linux") }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }

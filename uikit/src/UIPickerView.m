@@ -214,11 +214,13 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 - (CGSize)intrinsicContentSize { return CGSizeMake(320, 216); }
 - (CGSize)sizeThatFits:(CGSize)s { return self.intrinsicContentSize; }
 - (NSInteger)numberOfComponents { [self simLoad]; return _columns.count; }
-- (NSInteger)numberOfRowsInComponent:(NSInteger)c { [self simLoad]; return _columns[c].rows; }
+/// Apps also choose rows before the picker has its data source. Nothing happens then.
+- (BOOL)simHas:(NSInteger)c { return c >= 0 && c < (NSInteger)_columns.count; }
+- (NSInteger)numberOfRowsInComponent:(NSInteger)c { [self simLoad]; return [self simHas:c] ? _columns[c].rows : 0; }
 - (CGSize)rowSizeForComponent:(NSInteger)c { [self layoutIfNeeded]; return CGSizeMake(_columns[c].bounds.size.width, _columns[c].rowHeight); }
 - (UIView *)viewForRow:(NSInteger)r forComponent:(NSInteger)c { [self simLoad]; return [_columns[c] rowView:r]; }
 - (void)reloadAllComponents { _loaded = NO; [self simLoad]; [self setNeedsLayout]; }
-- (void)reloadComponent:(NSInteger)c { [self simLoad]; [self simReload:c]; [self setNeedsLayout]; }
-- (void)selectRow:(NSInteger)r inComponent:(NSInteger)c animated:(BOOL)a { [self simLoad]; [_columns[c] choose:r animated:a]; }
-- (NSInteger)selectedRowInComponent:(NSInteger)c { [self simLoad]; return _columns[c].rows ? _columns[c].chosen : -1; }
+- (void)reloadComponent:(NSInteger)c { [self simLoad]; if ([self simHas:c]) [self simReload:c]; [self setNeedsLayout]; }
+- (void)selectRow:(NSInteger)r inComponent:(NSInteger)c animated:(BOOL)a { [self simLoad]; if ([self simHas:c]) [_columns[c] choose:r animated:a]; }
+- (NSInteger)selectedRowInComponent:(NSInteger)c { [self simLoad]; return [self simHas:c] && _columns[c].rows ? _columns[c].chosen : -1; }
 @end

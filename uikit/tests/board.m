@@ -123,6 +123,11 @@ int main(int argc, char **argv) {
     CHECK([b.badge.text isEqual:@"Badge"] && b.view.bounds.size.width == 120);
     UIVisualEffectView *blur = (UIVisualEffectView *)b.view.subviews.lastObject;
     CHECK([blur isKindOfClass:[UIVisualEffectView class]] && [blur.effect isEqual:[UIBlurEffect effectWithStyle:UIBlurEffectStyleLight]] && blur.frame.origin.x == 60);
+    // A page from a storyboard in a framework, whose own view says that constraints place it, fills the container that holds it.
+    UIViewController *holder = [[UIStoryboard storyboardWithName:@"Holder" bundle:nil] instantiateInitialViewController];
+    w.rootViewController = holder; SIMHostAdvance(0.1);
+    UIViewController *part = holder.childViewControllers.firstObject;
+    CHECK([part.title isEqual:@"From the framework"] && CGRectEqualToRect([part.view convertRect:part.view.bounds toView:holder.view], CGRectMake(20, 300, 200, 40)));
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }
   return gFailures != 0;

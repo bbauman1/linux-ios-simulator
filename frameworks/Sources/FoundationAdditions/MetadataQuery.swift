@@ -111,5 +111,13 @@ extension URLResourceValues {
   /// Nothing of a file is in iCloud.
   public var ubiquitousItemDownloadingStatus: URLUbiquitousItemDownloadingStatus? { nil }
   public var ubiquitousItemIsShared: Bool? { nil }
+  public var ubiquitousItemIsDownloading: Bool? { nil }
+  public var ubiquitousItemIsUploaded: Bool? { nil }
+  public var ubiquitousItemIsUploading: Bool? { nil }
+  public var ubiquitousItemHasUnresolvedConflicts: Bool? { nil }
+  public var ubiquitousItemDownloadRequested: Bool? { nil }
+  public var ubiquitousItemContainerDisplayName: String? { nil }
+  public var ubiquitousItemDownloadingError: NSError? { nil }
+  public var ubiquitousItemUploadingError: NSError? { nil }
 }
 #endif
