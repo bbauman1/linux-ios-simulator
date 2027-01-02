@@ -191,8 +191,8 @@ open class AVVideoComposition: NSObject, NSCopying, NSMutableCopying, @unchecked
   public override init() { super.init() }
   public convenience init(configuration c: Configuration) { self.init(); held = c }
   public convenience init(propertiesOf asset: AVAsset) { self.init(); held.take(asset) }
-  public convenience init(asset: AVAsset, applyingCIFiltersWithHandler h: @escaping @Sendable (AVAsynchronousCIImageFilteringRequest) -> Void) { self.init(propertiesOf: asset); held.filter = h }
-  public convenience init(applyingFiltersTo asset: AVAsset, applier: @escaping @Sendable (AVCIImageFilteringParameters) async throws -> AVCIImageFilteringResult) async throws {
+  @preconcurrency public convenience init(asset: AVAsset, applyingCIFiltersWithHandler h: @escaping @Sendable (AVAsynchronousCIImageFilteringRequest) -> Void) { self.init(propertiesOf: asset); held.filter = h }
+  @preconcurrency public convenience init(applyingFiltersTo asset: AVAsset, applier: @escaping @Sendable (AVCIImageFilteringParameters) async throws -> AVCIImageFilteringResult) async throws {
     try await asset._ready()
     self.init(asset: asset) { r in
       let p = AVCIImageFilteringParameters(compositionTime: r.compositionTime, renderSize: r.renderSize, sourceImage: r.sourceImage)

@@ -144,7 +144,7 @@ open class SNAudioFileAnalyzer: NSObject, @unchecked Sendable {
   }
   /// Comes back when the whole file is done.
   open func analyze() { _ = run() }
-  open func analyze(completionHandler: (@Sendable (Bool) -> Void)? = nil) { DispatchQueue.global().async { let done = self.run(); completionHandler?(done) } }
+  @preconcurrency open func analyze(completionHandler: (@Sendable (Bool) -> Void)? = nil) { DispatchQueue.global().async { let done = self.run(); completionHandler?(done) } }
   @discardableResult open func analyze() async -> Bool { await withTaskCancellationHandler { await withCheckedContinuation { done in analyze { done.resume(returning: $0) } } } onCancel: { cancelAnalysis() } }
   open func cancelAnalysis() { lock.withLock { isCancelled = true } }
 }

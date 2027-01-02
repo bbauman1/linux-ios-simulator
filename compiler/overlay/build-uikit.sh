@@ -47,6 +47,6 @@ sed '/^import SimObjC$/d' "$root/uikit-bridge/Sources/UIKit/Detection.swift" > "
 sed '/^import FoundationAdditions$/d' "$root/uikit-bridge/Sources/UIKit/Commands.swift" > "$out/maps/Commands.swift"
 # A notification reaches those who listen for a message of its name by itself here.
 sed '/^\/\/\/ Swift.s Foundation for Linux/,/^}$/d' "$root/uikit-bridge/Sources/UIKit/Messages.swift" > "$out/maps/Messages.swift"
-build UIKit "$here"/UIKit/*.swift "$root"/uikit-bridge/Sources/UIKit/{CoreText,DragDrop,ModelTracking,MoreNames,OldNames,Previews,SymbolEffects,TextItem}.swift "$out"/maps/{Observing,Traits,Commands,Resources,Messages,Detection}.swift "$out/maps/Flow.o"
+build UIKit "$here"/UIKit/*.swift "$root"/uikit-bridge/Sources/UIKit/{CoreText,DragDrop,ModelTracking,MoreNames,OldNames,Previews,Scribble,SymbolEffects,TextItem}.swift "$out"/maps/{Observing,Traits,Commands,Resources,Messages,Detection}.swift "$out/maps/Flow.o"
 # The compiler leaves a module's file alone when only the C headers behind it changed. Its date tells simbuild to build apps again.
 touch "$inc/UIKit.swiftmodule"
