@@ -62,8 +62,15 @@ final class XcodeProjectFile {
 
     func object(_ id: String?) -> Object? { id.flatMap { objects[$0] } }
 
-    lazy var headers = objects.filter { $0.value.isa == "PBXFileReference" && ["h", "hh", "hpp", "pch"].contains(($0.value.string("path") ?? "").pathExtension) }
-        .compactMap { path(of: $0.key) }.sorted()
+    /// All headers in the navigator, whether a target has them or not: those listed one by one, and those in folders that Xcode keeps in step with the disk.
+    lazy var headers: [String] = {
+        func isHeader(_ path: String) -> Bool { ["h", "hh", "hpp", "pch"].contains(path.pathExtension) }
+        let listed = objects.filter { $0.value.isa == "PBXFileReference" && isHeader($0.value.string("path") ?? "") }.compactMap { path(of: $0.key) }
+        let inFolders = synchronizedGroups.compactMap { path(of: $0) }.filter(Files.isDirectory).flatMap { root in
+            Files.walk(root).filter(isHeader).map { root.appending(path: $0) }
+        }
+        return Set(listed + inFolders).sorted()
+    }()
 
     func path(of id: String) -> String? {
         guard let path = paths[id], !path.isEmpty else { return nil }

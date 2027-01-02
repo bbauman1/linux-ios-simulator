@@ -11,21 +11,26 @@ import Testing
     // !$*UTF8*$!
     { archiveVersion = 1; objectVersion = 50; rootObject = P; objects = {
       P = { isa = PBXProject; buildConfigurationList = L; mainGroup = G; targets = (T); };
-      G = { isa = PBXGroup; sourceTree = "<group>"; children = (V, S); };
+      G = { isa = PBXGroup; sourceTree = "<group>"; children = (V, S, Y); };
+      Y = { isa = PBXFileSystemSynchronizedRootGroup; path = Synced; sourceTree = "<group>"; exceptions = (X); };
+      X = { isa = PBXFileSystemSynchronizedBuildFileExceptionSet; target = T; membershipExceptions = ("Inner/Bar+Private.h"); };
       V = { isa = PBXGroup; path = Vendor; sourceTree = "<group>"; children = (H); };
       H = { isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Effects.h; sourceTree = "<group>"; };
       S = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
-      T = { isa = PBXNativeTarget; name = App; productType = "com.apple.product-type.application"; buildConfigurationList = L; buildPhases = (B); };
+      T = { isa = PBXNativeTarget; name = App; productType = "com.apple.product-type.application"; buildConfigurationList = L; buildPhases = (B); fileSystemSynchronizedGroups = (Y); };
       B = { isa = PBXSourcesBuildPhase; files = (F); };
       F = { isa = PBXBuildFile; fileRef = S; };
       L = { isa = XCConfigurationList; buildConfigurations = (C); defaultConfigurationName = Debug; };
       C = { isa = XCBuildConfiguration; name = Debug; buildSettings = { SDKROOT = iphoneos; }; };
     }; }
     """.write(toFile: folder + "/App.xcodeproj/project.pbxproj", atomically: true, encoding: .utf8)
+    try Files.writeIfChanged("", to: folder + "/Synced/Inner/Bar+Private.h")
+    try Files.writeIfChanged("", to: folder + "/Synced/Bar.h")
     let graph = try Workspace.load(folder, options: LoadOptions(locations: BuildLocations(root: folder + "/out"), toolchain: Toolchain(), readPackages: false))
     let target = try #require(graph.allTargets.first { $0.name == "App" })
-    #expect(target.headers.isEmpty && target.projectHeaders.map(\.lastPathComponent) == ["Effects.h"])
-    #expect(target.projectHeaders.first?.hasSuffix("/Vendor/Effects.h") == true)
+    #expect(target.headers.map(\.path.lastPathComponent) == ["Bar.h"])
+    #expect(target.projectHeaders.map(\.lastPathComponent) == ["Bar.h", "Bar+Private.h", "Effects.h"])  // also the one that the target leaves out
+    #expect(target.projectHeaders.last?.hasSuffix("/Vendor/Effects.h") == true)
 }
 
 /// A tool for the Mac that a script of the app runs is built, and goes where Xcode puts what is for the Mac. One that no script runs isn't.
