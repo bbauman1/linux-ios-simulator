@@ -121,6 +121,7 @@ static UIViewLayoutRegion *BarRegion(NSUInteger edge, CGFloat extent, BOOL direc
 @implementation UIApplication (UIUserNotificationSettings)
 static UIUserNotificationSettings *gSettings;
 - (UIUserNotificationSettings *)currentUserNotificationSettings { return gSettings ?: [UIUserNotificationSettings settingsForTypes:UIUserNotificationTypeNone categories:nil]; }
+- (void)registerForRemoteNotificationTypes:(UIRemoteNotificationType)types { [self registerForRemoteNotifications]; }
 - (void)registerUserNotificationSettings:(UIUserNotificationSettings *)s {
   gSettings = s;
   dispatch_async(dispatch_get_main_queue(), ^{

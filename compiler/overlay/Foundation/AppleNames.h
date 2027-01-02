@@ -7,6 +7,9 @@
 #define OBJC_BOOL_IS_BOOL 0
 #define OBJC_BOOL_IS_CHAR 1
 #endif
+#if __has_include(<os/base.h>)
+#include <os/base.h>  // OS_USED and the like
+#endif
 #import <Foundation/NSArray.h>
 #import <Foundation/NSCalendar.h>
 #import <Foundation/NSData.h>
@@ -67,6 +70,7 @@ typedef NSURL *CFURLRef;
 typedef NSError *CFErrorRef;
 typedef NSNumber *CFNumberRef, *CFBooleanRef;
 typedef NSDate *CFDateRef;
+typedef NSUUID *CFUUIDRef;
 typedef id CFTypeRef;
 typedef long CFIndex;
 typedef double CFTimeInterval, CFAbsoluteTime;
@@ -140,7 +144,7 @@ typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
 @end
 @interface NSURLSessionDownloadTask (AppleNames)
 /// There is never anything to resume from.
-- (void)cancelByProducingResumeData:(void (^)(NSData *_Nullable resumeData))completionHandler __attribute__((swift_name("cancel(byProducingResumeData:)")));
+- (void)cancelByProducingResumeData:(void (^)(NSData *_Nullable resumeData))completionHandler __attribute__((swift_name("cancel(byProducingResumeData:)"), swift_async_name("cancelByProducingResumeData()")));
 @end
 
 @interface NSURLSession (AppleNames)
