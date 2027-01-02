@@ -187,7 +187,7 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
         case UITouchPhaseMoved: [t.view touchesMoved:set withEvent:e]; break;
         case UITouchPhaseEnded: [t.view touchesEnded:set withEvent:e]; break;
         case UITouchPhaseCancelled: [t.view touchesCancelled:set withEvent:e]; break;
-        case UITouchPhaseStationary: break;
+        default: break;
       }
     }
   }
@@ -1229,14 +1229,18 @@ static NSDictionary *Element(UIView *v, UIWindow *w) {
   }
   return d;
 }
+static NSDictionary *Tree(void);
+// Web views then ask their pages, and SwiftUI makes its elements, which are what may be covered.
+static void WillRead(void) { [NSNotificationCenter.defaultCenter postNotificationName:@"UISimWillReadAccessibilityTree" object:nil]; }
 NSDictionary *SIMHostTreeForViewer(void) {
+  WillRead();
   if (!gFull) gCovered = Covered();
-  NSDictionary *t = SIMHostAccessibilityTree();
+  NSDictionary *t = Tree();
   gCovered = nil;
   return t;
 }
-NSDictionary *SIMHostAccessibilityTree(void) {
-  [NSNotificationCenter.defaultCenter postNotificationName:@"UISimWillReadAccessibilityTree" object:nil];  // web views then ask their pages
+NSDictionary *SIMHostAccessibilityTree(void) { WillRead(); return Tree(); }
+static NSDictionary *Tree(void) {
   NSMutableArray *kids = [NSMutableArray new];
   for (UIWindow *w in gApp.simWindows) [kids addObject:Element(w, w)];
   return @{@"role" : @"application", @"label" : NSProcessInfo.processInfo.processName, @"identifier" : [NSNull null], @"value" : [NSNull null],

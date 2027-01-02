@@ -165,7 +165,7 @@ struct KeyboardHost: View {
             VStack(spacing: 0) { Spacer(minLength: 0); KeyboardBar(editing: editing, traits: traits); TypingBar(editing: editing, traits: traits).padding(.bottom, 23.5) }.environment(\.dynamicTypeSize, .large).ignoresSafeArea().transition(.opacity)
         } else if let editing, let traits = editing.keyboard.get() {
             KeyboardView(editing: editing, traits: traits).transition(.parts(insertion: [.window(.bottom, 0.5)], removal: [.window(.bottom, 0.5)]))
-        } else if let editing, case let height = editing.outsideHeight.get(), height > 0 {
+        } else if let editing, case let height = editing.outsideHeight.get(), height > 0, !editing.outsideHasBar.get() {
             VStack(spacing: 0) { Spacer(minLength: 0); KeyboardBar(editing: editing, traits: editing.outsideTraits); Color.clear.frame(height: height) }.ignoresSafeArea()
         }
         if let editing, editing.showsMenu.get() || editing.copied.get() != nil { EditMenu(editing: editing).modifyItems { EditMenuMotion($0, id: $1, env: $2, editing: editing) } }

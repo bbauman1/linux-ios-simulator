@@ -27,6 +27,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     static var drawings: [Bool: Drawing] = [:]
     static func drawing(isDark: Bool) -> Drawing {
         if let d = drawings[isDark] { return d }
+        AssetCatalog.isOnPad = UIDevice.current.userInterfaceIdiom == .pad
         let d = Drawing(text: text, assets: AssetCatalog(folder: nil, scale: UIScreen.main.scale, isDark: isDark))
         drawings[isDark] = d
         _ = NamedColors.install
@@ -49,7 +50,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         return kept
     }()
     private var isDark = false, needsRender = true, isRendering = false
-    private var elements: [ElementView] = []
+    private var elements: [ElementView] = [], elementsAreOld = false
     var sizesContent = false
     /// UIKit views inside the SwiftUI tree, by the identifier that marks their place.
     var embedded: [String: UIView] = [:]
@@ -87,6 +88,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         for name in [UIResponder.keyboardWillShowNotification, UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardWillHideNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] note in MainActor.assumeIsolated { self?.keyboardMoves(note) } }
         }
+        NotificationCenter.default.addObserver(forName: Notification.Name("UISimWillReadAccessibilityTree"), object: nil, queue: nil) { [weak self] _ in MainActor.assumeIsolated { self?.showElements() } }
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
     isolated deinit { if isMade { host.close() } }
@@ -263,7 +265,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
             fitted = (bounds.width, probe.fitted.height)
             animator.update(tree, animation: host.animation, at: time)
             if host.isOnlyLooping { loops = true } else { (loops, end) = (false, animator.end) }
-            showElements()
+            elementsAreOld = true
             if statusBar != host.statusBar { statusBar = host.statusBar; onStatusBar?() }
             if sizesContent, before != intrinsicContentSize { invalidateIntrinsicContentSize(); superview?.setNeedsLayout() }
             onIdealSize?(probe.ideal)
@@ -359,6 +361,10 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     func keyboardMoves(_ note: Notification) {
         guard let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue else { return }
         keyboardTop = note.name == UIResponder.keyboardWillHideNotification || end.isEmpty ? nil : end.minY
+        // A UIKit field in this view can bring a bar of its own, and that one wins over SwiftUI's keyboard toolbar.
+        var responder: UIResponder? = keyboardTop == nil ? nil : _firstResponder, hasBar = false
+        while let r = responder, r !== self { if r.inputAccessoryView != nil || r.inputAccessoryViewController != nil { hasBar = true }; responder = r.next }
+        if isMade { host.outsideKeyboardHasBar = hasBar }
         setNeedsLayout()
     }
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { lift(touches) { host.fingerCancelled($0.id, time: now()) } }
@@ -376,7 +382,10 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
 
     // MARK: Accessibility
 
+    /// The views for the elements are made when someone reads the tree. That is too much work for each frame.
     private func showElements() {
+        guard elementsAreOld, isMade else { return }
+        elementsAreOld = false
         let tree = host.accessibilityElements().filter { !($0.identifier.map { embedded[$0] != nil } ?? false) }
         while elements.count > tree.count { elements.removeLast().removeFromSuperview() }
         while elements.count < tree.count { let e = ElementView(frame: .zero); _simUseRole(e); elements.append(e); addSubview(e) }

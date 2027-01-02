@@ -769,10 +769,10 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
     private func choose(_ child: ChildView) {
         if let value = child.traits.choice(as: SelectionValue.self) { selection = value }
     }
-    private var segmentFont: Font { usesGlass ? .system(size: 13, weight: .medium) : .system(size: 13) }
+    private var segmentFont: Font { isOnBarGlass ? .system(size: 15) : usesGlass ? .system(size: 13, weight: .medium) : .system(size: 13) }
     /// The choices as they look in the chosen segment.
     private func boldForms<V: View>(@ViewBuilder _ segments: @escaping ([ChildView]) -> V) -> some View {
-        let font = Font.system(size: 13, weight: .semibold)
+        let font = isOnBarGlass ? segmentFont : Font.system(size: 13, weight: .semibold)
         return ChildrenReader(content.environment(\.font, font).environment(\.segmentFont, font).lineLimit(1)) { segments(Array($0)) }
     }
     public var body: some View {
@@ -786,6 +786,8 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
         }
     }
     /// Outside of lists and bars it has the margins of a bordered button also without a border.
+    private var isOnBarGlass: Bool { isInBar && isWideWindow && usesGlass }
+    @Environment(\.isWideWindow) private var isWideWindow
     private var standsBare: Bool { !isInList && !isInBar && buttonStyle?.isBordered != true }
     /// Next to glass, a grey button with the choice has black text.
     private var menuColor: AnyShapeStyle { isInList ? AnyShapeStyle(usesGlass && areControlsDimmed ? Color.tertiary : Color.secondary) : usesGlass && buttonStyle?.isBordered == true ? AnyShapeStyle(Color.primary) : AnyShapeStyle(TintShapeStyle()) }
@@ -799,7 +801,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
             switch style {
             case .segmented where usesGlass, .palette where usesGlass:
                 boldForms { selectedForms in
-                    GlassSegments(children: Array(children), selectedForms: Array(selectedForms), current: children.firstIndex(where: matches)) { choose(children[$0]) }
+                    GlassSegments(children: Array(children), selectedForms: Array(selectedForms), current: children.firstIndex(where: matches), isGlass: isOnBarGlass) { choose(children[$0]) }
                 }
                 .accessible { $0.element = .containChildren; $0.role = "tabGroup" }
                 .padding(.vertical, isInList ? -0.5 : 0)
