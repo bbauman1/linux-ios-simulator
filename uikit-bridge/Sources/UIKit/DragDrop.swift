@@ -74,6 +74,17 @@ extension NSString: NSItemProviderReading, NSItemProviderWriting {
         String(describing: self).loadData(withTypeIdentifier: type, forItemProviderCompletionHandler: handler)
     }
 }
+extension NSURL: NSItemProviderReading, NSItemProviderWriting {
+    public static var readableTypeIdentifiersForItemProvider: [String] { URL.readableTypeIdentifiersForItemProvider }
+    public static var writableTypeIdentifiersForItemProvider: [String] { URL.writableTypeIdentifiersForItemProvider }
+    public static func object(withItemProviderData data: Data, typeIdentifier: String) throws -> Self {
+        let url = try URL.object(withItemProviderData: data, typeIdentifier: typeIdentifier) as NSURL
+        return unsafeDowncast(url, to: Self.self)
+    }
+    public func loadData(withTypeIdentifier type: String, forItemProviderCompletionHandler handler: @escaping @Sendable (Data?, Error?) -> Void) -> Progress? {
+        (self as URL).loadData(withTypeIdentifier: type, forItemProviderCompletionHandler: handler)
+    }
+}
 
 /// The words alone: other apps, which could show the rest, don't exist here.
 extension NSAttributedString: NSItemProviderReading, NSItemProviderWriting {

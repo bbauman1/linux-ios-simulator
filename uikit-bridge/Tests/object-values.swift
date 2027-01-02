@@ -27,6 +27,14 @@ private let keys: [String: [String]] = [
         let layer: CALayer = CAShapeLayer()
         precondition(keys[layer.classForCoder.description()] == ["path"] && keys[CALayer().classForCoder.description()] == nil)
         precondition(NamedCell().ownName() == "NamedCell")
+        // `isEqual` of any two values, asked as objects
+        let (one, same, other): (Any, Any, Any) = ("a", "a", "b")
+        precondition((one as AnyObject).isEqual(same as AnyObject) && !(one as AnyObject).isEqual(other as AnyObject))
+        // A link that is dropped, and the parts of an address
+        _ = NSItemProvider(object: NSURL(string: "https://example.com/a")!).loadObject(ofClass: NSURL.self) { object, _ in precondition((object as? URL)?.path == "/a") }
+        let parts: [NSTextCheckingKey: String] = [.street: "1 Main St", .zip: "10001"]
+        precondition(parts[.street] == "1 Main St" && parts[.city] == nil)
+        precondition(!UIFont.boldSystemFont(ofSize: 12).fontDescriptor.symbolicTraits.contains(.traitCondensed))
         // Rectangles that touch don't overlap. As printed on macOS.
         let box = CGRect(x: 0, y: 0, width: 10, height: 10)
         let others = [CGRect(x: 10, y: 0, width: 10, height: 10), CGRect(x: 10, y: 10, width: 5, height: 5), CGRect(x: 5, y: 5, width: 0, height: 0),

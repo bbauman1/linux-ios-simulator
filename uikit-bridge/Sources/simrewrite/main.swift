@@ -929,6 +929,10 @@ final class Rewriter: SyntaxVisitor {
             let object = text.hasSuffix("?") ? String(text.dropLast()) : text
             if objects.contains(object) || parameter(object, of: n) == "AnyObject" { edits.append((range(base), "(\(object) as\(text.hasSuffix("?") ? "?" : "!") NSObject)\(text.hasSuffix("?") ? "?" : "")")) }
         }
+        // `(a as AnyObject).isEqual(b)`
+        if name == "isEqual", let c = base.as(TupleExprSyntax.self), c.elements.count == 1, c.elements.first!.trimmedDescription.hasSuffix(" as AnyObject") {
+            let end = range(c.elements.first!).upperBound; edits.append((end..<end, " as! NSObject"))
+        }
         // `case (let a?, let b?): a.isEqual(b)`, where the function's parameters are AnyObject
         if name == "isEqual", base.is(DeclReferenceExprSyntax.self), objects.contains(text) || comparesObjects(n) { edits.append((range(base), "(\(text) as! NSObject)")) }
         // `x.perform(a)?.takeUnretainedValue().perform(b)`

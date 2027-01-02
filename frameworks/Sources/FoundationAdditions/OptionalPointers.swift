@@ -38,6 +38,10 @@ import Glibc
 @_disfavoredOverload @discardableResult public func memset(_ to: UnsafeMutableRawPointer!, _ value: Int32, _ count: Int) -> UnsafeMutableRawPointer! { to.map { Glibc.memset($0, value, count) } }
 @_disfavoredOverload @discardableResult public func memmove(_ to: UnsafeMutableRawPointer!, _ from: UnsafeRawPointer!, _ count: Int) -> UnsafeMutableRawPointer! { count == 0 ? to : Glibc.memmove(to!, from!, count) }
 @_disfavoredOverload public func memcmp(_ one: UnsafeRawPointer!, _ other: UnsafeRawPointer!, _ count: Int) -> Int32 { count == 0 ? 0 : Glibc.memcmp(one!, other!, count) }
+@_disfavoredOverload public func memmem(_ big: UnsafeRawPointer!, _ length: Int, _ little: UnsafeRawPointer!, _ count: Int) -> UnsafeMutableRawPointer! {
+  guard let big, length > 0 else { return nil }
+  return Glibc.memmem(big, length, little ?? big, little == nil ? 0 : count)
+}
 /// Apple's hands the function a pointer that is never nil, which it isn't here either.
 @_disfavoredOverload @discardableResult public func pthread_key_create(_ key: UnsafeMutablePointer<pthread_key_t>!, _ end: (@convention(c) (UnsafeMutableRawPointer) -> Void)?) -> Int32 {
   Glibc.pthread_key_create(key!, unsafeBitCast(end, to: (@convention(c) (UnsafeMutableRawPointer?) -> Void)?.self))
