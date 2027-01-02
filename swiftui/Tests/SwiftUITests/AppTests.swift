@@ -152,6 +152,26 @@ import ExampleApps
         h.tap(h.element(label: "Clear text"))
         #expect(h.labels.contains("chosen: "))
     }
+    @Test func suggestionsCompleteToTokens() {
+        struct Kind: Identifiable { let id: String }
+        struct V: View {
+            @State var q = ""
+            @State var chosen: [Kind] = []
+            var body: some View {
+                NavigationStack { Text("chosen: \(chosen.map(\.id).joined())").navigationTitle("F").toolbar {}
+                    .searchable(text: $q, tokens: $chosen) { Text($0.id) }
+                    .searchSuggestions { Text("Blue one").searchCompletion(Kind(id: "Blue")); Text("Red text").searchCompletion("red") } }
+            }
+        }
+        let h = phone(V())
+        h.tap(h.control(label: "Search")); h.type("bl")
+        h.tap(h.control(label: "Blue one"))
+        #expect(h.labels.contains("chosen: Blue") && !h.editing.hasText.current)
+        h.tap(h.control(label: "Blue one"))
+        #expect(h.labels.contains("chosen: Blue"))
+        h.tap(h.control(label: "Red text"))
+        #expect(h.editing.hasText.current && !h.labels.contains("Red text"))
+    }
     @Test func searchingReplacesTheTitleUntilCancel() {
         struct V: View { @State var q = ""; var body: some View { NavigationStack { List { Text(q.isEmpty ? "all" : q) }.navigationTitle("F").searchable(text: $q) } } }
         let h = phone(V())
