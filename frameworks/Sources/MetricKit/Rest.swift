@@ -16,8 +16,8 @@ open class MetricManager: NSObject, @unchecked Sendable {
   public var metricReports: some AsyncSequence<MetricReport, Never> { AsyncStream<MetricReport> { $0.finish() } }
   public var diagnosticReports: some AsyncSequence<DiagnosticReport, Never> { AsyncStream<DiagnosticReport> { $0.finish() } }
   public convenience init(enabledStateReportingDomains: Set<StateReportingDomain>) { self.init(); self.enabledStateReportingDomains = enabledStateReportingDomains }
-  open func trackLaunchTask<Result, Failure>(id: LaunchTaskID, onTrackingError: ((MetricManager.LaunchTaskError) -> Void)? = nil, _ c: () async throws(Failure) -> Result) async throws(Failure) -> Result { _missing("trackLaunchTask") }
-  open func trackLaunchTask<Result, Failure>(id: LaunchTaskID, onTrackingError: ((MetricManager.LaunchTaskError) -> Void)? = nil, _ c: () throws(Failure) -> Result) throws(Failure) -> Result { _missing("trackLaunchTask") }
+  open func trackLaunchTask<Result, Failure>(id: LaunchTaskID, onTrackingError: ((MetricManager.LaunchTaskError) -> Void)? = nil, _ c: () async throws(Failure) -> Result) async throws(Failure) -> Result { try await c() }
+  open func trackLaunchTask<Result, Failure>(id: LaunchTaskID, onTrackingError: ((MetricManager.LaunchTaskError) -> Void)? = nil, _ c: () throws(Failure) -> Result) throws(Failure) -> Result { try c() }
 }
 extension MetricManager { public struct LaunchTaskError: Swift.Error, @unchecked Sendable {
   private var _taskID: LaunchTaskID?; public var taskID: LaunchTaskID { get { _taskID ?? LaunchTaskID() } set { _taskID = newValue } }
