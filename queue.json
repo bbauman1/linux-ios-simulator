@@ -197,6 +197,14 @@
    "title": "Glass under masks, segmented controls as glass in bars, and turned glass in UIKit",
    "body": "## What changes\n- **Glass and materials under a mask** (`.mask`, `verticalFadeMask`-like gradients around a scroll view) see the page behind them. They were black or gray.\n- **The bar that shrinks** no longer has a dent at its right end: a small piece of glass on a larger one of its group keeps the larger one's outline.\n- **Segmented controls in bars** are pieces of glass themselves in the iOS 27 look, 48 points high, on iPhones as on iPads, in SwiftUI and UIKit. A font weight from outside doesn't change their titles.\n- **Turned and tilted glass in UIKit** shows the page behind it. It was a flat fill.\n- **Status bar**: dark at first in light mode and light in dark mode over a page of medium brightness, as on iOS 27.\n- **The keyboard's search key** is gray while a search field is empty.\n- New test pages in app 14: `masked`, `bar-picker`, and `own-views -views segments`.\n- `tapsim play` says that an app may still have been building when it shows no picture in 30 seconds.\n\n## Checked\n- Renderer (10,711 checks), UIKit (iOS 18 and 27), SwiftUI (776 tests) and the bridge's keyboard tests pass.\n- Ten more apps made for iOS 26 open unedited. Two were compared with their own pictures.\n\nNot measured on iOS 27.2 yet: the new test pages. Segments were measured on an iPad.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
    "since": 1798866856.9955256
+  },
+  {
+   "pr": 1000321,
+   "branch": "swiftui/merge",
+   "sha": "22d40a50fadeb5a6ae64d261442e07cc4fe067bc",
+   "title": "Edited rows named as on iOS, and quicker moving shapes",
+   "body": "Small SwiftUI improvements for lists and moving pages.\n\n- The marks of a list in editing have the names, roles and sizes from Apple's accessibility tree (\"remove\" with the identifier minus.circle.fill, and \"Reorder\" as a button as high as the row). Handles can be grabbed along their whole height.\n- Shapes that stay the same keep their layout while a page moves: 600 moving circles take 8% less processor time a frame.\n\nChecked: all SwiftUI tests with and without the system frameworks, and 86 pictures of five test apps are unchanged.",
+   "since": 1798866893.155697
   }
  ],
  "refused": {
@@ -223,8 +231,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798866880.183944,
-  "beat": 1798866880.183944
+  "since": 1798866895.790743,
+  "beat": 1798866895.7907434
  },
  "limit": 8,
  "runs": [
@@ -584,7 +592,7 @@
   1000304,
   1000300
  ],
- "last": 1000320,
+ "last": 1000321,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
