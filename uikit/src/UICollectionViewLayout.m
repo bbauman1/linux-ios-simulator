@@ -75,7 +75,7 @@ static void Add(NSMutableDictionary<NSString *, NSMutableArray<NSIndexPath *> *>
 - (NSString *)description { return [NSString stringWithFormat:@"<%@ %d %@ %@>", [self class], (int)_updateAction, _indexPathBeforeUpdate, _indexPathAfterUpdate]; }
 @end
 
-@implementation UICollectionViewLayout { BOOL _ready; }
+@implementation UICollectionViewLayout { BOOL _ready, _simCounting; }
 + (Class)layoutAttributesClass { return [UICollectionViewLayoutAttributes class]; }
 - (instancetype)init { if ((self = [super init])) _simDecorations = [NSMutableDictionary new]; return self; }
 - (instancetype)initWithCoder:(NSCoder *)c {
@@ -90,7 +90,21 @@ static void Add(NSMutableDictionary<NSString *, NSMutableArray<NSIndexPath *> *>
 - (void)invalidateLayout {
   UICollectionViewLayoutInvalidationContext *c = [[[self class] invalidationContextClass] new];
   c.simEverything = YES;
+  c.simCounts = _simCounting;
+  _simAskAgain = YES;
   [self invalidateLayoutWithContext:c];
+}
+- (void)simInvalidateCounts:(BOOL)everything {
+  if (!everything && [self methodForSelector:@selector(invalidateLayoutWithContext:)] != [UICollectionViewLayout instanceMethodForSelector:@selector(invalidateLayoutWithContext:)]) {
+    // Items came and went. Layouts that keep their own list, such as ChatLayout, change it in prepareForCollectionViewUpdates:, and only make a new one for invalidateEverything.
+    UICollectionViewLayoutInvalidationContext *c = [[[self class] invalidationContextClass] new];
+    c.simCounts = YES;
+    [self invalidateLayoutWithContext:c];
+    return;
+  }
+  _simCounting = YES;
+  [self invalidateLayout];
+  _simCounting = NO;
 }
 - (void)invalidateLayoutWithContext:(UICollectionViewLayoutInvalidationContext *)c {
   _ready = NO;

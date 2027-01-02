@@ -32,7 +32,7 @@ extension CIContextOption {
   public static let cvMetalTextureCache = CIContextOption(rawValue: "kCIContextCVMetalTextureCache")
 }
 extension CIImage {
-  public var definition: CIFilterShape { get { _simKept(self, "definition") ?? _missing() } set { _simKeep(self, "definition", newValue) } }
+  public var definition: CIFilterShape { CIFilterShape(rect: extent) }
   public var contentHeadroom: Float { get { _simKept(self, "contentHeadroom") ?? 0 } set { _simKeep(self, "contentHeadroom", newValue) } }
   public var isOpaque: Bool { get { _simKept(self, "isOpaque") ?? false } set { _simKeep(self, "isOpaque", newValue) } }
   public var contentAverageLightLevel: Float { get { _simKept(self, "contentAverageLightLevel") ?? 0 } set { _simKeep(self, "contentAverageLightLevel", newValue) } }
@@ -61,7 +61,6 @@ extension CIImageOption {
 }
 extension CIFilter {
   public var isEnabled: Bool { get { _simKept(self, "isEnabled") ?? false } set { _simKeep(self, "isEnabled", newValue) } }
-  public static func localizedDescription(forFilterName: String) -> String? { nil }
 }
 extension CIRAWFilter {
   @discardableResult public func downloadResources(timeout: TimeInterval, completionHandler: @escaping ((any Error)?) -> Void) -> Progress { completionHandler(_unavailable()); return Progress(totalUnitCount: 0) }
@@ -73,10 +72,6 @@ extension CIColor {
 extension CIVector {
   public var stringRepresentation: String { get { _simKept(self, "stringRepresentation") ?? "" } set { _simKeep(self, "stringRepresentation", newValue) } }
   public var cgAffineTransformValue: CGAffineTransform { get { _simKept(self, "cgAffineTransformValue") ?? .identity } set { _simKeep(self, "cgAffineTransformValue", newValue) } }
-}
-extension CIKernel {
-}
-extension CIWarpKernel {
 }
 extension CIFormat {
   public static let RGB10 = CIFormat(rawValue: 1 << 11)
@@ -90,8 +85,6 @@ extension CIRenderTask {
   public var plannedPeakMemory: Int { get { _simKept(self, "plannedPeakMemory") ?? 0 } set { _simKeep(self, "plannedPeakMemory", newValue) } }
   public var plannedPixelsOverdrawn: Int { get { _simKept(self, "plannedPixelsOverdrawn") ?? 0 } set { _simKeep(self, "plannedPixelsOverdrawn", newValue) } }
   public var plannedPixelsProcessed: Int { get { _simKept(self, "plannedPixelsProcessed") ?? 0 } set { _simKeep(self, "plannedPixelsProcessed", newValue) } }
-}
-extension CIImageAccumulator {
 }
 extension CIFaceFeature {
   public var hasTrackingID: Bool { get { _simKept(self, "hasTrackingID") ?? false } set { _simKeep(self, "hasTrackingID", newValue) } }

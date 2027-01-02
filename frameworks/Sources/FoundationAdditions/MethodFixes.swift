@@ -14,12 +14,6 @@ extension OutputStream {
   @_silgen_name("tapsim_output_stream_error") public func _safeError() -> (any Error)? { streamStatus == .error ? foundationsError() : nil }
 }
 
-// The opposite of a built-in set, such as CharacterSet.alphanumerics.inverted, couldn't be changed: adding or removing a character
-// stopped the program. This one is found before Foundation's own. Inverting a copy in place gives a set that can be changed.
-extension CharacterSet {
-  @_silgen_name("$s10Foundation12CharacterSetV8invertedACvg") public func _changeableInverted() -> CharacterSet { var c = self; c.invert(); return c }
-}
-
 // The version of iOS that the app sees, where Foundation told that of Linux. Found before Foundation's own, like the one above.
 private let version: OperatingSystemVersion = {
   let environment = ProcessInfo.processInfo.environment
@@ -46,6 +40,22 @@ extension NSNumber {
   @_silgen_name("$s10Foundation8NSNumberC11stringValueSSvg") private func foundationsStringValue() -> String
   @_silgen_name("tapsim_number_description") public func _wholeDescription() -> String { Self.whole(foundationsDescription()) }
   @_silgen_name("tapsim_number_string") public func _wholeStringValue() -> String { Self.whole(foundationsStringValue()) }
+  /// Foundation's numbers have no getValue, so asking for a number's bytes stopped the program.
+  @_silgen_name("tapsim_number_bytes") public func _copyBytes(_ place: UnsafeMutableRawPointer) {
+    func copy<T>(_ value: T) { withUnsafeBytes(of: value) { place.copyMemory(from: $0.baseAddress!, byteCount: $0.count) } }
+    switch UInt8(bitPattern: objCType.pointee) {
+    case UInt8(ascii: "c"), UInt8(ascii: "B"): copy(int8Value)
+    case UInt8(ascii: "C"): copy(uint8Value)
+    case UInt8(ascii: "s"): copy(int16Value)
+    case UInt8(ascii: "S"): copy(uint16Value)
+    case UInt8(ascii: "i"): copy(int32Value)
+    case UInt8(ascii: "I"): copy(uint32Value)
+    case UInt8(ascii: "Q"), UInt8(ascii: "L"): copy(uint64Value)
+    case UInt8(ascii: "f"): copy(floatValue)
+    case UInt8(ascii: "d"): copy(doubleValue)
+    default: copy(int64Value)
+    }
+  }
   private static func whole(_ text: String) -> String { text.hasSuffix(".0") ? String(text.dropLast(2)) : text }
 }
 
@@ -111,7 +121,11 @@ extension Timer {
     (OutputStream.self, "$s10Foundation12OutputStreamC11streamErrors0E0_pSgvg", "tapsim_output_stream_error"),
     (NSNumber.self, "$s10Foundation8NSNumberC11descriptionSSvg", "tapsim_number_description"),
     (NSNumber.self, "$s10Foundation8NSNumberC11stringValueSSvg", "tapsim_number_string"),
+    (NSNumber.self, "$s10Foundation7NSValueC8getValueyySvF", "tapsim_number_bytes"),
+    (type(of: NSNumber(value: true)), "$s10Foundation7NSValueC8getValueyySvF", "tapsim_number_bytes"),  // true and false have a class of their own
     (Progress.self, "$s10Foundation8ProgressC14totalUnitCounts5Int64Vvs", "tapsim_progress_total"),
+    (Progress.self, "$s10Foundation8ProgressC20localizedDescriptionSSSgvg", "tapsim_progress_text"),
+    (Progress.self, "$s10Foundation8ProgressC30localizedAdditionalDescriptionSSSgvg", "tapsim_progress_more_text"),
     (Bundle.self, "$s10Foundation6BundleC6object20forInfoDictionaryKeyypSgSS_tF", "tapsim_bundle_info"),
     (Bundle.self, "$s10Foundation6BundleC23localizedInfoDictionarySDySSypGSgvg", "tapsim_bundle_localized_info"),
     (FileManager.self, "$s20FoundationEssentials11FileManagerC4urls3for2inSayAA3URLVGAC19SearchPathDirectoryO_AC0iJ10DomainMaskVtF", "tapsim_file_folders"),
@@ -130,17 +144,23 @@ extension Timer {
     (NSRegularExpression.self, objectHash, "tapsim_expression_hash"), (NSURLQueryItem.self, objectHash, "tapsim_query_hash"),
     (NSPersonNameComponents.self, objectHash, "tapsim_person_hash"),
   ]
+  func replace(_ place: UnsafeMutableRawPointer, _ new: UnsafeMutableRawPointer) {
+    let page = UnsafeMutableRawPointer(bitPattern: Int(bitPattern: place) & ~(Int(getpagesize()) - 1))!
+    guard mprotect(page, Int(getpagesize()), PROT_READ | PROT_WRITE) == 0 else { return }
+    place.storeBytes(of: new, as: UnsafeMutableRawPointer.self)
+  }
   for (type, old, new) in methods + hashes + socketMethods {
     guard let old = dlsym(nil, old), let new = dlsym(nil, new) else { continue }
     let metadata = unsafeBitCast(type, to: UnsafeMutableRawPointer.self)
     let size = Int(metadata.load(fromByteOffset: 32, as: UInt32.self)) - Int(metadata.load(fromByteOffset: 36, as: UInt32.self))
     guard size > 0, size < 1 << 16 else { continue }
     for offset in stride(from: 40, to: size, by: 8) where metadata.load(fromByteOffset: offset, as: UnsafeMutableRawPointer?.self) == old {
-      let place = metadata + offset, page = UnsafeMutableRawPointer(bitPattern: Int(bitPattern: place) & ~(Int(getpagesize()) - 1))!
-      guard mprotect(page, Int(getpagesize()), PROT_READ | PROT_WRITE) == 0 else { continue }
-      place.storeBytes(of: new, as: UnsafeMutableRawPointer.self)
+      replace(metadata + offset, new)
     }
   }
+  #if !SIM_OBJC_RUNTIME
+  fixCharacterMethods(replace)
+  #endif
 }
 #if !SIM_OBJC_RUNTIME
 extension NSValue {

@@ -390,6 +390,12 @@ static void Crypto(void) {
   CHECK(CCCrypt(kCCEncrypt, kCCAlgorithmAES, 0, key, 32, b, a, 32, out, 32, &n) == kCCSuccess && n == 32 && memcmp(out, a, 32));
   CHECK(CCCrypt(kCCDecrypt, kCCAlgorithmAES, 0, key, 32, b, out, 32, back, 32, &n) == kCCSuccess && !memcmp(back, a, 32));
   CHECK(SecRandomCopyBytes(kSecRandomDefault, 32, b) == errSecSuccess && memcmp(a, b, 32));
+  const uint8_t der[] = {0x30, 0x00}; SecTrustRef trust = NULL; SecTrustResultType how = kSecTrustResultProceed;
+  SecCertificateRef c = SecCertificateCreateWithData(NULL, (__bridge CFDataRef)[NSData dataWithBytes:der length:2]);
+  CHECK(c && !SecCertificateCreateWithData(NULL, (__bridge CFDataRef)[@"no" dataUsingEncoding:NSUTF8StringEncoding]));
+  CHECK(SecTrustCreateWithCertificates((__bridge CFArrayRef)@[(__bridge id)c], NULL, &trust) == errSecSuccess && SecTrustGetCertificateCount(trust) == 1);
+  CHECK([(__bridge_transfer NSData *)SecCertificateCopyData(SecTrustGetCertificateAtIndex(trust, 0)) length] == 2 && !SecTrustGetCertificateAtIndex(trust, 1));
+  CHECK(SecTrustEvaluate(trust, &how) == errSecSuccess && how == kSecTrustResultRecoverableTrustFailure);  // nothing was verified
   CHECK(OSSwapHostToBigInt16(0x1234) == 0x3412 && OSSwapInt32(0x11223344) == 0x44332211 && OSSwapHostToLittleInt32(5) == 5);
   char model[4]; size_t size = 0;
   CHECK(sysctlbyname("hw.machine", NULL, &size, NULL, 0) == 0 && size > 4);

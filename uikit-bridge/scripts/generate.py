@@ -139,7 +139,7 @@ LITERALS = {"UIColor": "init(_colorLiteralRed red: Float, green: Float, blue: Fl
 MEMBERS = {"UIResponder": "open var undoManager: UndoManager? { UIResponder._undoManager(of: self) }",
            "UIWebView": "public private(set) var request: URLRequest?\n  open func loadRequest(_ request: URLRequest) { self.request = request; loadHTMLString(\"\", baseURL: nil) }"}
 # Initializers that extensions of apps use to conform to a protocol of theirs. Apple's are Objective-C, where every initializer can do that.
-REQUIRED = {("UIImage", "init(data:)"), ("UIStoryboardSegue", "init(identifier:source:destination:performHandler:)")}  # the segue for generic types, as in R.swift
+REQUIRED = {("UIImage", "init(data:)"), ("UIColor", "init(cgColor:)"), ("UIColor", "init(red:green:blue:alpha:)"), ("UIColor", "init(white:alpha:)"), ("UIColor", "init(hue:saturation:brightness:alpha:)"), ("UIStoryboardSegue", "init(identifier:source:destination:performHandler:)")}  # the segue for generic types, as in R.swift
 CODER = {"CALayer", "UIView", "UIViewController", "UICollectionViewLayout", "NSTextStorage", "UIBarItem"}
 ACCESSIBILITY = ["UIResponder", "UIBarItem", "UIBarButtonItem", "UINavigationItem"]
 
@@ -936,7 +936,8 @@ class Generator:
         s = self.sel(d.selector)
         args = [(p.type, p.name) for p in d.params]
         call = f"unsafeBitCast(f, to: ({self.cfunc([t for t, _ in args], '_P?')}).self)({', '.join(['o', f'_S[{s}]!'] + [t.to(e) for t, e in args])})"
-        self.line(f"  public {'override ' if override else ''}init({', '.join(p.declare() for p in d.params)}) {{ _begin(); super.init({a}); if _end() {{ _construct(self, {s}, {{ o, f in {call} }}) }} }}")
+        must = "required " if (name, d.name) in REQUIRED else "override " if override else ""
+        self.line(f"  public {must}init({', '.join(p.declare() for p in d.params)}) {{ _begin(); super.init({a}); if _end() {{ _construct(self, {s}, {{ o, f in {call} }}) }} }}")
 
     def write_parts(self):
         """Several files of about the same size, so that Swift can compile them at the same time."""

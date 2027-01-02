@@ -137,7 +137,7 @@ open class SCNMaterialProperty: NSObject {
     if let made { return made }
     guard color == nil else { made = .some(nil); return nil }
     // Materials of one scene often name the same file.
-    let name = (given as? URL).map { $0.path + (plain ? " plain" : "") }
+    let name = (given as? URL ?? (given as? MDLURLTexture)?.url).map { $0.path + (plain ? " plain" : "") }
     if let name, let t = Self.shared[name]?.texture { made = .some(t); return t }
     let t = (given as? any MTLTexture).map { Texture($0) } ?? picture.flatMap { Texture($0, plain: plain) }; made = .some(t)
     if let name, let t { Self.shared = Self.shared.filter { $0.value.texture != nil }; Self.shared[name] = Shared(texture: t) }
@@ -159,7 +159,7 @@ open class SCNMaterialProperty: NSObject {
     case let i as UIImage: i.cgImage
     case let i as CGImage where isTruly(i, CGImage.self): i
     case let s as String: (UIImage(named: s) ?? UIImage(contentsOfFile: s) ?? Bundle.main.path(forResource: s, ofType: nil).flatMap { UIImage(contentsOfFile: $0) })?.cgImage
-    case let u as URL: UIImage(contentsOfFile: u.path)?.cgImage
+    case let u as URL: (UIImage(contentsOfFile: u.path) ?? _usdData(at: u).flatMap { UIImage(data: $0) })?.cgImage
     case let t as MDLTexture: t._simPicture
     case let l as CALayer:
       UIGraphicsImageRenderer(size: l.bounds.size).image { l.render(in: $0.cgContext) }.cgImage
@@ -181,6 +181,8 @@ open class SCNMaterial: NSObject, NSCopying {
   public let ambientOcclusion = SCNMaterialProperty(), selfIllumination = SCNMaterialProperty(UIColor.black), metalness = SCNMaterialProperty(0.0), roughness = SCNMaterialProperty(0.2), clearCoat = SCNMaterialProperty(), clearCoatRoughness = SCNMaterialProperty(), clearCoatNormal = SCNMaterialProperty()
   open var lightingModel = LightingModel.blinn { didSet { Changes.note() } }
   open var shininess: CGFloat = 1 { didSet { Changes.note() } }
+  /// Whether bright colors get duller, as RealityKit draws them
+  public var _toned = false
   open var locksAmbientWithDiffuse = true, fresnelExponent: CGFloat = 0, isLitPerPixel = true
   private var alpha: CGFloat = 1, tweens = Tweens()
   public let _moves = _SCNMoves(["transparency": "t"], rest: true)
@@ -220,7 +222,7 @@ open class SCNMaterial: NSObject, NSCopying {
     }
     (c.name, c.lightingModel, c.shininess, c.transparency, c.transparencyMode, c.isDoubleSided, c.fillMode, c.cullMode, c.blendMode) = (name, lightingModel, shininess, transparency, transparencyMode, isDoubleSided, fillMode, cullMode, blendMode)
     (c.shaderModifiers, c.program, c.arguments, c.fresnelExponent) = (shaderModifiers, program, arguments, fresnelExponent)
-    (c.writesToDepthBuffer, c.readsFromDepthBuffer, c.locksAmbientWithDiffuse, c.colorBufferWriteMask) = (writesToDepthBuffer, readsFromDepthBuffer, locksAmbientWithDiffuse, colorBufferWriteMask)
+    c._toned = _toned; (c.writesToDepthBuffer, c.readsFromDepthBuffer, c.locksAmbientWithDiffuse, c.colorBufferWriteMask) = (writesToDepthBuffer, readsFromDepthBuffer, locksAmbientWithDiffuse, colorBufferWriteMask)
     return c
   }
 }

@@ -6,10 +6,15 @@
 #include <math.h>
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wnullability-completeness"  // only what Swift callers pass nil for is marked
+#ifndef SIM_CMTIME  // Swift has these from compiler/overlay/objc/CoreMedia.h already.
+#define SIM_CMTIME
 typedef int64_t CMTimeValue; typedef int32_t CMTimeScale; typedef int64_t CMTimeEpoch;
-typedef NS_OPTIONS(uint32_t, CMTimeFlags) { kCMTimeFlags_Valid = 1, kCMTimeFlags_HasBeenRounded = 2, kCMTimeFlags_PositiveInfinity = 4, kCMTimeFlags_NegativeInfinity = 8, kCMTimeFlags_Indefinite = 16 };
+typedef NS_OPTIONS(uint32_t, CMTimeFlags) { kCMTimeFlags_Valid = 1, kCMTimeFlags_HasBeenRounded = 2, kCMTimeFlags_PositiveInfinity = 4, kCMTimeFlags_NegativeInfinity = 8, kCMTimeFlags_Indefinite = 16, kCMTimeFlags_ImpliedValueFlagsMask = 28 };
 typedef struct { CMTimeValue value; CMTimeScale timescale; CMTimeFlags flags; CMTimeEpoch epoch; } CMTime;
 typedef struct { CMTime start, duration; } CMTimeRange;
+typedef struct { CMTimeRange source, target; } CMTimeMapping;
+typedef struct { CMTime duration, presentationTimeStamp, decodeTimeStamp; } CMSampleTimingInfo;
+#endif
 static const CMTime kCMTimeZero = {0, 1, kCMTimeFlags_Valid, 0}, kCMTimeInvalid = {0, 0, (CMTimeFlags)0, 0},
     kCMTimeIndefinite = {0, 0, (CMTimeFlags)(kCMTimeFlags_Valid | kCMTimeFlags_Indefinite), 0}, kCMTimePositiveInfinity = {0, 0, (CMTimeFlags)(kCMTimeFlags_Valid | kCMTimeFlags_PositiveInfinity), 0},
     kCMTimeNegativeInfinity = {0, 0, (CMTimeFlags)(kCMTimeFlags_Valid | kCMTimeFlags_NegativeInfinity), 0};
@@ -68,7 +73,6 @@ static inline bool CMTimeRangeEqual(CMTimeRange a, CMTimeRange b) { return !CMTi
 static const CMTimeRange kCMTimeRangeZero = {{0, 1, kCMTimeFlags_Valid, 0}, {0, 1, kCMTimeFlags_Valid, 0}}, kCMTimeRangeInvalid = {{0, 0, (CMTimeFlags)0, 0}, {0, 0, (CMTimeFlags)0, 0}};
 #define CMTIMERANGE_IS_VALID(r) (CMTIME_IS_VALID((r).start) && CMTIME_IS_VALID((r).duration))
 #define CMTIMERANGE_IS_INVALID(r) (!CMTIMERANGE_IS_VALID(r))
-typedef struct { CMTimeRange source, target; } CMTimeMapping;
 typedef CFIndex CMItemCount;
 typedef CFIndex CMItemIndex;
 typedef int32_t CMPersistentTrackID;
@@ -83,7 +87,6 @@ typedef const struct SIM_CF(id) opaqueCMFormatDescription *CMFormatDescriptionRe
 typedef CMFormatDescriptionRef CMVideoFormatDescriptionRef, CMAudioFormatDescriptionRef;
 typedef struct SIM_CF(id) OpaqueCMBlockBuffer *CMBlockBufferRef;
 typedef struct { int32_t width, height; } CMVideoDimensions;
-typedef struct { CMTime duration, presentationTimeStamp, decodeTimeStamp; } CMSampleTimingInfo;
 #import <CoreAudio/SIMSoundTypes.h>
 CF_EXPORT CMMediaType CMFormatDescriptionGetMediaType(CMFormatDescriptionRef d);
 CF_EXPORT FourCharCode CMFormatDescriptionGetMediaSubType(CMFormatDescriptionRef d);
@@ -172,6 +175,7 @@ CF_EXPORT CMTime CMSampleBufferGetDecodeTimeStamp(CMSampleBufferRef _Nonnull b);
 CF_EXPORT size_t CMSampleBufferGetTotalSampleSize(CMSampleBufferRef _Nonnull b);
 CF_EXPORT size_t CMSampleBufferGetSampleSize(CMSampleBufferRef _Nonnull b, CMItemCount index) CF_SWIFT_NAME(CMSampleBufferGetSampleSize(_:at:));
 CF_EXPORT Boolean CMSampleBufferIsValid(CMSampleBufferRef _Nonnull b);
+CF_EXPORT OSStatus CMSampleBufferInvalidate(CMSampleBufferRef _Nonnull b);
 
 // MARK: Clocks. A timebase runs at a rate of its own on top of a clock.
 typedef struct SIM_CF(id) OpaqueCMClock *CMClockRef;

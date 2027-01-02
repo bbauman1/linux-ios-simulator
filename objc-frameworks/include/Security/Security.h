@@ -28,6 +28,20 @@ typedef CF_ENUM(uint32_t, SecTrustResultType) {
   kSecTrustResultRecoverableTrustFailure = 5, kSecTrustResultFatalTrustFailure = 6, kSecTrustResultOtherError = 7,
 };
 CF_EXPORT OSStatus SecTrustEvaluate(SecTrustRef trust, SecTrustResultType *result);
+#ifndef __swift__  // Swift has these from its own module.
+// Trust objects made by hand, as networking libraries do to pin certificates. Nothing is verified here: evaluating one always reports a failure, and keys are not read.
+CF_EXPORT SecCertificateRef SecCertificateCreateWithData(CFAllocatorRef a, CFDataRef data) CF_RETURNS_RETAINED;
+CF_EXPORT CFDataRef SecCertificateCopyData(SecCertificateRef certificate) CF_RETURNS_RETAINED;
+CF_EXPORT OSStatus SecTrustCreateWithCertificates(CFTypeRef certificates, CFTypeRef policies, SecTrustRef CF_RETURNS_RETAINED *trust);
+CF_EXPORT CFIndex SecTrustGetCertificateCount(SecTrustRef trust);
+CF_EXPORT SecCertificateRef SecTrustGetCertificateAtIndex(SecTrustRef trust, CFIndex i);
+CF_EXPORT CFArrayRef SecTrustCopyCertificateChain(SecTrustRef trust) CF_RETURNS_RETAINED;
+CF_EXPORT SecKeyRef SecTrustCopyPublicKey(SecTrustRef trust) CF_RETURNS_RETAINED;
+CF_EXPORT SecKeyRef SecTrustCopyKey(SecTrustRef trust) CF_RETURNS_RETAINED;
+CF_EXPORT OSStatus SecTrustSetPolicies(SecTrustRef trust, CFTypeRef policies);
+CF_EXPORT OSStatus SecTrustSetAnchorCertificates(SecTrustRef trust, CFArrayRef certificates);
+CF_EXPORT OSStatus SecTrustSetAnchorCertificatesOnly(SecTrustRef trust, Boolean only);
+#endif
 typedef CF_ENUM(uint32_t, SecPadding) { kSecPaddingNone = 0, kSecPaddingPKCS1 = 1, kSecPaddingOAEP = 2 };
 CF_EXPORT size_t SecKeyGetBlockSize(SecKeyRef key);
 CF_EXPORT OSStatus SecKeyEncrypt(SecKeyRef key, SecPadding padding, const uint8_t *in, size_t inLength, uint8_t *out, size_t *outLength);

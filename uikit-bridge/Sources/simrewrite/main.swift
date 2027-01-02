@@ -1121,7 +1121,7 @@ final class Rewriter: SyntaxVisitor {
     private func converted(_ f: FunctionTypeSyntax) -> Bool {
         (f.parameters.map(\.type) + [f.returnClause.type]).contains { type in
             let text = type.trimmedDescription
-            return text.contains("[") || ["String", "Data", "Date", "URL", "Any", "JSValue", "NSNumber", "NSString", "NSArray", "NSDictionary", "NSData", "NSDate", "NSURL", "NSError", "Error"].contains(text.filter { !"?!() ".contains($0) })
+            return text.contains("[") || ["String", "Data", "Date", "URL", "Any", "UserDefaults", "JSValue", "NSNumber", "NSString", "NSArray", "NSDictionary", "NSData", "NSDate", "NSURL", "NSError", "Error"].contains(text.filter { !"?!() ".contains($0) })
         }
     }
     // A function pointer to a method takes Objective-C's types, which C functions can't have here. The cast of an IMP gives a closure.
@@ -1837,6 +1837,8 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
             out += t.condition.isEmpty ? part + "\n" : "#if \(t.condition)\n\(part)\n#endif\n"
             calls.append(t.condition.isEmpty ? "\(name).\(f)()\n" : "#if \(t.condition)\n\(name).\(f)()\n#endif\n")
         }
+        // UIKit's own generic classes can't be named without their types. Nothing calls an extension's members of theirs by selector.
+        if !t.isClass, ["NSLayoutAnchor", "UITableViewDiffableDataSource", "UICollectionViewDiffableDataSource"].contains(name) { continue }
         let generic = isGeneric(name, all), kind = tables(name, all)
         if generic, kind == .none || !t.isClass && (t.actions.isEmpty && t.outlets.isEmpty || !t.condition.isEmpty) { continue }
         guard isClass && (whole!.inherits || !t.actions.isEmpty) || (!isClass && (whole?.names == t.names || extends(name)) && !(t.actions.isEmpty && t.outlets.isEmpty) && whole?.isClass != true) else { continue }

@@ -118,6 +118,7 @@ extern id SIMFilter(NSString *type);
 extern void SIMReactToTouch(UIView *view, BOOL down, CGFloat radius, CGFloat tint);
 // The gray of a disabled button whose glass has this tint (UIButton.m).
 extern UIColor *SIMOffOnGlass(UIColor *tint, UITraitCollection *t);
+extern UIColor *SIMLabelOnTintInBar(UIColor *tint, UITraitCollection *t);
 /// A piece of glass for UIKit's own bars and buttons: a capsule, except for the frosted kind.
 // The tabs of a wide window: names in a row at the top, or a list in a sidebar.
 @class UITabBarItem, UITab, UITabBarController;
@@ -422,6 +423,7 @@ void SIMTraitsChanged(id<UITraitEnvironment> who, UITraitCollection *old, UITrai
 /// The scroll view that fills a controller's view, if any.
 UIScrollView *SIMScrollOf(UIViewController *c);
 @interface UIScrollView () <SIMFrameClient, UIGestureRecognizerDelegate>
+- (void)simInsetsMayHaveChanged;  // takes the safe area as it is now
 @property(nonatomic, readonly) id simDelegate;  // the stored one: apps override `delegate` to hide a delegate of their own, which is still asked
 /// Something inside is tied to what stays in place, such as the safe area, and is placed again on each move.
 @property(nonatomic) BOOL simHasPinned;
