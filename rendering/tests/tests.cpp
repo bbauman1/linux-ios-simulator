@@ -4174,6 +4174,28 @@ static void glass_outline() {
     sr_release(cache), sr_release(capsule);
 }
 
+// Pieces of one group at the ends of a screen look as they do alone.
+static void scattered_glass() {
+    const int w = 1200, h = 900;
+    const SrGlassShape pieces[] = {{sr_rect(20, 20, 90, 50), 25}, {sr_rect(40, 220, 60, 60), 12}, {sr_rect(300, 40, 70, 70), 35}, {sr_rect(290, 210, 90, 60), 30}, {sr_rect(330, 130, 40, 70), 20}};
+    std::vector<uint8_t> pixels[2];
+    for (int alone = 0; alone < 2; alone++) {
+        pixels[alone].resize(w * h * 4);
+        SrContext *c = sr_context_create_bitmap_on(pixels[alone].data(), w, h, w * 4, SR_PIXELS_RGBA, 3);
+        for (int i = 0; i < 20; i++) sr_context_set_fill_color(c, sr_rgba(i % 2, i % 3 / 2.0, i % 5 / 4.0, 1)), sr_context_fill_rect(c, sr_rect(i * 20, 0, 20, 300));
+        const SrGlassStyle style = {SR_GLASS_CLEAR, false, {0, 0, 0, 0}, 30, SR_GLASS_WITH_LIGHT, 0};
+        if (!alone) sr_context_fill_glass(c, pieces, 5, &style, 1, nullptr);
+        else for (int i = 0; i < 2; i++) sr_context_fill_glass(c, pieces + i, 1, &style, 1, nullptr);
+        if (alone) sr_context_fill_glass(c, pieces + 2, 3, &style, 1, nullptr);
+        sr_release(c);
+    }
+    int most = 0, changed = 0;
+    for (size_t i = 0; i < pixels[0].size(); i++) most = std::max(most, std::abs(pixels[0][i] - pixels[1][i]));
+    for (int y = 0; y < h; y++) changed += std::memcmp(&pixels[0][(size_t)((y * w + 1050) * 4)], &pixels[0][1050 * 4], 4) != 0;
+    if (most > 2 || changed <= 100) printf("scattered glass: %d levels off, %d rows with glass\n", most, changed);
+    CHECK(most <= 2 && changed > 100);
+}
+
 static void reading_together() {
     const int w = 600, h = 900;
     int differ = 0;
@@ -5222,6 +5244,7 @@ int main() {
     reading_in_round_clips();
     holes_by_rule();
     glass_outline();
+    scattered_glass();
     carried_on();
     long_shapes();
     gradient_rows();

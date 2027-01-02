@@ -369,6 +369,14 @@ std::shared_ptr<const Outline> measure(const SkPath &path) {
     o->thick = 2 * *std::max_element(most.begin(), most.end());
     return o;
 }
+// Whether two outlines are the same but for rounding, as when an app works one out anew at every place.
+bool alike(const SkPath &a, const SkPath &b) {
+    const auto p = a.points(), q = b.points();
+    const auto v = a.verbs(), w = b.verbs();
+    if (p.size() != q.size() || v.size() != w.size() || !std::equal(v.begin(), v.end(), w.begin())) return false;
+    for (size_t i = 0; i < p.size(); i++) if (std::fabs(p[i].fX - q[i].fX) > 0.03f || std::fabs(p[i].fY - q[i].fY) > 0.03f) return false;
+    return true;
+}
 struct Prepared {
     float cx, cy, hx, hy, r, size, bend, zone;
     bool turned;
@@ -623,7 +631,7 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
     for (auto &s : shapes) {
         if (s.outline.isEmpty()) { outlines.push_back(nullptr); continue; }
         // Most often only other pieces of the group have changed, or the place.
-        const auto old = std::find_if(m.outlines.begin(), m.outlines.end(), [&](auto &o) { return o && o->path == s.outline; });
+        const auto old = std::find_if(m.outlines.begin(), m.outlines.end(), [&](auto &o) { return o && alike(o->path, s.outline); });
         outlines.push_back(old == m.outlines.end() ? measure(s.outline) : *old);
     }
     m.outlines = std::move(outlines);
@@ -640,10 +648,23 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
     // An arrow is part of the shape before it and bends like it. Its foot is rounded, whatever is merged.
     for (size_t i = 1; i < p.size(); i++) if (p[i].turned) { p[i].bend = p[i - 1].bend; p[i].zone = p[i - 1].zone; }
 
-    auto field = [&](float x, float y, float step, Field &f) {
+    // Pieces can be spread over the whole screen. Those further away from a run than `seen` and where they flow together don't
+    // change what can be seen there. Returns false if none are nearer, and then there is nothing.
+    const bool scattered = p.size() > 1 && std::none_of(p.begin(), p.end(), [](auto &q) { return q.turned; });
+    auto field = [&](float x, float y, float step, float seen, Field &f) {
         alignas(64) Field g;
-        distances(p[0], x, y, step, f);
-        for (size_t i = 1; i < p.size(); i++) { distances(p[i], x, y, step, g); if (p[i].turned) attach(f, g, 4 * px); else join(f, g, k); }
+        bool any = false;
+        for (size_t i = 0; i < p.size(); i++) {
+            const Prepared &q = p[i];
+            if (scattered) {
+                const float across = std::max({q.cx - q.hx - (x + (kRun - 1) * step), x - q.cx - q.hx, 0.f}), along = std::max(std::fabs(y - q.cy) - q.hy, 0.f), far = seen + k;
+                if (across * across + along * along > far * far) continue;
+            }
+            distances(q, x, y, step, any ? g : f);
+            if (any) { if (q.turned) attach(f, g, 4 * px); else join(f, g, k); }
+            any = true;
+        }
+        return any;
     };
     // Rows are built in whole runs, so round the width up; the extra columns are empty.
     m.box = all.makeOutset(px, px).roundOut();
@@ -692,7 +713,12 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
                 continue;
             }
             if (straight) before = x;
-            field(X, Y, 1, f);
+            if (!field(X, Y, 1, 2 * px + 2, f)) {
+                for (auto *v : {&m.sx, &m.sy}) std::fill_n(&(*v)[at], kRun, 0);
+                for (auto *v : {&m.rim, &m.cover, &m.ink}) std::fill_n(&(*v)[at], kRun, 0);
+                std::fill_n(&flat[(size_t)x], kRun, 0);
+                continue;
+            }
             bevel(f, o, &m.sx[at], &m.sy[at], &m.rim[at], &m.cover[at], &m.ink[at]);
             if (lens) lens_bevel(f, curves, lens_depth, bevels, &m.sx[at], &m.sy[at], &m.tx[at], &m.ty[at], &m.dim[at]);
             if (lens) lens_pull(f, curves, bevels, &m.in_sx[at], &m.in_sy[at], &m.in_tx[at], &m.in_ty[at]);
@@ -740,9 +766,9 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
                     before = x;
                 }
                 alignas(64) Field f;
-                field((float)(box.fLeft + x * kStep) + 0.5f, (float)(box.fTop + y * kStep) + 0.5f - s.dy, kStep, f);
                 float *to = &coarse[(size_t)y * (size_t)cw + (size_t)x];
                 const float slope = (s.alpha < 0 ? -1 : 1) / (s.sigma * 6), strength = std::fabs(s.alpha) * 255;
+                if (!field((float)(box.fLeft + x * kStep) + 0.5f, (float)(box.fTop + y * kStep) + 0.5f - s.dy, kStep, 3 * s.sigma, f)) { std::fill_n(to, kRun, s.alpha < 0 ? strength : 0); continue; }
                 for (int i = 0; i < kRun; i++) {
                     float at = unit((f.d[i] - inset) * slope + 0.5f) * Curve::N;
                     int j = (int)at;
@@ -1431,6 +1457,12 @@ static void render_lens_row(const GlassCache::Data &d, int y, int x0, int x1, ui
 // Row y of the glass, columns x0 to x1 rounded out to whole runs, into `out` (a whole row of m.box).
 // What one row needs on the way.
 struct Lines { std::vector<float> wide_knots, far_knots, knots, done; std::vector<uint32_t> out; };
+static bool nothing(const uint8_t *v) {
+    uint64_t eight[kRun / 8], any = 0;
+    std::memcpy(eight, v, sizeof eight);
+    for (uint64_t x : eight) any |= x;
+    return !any;
+}
 static void render_row(const GlassCache::Data &d, Lines &l, const Shade &f, int y, int x0, int x1, uint32_t *out, double *light, size_t *lit) {
     const Map &m = d.map;
     const Map::Row &r = m.rows[(size_t)y];
@@ -1465,6 +1497,8 @@ static void render_row(const GlassCache::Data &d, Lines &l, const Shade &f, int 
                           (f.frosted || (f.clear ? x + ox >= 2 && x + ox + kRun <= 2 * sharp.w - 4 && y + oy >= 1 && y + oy < 2 * sharp.h - 2
                                                  : x + ox >= 0 && x + ox + kRun <= sharp.w && y + oy >= 0 && y + oy < sharp.h));
         const bool solid = flat && f.alpha >= 1;
+        // Between pieces that are spread out.
+        if (!flat && nothing(&m.cover[at]) && nothing(&m.ink[at])) { std::fill_n(out + x, kRun, 0); continue; }
         if (solid && f.frosted) {
             frost(&l.done[(size_t)(x / kKnot)], d.knots, out + x);
             if (y % 8 == 0)
@@ -1567,7 +1601,7 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &given, const Gl
         my = std::round(shapes[0].rect.fTop - d.shapes[0].rect.fTop);
         for (size_t i = 0; same && i < shapes.size(); i++) {
             SkRect a = d.shapes[i].rect.makeOffset(mx, my), b = shapes[i].rect;
-            same = d.shapes[i].outline == shapes[i].outline && std::fabs(d.shapes[i].radius - shapes[i].radius) < 0.02f && std::fabs(d.shapes[i].low - shapes[i].low) < 0.02f && d.shapes[i].turned == shapes[i].turned && d.shapes[i].eased == shapes[i].eased && std::fabs(a.fLeft - b.fLeft) < 0.02f && std::fabs(a.fTop - b.fTop) < 0.02f &&
+            same = alike(d.shapes[i].outline, shapes[i].outline) && std::fabs(d.shapes[i].radius - shapes[i].radius) < 0.02f && std::fabs(d.shapes[i].low - shapes[i].low) < 0.02f && d.shapes[i].turned == shapes[i].turned && d.shapes[i].eased == shapes[i].eased && std::fabs(a.fLeft - b.fLeft) < 0.02f && std::fabs(a.fTop - b.fTop) < 0.02f &&
                    std::fabs(a.fRight - b.fRight) < 0.02f && std::fabs(a.fBottom - b.fBottom) < 0.02f;
         }
     }
