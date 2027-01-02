@@ -5102,6 +5102,7 @@ static void blended_rows() {
     auto any = [&](int n) { seed = seed * 1664525 + 1013904223; return (int)((seed >> 8) % n); };
     std::vector<int> modes = {SR_BLEND_SOFT_LIGHT, SR_BLEND_DESTINATION_IN};
     for (int i = SR_BLEND_GLASS_TINT_LIGHT; i <= SR_BLEND_GLASS_SECOND_DARK; i++) modes.push_back(i);
+    for (int i = SR_BLEND_MATERIAL_FIRST_LIGHT; i <= SR_BLEND_MATERIAL_THIRD_DARK; i++) modes.push_back(i);
     for (int solid = 0; solid < 2; solid++) for (int mode : modes) for (double alpha : {1.0, 0.6}) {
         for (int i = 0; i < w * h; i++) {
             const int a = any(3) ? any(256) : any(2) * 255, b = solid || i / w % 3 ? 255 : any(256);
@@ -5127,13 +5128,15 @@ static void blended_rows() {
                 want = k == 3 ? sa + da * (1 - sa) : s * (1 - da) + d * (1 - sa) + (up <= 0 ? d * (sa + up * (1 - m)) : d * sa + da * up * light);
             }
             if (mode >= SR_BLEND_GLASS_TINT_LIGHT) {
-                static const double sums[6][4] = {{0, -0.194, 0.191, -0.074}, {0, -0.196, 0.068, -0.328}, {0, 0, 0.4, 0}, {0.33, 0, 0, 0}, {0, 0, 0.67, 0}, {0.55, 0, 0, 0}};
-                const double a = sa + da * (1 - sa);
+                static const double sums[12][4] = {{0, -0.194, 0.191, -0.074}, {0, -0.196, 0.068, -0.328}, {0, 0, 0.4, 0}, {0.33, 0, 0, 0}, {0, 0, 0.67, 0}, {0.55, 0, 0, 0},
+                    {0, -0.961, -0.033, -1.559}, {0, -0.713, -0.497, -1.206}, {0, -0.385, 0.011, -0.524}, {0, -0.381, -0.177, -0.556}, {0, -0.244, 0.088, -0.232}, {0, -0.096, -0.119, -0.126}};
+                static const double alone[6] = {0.45, 0.497, 0.145, 0.177, 0.08, 0.119};
+                const double a = sa * (mode < SR_BLEND_MATERIAL_FIRST_LIGHT ? 1 : std::lerp(alone[mode - SR_BLEND_MATERIAL_FIRST_LIGHT], 1, da)) + da * (1 - sa);
                 auto one = [&](const std::vector<uint8_t> &from, int k) { return from[i * 4 + k] / 255.; };
                 auto luma = [](double r, double g, double b) { return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
                 if (k == 3) want = a;
                 else if (mode >= SR_BLEND_GLASS_FILL_LIGHT) {
-                    const double *u = sums[mode - SR_BLEND_GLASS_FILL_LIGHT];
+                    const double *u = sums[mode >= SR_BLEND_MATERIAL_FIRST_LIGHT ? 6 + mode - SR_BLEND_MATERIAL_FIRST_LIGHT : mode - SR_BLEND_GLASS_FILL_LIGHT];
                     want = std::clamp(s * u[0] + d * (1 - u[1] * sa) + (u[3] * luma(one(below, 0), one(below, 1), one(below, 2)) - u[2]) * sa, 0., a);
                 } else {
                     const bool dark = mode == SR_BLEND_GLASS_TINT_DARK;

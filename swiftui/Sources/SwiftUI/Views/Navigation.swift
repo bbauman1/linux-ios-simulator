@@ -65,15 +65,16 @@ struct DestinationKey: PreferenceKey {
 typealias NavigationBarItemTitleDisplayMode = NavigationBarItem.TitleDisplayMode
 public struct ToolbarTitleDisplayMode: Sendable {
     let kind: NavigationBarItemTitleDisplayMode
-    /// `inlineLarge`, a large title between the buttons, is drawn as a large title below them.
-    public static let automatic = Self(kind: .automatic), inline = Self(kind: .inline), large = Self(kind: .large), inlineLarge = Self(kind: .large)
+    /// A large title in the row of the buttons, at the start.
+    var isInlineLarge = false
+    public static let automatic = Self(kind: .automatic), inline = Self(kind: .inline), large = Self(kind: .large), inlineLarge = Self(kind: .inline, isInlineLarge: true)
 }
 public struct NavigationBarItem { public enum TitleDisplayMode: Hashable, Sendable { case automatic, inline, large } }
 struct BarContent {
     var title: Text?
     /// Under the title, from iOS 26 on.
     var subtitle: Text?
-    var mode = NavigationBarItemTitleDisplayMode.automatic
+    var mode = NavigationBarItemTitleDisplayMode.automatic, hasInlineLargeTitle = false
     var items: [ToolbarEntry] = []
     var isHidden = false, hidesBack = false, hidesSplitToggle = false
     /// `toolbar(removing: .title)`: the page still has its title, for the next page's back button.
@@ -154,8 +155,8 @@ extension View {
     nonisolated public func navigationTitle(_ title: Binding<String>) -> some View { navigationTitle(Text(verbatim: title.wrappedValue)).transformPreference(BarKey.self) { $0.renames = $0.renames ?? title } }
     nonisolated public func navigationTitle(_ title: LocalizedStringKey) -> some View { navigationTitle(Text(title)) }
     @_disfavoredOverload nonisolated public func navigationTitle<S: StringProtocol>(_ title: S) -> some View { navigationTitle(Text(title)) }
-    nonisolated public func navigationBarTitleDisplayMode(_ mode: NavigationBarItem.TitleDisplayMode) -> some View { transformPreference(BarKey.self) { $0.mode = mode } }
-    nonisolated public func toolbarTitleDisplayMode(_ mode: ToolbarTitleDisplayMode) -> some View { transformPreference(BarKey.self) { $0.mode = mode.kind } }
+    nonisolated public func navigationBarTitleDisplayMode(_ mode: NavigationBarItem.TitleDisplayMode) -> some View { transformPreference(BarKey.self) { ($0.mode, $0.hasInlineLargeTitle) = (mode, false) } }
+    nonisolated public func toolbarTitleDisplayMode(_ mode: ToolbarTitleDisplayMode) -> some View { transformPreference(BarKey.self) { ($0.mode, $0.hasInlineLargeTitle) = (mode.kind, mode.isInlineLarge) } }
     nonisolated public func navigationBarHidden(_ hidden: Bool) -> some View { transformPreference(BarKey.self) { $0.isHidden = hidden } }
     nonisolated public func navigationDestination<D: Hashable, C: View>(for data: D.Type, @ViewBuilder destination: @escaping (D) -> C) -> some View {
         PreferenceView<Self, DestinationKey>(content: self) { value, revision in
@@ -843,8 +844,8 @@ struct NavigationBar: View {
         } else if let own = items(.title).first, usesGlass || !isLarge || collapsed >= titleHeight - 1 { withMenu(own.element.content, label: nil)
         } else if !isUnderTabs || !isRoot || isEditor, let title = bar.title, !isLarge || collapsed >= titleHeight - 1 {
             let small = items(.subtitle).first?.element.content, hasSubtitle = usesGlass && (bar.subtitle != nil || small != nil)
-            let text = VStack(spacing: 0) {
-                title.titleLook(look.title, hasSubtitle ? .system(size: 15, weight: .semibold) : .headline).lineLimit(1).accessibilityAddTraits(.isHeader)
+            let text = VStack(alignment: bar.hasInlineLargeTitle ? .leading : .center, spacing: 0) {
+                title.titleLook(bar.hasInlineLargeTitle ? look.largeTitle : look.title, bar.hasInlineLargeTitle ? .largeTitle.bold() : hasSubtitle ? .system(size: 15, weight: .semibold) : .headline).lineLimit(1).accessibilityAddTraits(.isHeader)
                 if let small, usesGlass { small.imageScale(.large) } else if hasSubtitle { bar.subtitle.font(.caption).foregroundStyle(Color.secondary).lineLimit(1) }
             }
             withMenu(text, label: title)
@@ -868,7 +869,7 @@ struct NavigationBar: View {
     }
     /// At the start instead of in the middle, if the app asks for that. A search field in place of the title takes the room there is.
     private var placedTitle: some View { ZStack { titleView }.layoutValue(key: TitleAtStart.self, value: titleIsAtStart) }
-    private var titleIsAtStart: Bool { bar.titleAlignment == .leading && bar.mode != .large }
+    private var titleIsAtStart: Bool { bar.titleAlignment == .leading && bar.mode != .large || bar.hasInlineLargeTitle }
     /// The buttons between two spacers share one piece of glass. A button with a glass style of its own does not take part.
     private func glassGroups(_ side: ToolbarItemPlacement.Side) -> some View {
         let groups = ordered(side).filter { !$0.placement.isEmphasized }.split(whereSeparator: \.isSpacer).map { Array($0.enumerated()) }
@@ -1809,7 +1810,7 @@ struct TabItemKey: PreferenceKey {
     /// Without a title its tabs stand in the row at the top by themselves.
     struct Section { let id: Int, title: AnyView?; var startsClosed = false, actions: AnyView? }
     /// The last three are for wide windows. A phone shows all its tabs in one bar.
-    struct Item { let label: AnyView; var badge: Text?, isSearch = false, section: Section?, isPinned = false, isInBar = true, isInSidebar = true
+    struct Item { let label: AnyView; var badge: Text?, isSearch = false, /** Has a round button of its own beside the bar. */ isProminent = false, section: Section?, isPinned = false, isInBar = true, isInSidebar = true
         /// Asked for by the app. iOS 27.2 shows the tab in the bar of a wide window all the same.
         var isHiddenInBar = false, isMore = false
         /// Set by modifiers on the tab, see TabContent.swift. The changes are for its button in a bar, or in the sidebar.

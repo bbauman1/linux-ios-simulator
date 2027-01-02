@@ -77,10 +77,11 @@ SR_CLONES static void glass_16(uint32_t *__restrict to, const uint32_t *__restri
     Ints d, s;
     std::copy_n((const int32_t *)to, 16, (int32_t *)&d);
     std::copy_n((const int32_t *)from, 16, (int32_t *)&s);
-    const Floats sa = __builtin_convertvector(s >> 24 & 255, Floats) * (alpha / 255), da = __builtin_convertvector(d >> 24 & 255, Floats) * (1 / 255.f), a = sa + da * (1 - sa), zero = {};
+    const Floats sa = __builtin_convertvector(s >> 24 & 255, Floats) * (alpha / 255), da = __builtin_convertvector(d >> 24 & 255, Floats) * (1 / 255.f), zero = {};
+    const float *u = kGlassBlends[which];
+    const Floats a = sa * (u[4] + (1 - u[4]) * da) + da * (1 - sa);
     Floats sc[3], dc[3], out[3];
     for (int k = 0; k < 3; k++) sc[k] = __builtin_convertvector(s >> 8 * k & 255, Floats) * (alpha / 255), dc[k] = __builtin_convertvector(d >> 8 * k & 255, Floats) * (1 / 255.f);
-    const float *u = kGlassBlends[which];
     if (which >= 2) {
         const Floats more = (u[3] * (0.2126f * dc[0] + 0.7152f * dc[1] + 0.0722f * dc[2]) - u[2]) * sa, rest = 1 - u[1] * sa;
         for (int k = 0; k < 3; k++) out[k] = WITHIN(sc[k] * u[0] + dc[k] * rest + more, a);
