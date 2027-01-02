@@ -22,7 +22,7 @@ private final class InARowNode<Content: View>: Node {
         super.update(view, env)
         var env = env
         env.stackAxis = .horizontal
-        child = reconcile(child, apart { (view as! InARow<Content>).content as any View }, env)
+        child = reconcile(child, apart { look(view, as: InARow<Content>.self) { $0.pointee.content as any View } }, env)
     }
     override func makeItems() -> [LayoutItem] {
         let items = super.makeItems()

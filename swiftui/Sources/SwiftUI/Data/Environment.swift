@@ -247,9 +247,7 @@ extension EnvironmentValues {
 
 // MARK: - Modifiers that change the environment
 
-struct EnvironmentModifierView<Content: View>: View, PrimitiveView {
-    typealias Body = Never
-    let content: Content
+struct EnvironmentChange {
     let key: AnyHashable
     let value: Any
     /// Whether this modifier writes the same thing as an earlier one with this key and value.
@@ -257,8 +255,12 @@ struct EnvironmentModifierView<Content: View>: View, PrimitiveView {
     let apply: (inout EnvironmentValues) -> Void
     /// Whether two environments agree on what this modifier writes, for one that only knows after it has written.
     let agrees: ((EnvironmentValues, EnvironmentValues) -> Bool)?
+}
+struct EnvironmentModifierView<Content: View>: View, PrimitiveView {
+    typealias Body = Never
+    let content: Content, change: EnvironmentChange
     nonisolated init(content: Content, key: AnyHashable, value: Any, isSame: @escaping (Any) -> Bool, apply: @escaping (inout EnvironmentValues) -> Void, agrees: ((EnvironmentValues, EnvironmentValues) -> Bool)? = nil) {
-        (self.content, self.key, self.value, self.isSame, self.apply, self.agrees) = (content, key, value, isSame, apply, agrees)
+        (self.content, change) = (content, EnvironmentChange(key: key, value: value, isSame: isSame, apply: apply, agrees: agrees))
     }
     func makeNode(_ context: NodeContext) -> Node { EnvironmentNode<Content>(context) }
 }
@@ -270,19 +272,22 @@ final class EnvironmentNode<Content: View>: Node {
         child = reconcile(child, apart { take(view, env) }, derived!)
     }
     private func take(_ view: any View, _ env: EnvironmentValues) -> any View {
-        let old = self.view as! EnvironmentModifierView<Content>?
+        let old = self.view
         let oldID = self.env.id
         super.update(view, env)
-        let new = view as! EnvironmentModifierView<Content>
+        let (content, new): (any View, EnvironmentChange) = look(view, as: EnvironmentModifierView<Content>.self) { ($0.pointee.content, $0.pointee.change) }
         // Keep the derived environment, and so its id, while nothing it depends on changed.
-        let isSame = old.map { $0.key == new.key && new.isSame($0.value) } ?? false
+        let (hasSameKey, isSame): (Bool, Bool) = old.map { look($0, as: EnvironmentModifierView<Content>.self) { old in
+            guard old.pointee.change.key == new.key else { return (false, false) }
+            return (true, new.isSame(old.pointee.change.value))
+        } } ?? (false, false)
         if derived == nil || env.id != oldID || !isSame {
             var next = env
             new.apply(&next)
-            if let derived, env.id == oldID, old?.key == new.key, new.agrees?(derived, next) == true { return new.content }
+            if let derived, env.id == oldID, hasSameKey, new.agrees?(derived, next) == true { return content }
             derived = next
         }
-        return new.content
+        return content
     }
 }
 

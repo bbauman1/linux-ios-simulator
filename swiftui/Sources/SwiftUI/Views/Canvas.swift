@@ -464,7 +464,7 @@ private final class CanvasNode<Symbols: View>: EvaluatingNode {
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        child = reconcile(child, apart { (view as! Canvas<Symbols>).symbols as any View }, env)
+        child = reconcile(child, apart { look(view, as: Canvas<Symbols>.self) { $0.pointee.symbols as any View } }, env)
     }
     override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {

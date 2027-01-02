@@ -81,7 +81,7 @@ final class ShownScreensNode<Content: View>: Node {
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        child = reconcile(child, apart { (view as! ShownScreens<Content>).content as any View }, env)
+        child = reconcile(child, apart { look(view, as: ShownScreens<Content>.self) { $0.pointee.content as any View } }, env)
     }
     /// Asks the content with only the view that shows in it. What is set on several views together, as on a `Group` of tabs, counts too.
     private func asking<R>(_ ask: (Node) -> R) -> R? {
