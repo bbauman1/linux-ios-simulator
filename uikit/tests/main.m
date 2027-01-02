@@ -13138,6 +13138,10 @@ static void TestTurning(NSString *dir) {
   SIMHostAdvance(0.1);
   CGFloat tall = n.navigationBar.bounds.size.height;
   __block int turned = 0;
+  // How older apps turn the screen. It does nothing since iOS 16.
+  CGRect held = UIScreen.mainScreen.bounds;
+  [UIDevice.currentDevice setValue:@3 forKey:@"orientation"];
+  CHECK(CGRectEqualToRect(held, UIScreen.mainScreen.bounds));
   [UIDevice.currentDevice beginGeneratingDeviceOrientationNotifications];
   id seen = [NSNotificationCenter.defaultCenter addObserverForName:UIDeviceOrientationDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *_) { turned++; [t note:@"device"]; }];
   t.steps = [NSMutableArray new];
