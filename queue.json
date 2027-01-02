@@ -1,17 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000238,
-   "branch": "xcode-build/schemes",
-   "sha": "c147ff2aa457a13ff2d6bf463f4b0108f90bbc54",
-   "title": "Schemes share the build and the app's data, and names for newer apps",
-   "body": "More open source apps build from their unedited code, and schemes share what they can.\n\n- **Schemes, as in Xcode:** schemes that run the same target in the same configuration now use one build folder and the same app data, also together with a plain `tapsim run` when that builds the same app. Before, a second scheme compiled everything again and started with an empty app. `simbuild same-build` says what a scheme comes down to; it takes about 0.1 seconds. An app that was run with `--scheme` before starts once with fresh data.\n- **A scheme's own configuration counts:** a scheme that runs \"Release\" or \"Staging\" is built that way, unless `--configuration` names another.\n- **iPad apps:** an app that is only for iPad starts on an iPad if no device is named.\n- **Build phases:** scripts for `/bin/sh` run in bash, which is what `/bin/sh` is on a Mac.\n- **What two modules offer together** with SwiftUI is seen in a whole target, as with Apple's compiler, also when no single file imports both.\n- **Source rewriter:** blocks with Swift's own types become closures, and a date formatter's names of months and days can be unwrapped.\n- **Names:** `UITapGestureRecognizer.buttonMaskRequired`, `UIPasteboard.typeAutomatic`, keyboard extensions, `textInputMode` to override, colors of underlines in attributed strings, `requestAgeRange`, `participantID` of CloudKit shares, the keyboard types of an intent's text, encryption entries of Mach-O files, Darwin's order of `addrinfo`, and smaller ones.\n- CloudKit compiles for apps with Objective-C again.\n- **Foundation and Combine:** `collect(.byTime)` and `collect(.byTimeOrCount)`, conditional `NSExpression`s, resource values of `NSURL`, byte counts and addresses in the metrics of a request, `URLFileProtection`, and `Scanner.scanHexInt64`.\n- **Apps with Objective-C:** `@import CoreMedia` works, and `NS_UNAVAILABLE` takes a method away as it does on Apple's systems.\n- **Imports simbuild adds:** `Security` only for code that uses it, `Darwin` for code that writes `Darwin.close` with only Foundation imported.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
-   "since": 1798848497.2955406,
-   "ok": "c147ff2aa457a13ff2d6bf463f4b0108f90bbc54",
-   "on": "8a7be244efb6508c1b357e7c079041d3cca83ab1",
-   "hurry": false
-  },
-  {
    "pr": 1000240,
    "branch": "uikit-bridge/blear",
    "sha": "c3256cb36923b5e1a2bc27e546f495e9cb301767",
@@ -115,13 +104,14 @@
   "1000220": "it conflicts with main in uikit-bridge/Sources/UIKit/TextStorage.swift, uikit-bridge/Sources/simrewrite/main.swift. Merge origin/main into your branch, commit, and run this again",
   "1000222": "it conflicts with main in compiler/overlay/UIKit/UIKit.swift, swiftui/Sources/SwiftUI/Style/Color.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/Planner.swift, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
   "1000223": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Controls.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000224": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h, compiler/overlay/build-frameworks.py, compiler/overlay/make-foundation-headers.py, compiler/overlay/objc/DeviceCheck.h, compiler/tests/objc_frameworks.m, compiler/tests/swift.sh, frameworks/Sources/DeviceCheck/DeviceCheck.swift, objc-frameworks/include/Security/Security.h. Merge origin/main into your branch, commit, and run this again"
+  "1000224": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h, compiler/overlay/build-frameworks.py, compiler/overlay/make-foundation-headers.py, compiler/overlay/objc/DeviceCheck.h, compiler/tests/objc_frameworks.m, compiler/tests/swift.sh, frameworks/Sources/DeviceCheck/DeviceCheck.swift, objc-frameworks/include/Security/Security.h. Merge origin/main into your branch, commit, and run this again",
+  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798856043.8278558,
-  "beat": 1798856043.8278558
+  "since": 1798856047.2955072,
+  "beat": 1798856047.2955074
  },
  "limit": 8,
  "runs": [
@@ -212,18 +202,6 @@
    ],
    "since": 1798856033.7496016,
    "beat": 1798856033.7496016
-  },
-  {
-   "by": "e00db54c",
-   "kind": "train",
-   "prs": [
-    1000238
-   ],
-   "shas": [
-    "c147ff2aa457a13ff2d6bf463f4b0108f90bbc54"
-   ],
-   "since": 1798856039.9946342,
-   "beat": 1798856039.9946342
   }
  ],
  "failed": [],
@@ -606,7 +584,8 @@
   "uikit-bridge/objc-compiler",
   "scenekit/overlay",
   "glass/charts-3d",
-  "sound/apps"
+  "sound/apps",
+  "xcode-build/schemes"
  ],
  "behind": [
   [
