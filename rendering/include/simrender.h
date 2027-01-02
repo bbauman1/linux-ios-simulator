@@ -125,6 +125,8 @@ SR_API SrImage *sr_image_create_pixels(const void *pixels, int32_t width, int32_
 typedef struct { float x, y, depth, unused, color[4]; } SrCorner;
 SR_API SrImage *sr_image_create_triangles(const SrCorner *, size_t count, int32_t width, int32_t height, double scale);
 SR_API SrImage *sr_image_create_encoded(const void *data, size_t length, double scale);  // PNG, JPEG, WebP, HEIC, AVIF, TIFF, BMP, ICO; pixels as stored
+// The same, and its pixels are worked out on another core until something needs them. Empty if it turns out that the file is broken.
+SR_API SrImage *sr_image_create_encoded_soon(const void *data, size_t length, double scale);
 // The Exif orientation of encoded data, 1 (upright) to 8. 0 if it is not an image.
 SR_API int32_t sr_image_encoded_orientation(const void *data, size_t length);
 SR_API SrImage *sr_image_create_subimage(const SrImage *, SrRect pixel_rect);
@@ -234,6 +236,8 @@ SR_API bool sr_pdf_finish(SrPdf *, void (*write)(void *user, const void *bytes, 
 SR_API SrContext *sr_context_create_bitmap(int32_t pixel_width, int32_t pixel_height, double scale);
 // For a context over the caller's pixels: the caller also writes them itself, so that an image of them has to look at them anew.
 SR_API void sr_context_shares_pixels(SrContext *);
+// The context's own pixels for a caller that reads or writes them, which then counts as above. They stay in place from then on.
+SR_API void *sr_context_pixels(SrContext *);
 SR_API SrImage *sr_context_copy_image(SrContext *);  // bitmap contexts only
 // For a whole frame on the caller's memory, such as memory shared with another process: 8 bits each for red, green, blue and
 // alpha, premultiplied. Starts transparent, whatever is in the memory. Unlike sr_context_create_bitmap_on, it draws on several
@@ -248,7 +252,8 @@ typedef void (*SrDone)(void *user);
 SR_API SrContext *sr_context_create_later_on(void *pixels, int32_t pixel_width, int32_t pixel_height, int64_t bytes_per_row, double scale);
 SR_API void sr_context_draw_start(SrContext *, SrDone done, void *user);
 SR_API void sr_context_flush(SrContext *);  // bitmap contexts only; does nothing for the others
-// The same over the caller's pixels, which it draws on at once and which must outlive it: CGBitmapContextCreate.
+// The same over the caller's pixels, which it draws on at once and which must outlive it: CGBitmapContextCreate. With NULL they are the
+// context's own, transparent at first, and an image of them takes no copy until something else is drawn.
 SR_API SrContext *sr_context_create_bitmap_on(void *pixels, int32_t pixel_width, int32_t pixel_height, int64_t bytes_per_row, SrPixelFormat, double scale);
 
 SR_API void sr_context_save(SrContext *);
@@ -440,6 +445,9 @@ SR_API SrFont *sr_font_create_postscript(const char *name, double size);  // NUL
 // The same font with digits of equal width (monospacedDigitSystemFont,
 // Font.monospacedDigit()). Layouts and sr_font_advances follow it.
 SR_API SrFont *sr_font_copy_monospaced_digits(const SrFont *);
+// The same font with OpenType features such as "smcp", "onum" or "frac", on top of those it has. 0 turns one off, 1 on, and more chooses
+// one of several shapes. The last entry for a tag counts. Layouts follow it, and sr_font_advances for letters that stand alone.
+SR_API SrFont *sr_font_copy_with_features(const SrFont *, const char *const *tags, const int32_t *values, int32_t count);
 typedef struct {
     double size, ascent, descent, leading, cap_height, x_height, underline_position, underline_thickness;
 } SrFontMetrics;  // all positive points; UIFont.lineHeight = ascent + descent

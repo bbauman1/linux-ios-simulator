@@ -83,7 +83,7 @@ final class SpokenLabelNode<Content: View, Label: View>: Node {
     override var children: [Node] { [content, label].compactMap { $0 } }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        let views: (any View, any View) = apart { let view = view as! SpokenLabelView<Content, Label>; return (view.content, view.label) }
+        let views: (any View, any View) = apart { look(view, as: SpokenLabelView<Content, Label>.self) { ($0.pointee.content, $0.pointee.label) } }
         content = reconcile(content, views.0, env)
         label = reconcile(label, views.1, env)
     }

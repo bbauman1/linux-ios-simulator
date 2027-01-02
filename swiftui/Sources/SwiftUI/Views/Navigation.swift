@@ -668,8 +668,8 @@ final class PreferenceStopNode<Content: View, K: PreferenceKey>: Node {
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        stops = (view as! PreferenceStop<Content, K>).stops
-        child = reconcile(child, apart { (view as! PreferenceStop<Content, K>).content as any View }, env)
+        stops = look(view, as: PreferenceStop<Content, K>.self) { $0.pointee.stops }
+        child = reconcile(child, apart { look(view, as: PreferenceStop<Content, K>.self) { $0.pointee.content as any View } }, env)
     }
     override func preference<Other: PreferenceKey>(_ key: Other.Type) -> Other.Value? { stops && key == K.self ? nil : super.preference(key) }
     override func preferenceRevisions<Other: PreferenceKey>(_ key: Other.Type) -> [Int] { stops && key == K.self ? [] : super.preferenceRevisions(key) }
@@ -688,7 +688,7 @@ final class PreferenceReporterNode<Content: View, K: PreferenceKey>: Node {
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        child = reconcile(child, apart { (view as! PreferenceReporter<Content, K>).content as any View }, env)
+        child = reconcile(child, apart { look(view, as: PreferenceReporter<Content, K>.self) { $0.pointee.content as any View } }, env)
         host.observePreferences(self, isEarly: true) { [unowned self] in
             let version = host.preferenceVersion(K.self)
             if let version, version == checkedVersion { return }
@@ -705,7 +705,7 @@ final class PreferenceReporterNode<Content: View, K: PreferenceKey>: Node {
             let revisions = child?.preferenceRevisions(K.self) ?? []
             guard revisions != reported else { return }
             reported = revisions
-            (self.view as! PreferenceReporter<Content, K>).action(child?.preference(K.self) ?? K.defaultValue)
+            look(self.view, as: PreferenceReporter<Content, K>.self) { $0.pointee.action }(child?.preference(K.self) ?? K.defaultValue)
         }
     }
     override func willUnmount() { host.stopObservingPreferences(self) }
