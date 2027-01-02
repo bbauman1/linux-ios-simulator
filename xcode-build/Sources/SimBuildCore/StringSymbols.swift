@@ -49,15 +49,17 @@ enum StringSymbols {
 
     /// "Alert.PhotoAccess" is `alertPhotoAccess`, "TITLE" is `title`, "ISOSpeedRatings" is `isospeedRatings` and "Len35mmFilm %lld" is `len35MmFilm`:
     /// "You've" is `youve`, and otherwise a word starts after anything that is no letter, after a digit, and at a capital after a small letter.
+    /// "SECURITY_TEXT" is `securityText`, but "screen.circleSDF2" is `screenCircleSDF2`: only the capitals that something starts with become small.
     static func symbol(_ key: String) -> String {
         let plain = key.replacing(placeholder) { $0.0 == "%%" ? "%%" : " " }
-        var words: [String] = [], last: Character = " "
+        var words: [String] = [], last: Character = " ", isLeading = true
         for c in plain where c != "'" && c != "’" {
             defer { last = c }
-            guard c.isLetter || c.isNumber else { continue }
+            guard c.isLetter || c.isNumber else { isLeading = true; continue }
+            if !c.isUppercase { isLeading = false }
             let starts = !(last.isLetter || last.isNumber) || (last.isNumber != c.isNumber) || (last.isLowercase && c.isUppercase)
             if starts { words.append("") }
-            words[words.count - 1] += c.lowercased()
+            words[words.count - 1] += isLeading ? c.lowercased() : String(c)
         }
         let name = words.enumerated().map { $0 == 0 ? $1 : $1.prefix(1).uppercased() + $1.dropFirst() }.joined()
         return name.first?.isNumber == true ? "_" + name : name

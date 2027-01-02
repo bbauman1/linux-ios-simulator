@@ -26,6 +26,11 @@ template <class T, int N> using tm_vec = typename tm_element<T>::type __attribut
 #define TM_SIMD(N) typedef N##2 vector_##N##2; typedef N##3 vector_##N##3; typedef N##4 vector_##N##4; typedef N##2 simd_##N##2; typedef N##3 simd_##N##3; typedef N##4 simd_##N##4; typedef N simd_##N##1;
 TM_SIMD(float) TM_SIMD(int) TM_SIMD(uint) TM_SIMD(short) TM_SIMD(ushort) TM_SIMD(char) TM_SIMD(uchar)
 #define METAL_FUNC inline __attribute__((always_inline))
+// What Apple's compiler defines by itself, and its header makes the names below from
+#define __FLT_M_PI__ M_PI_F
+#define __FLT_M_PI_2__ M_PI_2_F
+#define __FLT_M_PI_4__ M_PI_4_F
+#define __FLT_M_E__ M_E_F
 #define M_PI_F 3.14159265358979323846f
 #define M_PI_2_F 1.57079632679489661923f
 #define M_PI_4_F 0.78539816339744830962f

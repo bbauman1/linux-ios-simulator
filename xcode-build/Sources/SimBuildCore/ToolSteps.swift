@@ -90,7 +90,8 @@ public enum ToolSteps {
 
     /// Runs swiftc, which remembers only the second in which a file was changed. It would miss a change in the same second as the
     /// one before it, so the objects of files that changed since the last time are taken away: then it compiles them.
-    public static func compileSwift(outputMap: String, command: [String]) throws -> Never {
+    public static func compileSwift(outputMap: String?, command: [String]) throws -> Int32 {
+        guard let outputMap else { return try compileAgainIfSlow(command) }
         let stamp = outputMap + ".started"
         if let last = SourceNotes.lastChange(stamp) {
             let map = try JSONDecoder().decode([String: [String: String]].self, from: read(outputMap))
@@ -100,7 +101,19 @@ public enum ToolSteps {
             }
         }
         try touch(stamp)
-        try replaceProcess(with: command)
+        return try compileAgainIfSlow(command)
+    }
+
+    /// The compiler gives up on some long expressions that Xcode's takes. With the rules for choosing overloads that it had before, it finds
+    /// those in no time. They are only used then, because they can choose differently.
+    private static func compileAgainIfSlow(_ command: [String]) throws -> Int32 {
+        var result = try runProcess(command)
+        if result.status != 0, (result.output + result.errors).contains("unable to type-check this expression in reasonable time") {
+            result = try runProcess(command + ["-Xfrontend", "-enable-constraint-solver-performance-hacks"])
+        }
+        FileHandle.standardOutput.write(Data(result.output.utf8))
+        FileHandle.standardError.write(Data(result.errors.utf8))
+        return result.status
     }
 
     /// Swift gives a class its long name at run time (_TtC3App4Page) unless the code names it for Objective-C, and clang refers to it by the

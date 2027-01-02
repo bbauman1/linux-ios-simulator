@@ -1003,7 +1003,7 @@ public final class Planner {
         let argumentFile = try responseFile(arguments + (separately ? [] : moduleArguments), folder.appending(path: "arguments.rsp"))
         let compile = [host ? toolchain.hostSwiftc : toolchain.swiftc, "@" + argumentFile, "@" + list]
         add("Compile Swift module \(target.moduleName)" + (host ? " (for the build)" : ""),
-            wholeModule ? compile : tool("compile-swift", ["--output-map", outputMap, "--"] + compile),
+            tool("compile-swift", (wholeModule ? [] : ["--output-map", outputMap]) + ["--"] + compile),
             inputs: sources + [argumentFile, list, outputMap] + everyInput, outputs: (separately ? [] : moduleOutputs) + objects)
         if let header {
             let names = folder.appending(path: "class-names.o")

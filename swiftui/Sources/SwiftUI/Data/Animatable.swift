@@ -158,3 +158,10 @@ extension Animation.Curve {
         }
     }
 }
+extension Color.Resolved: Animatable {
+    public typealias AnimatableData = AnimatablePair<Float, AnimatablePair<Float, AnimatablePair<Float, Float>>>
+    nonisolated public var animatableData: AnimatableData {
+        get { AnimatablePair(red, AnimatablePair(green, AnimatablePair(blue, opacity))) }
+        set { (red, green, blue, opacity) = (newValue.first, newValue.second.first, newValue.second.second.first, newValue.second.second.second) }
+    }
+}

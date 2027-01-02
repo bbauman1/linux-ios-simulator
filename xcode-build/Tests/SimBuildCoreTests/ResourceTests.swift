@@ -233,7 +233,7 @@ import Testing
 
     @Test func namesForStrings() throws {
         for (key, name) in ["Alert.PhotoAccess": "alertPhotoAccess", "TITLE": "title", "greeting_hello": "greetingHello", "Batch.NItemsSelected %lld": "batchNitemsSelected",
-                            "ISOSpeedRatings": "isospeedRatings", "FocalLenIn35mmFilm": "focalLenIn35MmFilm", "Program.Shutter speed priority AE": "programShutterSpeedPriorityAe",
+                            "SECURITY_RESEARCH_TEXT": "securityResearchText", "screen.circleSDF2.title": "screenCircleSDF2Title", "screen.scrollYRotation": "screenScrollYRotation", "ISOSpeedRatings": "isospeedRatings", "FocalLenIn35mmFilm": "focalLenIn35MmFilm", "Program.Shutter speed priority AE": "programShutterSpeedPriorityAe",
                             "Error.iCloud": "errorICloud", "Flash.Auto, Red-eye reduction": "flashAutoRedEyeReduction", "%lld": "", "2 of 3": "_2Of3", "You've copied %lld times": "youveCopiedTimes"] {
             #expect(StringSymbols.symbol(key) == name)
         }

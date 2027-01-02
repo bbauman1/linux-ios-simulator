@@ -2631,10 +2631,23 @@ def main():
                 sys.stderr.write(f"{extra[k][0]} will run one pixel at a time:\n{err}")
         if failed:
             return 1
-        link = subprocess.run([clang, "-shared", "-Wl,-Bsymbolic,--no-undefined", "-o", args.o] + [o for _, o, _ in jobs] + [o for _, o, job in extra if job.result()[0] == 0] + ["-lm"], stderr=subprocess.PIPE, text=True)
-        sys.stderr.write(link.stderr)
+        def link():
+            return subprocess.run([clang, "-shared", "-Wl,-Bsymbolic,--no-undefined", "-o", args.o] + [o for _, o, _ in jobs] + [o for _, o, job in extra if job.result()[0] == 0] + ["-lm"], stderr=subprocess.PIPE, text=True)
+        linked = link()
+        if "multiple definition" in linked.stderr:
+            # Two files have a function of the same name, each for itself.
+            for n, source in [(n, s) for n, s, _, _ in objects] + [(n, s) for _, s, n, _ in eights]:
+                with open(source) as f:
+                    body = f.read()
+                with open(source, "w") as f:
+                    f.write(f"#define tm_file tm_file_{n}\n" + body)
+            jobs = [start(p, s, n) for n, s, p, _ in objects] + [start("", os.path.join(folder, "all.cpp"), 0)]
+            extra = [start(name, source, n) for name, source, n, _ in eights]
+            concurrent.futures.wait([job for _, _, job in jobs + extra])
+            linked = link()
+        sys.stderr.write(linked.stderr)
         kept.tidy()
-        return link.returncode
+        return linked.returncode
 
 
 if __name__ == "__main__":
