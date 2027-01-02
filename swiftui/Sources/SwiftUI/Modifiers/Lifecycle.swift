@@ -158,9 +158,14 @@ final class ReceiveNode<Content: View, P: Publisher>: Node where P.Failure == Ne
         let publisher = look(view, as: ReceiveView<Content, P>.self) { $0.pointee.publisher }
         // Subscribe once. The latest action is looked up for each value.
         if subscription == nil {
+            var isMounting = true
             subscription = publisher.sink { [weak self] value in
-                onMain { if let view = self?.view { look(view, as: ReceiveView<Content, P>.self) { $0.pointee.action }(value) } }
+                onMain {
+                    guard let self else { return }
+                    self.host.receive(isMounting: isMounting) { [weak self] in if let view = self?.view { look(view, as: ReceiveView<Content, P>.self) { $0.pointee.action }(value) } }
+                }
             }
+            isMounting = false
         }
     }
     override func willUnmount() { subscription = nil }
@@ -241,7 +246,7 @@ final class PreferenceNode<Content: View, K: PreferenceKey>: Node {
         }
         child = reconcile(child, content, env)
         guard observes else { return }
-        host.observePreferences(self, isEarly: false) { [unowned self] in
+        host.observePreferences(self, isEarly: true) { [unowned self] in
             let version = host.preferenceVersion(K.self)
             if let version, version == checkedVersion { return }
             checkedVersion = version

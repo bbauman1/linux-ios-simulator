@@ -18,7 +18,8 @@ public func __tanpi(_ x: Double) -> Double { __sinpi(x) / __cospi(x) }
 /// `NSMutableString()`. Linux hides the initializer without arguments, and an extension can't override it.
 extension NSMutableString {
   public convenience init(_empty: Void = ()) { self.init(capacity: 0) }
-  @_disfavoredOverload public convenience init(string: NSString) { self.init(string: String(describing: string)) }
+  /// Apple's takes an NSString too.
+  @_disfavoredOverload public convenience init(string: NSString) { self.init(string: string._simString) }
   public func appendFormat(_ format: String, _ arguments: CVarArg...) { append(String(format: format, arguments: arguments)) }
 }
 #endif

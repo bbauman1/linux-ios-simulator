@@ -10,6 +10,16 @@ public enum XCConfigFile {
         return table
     }
 
+    /// A file next to a missing one that shows what goes into it, such as Debug.template.xcconfig or Secrets.xcconfig.example
+    static func template(for path: String) -> String? {
+        let name = path.lastPathComponent, stem = name.split(separator: ".").first.map { $0.lowercased() } ?? ""
+        let files = (try? FileManager.default.contentsOfDirectory(atPath: path.deletingLastPathComponent)) ?? []
+        return files.sorted().first { file in
+            let other = file.lowercased()
+            return file != name && other.contains(stem) && other.contains("xcconfig") && ["template", "example", "sample", "dist"].contains { other.contains($0) }
+        }
+    }
+
     private static func read(_ path: String, projectDirectory: String?, stack: inout [String],
                              into table: inout SettingsTable, diagnostics: Diagnostics) {
         guard !stack.contains(path) else {
@@ -17,7 +27,7 @@ public enum XCConfigFile {
             return
         }
         guard let text = readText(path) else {
-            diagnostics.warn("cannot read xcconfig file", path: path)
+            diagnostics.warn("cannot read xcconfig file" + (template(for: path).map { ". The project has \($0) to copy to \(path.lastPathComponent) and fill in" } ?? ""), path: path)
             return
         }
         stack.append(path)

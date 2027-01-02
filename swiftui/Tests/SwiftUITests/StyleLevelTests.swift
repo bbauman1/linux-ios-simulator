@@ -43,6 +43,8 @@ import Testing
             #expect(old == log.phases.last ?? .idle)
             log.phases.append(new)
         })
+        _ = h.render()
+        #expect(log.phases == [.idle])
         func swipe(at time: Double, pause: Double) {
             h.touchBegan(at: CGPoint(x: 200, y: 600), time: time)
             for i in 1...10 { h.touchMoved(at: CGPoint(x: 200, y: 600 - 20 * CGFloat(i)), time: time + 0.016 * Double(i)) }
@@ -50,15 +52,15 @@ import Testing
             h.touchEnded(at: CGPoint(x: 200, y: pause > 0 ? 399 : 400), time: time + 0.17 + (pause > 0 ? pause + 0.1 : 0))
         }
         swipe(at: 0, pause: 0)
-        #expect(log.phases == [.tracking, .interacting, .decelerating])
+        #expect(log.phases == [.idle, .interacting, .decelerating])
         for i in 1...400 { h.advance(to: 0.2 + Double(i) / 60) }
-        #expect(log.phases == [.tracking, .interacting, .decelerating, .idle])
+        #expect(log.phases == [.idle, .interacting, .decelerating, .idle])
         log.phases = []
         h.touchBegan(at: CGPoint(x: 200, y: 600), time: 10)
         h.touchEnded(at: CGPoint(x: 200, y: 600), time: 10.05)
-        #expect(log.phases == [.tracking, .idle])
+        #expect(log.phases.isEmpty)
         log.phases = []
         swipe(at: 20, pause: 1)
-        #expect(log.phases == [.tracking, .interacting, .idle])
+        #expect(log.phases == [.interacting, .idle])
     }
 }

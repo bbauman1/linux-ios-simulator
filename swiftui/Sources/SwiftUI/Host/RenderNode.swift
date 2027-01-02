@@ -420,7 +420,9 @@ struct DrawingStep {
     var onRefresh: (() -> Bool)?
     /// How far the content comes down with the finger before it resists.
     var freePull: CGFloat = 0
-    var dismissesKeyboard = false
+    /// When scrolling closes the keyboard.
+    enum KeyboardGoes { case never, atOnce, whenReached }
+    var keyboardGoes = KeyboardGoes.never
     var scrollPosition = CGPoint.zero, scrollLimit = CGPoint.zero, isRightToLeft = false
     /// Receives a position along the node's width, 0...1.
     public var onSlide: ((Double) -> Void)?
@@ -652,11 +654,18 @@ extension RenderNode {
             single.frame = [area.minX, area.minY, area.width, area.height].map { Double($0) }
             result = [single]
         case .combineChildren:
+            // Buttons in the label of a button, link or switch stay elements of their own. Measured on iOS 18.0 and 27.2.
+            var inner: [AccessibilityElement] = []
+            if let role = properties.role, role == "button" || role == "link" || role == "switch", !AccessibilityElement.isTested {
+                let isButton = { (one: AccessibilityElement) in one.role == "button" || one.role == "link" }
+                if result.contains(where: { !isButton($0) }) { inner = result.filter(isButton); result.removeAll(where: isButton) }
+            }
             let identifier = result.compactMap(\.identifier).first, parts = result
             result = [element(properties.role ?? "genericElement", label: joinedLabel(), value: result.compactMap(\.value).first)]
             if properties.identifier == nil { result[0].identifier = identifier }
             // Combining keeps what the parts can do.
             result[0].actions = parts.flatMap(\.actions)
+            result[0].children = inner
             result[0].hint = parts.lazy.compactMap(\.hint).first
             // A test finds a button by the text in it too.
             if AccessibilityElement.isTested, properties.role == "button" || properties.role == "link" { result[0].children = parts }

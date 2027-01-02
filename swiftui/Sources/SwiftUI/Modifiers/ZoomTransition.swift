@@ -1,6 +1,19 @@
 import Foundation
 
-public protocol NavigationTransition { @MainActor var _source: _TransitionSource? { get } }
+public protocol NavigationTransition {
+    @MainActor var _source: _TransitionSource? { get }
+    /// Apple's requirement. An app's own wrapper hands it on to the transition inside, and so becomes that transition.
+    func _outputs(for inputs: _NavigationTransitionInputs) -> _NavigationTransitionOutputs
+}
+public struct _NavigationTransitionInputs { init() {} }
+public struct _NavigationTransitionOutputs { let source: @MainActor () -> _TransitionSource? }
+extension NavigationTransition {
+    @MainActor public var _source: _TransitionSource? { _outputs(for: .init()).source() }
+    public func _outputs(for inputs: _NavigationTransitionInputs) -> _NavigationTransitionOutputs {
+        nonisolated(unsafe) let transition = self
+        return .init { transition._source }
+    }
+}
 public struct _TransitionSource { let key: MatchKey }
 public struct AutomaticNavigationTransition: NavigationTransition, Sendable { public init() {}; public var _source: _TransitionSource? { nil } }
 /// Drawn as the usual push.

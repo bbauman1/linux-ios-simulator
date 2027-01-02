@@ -1,0 +1,16 @@
+{
+  "device": "iPhone-17",
+  "iOS": "27.2",
+  "iOSBuild": "24B8117",
+  "xcode": "Xcode 27.2",
+  "xcodeBuild": "27B52",
+  "sizePoints": [
+    402,
+    874
+  ],
+  "scale": 3,
+  "locale": "en_US",
+  "contentSize": "large",
+  "statusBar": "9:41, wifi 3 bars, cellular 4 bars, battery 100% charged",
+  "screenshotMask": "ignored (square corners)"
+}

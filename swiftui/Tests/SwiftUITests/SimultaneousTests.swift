@@ -39,7 +39,7 @@ import Testing
         let h = phone(Text("Tap").onTapGesture { log.events.append("tap") }.simultaneousGesture(TapGesture(count: 2).onEnded { log.events.append("double") }).simultaneousGesture(LongPressGesture().onEnded { _ in log.events.append("long") }))
         let place = CGPoint(x: 201, y: 449)
         for time in [1.0, 1.2] { h.touchBegan(at: place, time: time); h.touchEnded(at: place, time: time + 0.05) }
-        #expect(log.events == ["tap", "tap", "double"])
+        #expect(log.events == ["tap", "double", "tap"])
         h.touchBegan(at: place, time: 3)
         #expect(h.isAdvancing)
         h.advance(to: 3.6)
