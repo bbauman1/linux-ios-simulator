@@ -65,16 +65,9 @@ extension SCNCamera {
   public var whiteBalanceTemperature: CGFloat { get { _simKept(self, "whiteBalanceTemperature") ?? 0 } set { _simKeep(self, "whiteBalanceTemperature", newValue) } }
   public var whiteBalanceTint: CGFloat { get { _simKept(self, "whiteBalanceTint") ?? 0 } set { _simKeep(self, "whiteBalanceTint", newValue) } }
 }
-extension SCNGeometry {
-  public var geometrySourceChannels: [NSNumber]? { get { _simKept(self, "geometrySourceChannels") ?? nil } set { _simKeep(self, "geometrySourceChannels", newValue) } }
-}
 extension SCNGeometrySource.Semantic {
   public static let edgeCrease = SCNGeometrySource.Semantic(rawValue: "kGeometrySourceSemanticEdgeCrease")
   public static let vertexCrease = SCNGeometrySource.Semantic(rawValue: "kGeometrySourceSemanticVertexCrease")
-}
-extension SCNGeometryElement {
-  public var hasInterleavedIndicesChannels: Bool { get { _simKept(self, "hasInterleavedIndicesChannels") ?? false } set { _simKeep(self, "hasInterleavedIndicesChannels", newValue) } }
-  public var indicesChannelCount: Int { get { _simKept(self, "indicesChannelCount") ?? 0 } set { _simKeep(self, "indicesChannelCount", newValue) } }
 }
 extension SCNAnimation {
   public var animationEvents: [SCNAnimationEvent]? { get { _simKept(self, "animationEvents") ?? nil } set { _simKeep(self, "animationEvents", newValue) } }

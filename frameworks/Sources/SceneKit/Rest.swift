@@ -86,7 +86,6 @@ extension SCNSceneRenderer {
   public var depthPixelFormat: MTLPixelFormat { self is UIView ? .depth32Float : .invalid }
   public var stencilPixelFormat: MTLPixelFormat { .invalid }
   public var workingColorSpace: CGColorSpace { CGColorSpace(name: CGColorSpace.linearSRGB)! }
-  public var commandQueue: (any MTLCommandQueue)? { nil }
   public var context: UnsafeMutableRawPointer? { nil }
   public var audioListener: SCNNode? { nil }
   public var currentTime: TimeInterval { 0 }

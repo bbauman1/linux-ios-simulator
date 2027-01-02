@@ -95,6 +95,7 @@ SCNGeometry
  elementCount geometryElementCount
  elements geometryElements
  init(sources:elements:) geometryWithSources:elements:
+ init(sources:elements:sourceChannels:) geometryWithSources:elements:sourceChannels:
  insertMaterial(_:at:) insertMaterial:atIndex:
  material(named:) materialWithName:
  removeMaterial(at:) removeMaterialAtIndex:
@@ -104,7 +105,11 @@ SCNGeometry
 SCNGeometryElement
  hasInterleavedIndicesChannels interleavedIndicesChannels
  init(data:primitiveType:primitiveCount:bytesPerIndex:) geometryElementWithData:primitiveType:primitiveCount:bytesPerIndex:
+ init(buffer:primitiveType:primitiveCount:bytesPerIndex:) geometryElementWithBuffer:primitiveType:primitiveCount:bytesPerIndex:
+ init(buffer:primitiveType:primitiveCount:indicesChannelCount:interleavedIndicesChannels:bytesPerIndex:) geometryElementWithBuffer:primitiveType:primitiveCount:indicesChannelCount:interleavedIndicesChannels:bytesPerIndex:
+ init(data:primitiveType:primitiveCount:indicesChannelCount:interleavedIndicesChannels:bytesPerIndex:) geometryElementWithData:primitiveType:primitiveCount:indicesChannelCount:interleavedIndicesChannels:bytesPerIndex:
 SCNGeometrySource
+ init(buffer:vertexFormat:semantic:vertexCount:dataOffset:dataStride:) geometrySourceWithBuffer:vertexFormat:semantic:vertexCount:dataOffset:dataStride:
  init(normals:count:) geometrySourceWithNormals:count:
  init(textureCoordinates:count:) geometrySourceWithTextureCoordinates:count:
  init(vertices:count:) geometrySourceWithVertices:count:

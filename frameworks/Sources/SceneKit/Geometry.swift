@@ -11,11 +11,50 @@ open class SCNGeometrySource: NSObject {
     public static let texcoord = Semantic(rawValue: "kGeometrySourceSemanticTexcoord"), tangent = Semantic(rawValue: "kGeometrySourceSemanticTangent")
     public static let boneWeights = Semantic(rawValue: "kGeometrySourceSemanticBoneWeights"), boneIndices = Semantic(rawValue: "kGeometrySourceSemanticBoneIndices")
   }
-  public let data: Data, semantic: Semantic, vectorCount: Int, usesFloatComponents: Bool, componentsPerVector: Int, bytesPerComponent: Int, dataOffset: Int, dataStride: Int
+  public let semantic: Semantic, vectorCount: Int, usesFloatComponents: Bool, componentsPerVector: Int, bytesPerComponent: Int, dataOffset: Int, dataStride: Int
+  /// For a buffer, what is in it now.
+  public var data: Data { buffer?.now ?? kept }
+  private let kept: Data, numbers: Numbers?
+  let buffer: (any MTLBuffer)?
   public init(data: Data, semantic: Semantic, vectorCount: Int, usesFloatComponents: Bool, componentsPerVector: Int, bytesPerComponent: Int, dataOffset: Int, dataStride: Int) {
-    (self.data, self.semantic, self.vectorCount, self.usesFloatComponents) = (data, semantic, vectorCount, usesFloatComponents)
+    (kept, self.semantic, self.vectorCount, self.usesFloatComponents, buffer, numbers) = (data, semantic, vectorCount, usesFloatComponents, nil, nil)
     (self.componentsPerVector, self.bytesPerComponent, self.dataOffset, self.dataStride) = (componentsPerVector, bytesPerComponent, dataOffset, dataStride)
     super.init()
+  }
+  /// Numbers that a compute shader can change before each picture.
+  public init(buffer: any MTLBuffer, vertexFormat: MTLVertexFormat, semantic: Semantic, vertexCount: Int, dataOffset offset: Int, dataStride stride: Int) {
+    let n = Numbers(vertexFormat), size = (n?.count ?? 0) * (n?.bytes ?? 0); if n == nil { Missing.tell("a geometry source with the vertex format \(vertexFormat.rawValue) has no points.") }
+    (kept, self.semantic, vectorCount, usesFloatComponents, self.buffer, numbers) = (Data(), semantic, n == nil ? 0 : vertexCount, n?.kind == .float, buffer, n)
+    (componentsPerVector, bytesPerComponent, dataOffset, dataStride) = (n?.count ?? 0, n?.bytes ?? 0, offset, stride == 0 ? size : stride)
+    super.init()
+  }
+  /// How a Metal vertex format writes its numbers
+  struct Numbers {
+    enum Kind { case float, signed, unsigned }
+    var count: Int, bytes: Int, kind: Kind, whole = false
+    private static let all: [([MTLVertexFormat], Int, Kind, Bool)] = [
+      ([.float, .float2, .float3, .float4], 4, .float, false), ([.half, .half2, .half3, .half4], 2, .float, false),
+      ([.int, .int2, .int3, .int4], 4, .signed, false), ([.uint, .uint2, .uint3, .uint4], 4, .unsigned, false),
+      ([.short, .short2, .short3, .short4], 2, .signed, false), ([.ushort, .ushort2, .ushort3, .ushort4], 2, .unsigned, false),
+      ([.char, .char2, .char3, .char4], 1, .signed, false), ([.uchar, .uchar2, .uchar3, .uchar4], 1, .unsigned, false),
+      ([.shortNormalized, .short2Normalized, .short3Normalized, .short4Normalized], 2, .signed, true), ([.ushortNormalized, .ushort2Normalized, .ushort3Normalized, .ushort4Normalized], 2, .unsigned, true),
+      ([.charNormalized, .char2Normalized, .char3Normalized, .char4Normalized], 1, .signed, true), ([.ucharNormalized, .uchar2Normalized, .uchar3Normalized, .uchar4Normalized], 1, .unsigned, true)]
+    init?(_ f: MTLVertexFormat) {
+      for (formats, bytes, kind, whole) in Self.all { if let i = formats.firstIndex(of: f) { (count, self.bytes, self.kind, self.whole) = (i + 1, bytes, kind, whole); return } }
+      return nil
+    }
+    func read(_ raw: UnsafeRawBufferPointer, _ at: Int) -> Float {
+      switch (kind, bytes) {
+      case (.float, 2): half(raw.loadUnaligned(fromByteOffset: at, as: UInt16.self))
+      case (.float, _): raw.loadUnaligned(fromByteOffset: at, as: Float.self)
+      case (.signed, 1): whole ? max(-1, Float(Int8(bitPattern: raw[at])) / 127) : Float(Int8(bitPattern: raw[at]))
+      case (.signed, 2): whole ? max(-1, Float(raw.loadUnaligned(fromByteOffset: at, as: Int16.self)) / 32767) : Float(raw.loadUnaligned(fromByteOffset: at, as: Int16.self))
+      case (.signed, _): Float(raw.loadUnaligned(fromByteOffset: at, as: Int32.self))
+      case (.unsigned, 1): Float(raw[at]) / (whole ? 255 : 1)
+      case (.unsigned, 2): Float(raw.loadUnaligned(fromByteOffset: at, as: UInt16.self)) / (whole ? 65535 : 1)
+      case (.unsigned, _): Float(raw.loadUnaligned(fromByteOffset: at, as: UInt32.self))
+      }
+    }
   }
   private convenience init<T>(_ list: [T], _ semantic: Semantic, _ parts: Int, bytes: Int = 4) {
     self.init(data: list.withUnsafeBytes { Data($0) }, semantic: semantic, vectorCount: list.count, usesFloatComponents: true, componentsPerVector: parts, bytesPerComponent: bytes, dataOffset: 0, dataStride: MemoryLayout<T>.stride)
@@ -29,12 +68,13 @@ open class SCNGeometrySource: NSObject {
 
   func vectors(rest: Float = 0) -> [SIMD4<Float>] {
     let stride = dataStride == 0 ? componentsPerVector * bytesPerComponent : dataStride
-    return data.withUnsafeBytes { raw in
+    return read { raw in
       (0..<vectorCount).map { i in
         var v = SIMD4<Float>(0, 0, 0, rest)
         for c in 0..<min(componentsPerVector, 4) {
           let at = dataOffset + i * stride + c * bytesPerComponent
           guard at + bytesPerComponent <= raw.count else { continue }
+          if let numbers { v[c] = numbers.read(raw, at); continue }
           switch (usesFloatComponents, bytesPerComponent) {
           case (true, 8): v[c] = Float(raw.loadUnaligned(fromByteOffset: at, as: Double.self))
           case (true, 2): v[c] = half(raw.loadUnaligned(fromByteOffset: at, as: UInt16.self))
@@ -48,22 +88,40 @@ open class SCNGeometrySource: NSObject {
       }
     }
   }
-  private func half(_ h: UInt16) -> Float {
-    let sign: Float = h >> 15 == 1 ? -1 : 1, e = Int(h >> 10 & 31), m = Float(h & 1023)
-    return e == 0 ? sign * m * exp2(-24) : e == 31 ? .infinity * sign : sign * (1 + m / 1024) * exp2(Float(e - 15))
-  }
+  private func read<T>(_ body: (UnsafeRawBufferPointer) -> T) -> T { buffer.map { body(UnsafeRawBufferPointer(start: $0.contents(), count: $0.length)) } ?? kept.withUnsafeBytes(body) }
+}
+private func half(_ h: UInt16) -> Float {
+  let sign: Float = h >> 15 == 1 ? -1 : 1, e = Int(h >> 10 & 31), m = Float(h & 1023)
+  return e == 0 ? sign * m * exp2(-24) : e == 31 ? .infinity * sign : sign * (1 + m / 1024) * exp2(Float(e - 15))
+}
+extension MTLBuffer {
+  var now: Data { Data(bytes: contents(), count: length) }
+  func holds(_ old: Data) -> Bool { old.count == length && old.withUnsafeBytes { length == 0 || memcmp($0.baseAddress!, contents(), length) == 0 } }
 }
 
 open class SCNGeometryElement: NSObject {
-  public let data: Data, primitiveType: SCNGeometryPrimitiveType, primitiveCount: Int, bytesPerIndex: Int
+  public let primitiveType: SCNGeometryPrimitiveType, primitiveCount: Int, bytesPerIndex: Int
+  public var data: Data { buffer?.now ?? kept }
+  /// With more than one channel, a corner has an index of its own for each, as in OBJ files. They stand side by side, or one channel after the other.
+  public let indicesChannelCount: Int, hasInterleavedIndicesChannels: Bool
+  private let kept: Data
+  let buffer: (any MTLBuffer)?
   open var primitiveRange = NSRange(location: NSNotFound, length: 0) { didSet { changes += 1; Changes.note() } }
   open var pointSize: CGFloat = 1 { didSet { changes += 1; Changes.note() } }
   /// Geometries that use this one make their triangles again when it grows.
   private(set) var changes = 0
   open var minimumPointScreenSpaceRadius: CGFloat = 1, maximumPointScreenSpaceRadius: CGFloat = 1
-  public init(data: Data?, primitiveType: SCNGeometryPrimitiveType, primitiveCount: Int, bytesPerIndex: Int) {
-    (self.data, self.primitiveType, self.primitiveCount, self.bytesPerIndex) = (data ?? Data(), primitiveType, primitiveCount, bytesPerIndex)
-    ordered = data == nil
+  public convenience init(data: Data?, primitiveType: SCNGeometryPrimitiveType, primitiveCount: Int, bytesPerIndex: Int) { self.init(data, nil, primitiveType, primitiveCount, 1, true, bytesPerIndex) }
+  public convenience init(data: Data?, primitiveType: SCNGeometryPrimitiveType, primitiveCount: Int, indicesChannelCount: Int, interleavedIndicesChannels: Bool, bytesPerIndex: Int) {
+    self.init(data, nil, primitiveType, primitiveCount, indicesChannelCount, interleavedIndicesChannels, bytesPerIndex)
+  }
+  public convenience init(buffer: any MTLBuffer, primitiveType: SCNGeometryPrimitiveType, primitiveCount: Int, bytesPerIndex: Int) { self.init(nil, buffer, primitiveType, primitiveCount, 1, true, bytesPerIndex) }
+  public convenience init(buffer: any MTLBuffer, primitiveType: SCNGeometryPrimitiveType, primitiveCount: Int, indicesChannelCount: Int, interleavedIndicesChannels: Bool, bytesPerIndex: Int) {
+    self.init(nil, buffer, primitiveType, primitiveCount, indicesChannelCount, interleavedIndicesChannels, bytesPerIndex)
+  }
+  private init(_ data: Data?, _ buffer: (any MTLBuffer)?, _ type: SCNGeometryPrimitiveType, _ count: Int, _ channels: Int, _ interleaved: Bool, _ bytes: Int) {
+    (kept, self.buffer, primitiveType, primitiveCount, bytesPerIndex, indicesChannelCount, hasInterleavedIndicesChannels) = (data ?? Data(), buffer, type, count, bytes, max(channels, 1), interleaved)
+    ordered = data == nil && buffer == nil
     super.init()
   }
   private let ordered: Bool
@@ -80,24 +138,31 @@ open class SCNGeometryElement: NSObject {
     else { self.init(data: indices.withUnsafeBytes { Data($0) }, primitiveType: primitiveType, primitiveCount: count, bytesPerIndex: MemoryLayout<I>.size) }
   }
   /// As triangles, or as pairs or single points.
-  func faces() -> [Int32] {
-    let wanted: Int
+  func faces(_ channel: Int = 0) -> [Int32] {
+    let wanted: Int, channel = min(max(channel, 0), indicesChannelCount - 1)
     switch primitiveType {
     case .triangles: wanted = primitiveCount * 3
     case .triangleStrip: wanted = primitiveCount + 2
     case .line: wanted = primitiveCount * 2
     case .point: wanted = primitiveCount
-    case .polygon: wanted = data.count / max(bytesPerIndex, 1)
+    case .polygon: wanted = 0
     }
-    let all: [Int32] = ordered ? (0..<Int32(wanted)).map { $0 } : data.withUnsafeBytes { raw in
-      (0..<min(wanted, raw.count / max(bytesPerIndex, 1))).map {
+    var sizes: [Int] = []
+    let all: [Int32] = ordered ? (0..<Int32(wanted)).map { $0 } : read { raw in
+      let room = raw.count / max(bytesPerIndex, 1)
+      func index(_ i: Int) -> Int32 {
         switch bytesPerIndex {
-        case 1: Int32(raw[$0])
-        case 2: Int32(raw.loadUnaligned(fromByteOffset: $0 * 2, as: UInt16.self))
-        case 8: Int32(truncatingIfNeeded: raw.loadUnaligned(fromByteOffset: $0 * 8, as: Int.self))
-        default: raw.loadUnaligned(fromByteOffset: $0 * 4, as: Int32.self)
+        case 1: Int32(raw[i])
+        case 2: Int32(raw.loadUnaligned(fromByteOffset: i * 2, as: UInt16.self))
+        case 8: Int32(truncatingIfNeeded: raw.loadUnaligned(fromByteOffset: i * 8, as: Int.self))
+        default: raw.loadUnaligned(fromByteOffset: i * 4, as: Int32.self)
         }
       }
+      // Polygons first say how many corners each has.
+      var from = 0, count = wanted
+      if primitiveType == .polygon { from = min(primitiveCount, room); sizes = (0..<from).map { max(0, Int(index($0))) }; count = min(sizes.reduce(0, +), room - from) }
+      let first = from + (hasInterleavedIndicesChannels ? channel : channel * count), step = hasInterleavedIndicesChannels ? indicesChannelCount : 1
+      return stride(from: first, to: min(first + count * step, room), by: step).map(index)
     }
     var out: [Int32]
     switch primitiveType {
@@ -106,8 +171,8 @@ open class SCNGeometryElement: NSObject {
       out = []
       for i in 0..<max(all.count - 2, 0) { let odd = i % 2; out += [all[i + odd], all[i + 1 - odd], all[i + 2]] }
     case .polygon:
-      out = []; var at = primitiveCount
-      for count in all.prefix(primitiveCount).map(Int.init) where at + count <= all.count {
+      out = []; var at = 0
+      for count in sizes where at + count <= all.count {
         if count > 2 { for i in 1..<count - 1 { out += [all[at], all[at + i], all[at + i + 1]] } }
         at += count
       }
@@ -118,6 +183,7 @@ open class SCNGeometryElement: NSObject {
     }
     return out
   }
+  private func read<T>(_ body: (UnsafeRawBufferPointer) -> T) -> T { buffer.map { body(UnsafeRawBufferPointer(start: $0.contents(), count: $0.length)) } ?? kept.withUnsafeBytes(body) }
 }
 
 /// A geometry as the renderer wants it.
@@ -149,13 +215,33 @@ final class Mesh {
   }()
 
   init() {}
-  init(_ sources: [SCNGeometrySource], _ elements: [SCNGeometryElement]) {
+  /// `known` are the faces of an earlier mesh, if only the points may have changed.
+  init(_ sources: [SCNGeometrySource], _ elements: [SCNGeometryElement], _ channels: [Int]? = nil, known: [Part]? = nil) {
     func list(_ s: SCNGeometrySource.Semantic) -> [SIMD4<Float>] { sources.first { $0.semantic == s }?.vectors(rest: s == .color ? 1 : 0) ?? [] }
     points = list(.vertex).map(\.xyz); normals = list(.normal).map(\.xyz); places = list(.texcoord).map { SIMD2($0.x, $0.y) }; colors = list(.color)
-    parts = elements.map { Part(type: $0.primitiveType, faces: $0.faces().filter { $0 >= 0 && $0 < points.count }, pointSize: Float($0.pointSize)) }
+    if let channels, elements.contains(where: { $0.indicesChannelCount > 1 }) { join(sources, elements, channels) }
+    else if let known { parts = known }
+    else { parts = elements.map { Part(type: $0.primitiveType, faces: $0.faces().filter { $0 >= 0 && $0 < points.count }, pointSize: Float($0.pointSize)) } }
     if places.count < points.count { places += Array(repeating: .zero, count: points.count - places.count) }
     if colors.count < points.count { colors = [] }
     if normals.count < points.count { flatNormals() }
+  }
+  /// Corners whose point, normal, place and color have different indices: each combination becomes a vertex.
+  private func join(_ sources: [SCNGeometrySource], _ elements: [SCNGeometryElement], _ channels: [Int]) {
+    func channel(_ s: SCNGeometrySource.Semantic) -> Int { sources.firstIndex { $0.semantic == s }.flatMap { $0 < channels.count ? channels[$0] : nil } ?? 0 }
+    let old = (points, normals, places, colors), which = (channel(.vertex), channel(.normal), channel(.texcoord), channel(.color)); (points, normals, places, colors) = ([], [], [], [])
+    var known: [SIMD4<Int32>: Int32] = [:]
+    func one<T>(_ list: [T], _ i: Int32, _ none: T) -> T { i >= 0 && i < list.count ? list[Int(i)] : none }
+    parts = elements.map { e in
+      let p = e.faces(which.0), n = e.faces(which.1), t = e.faces(which.2), c = e.faces(which.3); var out: [Int32] = []; out.reserveCapacity(p.count)
+      for i in 0..<min(min(p.count, n.count), min(t.count, c.count)) where p[i] >= 0 && p[i] < old.0.count {
+        let key = SIMD4(p[i], n[i], t[i], c[i])
+        if let k = known[key] { out.append(k); continue }
+        let new = Int32(points.count); known[key] = new; out.append(new); points.append(old.0[Int(p[i])])
+        if !old.1.isEmpty { normals.append(one(old.1, n[i], SIMD3(0, 0, 1))) }; if !old.2.isEmpty { places.append(one(old.2, t[i], .zero)) }; if !old.3.isEmpty { colors.append(one(old.3, c[i], SIMD4(repeating: 1))) }
+      }
+      return Part(type: e.primitiveType, faces: out, pointSize: Float(e.pointSize))
+    }
   }
   func flatNormals() {
     normals = Array(repeating: .zero, count: points.count)
@@ -206,12 +292,17 @@ open class SCNGeometry: NSObject, NSCopying {
   open var shaderModifiers: [SCNShaderModifierEntryPoint: String]? { didSet { Changes.note() } }
   open var program: Any?
   private var given: (sources: [SCNGeometrySource], elements: [SCNGeometryElement])?
+  /// What was in the Metal buffers of sources and elements when the mesh was made
+  private var held: (sources: [Data], elements: [Data]) = ([], [])
+  /// Which of the elements' channels each source follows
+  public private(set) var geometrySourceChannels: [NSNumber]?
+  public convenience init(sources: [SCNGeometrySource], elements: [SCNGeometryElement]?, sourceChannels: [NSNumber]?) { self.init(sources: sources, elements: elements); geometrySourceChannels = sourceChannels }
   private var made: Mesh?, madeFrom = 0
 
   public override init() { given = nil; super.init() }
   public convenience init(sources: [SCNGeometrySource], elements: [SCNGeometryElement]?) { self.init(); given = (sources, elements ?? []) }
   public required init?(coder: NSCoder) { nil }
-  convenience init(copying other: SCNGeometry) { self.init(); given = other.given; (name, materials, subdivisionLevel, made, madeFrom, levelsOfDetail) = (other.name, other.materials, other.subdivisionLevel, other.made, other.madeFrom, other.levelsOfDetail) }
+  convenience init(copying other: SCNGeometry) { self.init(); (given, held, geometrySourceChannels) = (other.given, other.held, other.geometrySourceChannels); (name, materials, subdivisionLevel, made, madeFrom, levelsOfDetail) = (other.name, other.materials, other.subdivisionLevel, other.made, other.madeFrom, other.levelsOfDetail) }
 
   func build(_ mesh: Mesh) {}
   final func reshape() { made = nil; Changes.note() }
@@ -253,9 +344,13 @@ open class SCNGeometry: NSObject, NSCopying {
   }
   var mesh: Mesh {
     let changes = given?.elements.reduce(0) { $0 + $1.changes } ?? 0
-    if let made, madeFrom == changes { return made }
+    func same(_ buffers: [any MTLBuffer], _ old: [Data]) -> Bool { buffers.count == old.count && zip(buffers, old).allSatisfy { $0.holds($1) } }
+    let points = given?.sources.compactMap(\.buffer) ?? [], faces = given?.elements.compactMap(\.buffer) ?? []
+    var known: [Mesh.Part]?
+    if let made, madeFrom == changes, faces.isEmpty || same(faces, held.elements) { if points.isEmpty || same(points, held.sources) { return made }; known = made.parts }
+    if !points.isEmpty || !faces.isEmpty { held = (points.map(\.now), faces.map(\.now)) }
     let mesh: Mesh
-    if let given { mesh = Mesh(given.sources, given.elements) } else { mesh = Mesh(); build(mesh) }
+    if let given { mesh = Mesh(given.sources, given.elements, geometrySourceChannels.map { $0.map(\.intValue) }, known: known) } else { mesh = Mesh(); build(mesh) }
     made = mesh; madeFrom = changes; return mesh
   }
   var hasNormals: Bool { given?.sources.contains { $0.semantic == .normal } ?? true }
@@ -279,7 +374,7 @@ open class SCNGeometry: NSObject, NSCopying {
   }
   open var boundingSphere: (center: SCNVector3, radius: Float) { let b = box ?? (.zero, .zero); return (SCNVector3((b.min + b.max) / 2), simd_length(b.max - b.min) / 2) }
   open func copy(with zone: NSZone? = nil) -> Any { duplicate() }
-  func duplicate() -> SCNGeometry { SCNGeometry(sources: sources, elements: elements).taking(self) }
+  func duplicate() -> SCNGeometry { SCNGeometry(sources: sources, elements: elements, sourceChannels: geometrySourceChannels).taking(self) }
   func taking(_ other: SCNGeometry) -> Self { ownBox = other.ownBox; (shaderModifiers, extra) = (other.shaderModifiers, other.extra); (name, materials, subdivisionLevel, levelsOfDetail) = (other.name, other.materials, other.subdivisionLevel, other.levelsOfDetail); return self }
   /*override*/ open func setValue(_ value: Any?, forKey key: String) { extra[key] = value; Changes.note() }
   /*override*/ open func value(forKey key: String) -> Any? { extra[key] }

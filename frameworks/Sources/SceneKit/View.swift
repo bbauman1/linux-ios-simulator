@@ -56,6 +56,8 @@ extension SCNSceneRenderer {
   public func prepare(_ object: Any, shouldAbortBlock block: (() -> Bool)? = nil) -> Bool { core.ready(object); return true }
   public func prepare(_ objects: [Any], completionHandler: ((Bool) -> Void)? = nil) { objects.forEach(core.ready); completionHandler?(true) }
   public var renderingAPI: SCNRenderingAPI { .metal }
+  /// What an app commits here before a frame is done before SceneKit draws it.
+  public var commandQueue: (any MTLCommandQueue)? { core.shared = true; return Drawing.queue }
   public var currentViewport: CGRect { CGRect(origin: .zero, size: core.size) }
 }
 
@@ -64,6 +66,8 @@ public final class _SCNCore: NSObject {
   weak var owner: (any SCNSceneRenderer)?
   @MainActor var overlay: _SKOverlay? { didSet { if oldValue?.scene !== overlay?.scene { oldValue?.leave() } } }
   let canvas = Canvas()
+  /// Whether the app asked for the queue, so that it may work on buffers that geometries use
+  var shared = false
   var scene: SCNScene?, eye: SCNNode?, size = CGSize.zero, defaultLight = false, samples = 1, time = 0.0
   var pointOfView: SCNNode? {
     if let eye { return eye }
@@ -76,6 +80,7 @@ public final class _SCNCore: NSObject {
   func picture(_ size: CGSize, _ scale: CGFloat, _ samples: Int, _ background: SIMD4<Float>) -> CGImage? {
     guard let scene, size.width > 0, size.height > 0 else { return nil }
     owner.map { $0.delegate?.renderer($0, willRenderScene: scene, atTime: time) }
+    if shared, let last = Drawing.queue.makeCommandBuffer() { last.commit(); last.waitUntilCompleted() }
     let image = Changes.apart { Painter(scene, shot(size, scale, samples, background), canvas).picture() }
     owner.map { $0.delegate?.renderer($0, didRenderScene: scene, atTime: time) }
     return image
@@ -267,7 +272,7 @@ open class SCNRenderer: NSObject, SCNSceneRenderer, _SCNRendering {
     // things too: then something changes from one frame to the next, and a single change is drawn sharp at once.
     let changed = Changes.count != seen, moves = moved || changed && changing; changing = changed; still = moves ? 0 : still + seconds
     let rough = coarse ? moves || still < 0.15 : moves && full > 1.0 / 40; if coarse, !rough { setNeedsDisplay() }; coarse = rough
-    if moved || rendersContinuously || Changes.count != seen { seen = Changes.count; times.append(now); setNeedsDisplay() }
+    if moved || rendersContinuously || isPlaying && _core.shared || Changes.count != seen { seen = Changes.count; times.append(now); setNeedsDisplay() }
     times.removeAll { $0 < now - 1 }
   }
   private var ground: SIMD4<Float> { backgroundColor.map { let c = linear($0.resolvedColor(with: traitCollection).cgColor); return SIMD4(c.xyz * c.w, c.w) } ?? .zero }
