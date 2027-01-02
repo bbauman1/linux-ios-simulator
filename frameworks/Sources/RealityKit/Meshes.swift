@@ -87,15 +87,15 @@ public typealias MeshModelCollection = MeshCollection<MeshResource.Model>
 public typealias MeshInstanceCollection = MeshCollection<MeshResource.Instance>
 
 // MARK: Meshes
-public class MeshResource: Hashable, @unchecked Sendable {
+@preconcurrency @MainActor public class MeshResource: Hashable, @unchecked Sendable {
   var geometry: SCNGeometry
   /// Entities that show this mesh, for one whose bytes the app changes later
   var shownOn: [ObjectIdentifier: () -> Bool] = [:], source: LowLevelMesh?
   public internal(set) var bounds: BoundingBox, expectedMaterialCount: Int
   private var given: Contents?
   init(_ g: SCNGeometry, materials: Int = 1) { geometry = g; let b = g.boundingBox; bounds = BoundingBox(min: SIMD3(b.min), max: SIMD3(b.max)); expectedMaterialCount = materials }
-  public static func == (a: MeshResource, b: MeshResource) -> Bool { a === b }
-  public func hash(into h: inout Hasher) { h.combine(ObjectIdentifier(self)) }
+  nonisolated public static func == (a: MeshResource, b: MeshResource) -> Bool { a === b }
+  nonisolated public func hash(into h: inout Hasher) { h.combine(ObjectIdentifier(self)) }
 
   public struct Part: Identifiable, MeshBufferContainer, @unchecked Sendable {
     public let id: String
@@ -218,13 +218,13 @@ func moved(_ g: SCNGeometry, _ m: float4x4) -> SCNGeometry {
 extension float4x4 { static func == (a: Self, b: Self) -> Bool { a.columns.0 == b.columns.0 && a.columns.1 == b.columns.1 && a.columns.2 == b.columns.2 && a.columns.3 == b.columns.3 } }
 
 // MARK: Shapes for collisions
-public class ShapeResource: Hashable, @unchecked Sendable {
+@preconcurrency @MainActor public class ShapeResource: Hashable, @unchecked Sendable {
   struct Piece { var geometry: SCNGeometry, at: float4x4, kind: SCNPhysicsShape.ShapeType? }
   let pieces: [Piece]
   init(_ pieces: [Piece]) { self.pieces = pieces }
   private static func one(_ g: SCNGeometry, _ kind: SCNPhysicsShape.ShapeType? = nil) -> ShapeResource { .init([Piece(geometry: g, at: matrix_identity_float4x4, kind: kind)]) }
-  public static func == (a: ShapeResource, b: ShapeResource) -> Bool { a === b }
-  public func hash(into h: inout Hasher) { h.combine(ObjectIdentifier(self)) }
+  nonisolated public static func == (a: ShapeResource, b: ShapeResource) -> Bool { a === b }
+  nonisolated public func hash(into h: inout Hasher) { h.combine(ObjectIdentifier(self)) }
   public var bounds: BoundingBox { pieces.reduce(.empty) { let b = $1.geometry.boundingBox; return $0.union(BoundingBox(min: SIMD3(b.min), max: SIMD3(b.max)).transformed(by: $1.at)) } }
   public static func generateBox(size s: SIMD3<Float>) -> ShapeResource { let s = pointwiseMax(s, SIMD3(repeating: 1e-4)); return one(SCNBox(width: CGFloat(s.x), height: CGFloat(s.y), length: CGFloat(s.z), chamferRadius: 0)) }
   public static func generateBox(width: Float, height: Float, depth: Float) -> ShapeResource { generateBox(size: [width, height, depth]) }

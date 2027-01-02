@@ -66,7 +66,33 @@ extension AppIntent {
   public func needsToContinueInForegroundError(_ dialog: IntentDialog? = nil, alwaysConfirm: Bool = true) -> AppIntentError { AppIntentError(name: "needsToContinueInForeground", dialog: dialog) }
 }
 public protocol ProgressReportingIntent: AppIntent {}
-extension ProgressReportingIntent { public var progress: Progress { Progress.current() ?? Progress(totalUnitCount: 0) } }
+extension ProgressReportingIntent { public var progress: Progress { _IntentProgress.of(Self.self) } }
+/// The progress of the intent that runs in this task, or the last one of that type for an app that calls perform() by itself
+public enum _IntentProgress {
+  @TaskLocal public static var running: Progress?
+  private static let lock = NSLock(); nonisolated(unsafe) private static var kept: [ObjectIdentifier: Progress] = [:]
+  static func of(_ type: Any.Type) -> Progress {
+    if let running { return running }
+    return lock.withLock { if let one = kept[ObjectIdentifier(type)], !one.isFinished { return one }; let new = Progress(totalUnitCount: 0); kept[ObjectIdentifier(type)] = new; return new }
+  }
+}
+/// Nothing here stops an intent for taking long, so the reason is always that someone cancelled its task.
+public struct IntentCancellationReason: Hashable, Sendable { let name: String; public static var timeout: Self { .init(name: "timeout") }; public static var userCancelled: Self { .init(name: "userCancelled") } }
+public protocol CancellableIntent: AppIntent {}
+extension CancellableIntent {
+  public func withIntentCancellationHandler<T>(operation: () async throws -> T, onCancel handler: @Sendable (IntentCancellationReason) -> Void, isolation: isolated (any Actor)? = #isolation) async rethrows -> T {
+    try await withTaskCancellationHandler(operation: operation, onCancel: { handler(.userCancelled) }, isolation: isolation)
+  }
+}
+public struct LongRunningTaskOptions: OptionSet, Sendable { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }; public static let requiresGPU = Self(rawValue: 1) }
+/// An app here is never put to sleep in the background, so a long task runs as any other.
+public protocol LongRunningIntent: ProgressReportingIntent {}
+extension LongRunningIntent {
+  @discardableResult public func performBackgroundTask<T>(options: LongRunningTaskOptions = [], operation: @escaping () async throws -> T) async throws -> T { try await operation() }
+  @discardableResult public func performBackgroundTask<T>(options: LongRunningTaskOptions = [], operation: @escaping () async throws -> T, onCancel: @escaping @Sendable (IntentCancellationReason) -> Void) async throws -> T where Self: CancellableIntent {
+    try await withTaskCancellationHandler(operation: operation, onCancel: { onCancel(.userCancelled) })
+  }
+}
 public protocol DeleteIntent: SystemIntent { associatedtype Entity: AppEntity; var entities: [Entity] { get set } }
 public protocol OpenIntent: SystemIntent { associatedtype Value; var target: Value { get set } }
 extension OpenIntent { public static var openAppWhenRun: Bool { true }; public func perform() async throws -> some IntentResult { .result() } }
@@ -115,13 +141,23 @@ public protocol _ResultThatOpens { var opensIntent: (any AppIntent)? { get } }
 extension IntentResultContainer: _ResultThatOpens {}
 public protocol OpensIntent: IntentResult {}
 /// Its other types say what the result opens, shows and says: `Never` for nothing.
-public struct IntentResultContainer<Value, Opened, Snippet, Dialog>: ReturnsValue, ProvidesDialog, ShowsSnippetView, ShowsSnippetIntent, OpensIntent, @unchecked Sendable {
+public struct IntentResultContainer<Value, Opened, Snippet, Dialog>: ReturnsValue, ProvidesDialog, ShowsSnippetIntent, OpensIntent, @unchecked Sendable {
   public var value: Value?, dialog: IntentDialog?, opensIntent: (any AppIntent)?, snippetIntent: (any AppIntent)?, actionButtonIntent: (any AppIntent)?, activityIdentifier: String?
   /// A SwiftUI view, or nil.
   public let _view: Any?
   public init(_value value: Value?, dialog: IntentDialog? = nil, opensIntent: (any AppIntent)? = nil, view: Any? = nil, snippet: (any AppIntent)? = nil, action: (any AppIntent)? = nil, activity: String? = nil) {
     self.value = value; self.dialog = dialog; self.opensIntent = opensIntent; _view = view; snippetIntent = snippet; actionButtonIntent = action; activityIdentifier = activity
   }
+}
+/// Stands for any view, so that a function can return one view or another.
+public struct _SnippetView: Sendable {}
+extension IntentResultContainer: ShowsSnippetView where Snippet == _SnippetView {}
+/// A function that shows a view in the end can return early without one.
+extension IntentResult {
+  @_disfavoredOverload public static func result() -> Self where Self == IntentResultContainer<Never, Never, _SnippetView, Never> { Self(_value: nil) }
+  @_disfavoredOverload public static func result(dialog: IntentDialog) -> Self where Self == IntentResultContainer<Never, Never, _SnippetView, IntentDialog> { Self(_value: nil, dialog: dialog) }
+  @_disfavoredOverload public static func result<V>(value: V) -> Self where Self == IntentResultContainer<V, Never, _SnippetView, Never> { Self(_value: value) }
+  @_disfavoredOverload public static func result<V>(value: V, dialog: IntentDialog) -> Self where Self == IntentResultContainer<V, Never, _SnippetView, IntentDialog> { Self(_value: value, dialog: dialog) }
 }
 extension IntentResult {
   public static func result() -> Self where Self == IntentResultContainer<Never, Never, Never, Never> { Self(_value: nil) }

@@ -5,7 +5,7 @@ open class CKShare: CKRecord, @unchecked Sendable {
   public enum SystemFieldKey {
     public static let title = "cloudkit.title", thumbnailImageData = "cloudkit.thumbnailImageData", shareType = "cloudkit.type"
   }
-  private static let access = "___publicPermission", people = "___participants", requests = "___allowsAccessRequests"
+  private static let access = "___publicPermission", people = "___participants", requests = "___allowsAccessRequests", mine = "___ownPermission"
   private lazy var list: [Participant] = load()
   private var isLoaded = false
 
@@ -49,13 +49,16 @@ open class CKShare: CKRecord, @unchecked Sendable {
   struct Person: Codable { var email: String?, phone: String?, record: String?, permission: Int, role: Int, status: Int, added: Date? }
   private func load() -> [Participant] {
     isLoaded = true
-    let me = Participant(); me.role = .owner; me.permission = .readWrite; me.acceptanceStatus = .accepted; me.dateAddedToShare = creationDate
+    let me = Participant(); me.role = .owner; me.permission = (fields[Self.mine] as? Int).flatMap(ParticipantPermission.init) ?? .readWrite; me.acceptanceStatus = .accepted; me.dateAddedToShare = creationDate
     me.userIdentity.hasiCloudAccount = true; me.userIdentity.userRecordID = Store.user
     let others = (fields[Self.people] as? Data).flatMap { try? PropertyListDecoder().decode([Person].self, from: $0) } ?? []
     return [me] + others.map(Participant.init)
   }
   override func settle() {
     guard isLoaded else { return }
+    // An app can set what the user may do, which its tests do to stand in for somebody else's share.
+    let own = list[0].permission.rawValue
+    if own != fields[Self.mine] as? Int ?? ParticipantPermission.readWrite.rawValue { fields[Self.mine] = own; changed.insert(Self.mine) }
     let encoder = PropertyListEncoder(); encoder.outputFormat = .binary
     guard let now = try? encoder.encode(list.dropFirst().map(\.person)), now != fields[Self.people] as? Data, list.count > 1 || fields[Self.people] != nil else { return }
     fields[Self.people] = now; changed.insert(Self.people)

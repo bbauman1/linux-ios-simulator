@@ -145,3 +145,10 @@ extension AnimatableModifier { @ViewBuilder fileprivate func both() -> some View
     _ = ToolbarItem(id: "a") { Text("A") }.shownAsIs(true)
     _ = Faded().both()
 }
+@Test @MainActor func linesMoveApartByAMultiple() throws {
+    func height(_ multiple: CGFloat) throws -> Double {
+        try #require(phone(Text("one\ntwo\nthree").accessibilityIdentifier("a").environment(\._lineHeightMultiple, multiple)).element(label: "one\ntwo\nthree")).frame[3]
+    }
+    let usual = try height(0)
+    #expect(try height(1) == usual && height(0.8) == usual && height(2) > usual * 1.5)
+}

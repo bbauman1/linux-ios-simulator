@@ -423,14 +423,15 @@ NSString *SIMFirstText(UIView *v) {
 - (void)layoutSubviews {
   [super layoutSubviews];
   CGSize s = _label.intrinsicContentSize, b = self.bounds.size;
-  CGFloat k = UIScreen.mainScreen.scale, w = MIN(s.width, b.width);
+  CGFloat k = UIScreen.mainScreen.scale, w = MIN(s.width, MAX(0, b.width - 12));  // a shortened title stays 6 points from the edges
   _label.frame = CGRectMake(round((b.width - w) / 2 * k) / k, round((b.height - s.height) / 2 * k) / k, w, s.height);
   _image.frame = self.bounds;
   if (_move.horizontal || _move.vertical) { _label.frame = CGRectOffset(_label.frame, _move.horizontal, _move.vertical); _image.frame = CGRectOffset(_image.frame, _move.horizontal, _move.vertical); }
   if (_shift.width || _shift.height) { _label.frame = CGRectOffset(_label.frame, _shift.width, _shift.height); _image.frame = CGRectOffset(_image.frame, _shift.width, _shift.height); }
 }
+- (UIFont *)simFont:(BOOL)on { return [UIFont systemFontOfSize:_owner.simOnGlass ? 15 : 13 weight:_owner.simOnGlass ? UIFontWeightRegular : on ? UIFontWeightSemibold : Now() ? UIFontWeightMedium : UIFontWeightRegular]; }
 - (void)simUpdate {
-  _label.font = [UIFont systemFontOfSize:_owner.simOnGlass ? 15 : 13 weight:_on && !Now() ? UIFontWeightSemibold : UIFontWeightMedium];
+  _label.font = [self simFont:_on];
   _label.textColor = _image.tintColor = _off ? UIColor.tertiaryLabelColor : UIColor.labelColor;
   NSMutableDictionary *a = [NSMutableDictionary dictionaryWithDictionary:[_owner titleTextAttributesForState:UIControlStateNormal] ?: @{}];
   if (_on || _off) [a addEntriesFromDictionary:[_owner titleTextAttributesForState:_off ? UIControlStateDisabled : UIControlStateSelected] ?: @{}];
@@ -444,12 +445,12 @@ NSString *SIMFirstText(UIView *v) {
 - (NSString *)accessibilityValue { return _on ? @"1" : @"0"; }
 - (NSArray *)simAccessibilityChildren { return @[]; }
 @end
-@implementation UISegmentedControl { UIOffset _moves[5]; NSMutableDictionary<NSNumber *, UIImage *> *_dividers; NSMutableArray<UISegment *> *_segments; NSMutableArray<UIView *> *_lines; _UILensHandle *_pill; NSInteger _pressed; CGFloat _dragFrom, _dragged, _grabbed; BOOL _dragging; NSMutableDictionary *_attributes, *_backs; UIImageView *_back, *_front; BOOL _noLines; }
+@implementation UISegmentedControl { NSMutableArray<UIImageView *> *_troughs; UIOffset _moves[5]; NSMutableDictionary<NSNumber *, UIImage *> *_dividers; NSMutableArray<UISegment *> *_segments; NSMutableArray<UIView *> *_lines; _UILensHandle *_pill; NSInteger _pressed; CGFloat _dragFrom, _dragged, _grabbed; BOOL _dragging; NSMutableDictionary *_attributes, *_backs; UIImageView *_back, *_front; BOOL _noLines; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     _segments = [NSMutableArray new]; _lines = [NSMutableArray new];
     _selectedSegmentIndex = _pressed = UISegmentedControlNoSegment;
-    self.backgroundColor = UIColor.tertiarySystemFillColor;
+    _troughs = [NSMutableArray new];
     self.layer.cornerRadius = Now() ? 16 : 9;
     self.layer.cornerCurve = kCACornerCurveContinuous;
     _pill = [[_UILensHandle alloc] initWithReach:CGSizeMake(9, 5) radius:Now() ? 14 : 7];
@@ -477,7 +478,7 @@ NSString *SIMFirstText(UIView *v) {
 - (void)setSimOnGlass:(BOOL)g {
   if (g == _simOnGlass) return;
   _simOnGlass = g;
-  self.backgroundColor = g ? nil : UIColor.tertiarySystemFillColor;
+  [self simFillTrough];
   self.selectedSegmentTintColor = _selectedSegmentTintColor;
   for (UISegment *s in _segments) [s simUpdate];
   [self setNeedsLayout];
@@ -487,10 +488,23 @@ NSString *SIMFirstText(UIView *v) {
   _pill->_plain.backgroundColor = c ?: Pair(UIColor.whiteColor, [UIColor colorWithRed:0.85 green:0.85 blue:0.89 alpha:1 / 3.0]);
 }
 - (NSUInteger)numberOfSegments { return _segments.count; }
+// As on iOS, an image view for each segment comes first among the subviews, and apps hide those to lose the gray. Here the first
+// one is gray from end to end. backgroundColor is the app's alone.
+- (void)simFillTrough {
+  while (_troughs.count > _segments.count) { [_troughs.lastObject removeFromSuperview]; [_troughs removeLastObject]; }
+  while (_troughs.count < _segments.count) {
+    UIImageView *v = [UIImageView new];
+    v.layer.cornerCurve = kCACornerCurveContinuous;
+    [self insertSubview:v atIndex:_troughs.count];
+    [_troughs addObject:v];
+  }
+  _troughs.firstObject.backgroundColor = _simOnGlass || _back.image ? nil : UIColor.tertiarySystemFillColor;
+}
 - (void)simInsertSegment:(UISegment *)s at:(NSUInteger)i {
   s.userInteractionEnabled = NO;
   s.owner = self;
   [_segments insertObject:s atIndex:MIN(i, _segments.count)];
+  [self simFillTrough];
   [self addSubview:s];
   if (_selectedSegmentIndex >= (NSInteger)i) _selectedSegmentIndex++;
   if (_segments.count > 1) { UIView *l = Plain(self, 0.5, UIColor.systemFillColor); [_lines addObject:l]; }
@@ -517,6 +531,7 @@ NSString *SIMFirstText(UIView *v) {
   if (i >= _segments.count) return;
   [_segments[i] removeFromSuperview];
   [_segments removeObjectAtIndex:i];
+  [self simFillTrough];
   [_lines.lastObject removeFromSuperview];
   if (_lines.count) [_lines removeLastObject];
   if (_selectedSegmentIndex == (NSInteger)i) _selectedSegmentIndex = UISegmentedControlNoSegment; else if (_selectedSegmentIndex > (NSInteger)i) _selectedSegmentIndex--;
@@ -567,9 +582,9 @@ NSString *SIMFirstText(UIView *v) {
   if (!_backs) _backs = [NSMutableDictionary new];
   _backs[@(s)] = m;
   if (s == UIControlStateNormal) {
-    if (m && !_back) { _back = [UIImageView new]; [self insertSubview:_back atIndex:0]; }
+    if (m && !_back) { _back = [UIImageView new]; [self insertSubview:_back atIndex:_troughs.count]; }
     _back.image = m;
-    self.backgroundColor = m ? nil : UIColor.tertiarySystemFillColor;
+    [self simFillTrough];
   } else if (s == UIControlStateSelected) {
     if (m && !_front) { _front = [UIImageView new]; [self insertSubview:_front aboveSubview:_pill]; }
     _front.image = m;
@@ -596,7 +611,15 @@ NSString *SIMFirstText(UIView *v) {
   [self setNeedsLayout];
 }
 // Whole points per segment, with a 1 point line between them on iOS 18.
-- (CGFloat)simContent:(UISegment *)s { return ceil(s.label ? s.label.intrinsicContentSize.width : s.image.intrinsicContentSize.width) + 20; }
+// Fitted to the frames in test-apps/18-details-swiftui, page "segments", on iOS 18.0 and 27.2: the title in medium weight and 18 1/3 points,
+// rounded up. Choosing a segment changes no width.
+- (CGFloat)simContent:(UISegment *)s {
+  CGFloat least = Now() ? 32 : 0;
+  if (!s.label) return MAX(ceil(s.image.intrinsicContentSize.width - 1e-6) + 18, least);
+  UIFont *f = [self titleTextAttributesForState:UIControlStateNormal][NSFontAttributeName] ?: [UIFont systemFontOfSize:[s simFont:NO].pointSize weight:_simOnGlass ? UIFontWeightRegular : UIFontWeightMedium];
+  if (_simOnGlass) return ceil([s.label.text ?: @"" sizeWithAttributes:@{NSFontAttributeName : f}].width) + 17;  // in the bar of an iPad with iOS 27.2
+  return MAX(ceil([s.label.text ?: @"" sizeWithAttributes:@{NSFontAttributeName : f}].width + 55 / 3.0 - 1e-6), least);
+}
 - (CGRect)simRect:(NSInteger)i {
   NSInteger n = (NSInteger)_segments.count;
   BOOL set = _apportionsSegmentWidthsByContent;
@@ -622,6 +645,8 @@ NSString *SIMFirstText(UIView *v) {
 - (void)simPlaceUISegmentedControl {
   [super layoutSubviews];
   if (!_segments.count) { _pill.hidden = YES; return; }
+  _troughs.firstObject.frame = self.bounds;
+  _troughs.firstObject.layer.cornerRadius = Now() ? self.bounds.size.height / 2 : 9;
   for (NSInteger i = 0; i < (NSInteger)_segments.count; i++) {
     UISegment *s = _segments[i];
     CGRect r = [self simRect:i];
@@ -651,14 +676,16 @@ NSString *SIMFirstText(UIView *v) {
 }
 - (CGSize)intrinsicContentSize {
   CGFloat widest = 0, set = 0;
-  NSUInteger equal = 0;
-  for (UISegment *s in _segments) if (s.width > 0) set += s.width; else if (_apportionsSegmentWidthsByContent) set += [self simContent:s]; else equal++;
-  if (set > 0) { for (UISegment *s in _segments) if (!(s.width > 0)) widest = MAX(widest, [self simContent:s]); return CGSizeMake(set + widest * equal, 31); }
-  for (UISegment *s in _segments) widest = MAX(widest, s.label ? s.label.intrinsicContentSize.width : s.image.intrinsicContentSize.width);
-  return CGSizeMake((ceil(widest) + 20) * _segments.count, 31);
+  NSUInteger equal = 0, n = _segments.count;
+  for (UISegment *s in _segments) {
+    if (s.width > 0) set += s.width;
+    else if (_apportionsSegmentWidthsByContent) set += [self simContent:s];
+    else { equal++; widest = MAX(widest, [self simContent:s]); }
+  }
+  return CGSizeMake(set + widest * equal + (Now() || !n ? 0 : n - 1), _simOnGlass ? 48 : 31);
 }
-- (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(self.intrinsicContentSize.width, 32); }
-- (UIEdgeInsets)alignmentRectInsets { return UIEdgeInsetsMake(0, 0, 1, 0); }
+- (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(self.intrinsicContentSize.width, _simOnGlass ? 48 : 32); }
+- (UIEdgeInsets)alignmentRectInsets { return UIEdgeInsetsMake(0, 0, _simOnGlass ? 0 : 1, 0); }
 - (CGPoint)simTouch:(NSSet *)ts { CGPoint p = [[ts anyObject] locationInView:self]; p.x = [self simAcross:p.x]; return p; }
 - (NSInteger)simAt:(CGPoint)p {
   for (NSInteger i = 0; i < (NSInteger)_segments.count; i++) if (p.x < CGRectGetMaxX([self simRect:i])) return i;
