@@ -175,7 +175,9 @@
    "title": "tapsim widgets: an app's widgets and Live Activities beside the running app",
    "body": "`tapsim widgets <app folder>` shows an app's widgets, controls and Live Activities in a session of its own, beside the running app. It finds the widget extension by itself and gives it the app's data.\n\nUntil now they could be opened with `--target <name>`, but in a data folder of their own, so they never saw what the app had saved. They also didn't hear from it: notifications of the Darwin center stayed inside one program.\n\n- Darwin notifications now reach other programs with the same home folder, through a socket in it. So `WidgetCenter.reloadAllTimelines()` and changes to a Live Activity show up in the widgets at once.\n- The app's defaults are on disk before its widgets look, and the widgets read them again.\n- Text in the Dynamic Island is white by default, as on iOS. It was black on black.\n- `frameworks/README.md` and `tapsim help` describe the command.\n\nTested with a small step counter: its widget and Live Activity follow each tap in the app, and the activity goes away when the app ends it. New tests cover the notifications between programs and how the extension is found.\n- `scripts/merge.sh --remove <branch>` takes a branch out of the merge queue.",
    "since": 1798866288.7744098,
-   "hurry": false
+   "hurry": false,
+   "ok": "1a5cb156670a1d4449f365c118f6525bcd7770c2",
+   "on": "afe38cd937d7778496f6be14346a55b9314166b0"
   },
   {
    "pr": 1000318,
@@ -238,8 +240,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798867302.768405,
-  "beat": 1798867302.7684052
+  "since": 1798867309.4616766,
+  "beat": 1798867309.4616768
  },
  "limit": 8,
  "runs": [
@@ -254,18 +256,6 @@
    ],
    "since": 1798865910.9026592,
    "beat": 1798867226.4689827
-  },
-  {
-   "by": "7cda9441",
-   "kind": "check",
-   "prs": [
-    1000317
-   ],
-   "shas": [
-    "1a5cb156670a1d4449f365c118f6525bcd7770c2"
-   ],
-   "since": 1798866295.1862094,
-   "beat": 1798867268.1335824
   },
   {
    "by": "c8f72370",
