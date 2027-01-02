@@ -127,7 +127,9 @@ INSIDE = {'_Metal_UIKit': 'Metal'}
 IN_C = {'CoreText', 'ImageIO', 'MobileCoreServices', 'AVFoundation'}
 # Classes that Objective-C code makes subclasses of. Those lack Swift's table of methods, so each method is found by its Objective-C name
 # or can't be overridden.
-SUBCLASSED = {'WebKit': 'WKWebView', 'MetalKit': 'MTKView', '_Metal_UIKit': 'CAMetalLayer', 'AudioToolbox': 'AUAudioUnit'}
+SUBCLASSED = {'WebKit': 'WKWebView', 'MetalKit': 'MTKView', '_Metal_UIKit': 'CAMetalLayer', 'AudioToolbox': 'AUAudioUnit',
+              'MapKit': 'MKMapView MKShape MKPointAnnotation MKMultiPoint MKPolyline MKGeodesicPolyline MKPolygon MKCircle MKUserLocation MKAnnotationView MKMarkerAnnotationView MKPinAnnotationView MKUserLocationView '
+                        'MKTileOverlay MKOverlayRenderer MKOverlayPathRenderer MKPolylineRenderer MKPolygonRenderer MKCircleRenderer MKTileOverlayRenderer'}
 NOT_IN_OBJC = re.compile(r'SpatialAudioExperience|AUMessageChannel|static func _|\basync\b|Result<|: FullscreenState|_ javaScript: String, in frame|WKFindConfiguration|completionHandler: \(@MainActor @Sendable \(Result')
 def own(n): return f'{here}/objc/{n}.h'
 NUMBERS = {'Int': 'NSInteger', 'UInt': 'NSUInteger', 'Int32': 'int32_t', 'OSStatus': 'int32_t', 'UInt32': 'uint32_t', 'Int64': 'int64_t', 'UInt64': 'uint64_t', 'Float': 'float'}
@@ -167,14 +169,14 @@ def header(n, files):
     if os.path.exists(f'{here}/objc/{n}.m'):
         subprocess.run(['clang', *objc_flags(), '-c', f'{here}/objc/{n}.m', '-o', f'{tmp}/{n}/{n}ForObjC.o'], check=True); flags += [f'{tmp}/{n}/{n}ForObjC.o']
     if n in SUBCLASSED:
-        c = SUBCLASSED[n]
         subprocess.run([*CLANG, '-c', here + '/objc/allocate.c', '-o', f'{tmp}/{n}/allocate.o'], check=True)
         # Clang looks for a parent class under the first name, which our compiler doesn't give to classes written in Swift.
-        flags += [f'{tmp}/{n}/allocate.o', '-Xlinker', '--wrap=objc_allocWithZone', '-Xlinker', f'--defsym=._OBJC_CLASS_{c}=OBJC_CLASS_$_{c}']
+        flags += [f'{tmp}/{n}/allocate.o', '-Xlinker', '--wrap=objc_allocWithZone', *(w for c in SUBCLASSED[n].split() for w in ('-Xlinker', f'--defsym=._OBJC_CLASS_{c}=OBJC_CLASS_$_{c}'))]
     if os.path.exists(f'{here}/objc/{n}.swift'): shutil.copy(f'{here}/objc/{n}.swift', f'{tmp}/{n}/{n}ForObjC.swift'); flags += [f'{tmp}/{n}/{n}ForObjC.swift']
     def finish():
-        t = open(f'{d}/{n}-Swift.h').read(); c = SUBCLASSED.get(n)
-        if c: t = re.sub(r'__attribute__\(\(objc_subclassing_restricted\)\) ?', '', t); t = re.sub(rf'^SWIFT_CLASS_NAMED\("{c}"\)(?=\n@interface {c} )', f'SWIFT_COMPILE_NAME("{c}")', t, flags=re.M)   # Another module's header can have set the macro.
+        t = open(f'{d}/{n}-Swift.h').read()
+        if n in SUBCLASSED: t = re.sub(r'__attribute__\(\(objc_subclassing_restricted\)\) ?', '', t)
+        for c in SUBCLASSED.get(n, '').split(): t = re.sub(rf'^SWIFT_CLASS_NAMED\("{c}"\)(?=\n@interface {c} )', f'SWIFT_COMPILE_NAME("{c}")', t, flags=re.M)   # Another module's header can have set the macro.
         if has:  # C functions that the types' header declares with their real types
             real = set(re.findall(r'\b(\w+)\(', open(f'{d}/{n}Types.h').read()))
             t = re.sub(r'^SWIFT_EXTERN [^;\n]*?\b(\w+)\([^;\n]*;\n', lambda m: '' if m[1] in real else m[0], t, flags=re.M)
@@ -196,13 +198,16 @@ def header(n, files):
         module(f'{n}.h', *([f'{n}Types.h'] if has else []), f'{n}-Swift.h')
     return [*flags, '-emit-objc-header-path', f'{d}/{n}-Swift.h'], finish
 def subclassed(n, text):
-    """The class's open members, each with its Objective-C name or closed."""
-    c = SUBCLASSED.get(n); start = c and text.find(f' class {c}:')
-    if not c or start < 0: return text
+    """The classes' open members, each with its Objective-C name or closed."""
+    for c in SUBCLASSED.get(n, '').split(): text = opened(c, text)
+    return text
+def opened(c, text):
+    start = text.find(f' class {c}:')
+    if start < 0 or text.find('\n', start) == text.find('{}\n', start) + 2: return text
     end = text.find('\n}\n', start); body = text[start:end].split('\n')
     for i, l in enumerate(body):
         m = re.match(r'  (?! )(.*?)\b(?:open|public)\b(?! typealias| enum| struct| override| required| class func| init\?)', l)
-        if not m or 'override' in l.split('{')[0] or l.lstrip().startswith('//'): continue
+        if not m or 'override' in l.split('{')[0] or '@nonobjc' in l or '  dynamic ' in l or l.lstrip().startswith('//'): continue
         if re.match(r'  (@objc\S* )?public (convenience )?init', l) or 'typealias' in l or ' enum ' in l.split('{')[0]: body[i] = re.sub(r'^  (@objc\([^)]*\)) public init', r'  \1 public dynamic init', l); continue
         if NOT_IN_OBJC.search(l.split('{')[0]): body[i] = re.sub(r'\bopen ', 'final public ', re.sub(r'@objc\S* ?', '', l), count=1)
         elif ' let ' not in re.split('[={]', l)[0]: body[i] = '  ' + ('' if '@objc' in l else '@objc ') + re.sub(r'\b(open|public)\b', r'\1 dynamic', l[2:], count=1)
@@ -246,7 +251,7 @@ def build(n):
     files = swift_files(d); classes = {c for f in files if n in OBJC for c in re.findall(r'\bclass (\w+)', open(f).read())}
     for f in files:   # Our Foundation has all that stock Swift takes from these.
         s = open(f).read(); t = re.sub(r'^(\s*)(@_exported )?import (FoundationAdditions|FoundationNetworking)$', r'\1', s, flags=re.M)
-        t = re.sub(r'canImport\((FoundationAdditions|FoundationNetworking)\)', 'true', t).replace('/*override*/', 'override')
+        t = re.sub(r'canImport\((FoundationAdditions|FoundationNetworking)\)', 'true', t).replace('/*override*/', 'override').replace('/*dynamic*/', 'dynamic')
         t = re.sub(r'/\*(@(?:non)?objc\w*(?:\([\w:]*\))?)\*/', r'\1', t)
         t = t.replace('@IBOutlet ', '')   # Marks properties for the rewriter. Their types are Swift's own.
         t = t.replace('  public static func new() -> Self {', '  override public class func new() -> Self {')

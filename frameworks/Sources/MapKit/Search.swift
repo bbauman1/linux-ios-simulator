@@ -36,7 +36,7 @@ public struct MKPointOfInterestCategory: RawRepresentable, Hashable, Sendable {
   public static let planetarium = Self("Planetarium"), rockClimbing = Self("RockClimbing"), rvPark = Self("RVPark"), skatePark = Self("SkatePark"), skating = Self("Skating"), skiing = Self("Skiing")
   public static let soccer = Self("Soccer"), spa = Self("Spa"), surfing = Self("Surfing"), swimming = Self("Swimming"), tennis = Self("Tennis"), volleyball = Self("Volleyball")
 }
-public final class MKPointOfInterestFilter: NSObject, @unchecked Sendable {
+/*@objc(MKPointOfInterestFilter)*/ /*@objcMembers*/ public final class MKPointOfInterestFilter: NSObject, @unchecked Sendable {
   private let listed: Set<MKPointOfInterestCategory>, includes: Bool
   public init(including categories: [MKPointOfInterestCategory]) { listed = Set(categories); includes = true }
   public init(excluding categories: [MKPointOfInterestCategory]) { listed = Set(categories); includes = false }
@@ -50,7 +50,7 @@ public final class MKPointOfInterestFilter: NSObject, @unchecked Sendable {
 }
 
 /// Which parts of an address a search looks for: towns, but no streets, for example.
-public final class MKAddressFilter: NSObject, @unchecked Sendable {
+/*@objc(MKAddressFilter)*/ /*@objcMembers*/ public final class MKAddressFilter: NSObject, @unchecked Sendable {
   public struct Options: OptionSet, Sendable {
     public let rawValue: UInt
     public init(rawValue: UInt) { self.rawValue = rawValue }
@@ -91,7 +91,7 @@ extension Places.Question {
   }
 }
 
-public final class MKLocalPointsOfInterestRequest: NSObject, NSCopying, @unchecked Sendable {
+/*@objc(MKLocalPointsOfInterestRequest)*/ /*@objcMembers*/ public final class MKLocalPointsOfInterestRequest: NSObject, NSCopying, @unchecked Sendable {
   public static let maxRadius: CLLocationDistance = 25_000
   public let coordinate: CLLocationCoordinate2D, radius: CLLocationDistance, region: MKCoordinateRegion
   public var pointOfInterestFilter: MKPointOfInterestFilter?
@@ -99,15 +99,15 @@ public final class MKLocalPointsOfInterestRequest: NSObject, NSCopying, @uncheck
   public init(coordinateRegion: MKCoordinateRegion) { coordinate = coordinateRegion.center; radius = min(coordinateRegion.span.latitudeDelta * 111_000 / 2, Self.maxRadius); region = coordinateRegion }
   public func copy(with zone: NSZone? = nil) -> Any { let copy = MKLocalPointsOfInterestRequest(coordinateRegion: region); copy.pointOfInterestFilter = pointOfInterestFilter; return copy }
 }
-public enum MKLocalSearchRegionPriority: Int, Sendable { case `default`, required }
+/*@objc*/ public enum MKLocalSearchRegionPriority: Int, Sendable { case `default`, required }
 
-public final class MKLocalSearch: NSObject, @unchecked Sendable {
+/*@objc(MKLocalSearch)*/ /*@objcMembers*/ public final class MKLocalSearch: NSObject, @unchecked Sendable {
   public struct ResultType: OptionSet, Sendable {
     public let rawValue: UInt
     public init(rawValue: UInt) { self.rawValue = rawValue }
     public static let address = ResultType(rawValue: 1), pointOfInterest = ResultType(rawValue: 2), physicalFeature = ResultType(rawValue: 4)
   }
-  public final class Request: NSObject, NSCopying, @unchecked Sendable {
+  /*@objc(MKLocalSearchRequest)*/ /*@objcMembers*/ public final class Request: NSObject, NSCopying, @unchecked Sendable {
     public var naturalLanguageQuery: String?, region = MKCoordinateRegion(MKMapRect.world), resultTypes: ResultType = [.address, .pointOfInterest]
     public var pointOfInterestFilter: MKPointOfInterestFilter?, addressFilter: MKAddressFilter?, regionPriority = MKLocalSearchRegionPriority.default
     var known: Place?
@@ -125,7 +125,7 @@ public final class MKLocalSearch: NSObject, @unchecked Sendable {
       return copy
     }
   }
-  public final class Response: NSObject, @unchecked Sendable {
+  /*@objc(MKLocalSearchResponse)*/ /*@objcMembers*/ public final class Response: NSObject, @unchecked Sendable {
     public let mapItems: [MKMapItem], boundingRegion: MKCoordinateRegion
     init(_ items: [MKMapItem]) {
       mapItems = items
@@ -149,7 +149,7 @@ public final class MKLocalSearch: NSObject, @unchecked Sendable {
       return try Places.search(question).filter { (request.regionPriority != .required || request.region.contains($0)) && request.addressFilter?.allows($0) != false }
     }
   }
-  public init(request: MKLocalPointsOfInterestRequest) {
+  /*@objc(initWithPointsOfInterestRequest:)*/ public init(request: MKLocalPointsOfInterestRequest) {
     let request = request.copy() as! MKLocalPointsOfInterestRequest
     question = {
       var question = Places.Question("", request.region, request.pointOfInterestFilter)
@@ -168,7 +168,7 @@ public final class MKLocalSearch: NSObject, @unchecked Sendable {
       }
     }
   }
-  public func start() async throws -> Response {
+  /*@nonobjc*/ public func start() async throws -> Response {
     try await withTaskCancellationHandler {
       try await withCheckedThrowingContinuation { next in start { next.resume(with: $0.map { .success($0) } ?? .failure($1 ?? MKError(.unknown))) } }
     } onCancel: { cancel() }
@@ -179,7 +179,7 @@ extension MKCoordinateRegion {
   func contains(_ p: Place) -> Bool { abs(p.latitude - center.latitude) <= span.latitudeDelta / 2 && abs(remainder(p.longitude - center.longitude, 360)) <= span.longitudeDelta / 2 }
 }
 
-public final class MKLocalSearchCompletion: NSObject, @unchecked Sendable {
+/*@objc(MKLocalSearchCompletion)*/ /*@objcMembers*/ public final class MKLocalSearchCompletion: NSObject, @unchecked Sendable {
   public let title: String, subtitle: String, titleHighlightRanges: [NSValue], subtitleHighlightRanges: [NSValue]
   let place: Place?, region: MKCoordinateRegion?
   init(title: String, subtitle: String, place: Place? = nil, region: MKCoordinateRegion? = nil, typed: String = "") {
@@ -205,13 +205,13 @@ extension MKLocalSearchCompleterDelegate {
   public func completer(_ completer: MKLocalSearchCompleter, didFailWithError error: any Error) {}
 }
 #endif
-/*@objc(MKLocalSearchCompleter)*/ public final class MKLocalSearchCompleter: NSObject, @unchecked Sendable {
+/*@objc(MKLocalSearchCompleter)*/ /*@objcMembers*/ public final class MKLocalSearchCompleter: NSObject, @unchecked Sendable {
   public struct ResultType: OptionSet, Sendable {
     public let rawValue: UInt
     public init(rawValue: UInt) { self.rawValue = rawValue }
     public static let address = ResultType(rawValue: 1), pointOfInterest = ResultType(rawValue: 2), query = ResultType(rawValue: 4), physicalFeature = ResultType(rawValue: 8)
   }
-  @available(*, deprecated) public enum FilterType: Int, Sendable { case locationsAndQueries, locationsOnly }
+  @available(*, deprecated) /*@objc(MKSearchCompletionFilterType)*/ public enum FilterType: Int, Sendable { case locationsAndQueries, locationsOnly }
   public weak var delegate: (any MKLocalSearchCompleterDelegate)?
   public var region = MKCoordinateRegion(MKMapRect.world), resultTypes: ResultType = [.address, .pointOfInterest, .query], pointOfInterestFilter: MKPointOfInterestFilter?, addressFilter: MKAddressFilter?, regionPriority = MKLocalSearchRegionPriority.default
   @available(*, deprecated) public var filterType: FilterType { get { resultTypes.contains(.query) ? .locationsAndQueries : .locationsOnly } set { resultTypes = newValue == .locationsOnly ? [.address, .pointOfInterest] : [.address, .pointOfInterest, .query] } }

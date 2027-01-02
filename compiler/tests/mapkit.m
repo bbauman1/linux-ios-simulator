@@ -1,0 +1,142 @@
+// MapKit from Objective-C, as older map apps use it: regions, markers, shapes, pictures, and classes that build on MapKit's own.
+#import <MapKit/MapKit.h>
+
+static int failed;
+static void check(BOOL ok, NSString *what) { if (!ok) { failed = 1; printf("FAIL %s\n", what.UTF8String); } }
+static BOOL near(double a, double b) { return fabs(a - b) < 1e-6 * MAX(1, fabs(b)); }
+
+@interface Cafe : NSObject <MKAnnotation>
+@property(nonatomic) CLLocationCoordinate2D coordinate;
+@property(nonatomic, copy) NSString *title;
+@end
+@implementation Cafe
+@end
+@interface Stop : MKPointAnnotation
+@property(nonatomic) int line;
+@end
+@implementation Stop
+- (NSString *)subtitle { return [NSString stringWithFormat:@"Line %d", self.line]; }
+@end
+
+@interface CafeView : MKAnnotationView
+@property(nonatomic) int reuses, selections;
+@end
+@implementation CafeView
+- (instancetype)initWithAnnotation:(id<MKAnnotation>)annotation reuseIdentifier:(NSString *)identifier {
+  if ((self = [super initWithAnnotation:annotation reuseIdentifier:identifier])) { self.frame = CGRectMake(0, 0, 20, 20); self.canShowCallout = YES; self.displayPriority = MKFeatureDisplayPriorityDefaultHigh; }
+  return self;
+}
+- (void)prepareForReuse { [super prepareForReuse]; self.reuses++; }
+- (void)setSelected:(BOOL)selected animated:(BOOL)animated { [super setSelected:selected animated:animated]; self.selections++; }
+@end
+
+@interface Tiles : MKTileOverlay
+@property(nonatomic) int asked;
+@end
+@implementation Tiles
+- (NSURL *)URLForTilePath:(MKTileOverlayPath)path { return [NSURL URLWithString:[NSString stringWithFormat:@"app://%ld/%ld/%ld", (long)path.z, (long)path.x, (long)path.y]]; }
+- (void)loadTileAtPath:(MKTileOverlayPath)path result:(void (^)(NSData *, NSError *))result { self.asked++; result(nil, nil); }
+@end
+@interface Sketch : MKOverlayRenderer
+@property int drawn;
+@end
+@implementation Sketch
+- (void)drawMapRect:(MKMapRect)rect zoomScale:(MKZoomScale)scale inContext:(CGContextRef)context {
+  self.drawn++; CGContextSetRGBFillColor(context, 1, 0, 0, 1); CGContextFillRect(context, [self rectForMapRect:self.overlay.boundingMapRect]);
+}
+@end
+@interface Ring : MKCircleRenderer
+@end
+@implementation Ring
+- (void)applyStrokePropertiesToContext:(CGContextRef)context atZoomScale:(MKZoomScale)scale { [super applyStrokePropertiesToContext:context atZoomScale:scale]; CGContextSetLineWidth(context, 4 / scale); }
+@end
+
+@interface TownMap : MKMapView
+@property(nonatomic) int moves;
+@end
+@implementation TownMap
+- (void)setRegion:(MKCoordinateRegion)region animated:(BOOL)animated { self.moves++; [super setRegion:region animated:animated]; }
+@end
+
+@interface Guide : NSObject <MKMapViewDelegate>
+@property(nonatomic) Sketch *sketch;
+@property(nonatomic) int chosen;
+@end
+@implementation Guide
+- (MKAnnotationView *)mapView:(MKMapView *)map viewForAnnotation:(id<MKAnnotation>)annotation {
+  if (![annotation isKindOfClass:[Cafe class]]) return nil;
+  CafeView *view = (CafeView *)[map dequeueReusableAnnotationViewWithIdentifier:@"cafe"] ?: [[CafeView alloc] initWithAnnotation:annotation reuseIdentifier:@"cafe"];
+  view.annotation = annotation; return view;
+}
+- (MKOverlayRenderer *)mapView:(MKMapView *)map rendererForOverlay:(id<MKOverlay>)overlay {
+  if ([overlay isKindOfClass:[MKCircle class]]) { Ring *ring = [[Ring alloc] initWithCircle:overlay]; ring.strokeColor = UIColor.blueColor; return ring; }
+  if ([overlay isKindOfClass:[MKTileOverlay class]]) return [[MKTileOverlayRenderer alloc] initWithTileOverlay:overlay];
+  if ([overlay isKindOfClass:[MKPolygon class]]) return self.sketch = [[Sketch alloc] initWithOverlay:overlay];
+  MKPolylineRenderer *line = [[MKPolylineRenderer alloc] initWithPolyline:overlay];
+  line.strokeColor = [UIColor.redColor colorWithAlphaComponent:0.5]; line.lineWidth = 3; line.lineDashPattern = @[@2, @4]; line.lineCap = kCGLineCapRound; return line;
+}
+- (void)mapView:(MKMapView *)map didSelectAnnotationView:(MKAnnotationView *)view { self.chosen++; }
+@end
+static void spin(BOOL (^done)(void)) { NSDate *end = [NSDate dateWithTimeIntervalSinceNow:20]; while (!done() && end.timeIntervalSinceNow > 0) [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]]; }
+
+int main(void) {
+  @autoreleasepool {
+    CLLocationCoordinate2D paris = CLLocationCoordinate2DMake(48.8566, 2.3522), lyon = CLLocationCoordinate2DMake(45.764, 4.8357), both[] = {paris, lyon, CLLocationCoordinate2DMake(47, 1)};
+    MKCoordinateRegion region = MKCoordinateRegionMakeWithDistance(paris, 2000, 1000);
+    check(region.span.latitudeDelta > 0.0179 && region.span.latitudeDelta < 0.0181 && region.center.latitude == paris.latitude, @"a region by meters");
+    MKMapPoint p = MKMapPointForCoordinate(paris); CLLocationCoordinate2D back = MKCoordinateForMapPoint(p);
+    check(near(back.latitude, paris.latitude) && near(back.longitude, paris.longitude), @"map points and back");
+    check(fabs(MKMetersBetweenMapPoints(p, MKMapPointForCoordinate(lyon)) - 391500) < 1500, @"distance");
+    MKMapRect r = MKMapRectUnion(MKMapRectMake(0, 0, 10, 10), MKMapRectMake(20, 20, 10, 10));
+    check(MKMapRectGetMaxX(r) == 30 && MKMapRectContainsPoint(r, MKMapPointMake(15, 15)) && MKMapRectEqualToRect(MKMapRectInset(r, 5, 5), MKMapRectMake(5, 5, 20, 20)) && MKMapRectIsNull(MKMapRectIntersection(MKMapRectMake(0, 0, 1, 1), MKMapRectMake(5, 5, 1, 1))), @"rectangles");
+
+    MKPolyline *line = [MKPolyline polylineWithCoordinates:both count:2]; CLLocationCoordinate2D read[2]; [line getCoordinates:read range:NSMakeRange(0, 2)];
+    check(line.pointCount == 2 && near(read[1].latitude, lyon.latitude) && near(line.points[0].x, p.x), @"a line");
+    MKGeodesicPolyline *way = [MKGeodesicPolyline polylineWithCoordinates:both count:2]; check([way isKindOfClass:[MKGeodesicPolyline class]] && way.pointCount >= 2, @"the shortest way");
+    MKPolygon *area = [MKPolygon polygonWithCoordinates:both count:3 interiorPolygons:@[[MKPolygon polygonWithCoordinates:both count:3]]]; area.title = @"Area"; check(area.interiorPolygons.count == 1 && [area.title isEqual:@"Area"], @"an area");
+    MKCircle *circle = [MKCircle circleWithCenterCoordinate:paris radius:5000]; check(circle.radius == 5000 && fabs([MKCircle circleWithMapRect:circle.boundingMapRect].radius - 5000) < 50, @"a circle");
+
+    UIWindow *window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 300, 400)]; TownMap *map = [[TownMap alloc] initWithFrame:window.bounds]; Guide *guide = [Guide new];
+    map.delegate = guide; map.mapType = MKMapTypeStandard; map.zoomEnabled = NO; map.pitchEnabled = NO; map.showsUserLocation = NO; map.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    check(!map.isZoomEnabled && !map.pitchEnabled && map.scrollEnabled && map.delegate == guide, @"switches");
+    [window addSubview:map]; [window makeKeyAndVisible];
+    [map setRegion:[map regionThatFits:MKCoordinateRegionMakeWithDistance(paris, 20000, 20000)] animated:NO];
+    check(fabs(map.centerCoordinate.latitude - paris.latitude) < 1e-4 && map.region.span.latitudeDelta > 0.17 && map.moves == 1, @"the map's region");
+    CGPoint middle = [map convertCoordinate:paris toPointToView:map]; check(fabs(middle.x - 150) < 1 && fabs(middle.y - 200) < 1, @"a place on the screen");
+    check(fabs([map convertPoint:middle toCoordinateFromView:map].longitude - paris.longitude) < 1e-4, @"and back");
+
+    Cafe *cafe = [Cafe new]; cafe.coordinate = paris; cafe.title = @"Cafe"; Stop *stop = [Stop new]; stop.coordinate = CLLocationCoordinate2DMake(48.87, 2.36); stop.title = @"Stop"; stop.line = 7;
+    [map addAnnotations:@[cafe, stop]]; Tiles *tiles = [[Tiles alloc] initWithURLTemplate:nil]; tiles.canReplaceMapContent = YES; tiles.maximumZ = 15;
+    check(tiles.canReplaceMapContent && [[tiles URLForTilePath:(MKTileOverlayPath){1, 2, 3, 1}].absoluteString isEqual:@"app://3/1/2"], @"own tiles");
+    [map addOverlay:tiles level:MKOverlayLevelAboveRoads]; [map addOverlays:@[line, area, circle]]; [window layoutIfNeeded];
+    spin(^BOOL { return [map viewForAnnotation:cafe] != nil; });
+    UIGraphicsBeginImageContextWithOptions(map.bounds.size, YES, 1); [map.layer renderInContext:UIGraphicsGetCurrentContext()]; UIGraphicsEndImageContext();
+    CafeView *view = (CafeView *)[map viewForAnnotation:cafe];
+    check([view isKindOfClass:[CafeView class]] && view.annotation == cafe && view.displayPriority == 750 && [view.reuseIdentifier isEqual:@"cafe"], @"an own marker");
+    check([[map viewForAnnotation:stop] isKindOfClass:[MKMarkerAnnotationView class]] && [stop.subtitle isEqual:@"Line 7"], @"the standard marker");
+    check(guide.sketch.drawn > 0, @"an own renderer draws"); check(tiles.asked > 0, @"own tiles are asked for");
+    check([[map rendererForOverlay:circle] isKindOfClass:[Ring class]] && map.overlays.count == 4 && [map overlaysInLevel:MKOverlayLevelAboveRoads].count == 1, @"overlays");
+    [map selectAnnotation:cafe animated:NO]; check(view.selected && view.selections == 1 && guide.chosen == 1 && map.selectedAnnotations.firstObject == cafe, @"select"); map.selectedAnnotations = @[]; check(!view.selected && view.selections == 2, @"select nothing");
+    [map removeAnnotation:cafe]; [map addAnnotation:cafe]; spin(^BOOL { return [map viewForAnnotation:cafe] != nil; }); check([map viewForAnnotation:cafe] == view && view.reuses == 1, @"reuse");
+    [map registerClass:[CafeView class] forAnnotationViewWithReuseIdentifier:@"made"]; check([[map dequeueReusableAnnotationViewWithIdentifier:@"made" forAnnotation:cafe] isKindOfClass:[CafeView class]], @"the map makes an own marker");
+    [map exchangeOverlayAtIndex:1 withOverlayAtIndex:2]; [map removeOverlays:map.overlays]; [map removeAnnotations:map.annotations]; check(map.overlays.count == 0 && map.annotations.count == 0, @"remove");
+    MKMapCamera *camera = [MKMapCamera cameraLookingAtCenterCoordinate:lyon fromDistance:5000 pitch:0 heading:90]; map.camera = camera; check(fabs(map.camera.heading - 90) < 0.01 && fabs(map.centerCoordinate.latitude - lyon.latitude) < 1e-3, @"camera");
+
+    MKMapSnapshotOptions *options = [MKMapSnapshotOptions new]; options.region = region; options.size = CGSizeMake(120, 80); options.scale = 2;
+    __block MKMapSnapshot *picture; MKMapSnapshotter *snapshotter = [[MKMapSnapshotter alloc] initWithOptions:options];
+    [snapshotter startWithQueue:dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0) completionHandler:^(MKMapSnapshot *made, NSError *error) { picture = made; }];
+    spin(^BOOL { return picture != nil; }); CGPoint spot = [picture pointForCoordinate:paris];
+    check(picture.image.size.width == 120 && picture.image.scale == 2 && fabs(spot.x - 60) < 0.5 && fabs(spot.y - 40) < 0.5, @"a picture of a map");
+
+    MKPlacemark *mark = [[MKPlacemark alloc] initWithCoordinate:lyon addressDictionary:nil]; MKMapItem *item = [[MKMapItem alloc] initWithPlacemark:mark]; item.name = @"Lyon";
+    MKDirectionsRequest *request = [MKDirectionsRequest new]; request.source = [MKMapItem mapItemForCurrentLocation]; request.destination = item; request.transportType = MKDirectionsTransportTypeWalking; request.requestsAlternateRoutes = YES;
+    MKDirections *directions = [[MKDirections alloc] initWithRequest:request]; check(!directions.calculating && request.transportType == 2 && near(item.placemark.coordinate.latitude, lyon.latitude), @"directions");
+    MKLocalSearchRequest *search = [MKLocalSearchRequest new]; search.naturalLanguageQuery = @"Lyon"; search.region = region; search.resultTypes = MKLocalSearchResultTypeAddress;
+    __block BOOL answered = NO; MKLocalSearch *look = [[MKLocalSearch alloc] initWithRequest:search]; [look startWithCompletionHandler:^(MKLocalSearchResponse *response, NSError *error) { answered = response.mapItems.count > 0 || [error.domain isEqual:MKErrorDomain]; }];
+    spin(^BOOL { return answered; }); check(answered && !look.searching, @"search");
+    MKDistanceFormatter *format = [MKDistanceFormatter new]; format.units = MKDistanceFormatterUnitsMetric; format.unitStyle = MKDistanceFormatterUnitStyleAbbreviated; check([[format stringFromDistance:5000] isEqual:@"5 km"], @"distances as text");
+    MKPointOfInterestFilter *filter = [[MKPointOfInterestFilter alloc] initIncludingCategories:@[MKPointOfInterestCategoryCafe]]; check([filter includesCategory:MKPointOfInterestCategoryCafe] && [filter excludesCategory:MKPointOfInterestCategoryATM], @"filter");
+    if (!failed) puts("ok MapKit from Objective-C");
+  }
+  return failed;
+}
