@@ -606,6 +606,7 @@ private struct NavigationBarHost: View {
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.hasSmallTitles) private var hasSmallTitles
     @Environment(\.isWideWindow) private var isWide
+    @Environment(\.uikitLooks) private var looks
     @Environment(\.horizontalSizeClass) private var sizeClass
     var body: some View {
         let content = bar.get(), offset = title.offset.get(), isSearching = title.isSearching.get() && content.search != nil && content.search?.keepsBar != true && !content.hasInlineSearch(isPad: isWide, sizeClass), isLarge = title.isLarge.get() && !hasSmallTitles && !isSearching && !(usesGlass && content.search?.placement.isAlwaysShown == true)
@@ -617,10 +618,11 @@ private struct NavigationBarHost: View {
             // On an iPad a page shows sharp beside the row of tabs, and its scroll view fades only behind the status bar.
             let isUnderTabs = usesGlass && topTabsHeight > 0 && !hasTabsInSidebar && content.background == nil
             let isOverContent = content.backgroundVisibility == .visible || content.backgroundVisibility == .automatic && (offset > (isSearching ? 0 : max((title.stops.last ?? 0) - 1, 0)) || usesGlass && !isLarge && title.isCovered.get())
+            let own = isOverContent ? looks.navigationBar : content.backgroundVisibility == .automatic ? looks.navigationBarAtEdge : nil, ownFill = own?.fill.map { AnyShapeStyle($0) }
             NavigationBar(bar: content.asShown, search: title, isSearching: isSearching, isFieldOpen: title.isSearching.get(), isRoot: previous == nil, isLarge: isLarge, collapsed: isLarge ? min(max(offset - fold, 0), title.hasSubtitle.get() && title.subtitleHeight.get() > 0 ? title.height : TitleCollapse.titleHeight) : 0, titleHeight: title.height, fold: fold, floats: floats, backTitle: previous?.get().title.flatMap { $0.isBlank ? nil : $0 }, back: back)
                 .testContainer("navigationBar", identifier: content.title)
-                .background(isOverContent ? content.background ?? (usesGlass ? content.hasPinnedHeaders || isSoft || isUnderTabs ? AnyShapeStyle(Color.clear) : AnyShapeStyle(ScrollEdgeStyle(isGrouped: content.isGrouped)) : AnyShapeStyle(Material.bar)) : AnyShapeStyle(Color.clear))
-                .overlay(alignment: .bottom) { if isOverContent { if usesGlass { if !content.hasPinnedHeaders, !isSoft, !isUnderTabs { Color.primary.opacity(0.1).frame(height: 1 / 3).ignoresSafeArea(edges: .horizontal) } } else { Divider().ignoresSafeArea(edges: .horizontal) } } }
+                .background(isOverContent ? content.background ?? ownFill ?? (usesGlass ? content.hasPinnedHeaders || isSoft || isUnderTabs ? AnyShapeStyle(Color.clear) : AnyShapeStyle(ScrollEdgeStyle(isGrouped: content.isGrouped)) : AnyShapeStyle(Material.bar)) : ownFill ?? AnyShapeStyle(Color.clear))
+                .overlay(alignment: .bottom) { if let own, !own.hidesLine { if usesGlass { if !content.hasPinnedHeaders, !isSoft, !isUnderTabs { Color.primary.opacity(0.1).frame(height: 1 / 3).ignoresSafeArea(edges: .horizontal) } } else { Divider().ignoresSafeArea(edges: .horizontal) } } }
                 // On glass it counts without a background too.
                 .barScheme(isOverContent || usesGlass ? content.scheme : nil)
                 .transformEnvironment(\.self) { if !usesGlass, isOverContent, content.scheme == .dark, $0.tintColor == Color.blue.resolve(in: $0) { $0.tint = AnyShapeStyle(Color.white) } }
@@ -1899,6 +1901,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
     @State private var roomBesideTabs = StateLocation(CGFloat.infinity)
     @State private var tabsAreAway = StateLocation(false)
     @State private var look = TabBarLook()
+    @Environment(\.uikitLooks) private var looks
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.tabPages) private var pages
     @Environment(\.hasLowBars) private var isLow
@@ -1983,7 +1986,8 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
                 if isWide { TopTabs(labels: labels, current: current, isHidden: isBarHidden, showsSidebar: showsSidebar, covers: isSideways != true, setSidebar: setSidebar, select: select, pages: pages).environment(\.roomBesideTabs, roomBesideTabs).environment(\.tabsAreAway, tabsAreAway) } else if isBarHidden {} else { let (labels, current, select) = inBar(current, select); if usesGlass { GlassTabBar(labels: labels, current: current, edge: edge, select: select, hasScheme: look.scheme != nil).testContainer("tabBar", label: Text(verbatim: "Tab Bar")).barScheme(look.scheme).zIndex(1) } else { HStack(spacing: 0) {
                     ForEach(Array(labels.enumerated()), id: \.offset) { offset, item in
                         Button { select(offset) } label: {
-                            TabLabel(content: item.label).foregroundStyle(offset == current ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.gray))
+                            let own = offset == current ? looks.selectedTab : looks.tab
+                            TabLabel(content: item.label, titleColor: own.title).foregroundStyle((own.icon ?? own.title).map { AnyShapeStyle($0) } ?? (offset == current ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.gray)))
                                 .frame(maxWidth: isLow ? 302 : .infinity, maxHeight: .infinity, alignment: isLow ? .center : .top).contentShape(Rectangle())
                                 .overlay(alignment: .top) { if let badge = item.badge { TabBadge(label: badge).offset(x: 20, y: isLow ? 2 : 3) } }
                         }
@@ -2030,9 +2034,11 @@ final class TabBarEdge { let isOverContent = StateLocation(false); nonisolated(u
 struct TabBarBackground: ViewModifier {
     let edge: TabBarEdge
     var style: AnyShapeStyle?, visibility = Visibility.automatic, scheme: ColorScheme?
+    @Environment(\.uikitLooks) private var looks
     func body(content: Content) -> some View {
         let isOver = visibility == .visible || visibility == .automatic && edge.isOverContent.get()
-        content.background(isOver ? style ?? AnyShapeStyle(Material.bar) : AnyShapeStyle(Color.clear)).overlay(alignment: .top) { if isOver { Divider().ignoresSafeArea(edges: .horizontal) } }
+        let own = isOver ? looks.tabBar : visibility == .automatic ? looks.tabBarAtEdge : nil, fill = own?.fill.map { AnyShapeStyle($0) }
+        content.background(isOver ? style ?? fill ?? AnyShapeStyle(Material.bar) : fill ?? AnyShapeStyle(Color.clear)).overlay(alignment: .top) { if let own, !own.hidesLine { Divider().ignoresSafeArea(edges: .horizontal) } }
             .barScheme(isOver ? scheme : nil)
     }
 }
@@ -2065,23 +2071,26 @@ extension EnvironmentValues { var tabBarEdge: TabBarEdge? { get { self[TabBarEdg
 struct TabLabel: View {
     let content: AnyView
     var iconOnly = false
+    /// For a title in another color than its icon.
+    var titleColor: Color?
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.hasLowBars) private var isLow
+    @ViewBuilder private func colored(_ title: ChildView) -> some View { if let titleColor { title.foregroundStyle(titleColor) } else { title } }
     var body: some View {
         // A picture and a text on their own go where those of a `Label` go, whatever their order.
         ChildrenReader(content) { children in
             if children.count > 1, let icon = children.first(where: \.traits.isImage) {
                 if iconOnly { icon } else if isLow {
-                    HStack(spacing: 5) { icon.accessibilityHidden(true); if let title = children.first(where: { !$0.traits.isImage }) { title } }
+                    HStack(spacing: 5) { icon.accessibilityHidden(true); if let title = children.first(where: { !$0.traits.isImage }) { colored(title) } }
                 } else {
                     ZStack(alignment: .top) {
                         icon.frame(height: usesGlass ? 48 : 38).accessibilityHidden(true)
-                        if let title = children.first(where: { !$0.traits.isImage }) { title.padding(.top, usesGlass ? 39 + 1 / 3 : 36) }
+                        if let title = children.first(where: { !$0.traits.isImage }) { colored(title).padding(.top, usesGlass ? 39 + 1 / 3 : 36) }
                     }
                 }
             } else if !iconOnly, !isLow, children.count == 1, let title = children.first, title.traits.textLeading != nil {
                 // A title keeps its place below the picture that isn't there.
-                title.padding(.top, usesGlass ? 39 + 1 / 3 : 36)
+                colored(title).padding(.top, usesGlass ? 39 + 1 / 3 : 36)
             } else { ZStack(alignment: iconOnly ? .center : .top) { ForEach(children) { $0 } } }
         }
         .environment(\.isTabLabel, true).font(iconOnly ? .system(size: 18, weight: .medium) : isLow ? .system(size: 13) : .system(size: 10, weight: .medium))

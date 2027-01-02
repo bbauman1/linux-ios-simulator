@@ -11,6 +11,8 @@ NS_ASSUME_NONNULL_BEGIN
 + (instancetype)appearanceWhenContainedInInstancesOfClasses:(NSArray<Class<UIAppearanceContainer>> *)containerTypes NS_SWIFT_NAME(appearance(whenContainedInInstancesOf:));
 @end
 @interface UIView (UIAppearance) <UIAppearance, UIAppearanceContainer>
+/// How often apps have set something on a proxy. SwiftUI reads it, because its bars and controls take the same colours.
+@property(class, nonatomic, readonly) NSInteger simAppearanceChanges;
 @end
 @interface UIViewController (UIAppearance) <UIAppearanceContainer>
 @end

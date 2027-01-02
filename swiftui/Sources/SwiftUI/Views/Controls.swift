@@ -792,6 +792,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
     @Environment(\.colorScheme) private var scheme
     private var isDark: Bool { scheme == .dark }
     @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.uikitLooks) private var looks
     @Environment(\.isInList) private var isInList
     @Environment(\.areControlsDimmed) private var areControlsDimmed
     @Environment(\.isInBar) private var isInBar
@@ -854,11 +855,11 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                         Button { choose(child) } label: {
                             // Every segment has the room for its bold title, so choosing one moves nothing.
                             ZStack {
-                                if index < selectedForms.count { selectedForms[index].opacity(isSelected ? 1 : 0).accessibilityHidden(!isSelected) }
-                                if !isSelected || index >= selectedForms.count { child }
+                                if index < selectedForms.count { selectedForms[index].foregroundStyle(looks.selectedSegmentTitle ?? .primary).opacity(isSelected ? 1 : 0).accessibilityHidden(!isSelected) }
+                                if !isSelected || index >= selectedForms.count { child.foregroundStyle((isSelected ? looks.selectedSegmentTitle : looks.segmentTitle) ?? .primary) }
                             }
                             .padding(.horizontal, SegmentRow.inset).frame(maxWidth: .infinity, maxHeight: .infinity)
-                                .background { if isSelected { RoundedRectangle(cornerRadius: 7).fill(isDark ? Color(red: 0.85, green: 0.85, blue: 0.89, opacity: 1 / 3) : .white).shadow(color: .black.opacity(0.12), radius: 4, y: 3).padding(2) } }
+                                .background { if isSelected { RoundedRectangle(cornerRadius: 7).fill(looks.segmentFill ?? (isDark ? Color(red: 0.85, green: 0.85, blue: 0.89, opacity: 1 / 3) : .white)).shadow(color: .black.opacity(0.12), radius: 4, y: 3).padding(2) } }
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plainRow)
@@ -872,7 +873,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                         if index != current, index - 1 != current { Capsule().fill(Color.controlDivider).frame(width: 1, height: 15).position(x: step * CGFloat(index) - 0.5, y: 16) }
                     }
                 } }
-                .background(Color.tertiaryFill, in: RoundedRectangle(cornerRadius: 9))
+                .background(looks.segmentsFill ?? .tertiaryFill, in: RoundedRectangle(cornerRadius: 9))
                 // It is drawn a point higher than the room it takes, as on iOS 18.
                 .padding(.bottom, -1)
                 .accessible { $0.element = .containChildren; $0.role = "tabGroup" }

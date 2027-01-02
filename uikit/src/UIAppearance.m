@@ -7,6 +7,7 @@
 @interface SIMAppearanceProxy : NSProxy { @public Class _class; NSArray<Class> *_containers; NSMutableArray<NSInvocation *> *_calls; }
 @end
 static NSMutableArray<SIMAppearanceProxy *> *gProxies;
+static NSInteger gChanges;
 @implementation SIMAppearanceProxy
 - (NSMethodSignature *)methodSignatureForSelector:(SEL)s { return [_class instanceMethodSignatureForSelector:s]; }
 - (BOOL)respondsToSelector:(SEL)s { return [_class instancesRespondToSelector:s]; }
@@ -22,6 +23,28 @@ static NSMutableArray<SIMAppearanceProxy *> *gProxies;
     NSString *setter = [NSString stringWithFormat:@"set%@%@:", [name substringToIndex:1].uppercaseString, [name substringFromIndex:1]];
     for (NSInvocation *call in _calls)
       if (m.numberOfArguments == 2 && call.methodSignature.numberOfArguments == 3 && [NSStringFromSelector(call.selector) isEqualToString:setter]) [call getArgument:value atIndex:2];
+    // titleTextAttributesForState: and its like
+    NSRange at = [name rangeOfString:@"For"];
+    if (m.numberOfArguments == 3 && at.length) {
+      NSString *two = [NSString stringWithFormat:@"set%@%@:for%@", [name substringToIndex:1].uppercaseString, [name substringWithRange:NSMakeRange(1, at.location - 1)], [name substringFromIndex:NSMaxRange(at)]];
+      NSUInteger state = 0, other = 0;
+      [i getArgument:&state atIndex:2];
+      for (NSInvocation *call in _calls) if ([NSStringFromSelector(call.selector) isEqualToString:two]) {
+        [call getArgument:&other atIndex:3];
+        if (other == state) [call getArgument:value atIndex:2];
+      }
+    }
+    // Never nil on iOS, and apps change a copy of it.
+    void *none = NULL;
+    if (!memcmp(value, &none, sizeof none) && [name isEqualToString:@"standardAppearance"]) {
+      static NSMutableDictionary *fresh; if (!fresh) fresh = [NSMutableDictionary new];
+      NSString *key = NSStringFromClass(_class);
+      if (!fresh[key]) fresh[key] = [_class isSubclassOfClass:[UINavigationBar class]] ? [UINavigationBarAppearance new] : [_class isSubclassOfClass:[UITabBar class]] ? [UITabBarAppearance new] : [UIToolbarAppearance new];
+      id copy = [fresh[key] copy];
+      objc_setAssociatedObject(fresh[key], _cmd, copy, OBJC_ASSOCIATION_RETAIN);  // as long as the caller needs it
+      none = (__bridge void *)copy;
+      memcpy(value, &none, sizeof none);
+    }
     [i setReturnValue:value];
     return;
   }
@@ -29,6 +52,7 @@ static NSMutableArray<SIMAppearanceProxy *> *gProxies;
   [i retainArguments];
   for (NSInvocation *old in [_calls copy]) if (old.selector == i.selector && m.numberOfArguments == 3) [_calls removeObject:old];
   [_calls addObject:i];
+  gChanges++;
 }
 - (BOOL)simApplies:(id)v in:(UIResponder *)r {
   if (![v isKindOfClass:_class]) return NO;
@@ -111,6 +135,7 @@ static id Proxy(Class cls, NSArray *containers) {
 @implementation UIView (UIAppearance)
 + (instancetype)appearance { return Proxy(self, @[]); }
 + (instancetype)appearanceWhenContainedInInstancesOfClasses:(NSArray *)containers { return Proxy(self, containers); }
++ (NSInteger)simAppearanceChanges { return gChanges; }
 @end
 @implementation UIBarItem (UIAppearance)
 + (instancetype)appearance { return Proxy(self, @[]); }

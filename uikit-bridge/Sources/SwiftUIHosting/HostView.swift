@@ -225,14 +225,49 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         if UIAccessibility.isDarkerSystemColorsEnabled { settings.insert(.increaseContrast) }
         if UIAccessibility.isBoldTextEnabled { settings.insert(.boldText) }
         if values._accessibilitySettings != settings { values._accessibilitySettings = settings }
-        // What the app set with UINavigationBar.appearance()
+        fillLooks(&values)
+    }
+    /// What the app set with UINavigationBar.appearance() and the like. Called again when it sets more.
+    private func fillLooks(_ values: inout EnvironmentValues) {
+        seenAppearanceChanges = UIView.simAppearanceChanges
         let bar = UINavigationBar.appearance()
         func style(_ a: [NSAttributedString.Key: Any]?) -> NavigationTitleLook.Style {
             .init(font: (a?[.font] as? UIFont).map { Font($0) }, color: (a?[.foregroundColor] as? UIColor).map { SwiftUI.Color(uiColor: $0) })
         }
         var look = NavigationTitleLook()
-        look.title = style(bar.titleTextAttributes); look.largeTitle = style(bar.largeTitleTextAttributes)
+        let over = bar.standardAppearance, edge = bar.scrollEdgeAppearance
+        func first(_ a: [NSAttributedString.Key: Any]?, _ b: [NSAttributedString.Key: Any]?) -> NavigationTitleLook.Style { style(a?.isEmpty == false ? a : b) }
+        look.title = first(over.titleTextAttributes, bar.titleTextAttributes)
+        look.largeTitle = first((edge ?? over).largeTitleTextAttributes, bar.largeTitleTextAttributes)
         values.navigationTitleLook = look
+
+        func color(_ c: UIColor?) -> SwiftUI.Color? { c.map { SwiftUI.Color(uiColor: $0) } }
+        func look(_ a: UIBarAppearance, tint: UIColor?, behind: UIColor?) -> UIKitLooks.Bar {
+            // Without a blur the bar shows its color, or nothing.
+            let fill = a.backgroundColor ?? tint ?? behind ?? (a.backgroundEffect == nil ? .clear : nil)
+            return .init(fill: color(fill), hidesLine: a.shadowColor == nil || a.shadowColor == .clear)
+        }
+        func atEdge(_ a: UIBarAppearance?, behind: UIColor?) -> UIKitLooks.Bar? {
+            a.map { look($0, tint: nil, behind: behind) } ?? behind.map { .init(fill: color($0), hidesLine: true) }
+        }
+        func item(_ state: UITabBarItemStateAppearance, _ other: UIColor?) -> UIKitLooks.Item {
+            .init(icon: color(state.iconColor ?? other), title: color(state.titleTextAttributes[.foregroundColor] as? UIColor ?? other))
+        }
+        var all = UIKitLooks()
+        all.navigationBar = look(over, tint: bar.barTintColor, behind: bar.backgroundColor)
+        all.navigationBarAtEdge = atEdge(edge, behind: bar.backgroundColor)
+        let tabs = UITabBar.appearance(), tabLook = tabs.standardAppearance
+        all.tabBar = look(tabLook, tint: tabs.barTintColor, behind: tabs.backgroundColor)
+        all.tabBarAtEdge = atEdge(tabs.scrollEdgeAppearance, behind: tabs.backgroundColor)
+        all.tab = item(tabLook.stackedLayoutAppearance.normal, tabs.unselectedItemTintColor)
+        all.selectedTab = item(tabLook.stackedLayoutAppearance.selected, tabs.tintColor)
+        let segments = UISegmentedControl.appearance()
+        (all.segmentFill, all.segmentsFill) = (color(segments.selectedSegmentTintColor), color(segments.backgroundColor))
+        all.segmentTitle = color(segments.titleTextAttributes(for: .normal)?[.foregroundColor] as? UIColor)
+        all.selectedSegmentTitle = color(segments.titleTextAttributes(for: .selected)?[.foregroundColor] as? UIColor) ?? all.segmentTitle
+        let dots = UIPageControl.appearance()
+        (all.pageDot, all.currentPageDot) = (color(dots.pageIndicatorTintColor), color(dots.currentPageIndicatorTintColor))
+        if values.uikitLooks != all { values.uikitLooks = all }
     }
     override func traitCollectionDidChange(_ previous: UITraitCollection?) {
         super.traitCollectionDidChange(previous)
@@ -263,6 +298,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     private(set) var statusBar = StatusBarWish()
     var onStatusBar: (() -> Void)?, onBar: ((HostedBar) -> Void)?
     private var barChanges = 0
+    private var seenAppearanceChanges = 0
     /// When the animations of the last change end that isn't one of a loop, and whether a loop has changed something since
     private var end = 0.0, loops = false
     /// The size that the last frame passed on. Asking for the size works out changes too, so comparing before and after a frame isn't enough.
@@ -273,6 +309,8 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         guard !isRendering, bounds.width > 0 || sizesContent, isMade || window != nil else { return }
         isRendering = true
         defer { isRendering = false }
+        // Views often set appearances in their initializers.
+        if seenAppearanceChanges != UIView.simAppearanceChanges { host.updateEnvironment(fillLooks) }
         host.advance(to: time)
         followFocus()
         guard needsRender || host.needsUpdate || animator.isAnimating else { return }

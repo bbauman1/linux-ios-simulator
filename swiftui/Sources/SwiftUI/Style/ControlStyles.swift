@@ -501,6 +501,7 @@ extension View {
 struct PagedTabs: View {
     let children: [ChildView], index: Binding<Int>, dots: PageTabViewStyle.IndexDisplayMode
     @Environment(\.indexBackground) private var background
+    @Environment(\.uikitLooks) private var looks
     var body: some View {
         let current = index.wrappedValue
         GeometryReader { proxy in
@@ -513,7 +514,7 @@ struct PagedTabs: View {
         }
         .overlay(alignment: .bottom) {
             if dots == .always || dots == .automatic && children.count > 1 {
-                HStack(spacing: background == .always ? 9.7 : 9) { ForEach(0..<children.count, id: \.self) { Circle().fill($0 == current ? Color.white : background == .always ? Color(white: 0.67) : .white.opacity(0.3)).frame(width: 8, height: 8) } }
+                HStack(spacing: background == .always ? 9.7 : 9) { ForEach(0..<children.count, id: \.self) { Circle().fill($0 == current ? looks.currentPageDot ?? .white : looks.pageDot ?? (background == .always ? Color(white: 0.67) : .white.opacity(0.3))).frame(width: 8, height: 8) } }
                     .padding(.horizontal, background == .always ? 14.5 : 12).frame(height: 26)
                     .background(background == .always ? AnyShapeStyle(Material.regular) : AnyShapeStyle(Color.clear), in: Capsule())
                     .padding(.bottom, 12)
