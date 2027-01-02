@@ -30,6 +30,7 @@ CATransitionSubtype const kCATransitionFromRight = @"fromRight", kCATransitionFr
   return a;
 }
 // Animations hold any value under any key, usually to tell them apart in the delegate.
++ (BOOL)accessInstanceVariablesDirectly { return NO; }
 - (id)valueForUndefinedKey:(NSString *)k { return _extra[k]; }
 - (void)setValue:(id)v forUndefinedKey:(NSString *)k { if (!_extra) _extra = [NSMutableDictionary new]; [_extra setValue:v forKey:k]; }
 - (void)runActionForKey:(NSString *)e object:(id)o arguments:(NSDictionary *)d { if ([o isKindOfClass:[CALayer class]]) [o addAnimation:self forKey:e]; }

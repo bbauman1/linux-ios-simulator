@@ -4329,6 +4329,14 @@ static void TestMenuAboveKeyboard(void) {
   CHECK(!SIMHostFindElement(@"Two"));
   [f resignFirstResponder]; SIMHostAdvance(1);
 }
+@interface KeepingLayer : CALayer { @public NSInteger isReady; }
+@end
+@implementation KeepingLayer
+@end
+static void TestNamesKeptByLayers(void) {
+  KeepingLayer *l = [KeepingLayer layer]; l->isReady = 3; [l setValue:@5 forKey:@"ready"];
+  CHECK(l->isReady == 3 && [[l valueForKey:@"ready"] isEqual:@5]);
+}
 static void TestSmallNames(void) {
   CGFloat h, s, b, a;
   [[UIColor colorWithHue:0.7 saturation:0.4 brightness:0.8 alpha:0.5] getHue:&h saturation:&s brightness:&b alpha:&a];
@@ -13024,7 +13032,7 @@ int main(int argc, char **argv) {
       TestOrderActions();
       TestFreshAnimations();
       TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestLinks();
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestConstraintInWeakOutlet(); TestLabelSettingsByName(); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestConstraintInWeakOutlet(); TestLabelSettingsByName(); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestNamesKeptByLayers(); TestSmallNames();
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();

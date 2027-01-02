@@ -731,6 +731,8 @@ static SEL GraphicsAccessor(Class c, NSString *k, BOOL sets) {
   if (!type || strncmp(type, "T^{CG", 5)) return NULL;
   return sets ? NSSelectorFromString([NSString stringWithFormat:@"set%@%@:", [k substringToIndex:1].uppercaseString, [k substringFromIndex:1]]) : NSSelectorFromString(k);
 }
+// A name that isn't a property is kept by the layer. Variables of a class, which in Swift have no type that could be read, don't count.
++ (BOOL)accessInstanceVariablesDirectly { return NO; }
 - (id)valueForUndefinedKey:(NSString *)k {
   SEL get = GraphicsAccessor(self.class, k, NO);
   return get && [self respondsToSelector:get] ? (__bridge id)((void *(*)(id, SEL))[self methodForSelector:get])(self, get) : _extra[k];
