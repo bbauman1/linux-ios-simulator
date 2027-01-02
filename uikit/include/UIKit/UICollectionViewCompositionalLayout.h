@@ -182,6 +182,7 @@ typedef NS_ENUM(NSInteger, UICollectionLayoutSectionOrthogonalScrollingBounce) {
 typedef NSCollectionLayoutSection *_Nullable (^UICollectionViewCompositionalLayoutSectionProvider)(NSInteger section, id<NSCollectionLayoutEnvironment> environment);
 /// Sections of a layout that scrolls vertically may scroll sideways on their own.
 @interface UICollectionViewCompositionalLayout : UICollectionViewLayout
+- (instancetype)init NS_UNAVAILABLE;
 - (instancetype)initWithSection:(NSCollectionLayoutSection *)section;
 - (instancetype)initWithSection:(NSCollectionLayoutSection *)section configuration:(UICollectionViewCompositionalLayoutConfiguration *)configuration;
 - (instancetype)initWithSectionProvider:(UICollectionViewCompositionalLayoutSectionProvider)provider;

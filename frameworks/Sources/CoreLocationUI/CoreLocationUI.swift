@@ -7,7 +7,7 @@ public enum CLLocationButtonLabel: Int, Sendable { case none, currentLocation, s
   public var _words: String? { [nil, "Current Location", "Send Current Location", "Send My Current Location", "Share Current Location", "Share My Current Location"][rawValue] } }
 
 /// A tap grants access to the location, unless it was refused, and then the app's own actions run.
-open class CLLocationButton: UIControl {
+@preconcurrency @MainActor open class CLLocationButton: UIControl {
   open var icon: CLLocationButtonIcon = .arrowFilled { didSet { show() } }
   open var label: CLLocationButtonLabel = .currentLocation { didSet { show() } }
   open var cornerRadius: CGFloat = 0 { didSet { layer.cornerRadius = cornerRadius } }

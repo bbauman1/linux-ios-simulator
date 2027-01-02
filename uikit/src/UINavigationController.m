@@ -345,9 +345,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
       [self addSubview:_glass];
     }
     if (image) {
-      // Bars tint every picture that doesn't ask to keep its colours.
-      if (image.renderingMode == UIImageRenderingModeAutomatic && !image.symbolImage) image = [image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
-      _image = [[UIImageView alloc] initWithImage:image];
+      _image = [[UIImageView alloc] initWithImage:SIMTinted(image)];
       _image.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:17 weight:back ? UIImageSymbolWeightSemibold : done ? UIImageSymbolWeightSemibold : UIImageSymbolWeightMedium scale:UIImageSymbolScaleLarge];
       _image.contentMode = UIViewContentModeCenter;
       [self addSubview:_image];

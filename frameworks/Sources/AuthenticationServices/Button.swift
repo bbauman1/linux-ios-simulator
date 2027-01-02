@@ -2,7 +2,7 @@ import Foundation
 import UIKit
 
 /// Sign in with Apple's button: text in the middle of a black or white shape. Apple's logo is Apple's, so it is missing.
-open class ASAuthorizationAppleIDButton: UIControl {
+@preconcurrency @MainActor open class ASAuthorizationAppleIDButton: UIControl {
   public enum ButtonType: Int, Sendable { case signIn, `continue`, signUp; public static let `default` = signIn
     public var title: String { switch self { case .signIn: "Sign in with Apple"; case .continue: "Continue with Apple"; case .signUp: "Sign up with Apple" } } }
   public enum Style: Int, Sendable { case white, whiteOutline, black }

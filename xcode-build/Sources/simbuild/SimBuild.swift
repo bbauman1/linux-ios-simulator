@@ -160,6 +160,7 @@ struct PlanningOptions: ParsableArguments {
     /// Writes plan.json and build.ninja, and returns the folder they are in.
     func makePlan(tests: Bool = false) throws -> (plan: BuildPlan, folder: String, toolchain: Toolchain) {
         var options = try project.loadOptions()
+        options.includesTests = tests
         var graph = try Workspace.load(project.path, options: options)
         if !tests, project.configuration == nil, let own = graph.schemes.first(where: { $0.name == scheme })?.configuration, own != "Debug" {
             options.context = SettingsContext(configuration: own)

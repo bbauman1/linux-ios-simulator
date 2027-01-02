@@ -142,8 +142,24 @@ extension UIPasteboard {
                 _ = provider.loadDataRepresentation(forTypeIdentifier: type) { data, _ in found.add(data, type, i); all.leave() }
             }
         }
+        put(found, once: all)
+    }
+    /// At once where the objects give their data at once.
+    private func put(_ found: Gathered, once all: DispatchGroup) {
+        if all.wait(timeout: .now()) == .success { items = found.items; return }
         nonisolated(unsafe) let board = self
         all.notify(queue: .main) { board.items = found.items }
+    }
+    public func setObjects(_ objects: [any NSItemProviderWriting]) { setObjects(objects, localOnly: false, expirationDate: nil) }
+    public func setObjects(_ objects: [any NSItemProviderWriting], localOnly: Bool, expirationDate: Date?) {
+        let found = Gathered(objects.count), all = DispatchGroup()
+        for (i, object) in objects.enumerated() {
+            for type in object.writableTypeIdentifiersForItemProvider ?? Swift.type(of: object).writableTypeIdentifiersForItemProvider {
+                all.enter()
+                _ = object.loadData(withTypeIdentifier: type) { data, _ in found.add(data, type, i); all.leave() }
+            }
+        }
+        put(found, once: all)
     }
 }
 private final class Gathered: @unchecked Sendable {

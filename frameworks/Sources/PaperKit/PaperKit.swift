@@ -9,7 +9,7 @@ import PencilKit
 func _missing<T>(_ what: String = #function) -> T { fatalError("PaperKit: \(what) is not available on Linux") }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-open class PaperMarkupViewController: UIViewController {
+@preconcurrency @MainActor open class PaperMarkupViewController: UIViewController {
   open var markup: PaperMarkup? = nil
   open var contentView: UIView? = nil
   private var _supportedFeatureSet: FeatureSet?; open var supportedFeatureSet: FeatureSet { get { if let it = _supportedFeatureSet { return it }; let it: FeatureSet = FeatureSet(); _supportedFeatureSet = it; return it } set { _supportedFeatureSet = newValue } }
@@ -79,7 +79,7 @@ extension PaperMarkupViewController.Delegate {
   public func paperMarkupViewController(_ a: PaperMarkupViewController, willUpdateAdornmentWithID: UUID, toProposedAnchor: MarkupAdornment.Anchor) -> MarkupAdornment.Anchor? { nil }
   public func paperMarkupViewController(_ a: PaperMarkupViewController, didUpdateAdornmentWithID: UUID, toAnchor: MarkupAdornment.Anchor) {  }
 }
-open class MarkupEditViewController: UIViewController {
+@preconcurrency @MainActor open class MarkupEditViewController: UIViewController {
   private var _supportedFeatureSet: FeatureSet?; open var supportedFeatureSet: FeatureSet { get { if let it = _supportedFeatureSet { return it }; let it: FeatureSet = FeatureSet(); _supportedFeatureSet = it; return it } set { _supportedFeatureSet = newValue } }
   open weak var delegate: (any MarkupEditViewController.Delegate)? = nil
   public convenience init(supportedFeatureSet: FeatureSet, additionalActions: [UIMenuElement]) { self.init(); self.supportedFeatureSet = supportedFeatureSet }
@@ -96,7 +96,7 @@ extension MarkupEditViewController.Delegate {
   public func markupEditViewController(_ a: MarkupEditViewController, insertNewLineWithStartMarker: Bool, endMarker: Bool) {  }
   public func markupEditViewController(_ a: MarkupEditViewController, insertNewContents: PaperMarkup) {  }
 }
-open class MarkupToolbarViewController: UIViewController {
+@preconcurrency @MainActor open class MarkupToolbarViewController: UIViewController {
   private var _supportedFeatureSet: FeatureSet?; open var supportedFeatureSet: FeatureSet { get { if let it = _supportedFeatureSet { return it }; let it: FeatureSet = FeatureSet(); _supportedFeatureSet = it; return it } set { _supportedFeatureSet = newValue } }
   open weak var delegate: (any MarkupToolbarViewController.Delegate)? = nil
   open var indirectPointerTouchModes: [PaperMarkupViewController.TouchMode] = []

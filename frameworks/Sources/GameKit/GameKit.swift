@@ -208,7 +208,7 @@ open class GKMatchedPlayers: NSObject, @unchecked Sendable {
   open var properties: [String : Any]? = nil
   open var playerProperties: [GKPlayer : [String : Any]]? = nil
 }
-open class GKMatchmakerViewController: UINavigationController {
+@preconcurrency @MainActor open class GKMatchmakerViewController: UINavigationController {
   private var _matchRequest: GKMatchRequest?; open var matchRequest: GKMatchRequest { get { if let it = _matchRequest { return it }; let it: GKMatchRequest = GKMatchRequest(); _matchRequest = it; return it } set { _matchRequest = newValue } }
   open var canStartWithMinimumPlayers: Bool = false
   open var matchmakingMode: GKMatchmakingMode = .`default`
@@ -314,7 +314,7 @@ extension GKMatch { public enum SendDataMode: Int, Sendable {
   case reliable
   case unreliable
 } }
-open class GKTurnBasedMatchmakerViewController: UINavigationController {
+@preconcurrency @MainActor open class GKTurnBasedMatchmakerViewController: UINavigationController {
   open var showExistingMatches: Bool = false
   open var matchmakingMode: GKMatchmakingMode = .`default`
   open var turnBasedMatchmakerDelegate: (any GKTurnBasedMatchmakerViewControllerDelegate)? = nil
@@ -569,7 +569,7 @@ open class GKAchievementViewController: GKGameCenterViewController {
 open class GKChallengeEventHandler: NSObject, @unchecked Sendable {
   open var delegate: (any GKChallengeEventHandlerDelegate)! = nil
 }
-open class GKChallengesViewController: UIViewController {
+@preconcurrency @MainActor open class GKChallengesViewController: UIViewController {
   open var challengeDelegate: (any GKChallengesViewControllerDelegate)! = nil
 }
 open class GKChallenge: NSObject, @unchecked Sendable {
@@ -657,7 +657,7 @@ public enum GKTransportType: Int, Sendable {
   case reliable = 1
   case unreliable = 0
 }
-open class GKGameSessionSharingViewController: UIViewController {
+@preconcurrency @MainActor open class GKGameSessionSharingViewController: UIViewController {
   open weak var delegate: (any GKGameSessionSharingViewControllerDelegate)? = nil
   private var _session: GKGameSession?; open var session: GKGameSession { get { if let it = _session { return it }; let it: GKGameSession = GKGameSession(); _session = it; return it } set { _session = newValue } }
   public convenience init(session: GKGameSession) { self.init(); self.session = session }
@@ -668,7 +668,7 @@ public protocol GKGameSessionSharingViewControllerDelegate: NSObjectProtocol {
 extension GKGameSessionSharingViewControllerDelegate {
   public func sharingViewController(_ a: GKGameSessionSharingViewController, didFinishWithError: (any Error)?) {  }
 }
-open class GKFriendRequestComposeViewController: UINavigationController {
+@preconcurrency @MainActor open class GKFriendRequestComposeViewController: UINavigationController {
   open var composeViewDelegate: (any GKFriendRequestComposeViewControllerDelegate)? = nil
   public static func maxNumberOfRecipients() -> Int { 0 }
   open func addRecipients(withEmailAddresses: [String]) {  }

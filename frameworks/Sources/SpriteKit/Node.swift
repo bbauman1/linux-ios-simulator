@@ -310,7 +310,7 @@ extension UITouch {
 }
 
 /// Another scene file inside this one.
-open class SKReferenceNode: SKNode {
+@preconcurrency @MainActor open class SKReferenceNode: SKNode {
   @preconcurrency @MainActor public override init() { super.init() }
   public required init?(coder: NSCoder) { super.init(coder: coder) }
   public init(fileNamed name: String?) { super.init(); load(name) }

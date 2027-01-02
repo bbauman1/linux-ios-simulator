@@ -45,6 +45,10 @@ final class Choices: UIViewController {
     private class Item: Hashable { static func == (a: Item, b: Item) -> Bool { a === b }; func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) } }
 }
 
+final class OldTouches: UIView {
+    var last = CGPoint.zero
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) { last = ((touches as NSSet).anyObject()! as AnyObject).location(in: self) }
+}
 @main final class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?, observation: NSKeyValueObservation?, changes = 0
     func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
@@ -87,7 +91,8 @@ final class Choices: UIViewController {
         longer.addLine(to: CGPoint(x: 50, y: 0))
         let copies = twin !== tall && twin.extra == 7 && twin.alpha == 0.5 && twin == tall && plain.alpha == 1 && second.indexPath.item == 2 && line.bounds.width == 5 && longer.bounds.width == 50
         let pages: [Page0] = [Page0(), Page1(), Page2()], words = pages.map { $0.words("x") } == ["base x", "1 base x", "2 1 base x"]
-        let names = copies && words && row.row == 3 && row.section == 1 && item.item == 2 && ignored && !a.isIgnoringInteractionEvents && hosting._disableSafeArea
+        let whites = [Color(.white), Color(uiColor: .white)], single = Text.LineStyle(nsUnderlineStyle: .single) == .single && Text.LineStyle(nsUnderlineStyle: []) == nil
+        let names = copies && whites[0] == whites[1] && single && words && row.row == 3 && row.section == 1 && item.item == 2 && ignored && !a.isIgnoringInteractionEvents && hosting._disableSafeArea
             && UIPointerEffect.highlight(UITargetedPreview(view: tiles)) is UIPointerHighlightEffect && RunLoop.Mode.tracking != .default
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [self] in
             image.image = UIImage(systemName: "star")

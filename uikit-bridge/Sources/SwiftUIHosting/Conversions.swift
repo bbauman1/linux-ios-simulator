@@ -198,6 +198,13 @@ extension Text.LineStyle {
         self.init(pattern: patterns[style.rawValue & 0x700] ?? .solid)
     }
 }
+extension NSUnderlineStyle {
+    /// A single line with the pattern
+    public init(_ style: Text.LineStyle) {
+        let patterns: [Text.LineStyle.Pattern: Int] = [.dot: 0x100, .dash: 0x200, .dashDot: 0x300, .dashDotDot: 0x400]
+        self.init(rawValue: 1 | (patterns[style._pattern] ?? 0))
+    }
+}
 extension UserInterfaceSizeClass {
     /// Nil if UIKit doesn't say.
     public init?(_ uiUserInterfaceSizeClass: UIUserInterfaceSizeClass) {

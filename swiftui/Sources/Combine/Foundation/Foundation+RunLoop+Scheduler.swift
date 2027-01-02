@@ -122,7 +122,9 @@ extension RunLoop {
         }
 
         public func schedule(options: SchedulerOptions?, _ action: @escaping () -> Void) {
-            runLoop.performBlockPortably(action)
+            guard runLoop === RunLoop.main else { return runLoop.performBlockPortably(action) }
+            let waiting = beforeLayout.add(action)
+            runLoop.performBlockPortably { waiting.run() }
         }
 
         public func schedule(after date: SchedulerTimeType,
@@ -164,6 +166,30 @@ extension RunLoop {
         return OCombine(self)
     }
 }
+
+/// What the main run loop was given and hasn't done. Apple's does these before an app's first layout, so a list that gets its rows
+/// from a publisher received on it has them from the start. UIApplication.m asks for that.
+private final class BeforeLayout: @unchecked Sendable {
+    final class Block {
+        private var action: (() -> Void)?
+        init(_ action: @escaping () -> Void) { self.action = action }
+        func run() { let a = action; action = nil; a?() }
+    }
+    private let lock = NSLock()
+    private var blocks: [Block] = [], isOver = false
+    func add(_ action: @escaping () -> Void) -> Block {
+        let block = Block(action)
+        lock.lock(); defer { lock.unlock() }
+        if !isOver { blocks.append(block) }
+        return block
+    }
+    func finish() {
+        lock.lock(); let all = blocks; blocks = []; isOver = true; lock.unlock()
+        for block in all { block.run() }
+    }
+}
+private let beforeLayout = BeforeLayout()
+@_cdecl("SIMCombineBeforeFirstLayout") public func _beforeFirstLayout() { beforeLayout.finish() }
 
 #if true
 extension RunLoop: Combine.Scheduler {

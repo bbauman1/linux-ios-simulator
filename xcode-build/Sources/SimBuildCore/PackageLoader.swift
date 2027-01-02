@@ -422,6 +422,9 @@ final class PackageLoader {
     private func addTarget(_ json: [String: Any], identity: String, packageName: String, directory: String,
                            package: [String: Any], traits: Set<String>) {
         guard let name = json["name"] as? String, let type = json["type"] as? String else { return }
+        if type == "binary", let own = librarySource(json) {
+            return addTarget(["name": name, "type": "regular", "path": own.sources], identity: identity, packageName: packageName, directory: own.folder, package: package, traits: traits)
+        }
         let app = apps[targetID(identity, name)]
         var kind: ProductKind
         switch type {
@@ -590,6 +593,26 @@ final class PackageLoader {
         return nil
     }
 
+    /// Compiled libraries that their makers also give out as source, in a repository with the same tags: its folder of sources by name.
+    static let libraryRepositories = ["airbnb/lottie-ios": "Sources"]
+    /// The repository and the tag of a library that is attached to a release on GitHub, if the source is known to be there.
+    static func libraryRelease(_ address: String) -> (repository: String, tag: String, sources: String)? {
+        guard let m = address.wholeMatch(of: #/https://github\.com/([\w.-]+/[\w.-]+)/releases/download/([\w.-]+)/[^/]+/#), let sources = libraryRepositories[String(m.1)] else { return nil }
+        return (String(m.1), String(m.2), sources)
+    }
+    private func librarySource(_ json: [String: Any]) -> (folder: String, sources: String)? {
+        guard let release = (json["url"] as? String).flatMap(Self.libraryRelease) else { return nil }
+        let folder = options.locations.packages.appending(path: "library-sources/\(release.repository.replacingOccurrences(of: "/", with: "-"))-\(release.tag)")
+        if !Files.exists(folder) {
+            // Under another name until it is complete
+            let partial = folder + ".partial"
+            try? FileManager.default.removeItem(atPath: partial)
+            guard let result = try? runProcess(["git", "clone", "-q", "--depth", "1", "--branch", release.tag, "https://github.com/\(release.repository)", partial]), result.status == 0,
+                  (try? FileManager.default.moveItem(atPath: partial, toPath: folder)) != nil else { return nil }
+        }
+        return (folder, release.sources)
+    }
+
     /// Sources for a compiled library that can't be converted, with the reason. See `StandIn`.
     private func standIn(for name: String, _ json: [String: Any], identity: String, directory: String) -> (library: StandIn, folder: String, reason: String)? {
         // The toolchain may have a better one.
@@ -671,11 +694,13 @@ final class PackageLoader {
                 let full = absolute(path, relativeTo: root)
                 target.embedded += Files.isDirectory(full) ? Files.walk(full).map { full.appending(path: $0) } : [full]
             }
-            if rule == "copy" {
+            // Xcode compiles data models that a package only wants copied too, and apps look for the result.
+            let copies = rule == "copy" && !["xcdatamodeld", "xcdatamodel"].contains(path.pathExtension)
+            if copies {
                 target.resources.append(ResourceFile(path: absolute(path, relativeTo: root), verbatim: true))
             }
             if rule != "embedInCode" { target.namesResources = true }
-            rules.append((standardize(path), rule != "process"))
+            rules.append((standardize(path), copies || rule == "embedInCode"))
         }
 
         var publicFiles: [String] = []

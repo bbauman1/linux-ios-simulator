@@ -911,6 +911,8 @@ static void TestSameText(void) {
   CHECK(![row.label.attributedText attribute:NSForegroundColorAttributeName atIndex:0 effectiveRange:NULL] || row.label.attributedText.length == 4);
 }
 static void TestDarkMode(void) {
+  // A layer of all buttons to come does nothing, but there is one.
+  CHECK([[(UIView *)[UIButton appearance] layer] isKindOfClass:[CALayer class]]);
   UIView *root = FreshRoot();
   TraitView *v = [[TraitView alloc] initWithFrame:CGRectMake(0, 0, 50, 50)];
   TraitView *pinned = [[TraitView alloc] initWithFrame:CGRectMake(0, 60, 50, 50)];
@@ -1482,6 +1484,10 @@ static void TestLiquidLens(NSString *root) {
   CHECK(done == before + 1);
 }
 static void TestStore(NSString *root) {
+  CGFloat corner = [[UIScreen.mainScreen valueForKey:@"_displayCornerRadius"] doubleValue];
+  CGRect camera = [[[UIScreen.mainScreen valueForKey:@"_exclusionArea"] valueForKey:@"rect"] CGRectValue];
+  BOOL island = SIMScreenSafeArea().top >= 59;
+  CHECK((camera.size.width == 125) == island && (!island || (corner >= 55 && fabs(CGRectGetMidX(camera) - UIScreen.mainScreen.bounds.size.width / 2) < 0.01)));
   NSString *dir = [root stringByAppendingPathComponent:@"store"];
   [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
   NSString *file = [NSBundle.mainBundle.executablePath.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"products.json"];
@@ -1673,6 +1679,12 @@ static void TestButtons(void) {
   gWindow.rootViewController = tabs;
   SIMHostAdvance(0);
   CHECK([nav.tabBarItem.title isEqual:@"One"] && one.tabBarController == tabs);
+  // Pictures in tabs and segments take the color of their text, unless they ask to keep their own.
+  UIImage *plain = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(20, 20)] imageWithActions:^(UIGraphicsImageRendererContext *x) { [UIColor.redColor setFill]; [x fillRect:CGRectMake(0, 0, 20, 20)]; }];
+  UISegmentedControl *parts = [[UISegmentedControl alloc] initWithItems:@[ plain, [plain imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal] ]];
+  NSMutableArray<NSNumber *> *modes = [NSMutableArray new];
+  for (UIView *part in parts.subviews) for (UIView *v in part.subviews) if ([v isKindOfClass:[UIImageView class]] && ((UIImageView *)v).image) [modes addObject:@(((UIImageView *)v).image.renderingMode)];
+  CHECK([parts imageForSegmentAtIndex:0] == plain && [modes containsObject:@(UIImageRenderingModeAlwaysTemplate)] && [modes containsObject:@(UIImageRenderingModeAlwaysOriginal)], "%@", modes);
   [nav pushViewController:[UIViewController new] animated:NO];
   SIMHostTap(Center(@"Two")); SIMHostAdvance(0.1);
   CHECK(tabs.selectedViewController == two && two.view.window && !nav.view.window);
@@ -3157,7 +3169,11 @@ static void TestTerminal(void) {
   CGFloat h = UIScreen.mainScreen.bounds.size.height, was = t.frame.size.height;
   CHECK(was == h - 34, "%f", was);
   // Nothing in the page changes but the keyboard
+  t.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
   [t becomeFirstResponder]; SIMHostAdvance(1);
+  // The keys look like the view that they type into.
+  CHECK(SIMKeyboardWindow().traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);
+  t.overrideUserInterfaceStyle = UIUserInterfaceStyleUnspecified;
   CHECK(t.frame.size.height < h - 250, "%f", t.frame.size.height);
   [t resignFirstResponder]; SIMHostAdvance(1);
   CHECK(t.frame.size.height == was, "%f", t.frame.size.height);
@@ -7814,6 +7830,13 @@ static void TestDrawingState(void) {
   CGImageRef painted = CGBitmapContextCreateImage(own);
   look = [UIImage imageWithCGImage:painted];
   NEAR(PixelAt(look, 0, 0, 0), 0, 0.02); NEAR(PixelAt(look, 0, 0, 1), 0.5, 0.01); NEAR(PixelAt(look, 0, 0, 2), 1, 0.01);
+  // Pixels with the alpha first: what was in the buffer stays, and the app sees what was drawn.
+  uint8_t ahead[8] = {255, 200, 100, 50, 255, 200, 100, 50};
+  CGContextRef first = CGBitmapContextCreate(ahead, 2, 1, 8, 8, CGColorSpaceCreateDeviceRGB(), kCGImageAlphaPremultipliedFirst);
+  CGContextSetRGBFillColor(first, 0, 1, 0, 1); CGContextFillRect(first, CGRectMake(1, 0, 1, 1));
+  look = [UIImage imageWithCGImage:CGBitmapContextCreateImage(first)];
+  NEAR(PixelAt(look, 0, 0, 0), 200 / 255.0, 0.01); NEAR(PixelAt(look, 1, 0, 1), 1, 0.01); NEAR(PixelAt(look, 1, 0, 0), 0, 0.01);
+  CHECK(CGBitmapContextGetData(first) == ahead && ahead[0] == 255 && ahead[1] == 200 && ahead[3] == 50 && ahead[4] == 255 && ahead[5] == 0 && ahead[6] == 255);
   // A large picture takes a shorter way there and back
   UIGraphicsImageRenderer *paint = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(300, 200)];
   UIImage *large = [paint imageWithActions:^(UIGraphicsImageRendererContext *x) { [[UIColor colorWithRed:0.9 green:0.3 blue:0.1 alpha:1] setFill]; [x fillRect:CGRectMake(0, 0, 150, 200)]; [[UIColor colorWithRed:0.2 green:0.6 blue:0.9 alpha:0.5] setFill]; [x fillRect:CGRectMake(150, 0, 150, 200)]; }];

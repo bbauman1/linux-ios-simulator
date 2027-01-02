@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 func _missing<T>(_ what: String = #function) -> T { fatalError("SharedWithYou: \(what) is not available on Linux") }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-open class SWAttributionView: UIView {
+@preconcurrency @MainActor open class SWAttributionView: UIView {
   open var backgroundStyle: SWAttributionView.BackgroundStyle = .`default`
   open var displayContext: SWAttributionView.DisplayContext = .summary
   open var highlight: SWHighlight? = nil
@@ -103,7 +103,7 @@ open class SWRemoveParticipantAlert: NSObject, @unchecked Sendable {
 }
 open class SWRemoveParticipantAlertController: NSObject, @unchecked Sendable {
 }
-open class SWCollaborationView: UIView {
+@preconcurrency @MainActor open class SWCollaborationView: UIView {
   open var activeParticipantCount: Int = 0
   open weak var delegate: (any SWCollaborationViewDelegate)? = nil
   open var headerImage: UIImage = UIImage()

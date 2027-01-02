@@ -98,16 +98,18 @@ import Testing
         // swift-tools-version: 5.9
         import PackageDescription
         let package = Package(name: "P", targets: [
-            .target(name: "Low"), .target(name: "Middle", dependencies: ["Low"]), .target(name: "High", dependencies: ["Middle"])])
+            .target(name: "Low"), .target(name: "Middle", dependencies: ["Low"]), .target(name: "High", dependencies: ["Middle"]), .target(name: "Asks")])
         """, to: folder + "/Package.swift")
         try Files.writeIfChanged("#if canImport(Darwin)\nimport Darwin\n#endif\n", to: folder + "/Sources/Low/File.swift")
         try Files.writeIfChanged("import Darwin\n", to: folder + "/Sources/Middle/File.swift")
         try Files.writeIfChanged("let x = 1\n", to: folder + "/Sources/High/File.swift")
+        try Files.writeIfChanged("import Foundation\nvar boot: [Int32] = [CTL_KERN, KERN_BOOTTIME]\n", to: folder + "/Sources/Asks/File.swift")
         try Files.writeIfChanged(#"{ "modulePathsWhenImported": { "Darwin": ["only-darwin"] } }"#, to: folder + "/toolchain.json")
         let result = try runProcess([Bundle.main.bundlePath + "/simbuild", "plan", folder, "-o", folder + "/out", "--toolchain", folder + "/toolchain.json"])
         #expect(result.status == 0, "\(result.output)\(result.errors)")
         let users = Files.allFiles(folder + "/out/Intermediates").filter { $0.hasSuffix("arguments.rsp") && readText($0)?.contains("only-darwin") == true }
-        #expect(users.count == 2 && !users.contains { $0.contains("/Low") }, "\(users)")
+        // Asks uses the system by the C library's names, which Apple's Foundation brings along.
+        #expect(users.count == 3 && !users.contains { $0.contains("/Low") }, "\(users)")
         #expect(!Files.allFiles(folder + "/out/Intermediates").contains { readText($0)?.contains("bare-slash") == true }, "packages ask for /regex/ themselves")
     }
 }
@@ -151,6 +153,7 @@ import Testing
         let color = ("a.swift", "import Foundation\nimport SwiftUI\nlet c = Color(paint)")
         #expect(ToolSteps.bringUIKit([color])?.1 == "import Foundation\nimport SwiftUI; import UIKit\nlet c = Color(paint)")
         #expect(ToolSteps.bringUIKit([color, ("b.swift", "import SwiftUI\nimport UIKit")]) == nil)
+        #expect(ToolSteps.bringUIKit([("a.swift", "public import SwiftUI\nlet c = Color(paint)\nlet d = Color(uiColor: e)")])?.1.hasPrefix("public import SwiftUI; public import UIKit\n") == true)
         #expect(ToolSteps.bringUIKit([("a.swift", "import SwiftUI\nlet c = Color(\"paint\")")]) == nil)
     }
 
@@ -248,5 +251,22 @@ import Testing
         try Files.writeIfChanged("// swift-tools-version: 6.0\nimport PackageDescription\n", to: folder + "/Vendored/Package.swift")
         try Files.writeIfChanged("let a = 1\n", to: folder + "/Vendored/Sources/A.swift")
         #expect(Files.walk(folder) == ["Shop/Package.swift"])
+    }
+
+    @Test func compiledLibrariesWithSource() {
+        let found = PackageLoader.libraryRelease("https://github.com/airbnb/lottie-ios/releases/download/4.4.0/Lottie-Xcode-15.2.xcframework.zip")
+        #expect(found?.repository == "airbnb/lottie-ios" && found?.tag == "4.4.0")
+        #expect(PackageLoader.libraryRelease("https://github.com/other/library/releases/download/1.0/Library.xcframework.zip") == nil)
+    }
+    @Test func packagesOfTestsAreLeftOut() {
+        let graph = BuildGraph(diagnostics: Diagnostics()), app = BuildTarget(id: "P/App", name: "App", kind: .application, container: "", settings: SettingsScope(context: SettingsContext(), layers: [])), tests = BuildTarget(id: "P/Tests", name: "Tests", kind: .unitTestBundle, container: "", settings: SettingsScope(context: SettingsContext(), layers: []))
+        graph.add(app); graph.add(tests)
+        app.packageProducts = [PackageProductReference(product: "Cards", package: "cards")]
+        tests.packageProducts = [PackageProductReference(product: "Cards", package: "cards"), PackageProductReference(product: "Snapshots", package: "snapshots")]
+        let packages = ["cards", "snapshots", "unnamed"].map { RemotePackage(url: "https://example.com/\($0).git", requirement: [:]) }
+        #expect(Workspace.packagesOfApps(packages, graph).map(\.url) == [packages[0].url, packages[2].url])
+        // A product without its package could come from any of them.
+        app.packageProducts.append(PackageProductReference(product: "Other", package: nil))
+        #expect(Workspace.packagesOfApps(packages, graph).count == 3)
     }
 }

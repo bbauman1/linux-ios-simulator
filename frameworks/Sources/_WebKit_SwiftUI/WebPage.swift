@@ -11,7 +11,17 @@ import _SwiftUI_UIKit
     public var applicationNameForUserAgent: String? = "Mobile/15E148", limitsNavigationsToAppBoundDomains = false, upgradeKnownHostsToHTTPS = true
     public var allowsInlinePredictions = false, supportsAdaptiveImageGlyph = false, loadsSubresources = true, suppressesIncrementalRendering = false
     public var defaultNavigationPreferences = NavigationPreferences()
+    public enum MediaPlaybackBehavior: Hashable, Sendable { case automatic, allowsInlinePlayback, alwaysFullscreen }
+    public var mediaPlaybackBehavior = MediaPlaybackBehavior.automatic, allowsAirPlayForMediaPlayback = true
+    /// Kept, but pages have no camera, microphone or motion here, so nothing asks it.
+    public var deviceSensorAuthorization = DeviceSensorAuthorization(decision: .prompt)
     @MainActor public init() {}
+  }
+  public struct DeviceSensorAuthorization {
+    public enum Permission: Hashable, Sendable { case deviceOrientationAndMotion, mediaCapture(WKMediaCaptureType) }
+    let decide: (Permission, FrameInfo, WKSecurityOrigin) async -> WKPermissionDecision
+    public init(decision: WKPermissionDecision) { decide = { _, _, _ in decision } }
+    public init(decisionHandler: @escaping (Permission, FrameInfo, WKSecurityOrigin) async -> WKPermissionDecision) { decide = decisionHandler }
   }
   public struct NavigationPreferences: Sendable {
     public enum ContentMode: Hashable, Sendable { case recommended, mobile, desktop }
@@ -34,6 +44,7 @@ import _SwiftUI_UIKit
     let info: WKFrameInfo
     @MainActor public var isMainFrame: Bool { info.isMainFrame }
     @MainActor public var request: URLRequest { info.request }
+    @MainActor public var securityOrigin: WKSecurityOrigin { info.securityOrigin }
   }
   @MainActor public struct NavigationAction {
     let action: WKNavigationAction
@@ -109,6 +120,8 @@ import _SwiftUI_UIKit
     configuration.websiteDataStore = settings.websiteDataStore
     configuration.userContentController = settings.userContentController
     configuration.applicationNameForUserAgent = settings.applicationNameForUserAgent
+    configuration.allowsInlineMediaPlayback = settings.mediaPlaybackBehavior == .allowsInlinePlayback
+    configuration.allowsAirPlayForMediaPlayback = settings.allowsAirPlayForMediaPlayback
     configuration.defaultWebpagePreferences = settings.defaultNavigationPreferences.preferences
     view = WKWebView(frame: .zero, configuration: configuration)
     self.decider = decider

@@ -99,7 +99,7 @@ extern UITransitionContextViewKey const UITransitionContextToViewKey;
 - (void)presentationControllerDidDismiss:(UIPresentationController *)presentationController;
 - (void)presentationControllerDidAttemptToDismiss:(UIPresentationController *)presentationController NS_SWIFT_NAME(presentationControllerDidAttemptToDismiss(_:));
 @end
-@interface UIPresentationController : NSObject <UITraitEnvironment>
+@interface UIPresentationController : NSObject <UITraitEnvironment, UIContentContainer>
 - (instancetype)initWithPresentedViewController:(UIViewController *)presented presentingViewController:(nullable UIViewController *)presenting NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 @property(nonatomic, readonly, strong) UIViewController *presentingViewController;
@@ -108,11 +108,11 @@ extern UITransitionContextViewKey const UITransitionContextToViewKey;
 @property(nullable, nonatomic, readonly, strong) UIView *containerView;
 /// Those of the presented controller.
 @property(nonatomic, readonly) UITraitOverrides *traitOverrides;
+/// The same for apps before iOS 17.
+@property(nullable, nonatomic, copy) UITraitCollection *overrideTraitCollection;
 @property(nullable, nonatomic, weak) id<UIAdaptivePresentationControllerDelegate> delegate;
 @property(nonatomic, readonly) UIModalPresentationStyle adaptivePresentationStyle;
 - (UIModalPresentationStyle)adaptivePresentationStyleForTraitCollection:(UITraitCollection *)traitCollection;
-- (void)viewWillTransitionToSize:(CGSize)size withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator;
-- (void)willTransitionToTraitCollection:(UITraitCollection *)newCollection withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator;
 - (void)containerViewWillLayoutSubviews;
 - (void)containerViewDidLayoutSubviews;
 @property(nullable, nonatomic, readonly) UIView *presentedView;

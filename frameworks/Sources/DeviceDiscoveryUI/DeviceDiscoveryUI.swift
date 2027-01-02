@@ -10,7 +10,7 @@ func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 public struct DevicePairingView: @unchecked Sendable {
   init() {}
 }
-open class DDDevicePairingViewController: UIViewController {
+@preconcurrency @MainActor open class DDDevicePairingViewController: UIViewController {
 }
 public struct DDDevicePairingAccess: @unchecked Sendable {
   private var _which = ""
@@ -21,7 +21,7 @@ public struct DDDevicePairingAccess: @unchecked Sendable {
 public struct DevicePicker: @unchecked Sendable {
   init() {}
 }
-open class DDDevicePickerViewController: UIViewController {
+@preconcurrency @MainActor open class DDDevicePickerViewController: UIViewController {
   private var _endpoint: NWEndpoint?; open var endpoint: NWEndpoint { get { _endpoint ?? _missing() } set { _endpoint = newValue } }
 }
 public struct DevicePickerSupportedAction: @unchecked Sendable {
