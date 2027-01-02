@@ -446,7 +446,8 @@ extension AppStorage {
 extension URL: _AppStorageValue {}
 extension Date: _AppStorageValue {}
 extension AppStorage where Value: RawRepresentable, Value.RawValue: _AppStorageValue {
-    public init(wrappedValue: Value, _ key: String, store: UserDefaults? = nil) {
+    // An app can make a type that is stored as it is, such as Date, raw representable too. The stored one wins on iOS.
+    @_disfavoredOverload public init(wrappedValue: Value, _ key: String, store: UserDefaults? = nil) {
         self.init(key: key, store: store,
                   read: { ($0.object(forKey: $1) as? Value.RawValue).flatMap(Value.init(rawValue:)) ?? wrappedValue },
                   write: { $0.set($2.rawValue, forKey: $1) })

@@ -1,3 +1,4 @@
+import PencilKit
 import UIKit
 
 /// What looks or works differently on an iPad. The page comes from the launch argument `-page <name>`.
@@ -31,6 +32,7 @@ import UIKit
     case "bar-symbols": return UINavigationController(rootViewController: BarSymbolsPage())
     case "bar-groups": return groupsInTabs()
     case "symbol-names": return SymbolNamesPage()
+    case "tools": return UINavigationController(rootViewController: ToolsPage())
     default: return SplitPage(style: .doubleColumn)
     }
 }
@@ -238,6 +240,7 @@ final class SplitPage: UISplitViewController {
         if split.isShowing(.inspector) { split.hide(.inspector) } else { split.show(.inspector) }
     })
     toggle.accessibilityLabel = "Toggle Info"
+    page?.loadViewIfNeeded()  // the page sets its own button when it loads
     page?.navigationItem.rightBarButtonItem = toggle
     return split
 }
@@ -759,5 +762,37 @@ final class SymbolNamesPage: UIViewController {
             button.frame = CGRect(x: 16 + 60 * (index % 6), y: 70 + 50 * (index / 6), width: 56, height: 44)
             view.addSubview(button)
         }
+    }
+}
+
+// MARK: - Drawing
+
+/// Apple's drawing tools above a canvas that takes fingers too. The line at the bottom says what the tools cover.
+final class ToolsPage: UIViewController, PKToolPickerObserver {
+    private let canvas = PKCanvasView(), tools = PKToolPicker()
+    private lazy var metrics = MetricsLabel("tools", in: view)
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = "Drawing"
+        view.backgroundColor = .systemBackground
+        canvas.drawingPolicy = .anyInput
+        canvas.backgroundColor = .clear
+        canvas.frame = view.bounds
+        canvas.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(canvas)
+        tools.addObserver(canvas)
+        tools.addObserver(self)
+        tools.setVisible(true, forFirstResponder: canvas)
+    }
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        canvas.becomeFirstResponder()
+        toolPickerFramesObscuredDidChange(tools)
+    }
+    func toolPickerFramesObscuredDidChange(_ toolPicker: PKToolPicker) {
+        let covered = toolPicker.frameObscured(in: view)
+        metrics.text = covered.isNull ? "covers nothing" : "covers \(Int(covered.minX)), \(Int(covered.minY)), \(Int(covered.width)) x \(Int(covered.height))"
+        view.bringSubviewToFront(metrics)
     }
 }

@@ -62,6 +62,11 @@ public class CGPath: Hashable, @unchecked Sendable {
     }
     /// A path that nothing else holds ends with its last use in Swift, which is before C reads it.
     private func combined(_ other: CGPath, _ op: SrPathOp, _ rule: CGPathFillRule) -> CGPath { withExtendedLifetime((self, other)) { CGPath(taking: sr_path_copy_op_rule(ref, other.ref, op, rule == .evenOdd) ?? sr_path_create()) } }
+    /// Whether the two cover a common area.
+    public func intersects(_ other: CGPath, using rule: CGPathFillRule = .winding) -> Bool {
+        guard !isEmpty, !other.isEmpty, boundingBoxOfPath.intersects(other.boundingBoxOfPath) else { return false }
+        return !combined(other, SR_OP_INTERSECT, rule).isEmpty
+    }
     public func union(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath { combined(other, SR_OP_UNION, rule) }
     public func intersection(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath { combined(other, SR_OP_INTERSECT, rule) }
     public func subtracting(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath { combined(other, SR_OP_SUBTRACT, rule) }
