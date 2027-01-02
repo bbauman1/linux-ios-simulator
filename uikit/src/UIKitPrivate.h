@@ -111,6 +111,7 @@ extern void SIMSetGlass(UIView *view, SrGlass kind, UIColor *tint);
 extern void SIMBlendOnGlass(UIView *view, BOOL on, BOOL fill);
 /// How a colour mixes with the glass that the view lies on. SR_BLEND_NORMAL if it isn't one of the system's, or there is no glass.
 extern SrBlendMode SIMGlassBlend(UIView *view, UIColor *color);
+extern BOOL SIMIsOnBarGlass(UIView *v);  // whether it holds an app's own view of a bar, on glass
 /// A CAFilter, which has its type as its name.
 extern id SIMFilter(NSString *type);
 /// Grows and lights up a view with interactive glass while a finger is on it.

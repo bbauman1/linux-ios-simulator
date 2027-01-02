@@ -57,7 +57,7 @@ void SIMBlendOnGlass(UIView *v, BOOL on, BOOL fill) {
 SrBlendMode SIMGlassBlend(UIView *view, UIColor *color) {
   if (!color.simFollowsGlass) return SR_BLEND_NORMAL;
   for (UIView *v = view.superview; v; v = v.superview)
-    if ([v isKindOfClass:UIVisualEffectView.class] && [((UIVisualEffectView *)v).effect isKindOfClass:UIGlassEffect.class])
+    if (([v isKindOfClass:UIVisualEffectView.class] && [((UIVisualEffectView *)v).effect isKindOfClass:UIGlassEffect.class]) || SIMIsOnBarGlass(v))
       return view.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_GLASS_TINT_LIGHT;
   return SR_BLEND_NORMAL;
 }
