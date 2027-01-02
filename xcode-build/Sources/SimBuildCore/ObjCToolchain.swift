@@ -36,9 +36,14 @@ extension Toolchain {
     /// Swift that only works with Objective-C's messages behind it: a collection that tells its observers of each change, as in Eureka.
     private static func needsObjectiveC(_ path: String) -> Bool {
         guard path.hasSuffix(".swift"), let data = FileManager.default.contents(atPath: path) else { return false }
-        return (["mutableArrayValue(forKey", "mutableSetValue(forKey", "mutableOrderedSetValue(forKey"] as [String]).contains { word in
-            data.withUnsafeBytes { memmem($0.baseAddress ?? UnsafeRawPointer(bitPattern: 1)!, $0.count, word, strlen(word)) != nil }
-        }
+        func has(_ word: String) -> Bool { data.withUnsafeBytes { memmem($0.baseAddress ?? UnsafeRawPointer(bitPattern: 1)!, $0.count, word, strlen(word)) != nil } }
+        return (["mutableArrayValue(forKey", "mutableSetValue(forKey", "mutableOrderedSetValue(forKey"] as [String]).contains(where: has)
+            || has("@convention(c)") && passesObjectsToC(String(decoding: data, as: UTF8.self))
+    }
+    /// A C function with Core Foundation's objects, as apps write it to look for one with `dlsym`. They are Swift's own objects with
+    /// the other compiler, which C can't take.
+    static func passesObjectsToC(_ text: String) -> Bool {
+        text.contains(#/@convention\(c\)\s*\([^{}=;\-]*?(?:->[^\n{}=;]*?)?\bCF(?:String|Dictionary|Array|Type|Data|Number|URL|Error)(?:Ref)?\b/#) && !text.contains("import AppKit") && !text.contains("import Cocoa")
     }
 
     /// Some packages have a `.m` file that is empty or only has C in it. Those build with any compiler.

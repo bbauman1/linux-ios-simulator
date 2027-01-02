@@ -44,6 +44,7 @@ public enum ToolSteps {
         for (name, file) in icons.made {
             compiler.assets.appIcons[name] = .init(preservesVector: false, renditions: [.init(file: file, scale: 1, size: [1024, 1024], traits: .init())])
         }
+        try SymbolTemplate.writeWithoutUses(&compiler.files, of: compiler.assets.symbols, into: output)
         let symbols = try SymbolTemplate.write(&compiler.assets.symbols, from: compiler.files, into: output)
         for warning in compiler.warnings + vectors.warnings + icons.warnings + symbols { print(warning.description) }
         let files = compiler.files.filter { !vectors.unused.contains($0.key) }
@@ -52,7 +53,7 @@ public enum ToolSteps {
         where files["files/" + name] == nil && !vectors.made.contains("files/" + name) && !icons.made.values.contains("files/" + name) {
             try FileManager.default.removeItem(atPath: folder.appending(path: name))
         }
-        for (name, source) in files { try sync(source, output.appending(path: name)) }
+        for (name, source) in files where source != output.appending(path: name) { try sync(source, output.appending(path: name)) }
         // Always rewritten, because what counts is that the files beside it are now in place.
         try FileManager.default.createDirectory(atPath: output, withIntermediateDirectories: true)
         try Data((jsonText(compiler.assets) + "\n").utf8).write(to: URL(fileURLWithPath: output.appending(path: "index.json")))
@@ -534,7 +535,7 @@ public enum ToolSteps {
     ///
     /// Apple's Foundation brings all of Darwin. Ours brings Glibc, so files with a name that only Darwin has get the import.
     static func showDarwin(_ text: String) -> String? {
-        if !text.contains("import Darwin"), ["funopen(", "pthread_main_np(", "AF_LINK", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec", "st_flags", "UTIME_OMIT", "renamex_np(", "renameatx_np(", "F_FULLFSYNC", "F_BARRIERFSYNC", "F_NOCACHE", "F_GETPATH", "COPYFILE_", "clonefile(", "UnsafeMutablePointer<DIR>", "mach_task_self_", "mach_task_basic_info", "mach_timebase_info", "clock_gettime_nsec_np(", "backtrace_symbols(", "task_vm_info_data_t", "getxattr(", "setxattr(", "removexattr(", "listxattr("].contains(where: text.contains) {
+        if !text.contains("import Darwin"), ["funopen(", "pthread_main_np(", "AF_LINK", "kern_return_t", "KERN_SUCCESS", "mach_port_t", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec", "st_flags", "UTIME_OMIT", "renamex_np(", "renameatx_np(", "F_FULLFSYNC", "F_BARRIERFSYNC", "F_NOCACHE", "F_GETPATH", "COPYFILE_", "clonefile(", "UnsafeMutablePointer<DIR>", "mach_task_self_", "mach_task_basic_info", "mach_timebase_info", "clock_gettime_nsec_np(", "backtrace_symbols(", "task_vm_info_data_t", "getxattr(", "setxattr(", "removexattr(", "listxattr("].contains(where: text.contains) {
             return text.replacing(#/(?m)^[ \t]*import /#, with: "import Darwin; import ", maxReplacements: 1)
         }
         if let named = importNamedDarwin(text) { return named }

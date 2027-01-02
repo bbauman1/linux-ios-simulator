@@ -183,6 +183,54 @@ struct SymbolTemplate {
         return warnings
     }
 
+    /// Some tools draw a shape once and only point to it from each weight, `<use xlink:href="#shape"/>`. Everything that reads a
+    /// symbol, here and in the frameworks, expects the shapes themselves, so they are put in place of the pointers.
+    static func writeWithoutUses(_ files: inout [String: String], of symbols: [String: CompiledAssets.Image], into output: String) throws {
+        for rendition in symbols.values.flatMap(\.renditions) {
+            guard let source = files[rendition.file], let text = readText(source), let plain = withoutUses(text) else { continue }
+            let made = output.appending(path: rendition.file)
+            try FileManager.default.createDirectory(atPath: made.deletingLastPathComponent, withIntermediateDirectories: true)
+            try Files.writeIfChanged(plain, to: made)
+            files[rendition.file] = made
+        }
+    }
+
+    static func withoutUses(_ text: String) -> String? {
+        guard text.contains("<use") else { return nil }
+        func value(_ name: String, _ tag: Substring) -> String? {
+            for quote in ["\"", "'"] {
+                if let start = tag.range(of: " \(name)=\(quote)"), let end = tag.range(of: quote, range: start.upperBound..<tag.endIndex) { return String(tag[start.upperBound..<end.lowerBound]) }
+            }
+            return nil
+        }
+        /// The whole element with an id, its end included.
+        func element(_ id: String, in text: String) -> Substring? {
+            guard let place = text.range(of: " id=\"\(id)\"") ?? text.range(of: " id='\(id)'"), let start = text.range(of: "<", options: .backwards, range: text.startIndex..<place.lowerBound),
+                  var end = text.range(of: ">", range: place.upperBound..<text.endIndex) else { return nil }
+            let name = text[start.upperBound...].prefix { !$0.isWhitespace && $0 != ">" && $0 != "/" }
+            var depth = text[..<end.lowerBound].hasSuffix("/") ? 0 : 1
+            while depth > 0 {
+                guard let next = text.range(of: "<", range: end.upperBound..<text.endIndex), let close = text.range(of: ">", range: next.upperBound..<text.endIndex) else { return nil }
+                let tag = text[next.upperBound..<close.lowerBound]
+                if tag.hasPrefix("/" + name) { depth -= 1 } else if tag.prefix(while: { !$0.isWhitespace && $0 != "/" }) == name, !tag.hasSuffix("/") { depth += 1 }
+                end = close
+            }
+            return text[start.lowerBound..<end.upperBound]
+        }
+        var result = text
+        // A shape can hold pointers itself. One that points to itself doesn't go on forever.
+        for _ in 0..<4 where result.contains("<use") {
+            let before = result
+            result = before.replacing(#/<use\b([^>]*?)(?:/>|>\s*</use>)/#) { match in
+                let tag = match.1
+                guard let link = value("xlink:href", tag) ?? value("href", tag), link.hasPrefix("#"), let shape = element(String(link.dropFirst()), in: before) else { return "" }
+                let moved = "translate(\(value("x", tag) ?? "0") \(value("y", tag) ?? "0"))"
+                return "<g transform=\"\(value("transform", tag) ?? "translate(0 0)")\"><g transform=\"\(moved)\">\(shape)</g></g>"
+            }
+        }
+        return result
+    }
+
     // MARK: Reading SVG
 
     struct Transform {

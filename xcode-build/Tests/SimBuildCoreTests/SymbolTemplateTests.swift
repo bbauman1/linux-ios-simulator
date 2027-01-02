@@ -26,6 +26,17 @@ import Testing
         // Medium and large are made from small.
         #expect(near(12, 40 / 0.788) && near(21, 40 * 1.299 / 0.788))
     }
+    @Test func shapesDrawnOnceAreUsedByEachWeight() throws {
+        let text = """
+        <svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink'><defs><g id="art" fill="#000"><g><path d="M0 0h10v-10H0Z"/></g><path d="M0 0h20v-20H0Z"/></g></defs>
+        <g id="Symbols"><g id="Regular-M" transform="matrix(1 0 0 1 100 1126)">
+         <use xlink:href="#art" transform="matrix(2 0 0 2 0 0)"/></g></g></svg>
+        """
+        #expect(SymbolTemplate.withoutUses(template([("Regular-M", 40)])) == nil)
+        let plain = try #require(SymbolTemplate.withoutUses(text))
+        #expect(!plain.contains("<use") && plain.components(separatedBy: "M0 0h20").count == 3)
+        #expect(abs(width(try #require(try read(plain)).variants[12]) - 40) < 0.01)
+    }
     @Test func marginsComeFromTheGuides() throws {
         let t = try #require(try read(template([("Regular-M", 40)], guides: "<line id='left-margin' x1='104'/><line id='right-margin' x1='158'/>")))
         let regular = t.variants[12]

@@ -106,4 +106,11 @@ import Testing
         try "void say(NSException *e) { log([e reason]); }".write(toFile: folder + "/f.m", atomically: true, encoding: .utf8)
         #expect(Toolchain.objectiveC(in: loaded, roots: roots)?.file == folder + "/f.m")
     }
+
+    @Test func functionsInCThatTakeObjectsNeedTheOtherCompiler() {
+        #expect(Toolchain.passesObjectsToC("typealias Read =\n    @convention(c) (mach_port_t, CFDictionary?) -> UInt32"))
+        #expect(Toolchain.passesObjectsToC("typealias Copy = @convention(c) () -> Unmanaged<CFTypeRef>?"))
+        #expect(!Toolchain.passesObjectsToC("typealias Exit = @convention(c) (Int32) -> Void\nlet name: CFString = \"a\" as CFString"))
+        #expect(!Toolchain.passesObjectsToC("import AppKit\ntypealias Read = @convention(c) (CFString) -> UInt32"))
+    }
 }

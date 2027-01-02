@@ -70,6 +70,10 @@ extension CSSearchableIndex {
   public func deleteAppEntities<Entity: IndexedEntity>(identifiedBy identifiers: [Entity.ID], ofType type: Entity.Type) async throws { try await deleteSearchableItems(withIdentifiers: identifiers.map { EntityIdentifier(for: type, identifier: $0).identifier }) }
   public func deleteAppEntities<Entity: IndexedEntity>(ofType type: Entity.Type) async throws { try await deleteSearchableItems(withDomainIdentifiers: ["\(type)"]) }
 }
+extension CSSearchableItem {
+  /// Siri uses the entity to act on what Spotlight found. Nothing asks for it here.
+  public func associateAppEntity(_ entity: some AppEntity, priority: Int = 0) {}
+}
 /// A property that Shortcuts can read. It holds a value, or asks for one when it's read.
 @propertyWrapper public final class EntityProperty<Value>: @unchecked Sendable, _IndexedProperty {
   private var stored: Value?

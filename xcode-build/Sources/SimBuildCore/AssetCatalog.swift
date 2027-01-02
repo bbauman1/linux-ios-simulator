@@ -95,7 +95,7 @@ struct AssetSpec: Codable {
 final class AssetCatalogCompiler {
     var assets = CompiledAssets()
     /// Destination file to source file.
-    private(set) var files: [String: String] = [:]
+    var files: [String: String] = [:]
     private(set) var warnings: [Diagnostic] = []
 
     /// Icon Composer files by name.
