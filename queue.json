@@ -148,6 +148,14 @@
    "title": "Sliding pages are drawn only as large as they show",
    "body": "Pages that slide or shrink with round corners, such as a page that moves aside for a menu, got slower since December 31. Two causes, both fixed here.\n\n- A layer that gets a picture of its own was given room for all that its contents hold, also what their clips cut away. A page of 1206 pixels cut to its round shape took a picture of 1663 x 3079, although about 600 pixels of it showed. The pass that numbers a layer's contents now also says how far they reach, and the picture is cut to that.\n- A material inside a fading group has nothing behind it there, so it is one color. It no longer needs a picture of its own, and is drawn in strips with the rest.\n\nMeasured with a page that slides aside for a menu, iPhone 17, iOS 27 look, debug build, four cores, old and new in turns on a quiet machine: median drawing time 19.8 and 20.2 ms a picture before, 14.5 to 15.5 now. About a third of the pictures still take longer than 16.7 ms.\n\nChecks: all drawing checks pass, with a new one for a material in a fading group. The glass, sheets and menus test apps differ from Apple's pictures as much as before (1.0%, 0.5 to 0.6% and 0.4% of pixels in the middle shot).\n\nTried without gain and left out: drawing a masked group with a material right on the page.",
    "since": 1798901429.4738166
+  },
+  {
+   "pr": 1000449,
+   "branch": "ipad/apps-8",
+   "sha": "c3a2a6a32c2fb7962ff275591aae323cfe1300f7",
+   "title": "iPad: fixes from seven more apps, covers with a clear background and tabs in sheets",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9SiLJAcGa4xzzxkXwn6Qq6J)_\n\nThe fourth part of running open source iPad apps unedited.\n\n- **JavaScript:** apps can hand their own objects to scripts (`JSExport`), and a value passed from a script stays alive (Zavala).\n- **JSON:** the looser kind, JSON5, is read in apps with Objective-C too (legado).\n- **Text views:** a tap recognizer that shares its touches no longer stops a text view from being edited (Nextcloud Notes). An app hears about changes in a text view's storage (Neon Vision Editor, whose text was reset).\n- **Keyboard:** a bar above it that leaves its place to constraints is as wide as the keyboard.\n- **Bars:** a color for a navigation bar that has neither a title nor buttons doesn't make one appear.\n- **iPhone bars:** the main item of an editor's bar stands at the left edge on iOS 27.2, as in Apple's picture.\n- **Names:** more audio ports, and queries for Siri in modules that are on the main actor (Blankie).\n- **Sheets on iPad:** a tab bar inside a sheet is no longer cut off at the bottom, in SwiftUI and UIKit.\n- **Covers:** a full-screen cover with a clear background shows the page below it (Manicule's menus).\n- **Text fields:** the \"Paste\" menu closes with any touch beside it.\n- **Split views:** the sidebar button works when the app gives a constant for which columns show (ShoppingList).\n- **SharePlay:** the observer, the state and the sharing sheet have Apple's types, so that apps with them build (Softcover).\n\nApple's pictures, added here, confirm the colored bars and the clear covers on iPhones with iOS 18.0 and 27.2. Two things are still guesses, and the test app has pages for both: how far the tab bar stands from a sheet's edge, and the sidebar button with a constant.\n\nTests cover each of the changes in SwiftUI, UIKit and the frameworks.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6qwi5P7MAP5JYpK34N",
+   "since": 1798901509.5988421
   }
  ],
  "refused": {
@@ -180,8 +188,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798901504.112267,
-  "beat": 1798901504.112267
+  "since": 1798901511.359731,
+  "beat": 1798901511.3597314
  },
  "limit": 8,
  "runs": [
@@ -497,7 +505,7 @@
   1000438,
   1000440
  ],
- "last": 1000448,
+ "last": 1000449,
  "pulls": {
   "1000108": 587,
   "1000115": 588,
