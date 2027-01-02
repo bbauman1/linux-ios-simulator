@@ -9,7 +9,7 @@ private final class Groups: NSObject, MPSCNNGroupNormalizationDataSource {
   func beta() -> UnsafeMutablePointer<Float>? { b }
   func label() -> String? { nil }
 }
-private final class Name: NSObject, MPSHandle {}
+private final class Name: NSObject, MPSHandle { func label() -> String? { nil } }
 
 @main struct MetalArraysTests {
   static func main() {
