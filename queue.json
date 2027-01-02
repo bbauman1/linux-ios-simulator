@@ -69,9 +69,9 @@
   {
    "pr": 1000294,
    "branch": "compiler/interop",
-   "sha": "d0bb5b91fd128eb07a63b3b172848ab557b6bf30",
+   "sha": "f0a513b48add7c1e71b4adef073dc955d4294cf2",
    "title": "Dates, numbers, progress, undo and sockets for the Objective-C compiler, without its self-check",
-   "body": "For apps that contain Objective-C:\n\n- The compiler no longer checks its own intermediate code, as Apple's doesn't either. The check stopped at the Composable Architecture's macro for optional fields and at async functions with typed errors.\n- A date formatter keeps an app's own words for months, days, am and pm, also after its format changes and in copies. `veryShortWeekdaySymbols` are single letters.\n- A number formatter reads the number at the start of a text and tells its range, also as a decimal.\n- `Progress` describes how far it is, until the app sets a text.\n- Undo takes up changes that an observer still held back, as Core Data's undo needs.\n- Sockets have Apple's constants, `SO_NOSIGPIPE` and `SO_NREAD` included. Text with unknown bytes can be read with a stand-in.\n- `#keyPath(AVPlayerItem.status)` and its neighbors, and `@objc` methods that answer a play or pause button, compile.\n- CloudKit's sorting by distance keeps its place, and network services are the ones that stock Swift already uses.\n\nTwo lines in AVFoundation and MapKit now name their types, because Swift 6.4 reads them differently.\n\nThe repairs in GNUstep's Foundation reach apps with the next compiler release. The others work with the published compiler too.\n\nTested with the newest compiler build: 653 language checks, 44 test apps, all framework modules.",
+   "body": "For apps that contain Objective-C:\n\n- The compiler no longer checks its own intermediate code, as Apple's doesn't either. The check stopped at the Composable Architecture's macro for optional fields and at async functions with typed errors.\n- A date formatter keeps an app's own words for months, days, am and pm, also after its format changes and in copies. `veryShortWeekdaySymbols` are single letters.\n- A number formatter reads the number at the start of a text and tells its range, also as a decimal.\n- `Progress` describes how far it is, until the app sets a text.\n- Undo takes up changes that an observer still held back, as Core Data's undo needs.\n- Sockets have Apple's constants, `SO_NOSIGPIPE` and `SO_NREAD` included. Text with unknown bytes can be read with a stand-in.\n- `#keyPath(AVPlayerItem.status)` and its neighbors, and `@objc` methods that answer a play or pause button, compile.\n- CloudKit's sorting by distance keeps its place, and network services are the ones that stock Swift already uses.\n\nTwo lines in AVFoundation and MapKit now name their types, because Swift 6.4 reads them differently.\n\nThe repairs in GNUstep's Foundation reach apps with the next compiler release. The others work with the published compiler too.\n\nTested with the newest compiler build: 653 language checks, 44 test apps, all framework modules.\n\nAlso: a weak pointer is cleared when its object got an associated object first (found with MetalPetal, with a test), an undo observer may ask for canRedo, and color literals make Core Graphics' colors. All 637 language checks pass with main merged.",
    "since": 1798862528.026024,
    "ok": "d0bb5b91fd128eb07a63b3b172848ab557b6bf30",
    "on": "575dfba52efc76ab2c75de0c018401f9b2d5a293",
@@ -196,8 +196,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798866174.2051437,
-  "beat": 1798866174.2051442
+  "since": 1798866180.4471095,
+  "beat": 1798866180.4471095
  },
  "limit": 8,
  "runs": [
