@@ -106,20 +106,6 @@ extension NSAttributedString: NSItemProviderReading, NSItemProviderWriting {
     }
 }
 
-/// The words alone: other apps, which could show the rest, don't exist here.
-extension NSAttributedString: NSItemProviderReading, NSItemProviderWriting {
-    public static var readableTypeIdentifiersForItemProvider: [String] { String.readableTypeIdentifiersForItemProvider }
-    public static var writableTypeIdentifiersForItemProvider: [String] { String.writableTypeIdentifiersForItemProvider }
-    public static func object(withItemProviderData data: Data, typeIdentifier: String) throws -> Self {
-        let text = NSAttributedString(string: try String.object(withItemProviderData: data, typeIdentifier: typeIdentifier))
-        guard let result = (self == NSMutableAttributedString.self ? NSMutableAttributedString(attributedString: text) : text) as? Self else { throw NSError(domain: NSItemProvider.errorDomain, code: NSItemProvider.ErrorCode.unexpectedValueClassError.rawValue) }
-        return result
-    }
-    public func loadData(withTypeIdentifier type: String, forItemProviderCompletionHandler handler: @escaping @Sendable (Data?, Error?) -> Void) -> Progress? {
-        string.loadData(withTypeIdentifier: type, forItemProviderCompletionHandler: handler)
-    }
-}
-
 extension UIActivityItemsConfiguration {
     public convenience init(itemProviders: [NSItemProvider]) { self.init(simItems: itemProviders) }
     public convenience init(objects: [any NSItemProviderWriting]) { self.init(simItems: objects) }
