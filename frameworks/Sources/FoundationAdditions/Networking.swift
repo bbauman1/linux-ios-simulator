@@ -4,7 +4,12 @@ import FoundationNetworking
 /// Part of Security, which Apple's Foundation brings along.
 public typealias SSLCipherSuite = UInt16
 
-#if !SIM_OBJC_RUNTIME // GNUstep has no metrics
+#if SIM_OBJC_RUNTIME // GNUstep has no metrics
+extension URLSessionTaskTransactionMetrics {
+    public var localPort: Int? { nil }
+    public var remotePort: Int? { nil }
+}
+#else
 /// Numbers on Apple's systems, text in the Foundation for Linux
 extension URLSessionTaskTransactionMetrics {
     public var localPort: Int? { (Mirror(reflecting: self).descendant("localPort") as? String).flatMap { Int($0) } }

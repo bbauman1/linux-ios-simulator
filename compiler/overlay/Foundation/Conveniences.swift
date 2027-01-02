@@ -126,6 +126,10 @@ extension JSONEncoder.DateEncodingStrategy {
     }
   }
 }
+
+extension NSOrderedSet {
+  public func sortedArray(using descriptors: [NSSortDescriptor]) -> [Any] { sortedArray(usingDescriptors: descriptors) }
+}
 extension NSURL { public var hasDirectoryPath: Bool { (self as URL).hasDirectoryPath } }
 
 extension NSRegularExpression {

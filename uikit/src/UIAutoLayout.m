@@ -68,6 +68,7 @@ static BOOL IsRoot(UIView *v) {
 static UIView *RootOf(UIView *v) { while (!IsRoot(v)) v = v.superview; return v; }
 static BOOL UsesLayout(UIView *v) {
   if (v.simLayoutIfLoaded) return YES;
+  if ([v.class requiresConstraintBasedLayout]) return YES;
   for (UIView *c in v.subviews) if (UsesLayout(c)) return YES;
   return NO;
 }
@@ -136,6 +137,9 @@ static void MarkRoot(UIView *r) {
   return b;
 }
 // With the superview's margins, a view is also as far in as those, where it reaches into them.
+// A class with its own answer keeps it: cells that move aside to show buttons give the margins from before.
+static BOOL OwnMargins(UIView *v) { return [v methodForSelector:@selector(layoutMargins)] != [UIView instanceMethodForSelector:@selector(layoutMargins)]; }
+static UIEdgeInsets MarginsOf(UIView *v) { return OwnMargins(v) ? v.layoutMargins : v.simEffectiveMargins; }
 static UIEdgeInsets MarginsIn(UIView *v, UIEdgeInsets s, BOOL up, CGRect f, CGRect b, UIEdgeInsets o) {
   UIEdgeInsets m = v.simOwnMargins;
   m = UIEdgeInsetsMake(m.top + s.top, m.left + s.left, m.bottom + s.bottom, m.right + s.right);
@@ -157,7 +161,7 @@ static Box Outset(Box b, UIEdgeInsets i) { return Inset(b, UIEdgeInsetsMake(-i.t
 }
 - (UIEdgeInsets)margins:(UIView *)v {
   NSValue *n = [_margins objectForKey:v];
-  if (!n) [_margins setObject:n = [NSValue valueWithUIEdgeInsets:v.simEffectiveMargins] forKey:v];
+  if (!n) [_margins setObject:n = [NSValue valueWithUIEdgeInsets:MarginsOf(v)] forKey:v];
   return n.UIEdgeInsetsValue;
 }
 - (CGRect)placeOf:(UIView *)v {  // in its superview
@@ -176,7 +180,7 @@ static Box Outset(Box b, UIEdgeInsets i) { return Inset(b, UIEdgeInsetsMake(-i.t
   return [v simSafeAreaAt:[self placeOf:v] in:[self insideOf:v.superview] with:[self solvedSafe:v.superview]];
 }
 - (UIEdgeInsets)solvedMargins:(UIView *)v {
-  if (v == _root) return v.simEffectiveMargins;
+  if (v == _root || OwnMargins(v)) return MarginsOf(v);
   UIEdgeInsets s = v.insetsLayoutMarginsFromSafeArea ? [self solvedSafe:v] : UIEdgeInsetsZero;
   return MarginsIn(v, s, v.preservesSuperviewLayoutMargins, [self placeOf:v], [self insideOf:v.superview], v.preservesSuperviewLayoutMargins ? [self solvedMargins:v.superview] : UIEdgeInsetsZero);
 }
@@ -444,7 +448,7 @@ static CGFloat Pixel(CGFloat v) { CGFloat s = UIScreen.mainScreen.scale; return 
 @interface SIMReadInsets : NSObject { @public __weak UIView *_view; BOOL _margins; UIEdgeInsets _used, _seen; }
 @end
 @implementation SIMReadInsets
-- (UIEdgeInsets)now { UIView *v = _view; return !v ? _seen : _margins ? v.simEffectiveMargins : v.safeAreaInsets; }
+- (UIEdgeInsets)now { UIView *v = _view; return !v ? _seen : _margins ? MarginsOf(v) : v.safeAreaInsets; }
 @end
 @interface UIView ()
 - (void)simSolve;
@@ -481,7 +485,7 @@ static CGFloat Pixel(CGFloat v) { CGFloat s = UIScreen.mainScreen.scale; return 
 - (NSUInteger)simLayoutChanges { return TopOf(self).simLayout->_changes; }
 - (UIEdgeInsets)simEffectiveMargins {
   UIView *up = self.preservesSuperviewLayoutMargins ? self.superview : nil;
-  return MarginsIn(self, self.insetsLayoutMarginsFromSafeArea ? self.safeAreaInsets : UIEdgeInsetsZero, up != nil, self.frame, up.bounds, up ? up.simEffectiveMargins : UIEdgeInsetsZero);
+  return MarginsIn(self, self.insetsLayoutMarginsFromSafeArea ? self.safeAreaInsets : UIEdgeInsetsZero, up != nil, self.frame, up.bounds, up ? MarginsOf(up) : UIEdgeInsetsZero);
 }
 - (CGSize)simLayoutIntrinsicSize { return self.intrinsicContentSize; }
 - (CGFloat)simFirstBaseline { UIView *v = self.viewForFirstBaselineLayout; return !v || v == self || ![v isDescendantOfView:self] ? 0 : CGRectGetMinY([self convertRect:v.bounds fromView:v]) + v.simFirstBaseline; }
@@ -493,6 +497,11 @@ static CGFloat Pixel(CGFloat v) { CGFloat s = UIScreen.mainScreen.scale; return 
 
 static void UpdateConstraints(UIView *v) {
   for (UIView *c in v.subviews) if (!IsRoot(c)) UpdateConstraints(c);
+  // Every view is asked once, without having to ask for it: many make or choose their constraints there.
+  SIMLayoutState *s = v.simLayoutIfLoaded;
+  if (!(s && s->_wasAsked) && [v methodForSelector:@selector(updateConstraints)] != [UIView instanceMethodForSelector:@selector(updateConstraints)]) {
+    s = v.simLayout; s->_wasAsked = YES; s->_needsUpdate = YES;
+  }
   [v updateConstraintsIfNeeded];
 }
 static BOOL Near(UIEdgeInsets a, UIEdgeInsets b) { return fabs(a.top - b.top) < 0.1 && fabs(a.left - b.left) < 0.1 && fabs(a.bottom - b.bottom) < 0.1 && fabs(a.right - b.right) < 0.1; }
@@ -846,7 +855,7 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
   UIEdgeInsets i;
   switch (k) {
     case GuideSafeArea: i = self.safeAreaInsets; break;
-    case GuideMargins: case GuideReadable: i = self.simEffectiveMargins; break;
+    case GuideMargins: case GuideReadable: i = MarginsOf(self); break;
     default: return solved;
   }
   CGRect b = self.bounds;

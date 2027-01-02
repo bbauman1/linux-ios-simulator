@@ -266,6 +266,24 @@ S(standaloneQuarterSymbols) S(shortStandaloneQuarterSymbols)
 - (void)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex delegate:(id)delegate didRecoverSelector:(SEL)didRecoverSelector contextInfo:(void *)contextInfo {}
 @end
 
+@interface SIMConditionalExpression : NSExpression { NSPredicate *_test; NSExpression *_yes, *_no; }
+@end
+@implementation SIMConditionalExpression
+- (instancetype)initWithPredicate:(NSPredicate *)p yes:(NSExpression *)a no:(NSExpression *)b {
+  if ((self = [super initWithExpressionType:NSConditionalExpressionType])) { _test = p; _yes = a; _no = b; }
+  return self;
+}
+- (id)copyWithZone:(NSZone *)z { return self; }
+- (NSPredicate *)predicate { return _test; }
+- (NSExpression *)trueExpression { return _yes; }
+- (NSExpression *)falseExpression { return _no; }
+- (id)expressionValueWithObject:(id)object context:(NSMutableDictionary *)context { return [[_test evaluateWithObject:object] ? _yes : _no expressionValueWithObject:object context:context]; }
+- (NSString *)description { return [NSString stringWithFormat:@"TERNARY(%@, %@, %@)", _test, _yes, _no]; }
+@end
+@implementation NSExpression (AppleNames)
++ (NSExpression *)expressionForConditional:(NSPredicate *)p trueExpression:(NSExpression *)a falseExpression:(NSExpression *)b { return [[SIMConditionalExpression alloc] initWithPredicate:p yes:a no:b]; }
+@end
+
 // Apple's formatters for units take a plain number too: metres, joules and kilograms. GNUstep's NSMassFormatter isn't an NSFormatter
 // at first, and none of its three has a number formatter unless the app sets one, so they answered nil. The texts are those of Swift's
 // Foundation on Linux, in English.

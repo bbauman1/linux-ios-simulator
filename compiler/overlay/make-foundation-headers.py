@@ -504,6 +504,7 @@ def main(src, dst):
         t = re.sub(r'(?<=opyWithZone: \()(?=NSZone)', 'nullable ', t)
         if name in SWIFT_HAS_ITS_OWN: t = '#ifndef __swift__\n' + t + '\n#endif\n'
         if name == 'NSObjCRuntime.h':
+            t = re.sub(r'^#define NS_UNAVAILABLE$', '#define NS_UNAVAILABLE __attribute__((unavailable))', t, flags=re.M)  # A protocol can take away what NSObject has.
             t = t.replace('enum {NSNotFound = NSIntegerMax};', 'static const NSInteger NSNotFound = NSIntegerMax;')  # An Int in Swift, not a UInt.
             t = re.sub(r'(^#define NS_ENUM\(\.\.\.\).*$)', lambda m: m[1] + ENUM_MACROS, t, count=1, flags=re.M)
             # FoundationEssentials uses this type too, so it lives in a header of its own.

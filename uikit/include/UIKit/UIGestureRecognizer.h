@@ -54,6 +54,7 @@ typedef NS_ENUM(NSInteger, UIGestureRecognizerState) {
 @end
 @interface UITapGestureRecognizer : UIGestureRecognizer
 @property(nonatomic) NSUInteger numberOfTapsRequired, numberOfTouchesRequired;
+@property(nonatomic) UIEventButtonMask buttonMaskRequired;
 @end
 typedef NS_OPTIONS(NSInteger, UIScrollTypeMask) { UIScrollTypeMaskDiscrete = 1 << 0, UIScrollTypeMaskContinuous = 1 << 1, UIScrollTypeMaskAll = 3 };
 @interface UIPanGestureRecognizer : UIGestureRecognizer
