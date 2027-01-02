@@ -332,6 +332,14 @@ open class SCNReferenceNode: SCNNode {
     guard !isLoaded, let scene = try? SCNScene(url: referenceURL) else { return }
     isLoaded = true; loaded = scene.rootNode.childNodes; for node in loaded { addChildNode(node) }
   }
+  open override func copy(with zone: NSZone? = nil) -> Any {
+    guard type(of: self) == SCNReferenceNode.self, let c = SCNReferenceNode(url: referenceURL) else { return super.copy(with: zone) }
+    take(c); c.loadingPolicy = loadingPolicy; return c
+  }
+  open override func clone() -> Self {
+    let c = super.clone(); c.isLoaded = isLoaded
+    c.loaded = zip(childNodes, c.childNodes).filter { old, _ in loaded.contains { $0 === old } }.map(\.1); return c
+  }
   open func unload() { for node in loaded { node.removeFromParentNode() }; loaded = []; isLoaded = false }
 }
 

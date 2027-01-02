@@ -541,11 +541,11 @@ final class Rewriter: SyntaxVisitor {
         }
         return out
     }
-    /// SpriteKit copies a node of an app's class by making another with `init()`, which for sprites ends in the initializer that takes a texture.
+    /// SpriteKit and SceneKit copy a node of an app's class by making another with `init()`, which for sprites ends in the initializer that takes a texture.
     /// Swift can't find these from the class, so each class that has one says how. Others get a plain copy.
     private func makesCopies(_ name: String) -> String? {
-        let line = [name] + ancestors(name), root = module[line.last!]?.parent.replacingOccurrences(of: "SpriteKit.", with: "") ?? ""
-        guard ["SKNode", "SKSpriteNode", "SKLabelNode", "SKShapeNode", "SKEffectNode", "SKCropNode", "SKEmitterNode", "SKCameraNode", "SKScene"].contains(root), module[root]?.isClass != true else { return nil }
+        let line = [name] + ancestors(name), root = module[line.last!]?.parent.components(separatedBy: ".").last ?? ""
+        guard ["SKNode", "SKSpriteNode", "SKLabelNode", "SKShapeNode", "SKEffectNode", "SKCropNode", "SKEmitterNode", "SKCameraNode", "SKScene", "SCNNode"].contains(root), module[root]?.isClass != true else { return nil }
         for one in line {
             guard let t = module[one] else { return nil }
             if t.hasPlain { return "()" }

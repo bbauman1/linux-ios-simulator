@@ -181,8 +181,13 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   open func enumerateChildNodes(_ block: (SCNNode, UnsafeMutablePointer<ObjCBool>) -> Void) { var stop: ObjCBool = false; walk { block($0, &stop); return stop.boolValue } }
   open func enumerateHierarchy(_ block: (SCNNode, UnsafeMutablePointer<ObjCBool>) -> Void) { var stop: ObjCBool = false; block(self, &stop); if !stop.boolValue { walk { block($0, &stop); return stop.boolValue } } }
 
-  /// A copy without children. It shares its geometry with this node, and is a plain node also when this one is of a subclass.
-  open func copy(with zone: NSZone? = nil) -> Any { let c = SCNNode(); take(c); return c }
+  /// A copy without children. It shares its geometry with this node, and has its class: simrewrite adds `_simMade` to an app's own ones.
+  open func copy(with zone: NSZone? = nil) -> Any { let c = type(of: self)._simMade() as? SCNNode ?? SCNNode(); take(c); return c }
+#if SIM_OBJC_RUNTIME
+  open class func _simMade() -> Any? { (self as NSObject.Type).init() }
+#else
+  open class func _simMade() -> Any? { nil }
+#endif
   func take(_ c: SCNNode) {
     (c.name, c.geometry, c.light, c.camera, c.isHidden, c.castsShadow, c.renderingOrder, c.categoryBitMask, c.constraints) = (name, geometry, light, camera, isHidden, castsShadow, renderingOrder, categoryBitMask, constraints)
     c.morpher = morpher?.copy() as? SCNMorpher; c.skinner = skinner
@@ -190,13 +195,18 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
     (c.place, c.facing, c.size, c.clear, c.given, c.pivoted, c.actions, c.playing) = (place, facing, size, clear, given, pivoted, [], playing)
   }
   /// Skins follow the copies of their bones, as far as the bones are below this node.
-  open func clone() -> SCNNode {
+  open func clone() -> Self {
     let c = copy() as! SCNNode; for child in children { c.addChildNode(child.clone()) }
     var copies: [ObjectIdentifier: SCNNode] = [:], skins: [(SCNSkinner, SCNNode)] = []
     func pair(_ old: SCNNode, _ new: SCNNode) { copies[ObjectIdentifier(old)] = new; if let skinner = old.skinner { skins.append((skinner, new)) }; for (a, b) in zip(old.children, new.children) { pair(a, b) } }
     pair(self, c)
     for (skinner, node) in skins where skinner.bones.contains(where: { copies[ObjectIdentifier($0)] != nil }) { node.skinner = SCNSkinner(skinner) { copies[ObjectIdentifier($0)] ?? $0 } }
+#if SIM_OBJC_RUNTIME
+    return unsafeBitCast(c, to: Self.self)  // Swift can't cast to classes written in Objective-C
+#else
+    guard let c = c as? Self else { fatalError("clone() makes a node with init(), which \(type(of: self)) doesn't have") }
     return c
+#endif
   }
   /// All geometries below this node as one.
   open func flattenedClone() -> SCNNode {

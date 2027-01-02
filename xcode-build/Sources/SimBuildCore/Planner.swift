@@ -685,7 +685,10 @@ public final class Planner {
         // A source includes "Page.h" next to it, and another header <App/Page.h> from the framework. As in Xcode, an overlay tells clang
         // that both are the same file, or #import would bring it twice.
         let root = settings.string("SRCROOT")
+        // Without Objective-C, Swift reads headers as plain C. Those with `@import` are changed when they are copied: see ToolSteps.copy.
+        let plainC = !toolchain.sourceRewriter.isEmpty && !toolchain.sourceRewriter.contains("--only-casts")
         let originals = shared.filter { header in
+            if plainC, let text = try? String(contentsOfFile: header.path, encoding: .utf8), text.contains("@import") { return false }
             var folder = header.path.deletingLastPathComponent
             while folder.count > 1 {  // clang would take the header as part of the module that is described there
                 if Files.exists(folder.appending(path: "module.modulemap")) { return false }

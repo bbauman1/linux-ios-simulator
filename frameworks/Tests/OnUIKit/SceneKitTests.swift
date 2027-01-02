@@ -21,6 +21,12 @@ final class Block: SCNGeometry {
 }
 final class Page: UIViewController { override func loadView() { view = SCNView() } }
 
+final class Rocket: SCNNode {
+  var fuel = 1
+  override init() { super.init(); fuel = 7 }
+  required init?(coder: NSCoder) { nil }
+}
+
 @main struct SceneKitTests {
   @MainActor static func main() {
     func near(_ a: Float, _ b: Float, _ what: String, _ by: Float = 0.001) { check(abs(a - b) <= by, "\(what): \(a), not \(b)") }
@@ -49,6 +55,10 @@ final class Page: UIViewController { override func loadView() { view = SCNView()
     near(leaf.worldPosition, SCNVector3(11, 2, 0), "world position"); near(leaf.convertPosition(SCNVector3(0, 0, 0), to: parent), SCNVector3(0, 2, 1), "to its grandparent"); near(parent.convertPosition(SCNVector3(0, 2, 1), to: leaf), SCNVector3(0, 0, 0), "and back")
     check(parent.childNode(withName: "leaf", recursively: true) === leaf && parent.childNode(withName: "leaf", recursively: false) == nil, "search")
     near(parent.eulerAngles, SCNVector3(0, Float.pi / 2, 0), "angles"); near(parent.rotation.w, .pi / 2, "axis and angle")
+    let rocket = Rocket(); rocket.fuel = 2; rocket.name = "r"; rocket.addChildNode(SCNNode()); let other: Rocket = rocket.clone()
+    check(other !== rocket && other.fuel == 7 && other.name == "r" && other.childNodes.count == 1, "a clone has the app's own class")
+    let far = SCNReferenceNode(url: URL(fileURLWithPath: "/none.scn"))!; far.loadingPolicy = .onDemand
+    check((far.copy() as? SCNReferenceNode)?.loadingPolicy == .onDemand && far.clone().referenceURL == far.referenceURL, "a clone of a reference")
     let twin = parent.clone(); check(twin.childNodes.count == 1 && twin.childNodes[0].childNodes[0].name == "leaf" && twin.childNodes[0] !== child, "clone")
     let looker = SCNNode(); looker.position = SCNVector3(0, 0, 5); looker.look(at: SCNVector3(5, 0, 5)); near(looker.worldFront, SCNVector3(1, 0, 0), "look(at:)")
     child.removeFromParentNode(); check(parent.childNodes.isEmpty && child.parent == nil, "removed")
