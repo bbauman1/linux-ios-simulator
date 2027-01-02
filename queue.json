@@ -55,14 +55,6 @@
    "on": "ed8a715bfd216e08204749ee3886f2eb8b8a01e4"
   },
   {
-   "pr": 1000232,
-   "branch": "apps/fourth",
-   "sha": "d7639eb00bc34aa3d1c07ac5ab84668822f9339f",
-   "title": "Untried apps: the gaps of about 70 more that now open",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95vVtcJjeHBU3dA7Jdg8QvL)_\n\nThe next gaps that open source apps showed when built and opened unedited.\n\nUIKit and the bridge\n- Pictures in tab bars, bar buttons and segmented controls take the color around them, unless they ask to keep their own\n- `isSubclass(of:)` of a class that is only known as `AnyClass`\n- Objects on the pasteboard: `setObjects`, and attributed strings as item providers\n- A compositional layout can't be made without a section\n- Steppers show pictures set with `setIncrementImage`, a refresh control can be made with a frame, presentation controllers have `overrideTraitCollection`\n- `UIButton.appearance().layer` gives a layer, where it ended Swift apps before\n- Keyboards take the light or dark look of their field\n- `accessibilityIdentifier` belongs to views, bar items, actions, menu items and images only, so a page can have its own property of this name\n- A window that the app's own scene delegate shows stays in front of SwiftUI's (SlideKit)\n- Presentation controllers are content containers, `UICollectionViewFlowLayout.automaticSize` works as the item size, `UIActionHandler` has its Swift name\n- Libraries that ask the screen for its camera area and the radius of its corners get the simulated device's (TopNotch)\n- Many classes of the frameworks are bound to the main actor without errors in Swift 5 apps\n- 177 more classes belong to the main actor, as Apple's do. Without that, apps in Swift 6 that subclass or hold them didn't compile\n- `perform` on objects that are known by a protocol only\n\nSwiftUI\n- Images in tabs take the tab's color\n- A navigation stack below other views keeps its backgrounds to itself. It covered the chart above it before\n- Roles of scenes, titles of links as localized resources, `Text.LineStyle(nsUnderlineStyle:)`, `Image(_internalSystemName:)`\n- A text with `Int.max` lines no longer ends the app\n- Text fields without autocorrection show no suggestions above the keys\n- `Shape.capsule(style:)`, `DatePicker.Components`, `Font.default`, `allowsTightening`, `autocorrectionDisabled` and `lineHeight` in the environment, line heights in attributed strings\n- Objects in focus: `FocusedValue(Type.self)`, `focusedValue(_:)` and `focusedSceneValue(_:)` for observable objects\n- Navigation links with a title and a selection or a switch, grid items that can be compared, settings of web pages for media and device access\n- `buttonStyle` can be called off the main actor, and toolbars have the placement `title`\n- A hosting controller gives its contents to libraries that draw them themselves (Lottie, Epoxy)\n\nRendering\n- Variable fonts give out all their named looks, such as the filled icons of an icon font, and not only their weights\n\nFoundation and other frameworks\n- Sets of Objective-C from array literals, all of `CFStringEncodings`, `Unmanaged.autorelease()`\n- Snippets of App Intents that show different views, sound buffers over the app's own memory (`bufferListNoCopy`)\n- `SOCK_STREAM` and its siblings are numbers, `memset_s`, `F_GETPATH`, `setUbiquitous`, `EKEvent()`\n- Live activities whose state isn't Sendable, and delegates of notifications with Sendable handlers\n- `MPNowPlayingSession(players:)`, unions of App Intents without a display name, choices of an intent that begin with a small letter\n\nPackages with Objective-C\n- `SWIFTPM_MODULE_BUNDLE`, for packages such as MJRefresh and SVProgressHUD\n- Headers of packages see Core Foundation's types (SDWebImage)\n- Swift Crypto takes CryptoKit here too, and packages can have a module named Runtime (CombineCocoa)\n- `Security/SecPolicy.h`, `CFUUIDGetTypeID` and Core Text's types in headers that Swift reads\n- Macros of App Intents and Core Data, `NSFoundationVersionNumber`, `NSValue.value(of:)`, fonts of Core Text as UIKit's, and an app's own `handle(_:)`\n\nBuilding\n- Packages that only tests use are left out when an app is built. Many need a Mac, and stopped the app\n- Objective-C files that only send messages choose the compiler for Objective-C\n- `mode_t` and `off_t` are clear in builds with Objective-C, and UIKit comes with the access level of the SwiftUI import beside it (SwiftUI Introspect)\n- `DispatchSerialQueue`, also as the executor of an actor\n- Lottie is built from its source where an app asks for the package with the ready library\n- Files made for intents and Core ML models may have the name of a file of the app\n- A data model that a package copies is compiled\n- Macros that use Foundation's members of strings get Foundation, which Swift Syntax brings along on a Mac\n\nSource rewriter\n- Overrides of `description`, `isEqual` and `hash` in extensions, and touches that are only known as `AnyObject`\n- `isEqual` of objects that are only known as `AnyObject`\n- Private types inside an actor stay private\n\nIcons: 18 sports and exercises and 51 others, with measured sizes.\n\nChecked with the tests of each part and with the apps themselves.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r2GvZLYRi5JvbZWe6",
-   "since": 1798847618.6912456
-  },
-  {
    "pr": 1000236,
    "branch": "swiftui/ios-names-7",
    "sha": "f0ad93a90dca427b0c3f443b4dab8cba4121a4f4",
@@ -121,13 +113,14 @@
   "1000220": "it conflicts with main in uikit-bridge/Sources/UIKit/TextStorage.swift, uikit-bridge/Sources/simrewrite/main.swift. Merge origin/main into your branch, commit, and run this again",
   "1000222": "it conflicts with main in compiler/overlay/UIKit/UIKit.swift, swiftui/Sources/SwiftUI/Style/Color.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/Planner.swift, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
   "1000223": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Controls.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000224": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h, compiler/overlay/build-frameworks.py, compiler/overlay/make-foundation-headers.py, compiler/overlay/objc/DeviceCheck.h, compiler/tests/objc_frameworks.m, compiler/tests/swift.sh, frameworks/Sources/DeviceCheck/DeviceCheck.swift, objc-frameworks/include/Security/Security.h. Merge origin/main into your branch, commit, and run this again"
+  "1000224": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h, compiler/overlay/build-frameworks.py, compiler/overlay/make-foundation-headers.py, compiler/overlay/objc/DeviceCheck.h, compiler/tests/objc_frameworks.m, compiler/tests/swift.sh, frameworks/Sources/DeviceCheck/DeviceCheck.swift, objc-frameworks/include/Security/Security.h. Merge origin/main into your branch, commit, and run this again",
+  "1000232": "setup or the test apps fail on your branch together with main at ed8a715. If main alone fails too, tell the thread that owns the part. The end of the output:\nswift-2048 builds (4 s)\nclean-architecture builds (13 s)\nai-chat builds (33 s)\nswiftui-kit builds (5 s)\nicecubes worked before and no longer does:\n[1/14] Compile Swift module EmojiText\n\nThe app did not build.\n\nErrors in the app's own code, or of the build:\n  no exact matches in call to instance method 'appendInterpolation'   package EmojiText: Sources/EmojiText/EmojiText.swift:201\n\nThe package EmojiText doesn't build here yet. To run the app without it, take it out of the target\nin a copy of the project, and put the code that uses it between `#if !TAPSIM` and `#endif`.\nIf something common is missing, tell us: https://github.com/bbauman1/tapsim/issues\n\nFull log: /home/claude/tapsim/.sim/merge/.sim/apps/icecubes-bb23ecb9/build.log\nGRDB.swift builds (18 s)\nkingfisher builds (12 s)\nBroken: icecubes\nswift-2048 opens (2 s)\nclean-architecture opens (2 s)\nai-chat opens (5 s)\nswiftui-kit opens (2 s)\nGRDB.swift opens (3 s)\nkingfisher opens (2 s)"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798848992.464863,
-  "beat": 1798848992.464863
+  "since": 1798848998.0035563,
+  "beat": 1798848998.0035565
  },
  "limit": 8,
  "runs": [
@@ -142,18 +135,6 @@
    ],
    "since": 1798847506.2274413,
    "beat": 1798848917.737072
-  },
-  {
-   "by": "94a27578",
-   "kind": "check",
-   "prs": [
-    1000232
-   ],
-   "shas": [
-    "d7639eb00bc34aa3d1c07ac5ab84668822f9339f"
-   ],
-   "since": 1798847623.9615743,
-   "beat": 1798848929.3940144
   },
   {
    "by": "c79f9d1f",
