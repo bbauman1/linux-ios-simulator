@@ -53,3 +53,72 @@ extension SearchMotionTests {
         #expect(abs(later.origin.x - end.origin.x) < 1 && abs(later.opacity - 0.5) < 0.02 && end.opacity == 1)
     }
 }
+private struct EditedSongs: View {
+    var body: some View {
+        NavigationStack {
+            List { ForEach(0..<3, id: \.self) { Text("Song \($0)") }.onDelete { _ in } }.navigationTitle("Music").toolbar { EditButton() }
+        }
+    }
+}
+extension SearchMotionTests {
+    /// Measured on iOS 18.0: the button changes at once, and the rows take their time.
+    @Test func editTurnsIntoDoneAtOnce() throws {
+        let h = phone(EditedSongs(), ios: 18), player = Player(h)
+        player.commit(at: 0)
+        #expect(h.tap(h.element(label: "Edit")))
+        player.commit(at: 0)
+        let start = player.animator.frame(at: 0.02), end = player.animator.frame(at: 1)
+        let done = try [start, end].map { try #require(place($0, "Done")) }, rows = try [start, end].map { try #require(place($0, "Song 1")) }
+        #expect(abs(done[0].origin.x - done[1].origin.x) < 0.1 && done[0].opacity > 0.99)
+        #expect(place(start, "Edit") == nil)
+        #expect(rows[1].origin.x - rows[0].origin.x > 20)
+    }
+}
+private struct EmptySongs: View {
+    var body: some View { VStack { Text("None"); List { ForEach(0..<0, id: \.self) { Text("Song \($0)") } } } }
+}
+extension SearchMotionTests {
+    @Test func aListWithoutRowsIsAsWideAsTheScreen() throws {
+        let h = phone(EmptySongs(), ios: 18)
+        func width(_ e: AccessibilityElement) -> Double? { e.role == "scrollView" ? e.frame[2] : (e.children ?? []).lazy.compactMap(width).first }
+        #expect(width(h.accessibilityTree()) == Double(h.size.width))
+    }
+}
+private struct SongsBelow: View {
+    let isLarge: Bool, hasHeader: Bool, isBelow: Bool
+    var body: some View {
+        NavigationStack {
+            VStack {
+                if isBelow { Text("Above") }
+                List { if hasHeader { Section("Header") { Text("Song") } } else { Text("Song") } }
+            }
+            .navigationTitle("Music").navigationBarTitleDisplayMode(isLarge ? .large : .inline)
+        }
+    }
+}
+extension SearchMotionTests {
+    /// Measured on iOS 18.0 and 27.2 (pages list-below of test app 18): the distance from the list's top to the first row.
+    @Test func listsBelowOtherViewsStartAsWithoutABar() throws {
+        func scroll(_ e: AccessibilityElement) -> Double? { e.role == "scrollView" ? e.frame[1] : e.children.lazy.compactMap(scroll).first }
+        for (ios, large, header, distance) in [(18, true, false, 35), (18, true, true, 38.7), (18, false, false, 35), (18, false, true, 38.7), (27, true, false, 0), (27, false, false, 35)] as [(Int, Bool, Bool, Double)] {
+            let h = phone(SongsBelow(isLarge: large, hasHeader: header, isBelow: true), ios: ios)
+            let top = try #require(scroll(h.accessibilityTree())), row = try #require(h.element(label: "Song"))
+            #expect(abs(row.frame[1] - top - distance) < 1, "\(ios) \(large) \(header)")
+        }
+    }
+}
+extension SearchMotionTests {
+    /// Measured on a List (page edit-refresh of test app 18). iOS 18.0: 0.3 seconds, ease in-out. iOS 27.2: a spring with angular frequency 21.
+    @Test func rowsMakeRoomForEditingAsOnIOS() throws {
+        for (ios, part) in [(18, 0.5), (27, 1 - (1 + 21 * 0.15) * exp(-21 * 0.15))] {
+            let h = phone(EditedSongs(), ios: ios), player = Player(h)
+            player.commit(at: 0)
+            let before = try #require(place(h.tree, "Song 1")).origin.x
+            #expect(h.tap(h.element(label: "Edit")))
+            player.commit(at: 0)
+            let x = try [0.15, 2].map { try #require(place(player.animator.frame(at: $0), "Song 1")).origin.x }
+            #expect(abs(x[1] - before - 40) < 0.1, "\(ios)")
+            #expect(abs((x[0] - before) / (x[1] - before) - part) < 0.03, "\(ios)")
+        }
+    }
+}

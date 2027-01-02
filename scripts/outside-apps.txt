@@ -5,6 +5,7 @@ clean-architecture https://github.com/nalexn/clean-architecture-swiftui 9eca97b8
 ai-chat https://github.com/SonmezYigithan/AIChatApp-iOS ce6495866ccf9cccc5ffdb5c0fe8e010398841f1 . "Type Here..."
 swiftui-kit https://github.com/jordansinger/SwiftUI-Kit 1211aa6b1aee07a3860e4f45d5cd5efcfec64509 . "Haptics"
 petnote https://github.com/XunMengWinter/PetNote-oss ed28632f49470b05c40a291edd8323b495946b66 . "Note"
+newsapp https://github.com/AlexeyVoronov96/NewsApp-With-SwiftUI-And-Combine 17d4040951322215ee3b581cf2ad8b3585146f2a . "Allow Once"
 movieswiftui https://github.com/Dimillian/MovieSwiftUI 72eb4ae7117fbf893be533c9a277c47a7287d87e MovieSwift "Now Playing"
 icecubes https://github.com/Dimillian/IceCubesApp 98098b9c4b5928f89f338203193c2bf40ab7f38c . "Trending"
 metronome https://github.com/floZx/metronome 28486cab7d37c7dbc88245362671d71055c675e1 . "Tempo"
