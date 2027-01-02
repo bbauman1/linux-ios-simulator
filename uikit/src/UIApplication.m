@@ -187,7 +187,7 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
         case UITouchPhaseMoved: [t.view touchesMoved:set withEvent:e]; break;
         case UITouchPhaseEnded: [t.view touchesEnded:set withEvent:e]; break;
         case UITouchPhaseCancelled: [t.view touchesCancelled:set withEvent:e]; break;
-        case UITouchPhaseStationary: break;
+        default: break;
       }
     }
   }
@@ -610,9 +610,10 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   UISceneConnectionOptions *o = [UISceneConnectionOptions new];
   UISceneSession *session = [UISceneSession new];
   session.role = UIWindowSceneSessionRoleApplication;
+  // What Info.plist says is there already while the app is asked.
+  session.configuration = [UISceneConfiguration configurationWithName:[SceneEntries(session.role).firstObject objectForKey:@"UISceneConfigurationName"] sessionRole:session.role];
   if ([d respondsToSelector:@selector(application:configurationForConnectingSceneSession:options:)])
     session.configuration = [d application:self configurationForConnectingSceneSession:session options:o];
-  else session.configuration = [UISceneConfiguration configurationWithName:[SceneEntries(session.role).firstObject objectForKey:@"UISceneConfigurationName"] sessionRole:session.role];
   UIScene *scene = [session.configuration.sceneClass ?: [UIWindowScene class] new];
   scene.simSession = session;
   scene.activationState = UISceneActivationStateForegroundInactive;
@@ -1216,14 +1217,18 @@ static NSDictionary *Element(UIView *v, UIWindow *w) {
   }
   return d;
 }
+static NSDictionary *Tree(void);
+// Web views then ask their pages, and SwiftUI makes its elements, which are what may be covered.
+static void WillRead(void) { [NSNotificationCenter.defaultCenter postNotificationName:@"UISimWillReadAccessibilityTree" object:nil]; }
 NSDictionary *SIMHostTreeForViewer(void) {
+  WillRead();
   if (!gFull) gCovered = Covered();
-  NSDictionary *t = SIMHostAccessibilityTree();
+  NSDictionary *t = Tree();
   gCovered = nil;
   return t;
 }
-NSDictionary *SIMHostAccessibilityTree(void) {
-  [NSNotificationCenter.defaultCenter postNotificationName:@"UISimWillReadAccessibilityTree" object:nil];  // web views then ask their pages
+NSDictionary *SIMHostAccessibilityTree(void) { WillRead(); return Tree(); }
+static NSDictionary *Tree(void) {
   NSMutableArray *kids = [NSMutableArray new];
   for (UIWindow *w in gApp.simWindows) [kids addObject:Element(w, w)];
   return @{@"role" : @"application", @"label" : NSProcessInfo.processInfo.processName, @"identifier" : [NSNull null], @"value" : [NSNull null],

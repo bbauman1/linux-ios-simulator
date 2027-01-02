@@ -71,7 +71,7 @@ extension NSError {
     ((userInfo[NSUnderlyingErrorKey] as? any Error).map { [$0] } ?? []) + (userInfo[NSMultipleUnderlyingErrorsKey] as? [any Error] ?? [])
   }
 }
-/// AppleNames.m asks this for NSData's reading from an address. Data reports Apple's errors.
+/// AppleTexts.m asks this for NSData's reading from an address. Data reports Apple's errors.
 @_cdecl("SIMReadData") public func _simReadData(_ url: NSURL, _ options: UInt, _ error: AutoreleasingUnsafeMutablePointer<NSError?>?) -> NSData? {
   do { return try Data(contentsOf: url as URL, options: Data.ReadingOptions(rawValue: numericCast(options))) as NSData } catch let e { error?.pointee = e as NSError; return nil }
 }

@@ -30,18 +30,58 @@ import Testing
         host.tap(host.element(label: "Home 2"))
         #expect(host.labels.contains("Note 2"))
     }
+    private struct Marked: View {
+        let name: String
+        @Environment(\.isOnChosenRow) var isChosen
+        var body: some View { Text(isChosen ? "\(name) chosen" : name) }
+    }
+    private struct Mail: View {
+        @State var folder: String? = "Work"
+        var body: some View {
+            NavigationSplitView {
+                List(selection: $folder) { Section("Mail") { ForEach(["Work", "Home"], id: \.self) { Marked(name: $0) } } }.navigationTitle("Folders")
+            } detail: { Button("Go home") { folder = "Home" } }
+        }
+    }
+    /// Also when only the list around the rows changes, and not their data.
+    @Test func theChosenRowOfASidebarKnowsIt() {
+        let host = host(1210, 834, Mail().environment(\.horizontalSizeClass, .regular).environment(\.verticalSizeClass, .regular))
+        #expect(host.labels.contains("Work chosen") && host.labels.contains("Home"))
+        host.tap(host.control(label: "Go home"))
+        #expect(host.labels.contains("Work") && host.labels.contains("Home chosen"))
+        host.tap(host.control(label: "Hide Sidebar"))
+        host.tap(host.control(label: "Show Sidebar"))
+        #expect(host.labels.contains("Work") && host.labels.contains("Home chosen"))
+    }
+    private struct Links: View {
+        @State var folder: String? = "Work"
+        var body: some View {
+            List(selection: $folder) {
+                NavigationLink(value: "Work") { Marked(name: "Work") }
+                NavigationLink(value: "Home") { Marked(name: "Home") }
+            }.environment(\.columnKind, .sidebar).environment(\.pickInList) { folder = $0.base as? String; return true }
+        }
+    }
+    /// Links written one by one have no tag. The list knows them by their values.
+    @Test func linksInASidebarAreItsRows() throws {
+        func boxes(_ node: RenderNode) -> [Bool] { [node.accessibility?.container].compactMap { $0?.type == "cell" ? $0?.selected : nil } + node.children.flatMap(boxes) }
+        let host = phone(Links())
+        #expect(host.labels.contains("Work chosen") && boxes(host.render()) == [true, false])
+        host.tap(host.control(label: "Home"))
+        #expect(host.labels.contains("Home chosen") && boxes(host.render()) == [false, true])
+    }
     /// The older form has columns too where the window is wide, unless the app asks for a stack.
     @Test func olderNavigationHasColumnsInAWideWindow() {
         func pad(_ view: some View) -> ViewHost { host(834, 1210, view.environment(\.horizontalSizeClass, .regular).environment(\.verticalSizeClass, .regular)) }
         let list = List(1..<3) { i in NavigationLink("Folder \(i)") { Text("Inside \(i)") } }.navigationTitle("Folders")
         let two = pad(NavigationView { list; Text("Choose") })
         #expect(two.labels.contains("Choose") && !two.labels.contains("Folder 1"))
-        two.tap(two.control(label: "Toggle Sidebar"))
+        two.tap(two.control(label: "Show Sidebar"))
         two.tap(two.control(label: "Folder 2"))
         #expect(two.labels.contains("Inside 2") && !two.labels.contains("Choose"))
         // One view leaves the last column empty, with the button at the top.
         let one = pad(NavigationView { list })
-        #expect(!one.labels.contains("Folder 1") && (one.control(label: "Toggle Sidebar")?.frame[1] ?? 999) < 100)
+        #expect(!one.labels.contains("Folder 1") && (one.control(label: "Show Sidebar")?.frame[1] ?? 999) < 100)
         #expect(pad(NavigationView { list; Text("Choose") }.navigationViewStyle(.stack)).labels.contains("Folder 1"))
         #expect(phone(NavigationView { list; Text("Choose") }).labels.contains("Folder 1"))
     }
@@ -87,7 +127,12 @@ import Testing
         #expect(few.labels.contains("page 6") && few.control(label: "Inner") == nil)
         few.tap(few.control(label: "One")); few.advance(to: 3)
         #expect(few.labels.contains("page 1"))
-        // A page with a stack of its own has the way back in its bar.
+        // The tab returns to the page that was open, and a second tap leads to the list.
+        few.tap(few.control(label: "More")); few.advance(to: 4)
+        #expect(few.labels.contains("page 6") && few.control(label: "Inner") == nil)
+        few.tap(few.control(label: "More")); few.advance(to: 5)
+        #expect(!few.labels.contains("page 6") && few.control(label: "Inner") != nil)
+        // The way back is in a bar above the page's own.
         let stacks = phone(TabView { ForEach(1..<8) { n in NavigationStack { Text("page \(n)").navigationTitle("Title \(n)") }.tabItem { Label("Tab \(n)", systemImage: "circle") } } })
         #expect(stacks.control(label: "Tab 4") != nil && stacks.control(label: "Tab 5") == nil)
         stacks.tap(stacks.element(label: "More")); stacks.advance(to: 1)
@@ -96,6 +141,14 @@ import Testing
         // Its button is above the bar's.
         stacks.tap(at: CGPoint(x: 30, y: 80)); stacks.advance(to: 3)
         #expect(!stacks.labels.contains("page 6") && stacks.control(label: "Tab 7") != nil)
+    }
+    @Test func pushedPagesHaveTheTitleOfThePageBefore() {
+        func height(_ mode: NavigationBarItem.TitleDisplayMode, _ second: NavigationBarItem.TitleDisplayMode = .automatic) -> CGFloat {
+            let host = phone(NavigationStack { NavigationLink("Go") { Text("There").navigationTitle("Second").navigationBarTitleDisplayMode(second) }.navigationTitle("First").navigationBarTitleDisplayMode(mode) })
+            host.tap(host.control(label: "Go")); host.advance(to: 2)
+            return host.element(label: "Second")?.frame[3] ?? 0
+        }
+        #expect(height(.automatic) > 30 && height(.inline) < 30 && height(.automatic, .inline) < 30)
     }
     private struct Columns: View {
         @State var top = NavigationSplitViewColumn.detail

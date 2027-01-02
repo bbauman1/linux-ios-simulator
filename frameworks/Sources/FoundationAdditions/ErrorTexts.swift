@@ -113,7 +113,7 @@ extension NSError {
   ]
 }
 #if SIM_OBJC_RUNTIME
-/// compiler/overlay/Foundation/AppleNames.m asks this for NSError's methods.
+/// compiler/overlay/Foundation/AppleTexts.m asks this for NSError's methods.
 @_cdecl("SIMErrorText") public func _simErrorText(_ error: NSError, _ kind: Int32) -> NSString? {
   switch kind {
   case 0: return error._text() as NSString

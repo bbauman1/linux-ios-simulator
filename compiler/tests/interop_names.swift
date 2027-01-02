@@ -216,4 +216,15 @@ check("5 €".contains(money.currencySymbol), "currency symbol"); if let sign = 
 let week = NSCalendar(identifier: .gregorian)!; week.locale = Locale(identifier: "en_US"); week.firstWeekday = 2
 check(week.shortStandaloneWeekdaySymbols == ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], "days: \(week.shortStandaloneWeekdaySymbols)")
 check(week.veryShortStandaloneWeekdaySymbols.first == "S" && week.monthSymbols.last == "December" && week.amSymbol == "AM", "months")
+// Decimal numbers through the C functions
+func rounds(_ text: String, _ scale: Int, _ mode: NSDecimalNumber.RoundingMode) -> String { var from = Decimal(string: text)!, to = Decimal(); NSDecimalRound(&to, &from, scale, mode); return "\(to)" }
+let roundings = [("2.345", 2), ("-2.345", 2), ("2.5", 0), ("15", -1), ("0.00001", 2), ("999.99", 1), ("7", 3)]
+check(roundings.map { rounds($0.0, $0.1, .plain) } == ["2.35", "-2.35", "3", "20", "0", "1000", "7"], "plain: \(roundings.map { rounds($0.0, $0.1, .plain) })")
+check(roundings.map { rounds($0.0, $0.1, .down) } == ["2.34", "-2.35", "2", "10", "0", "999.9", "7"], "down: \(roundings.map { rounds($0.0, $0.1, .down) })")
+check(roundings.map { rounds($0.0, $0.1, .up) } == ["2.35", "-2.34", "3", "20", "0.01", "1000", "7"], "up: \(roundings.map { rounds($0.0, $0.1, .up) })")
+check(roundings.map { rounds($0.0, $0.1, .bankers) } == ["2.34", "-2.34", "2", "20", "0", "1000", "7"], "to even: \(roundings.map { rounds($0.0, $0.1, .bankers) })")
+var six = Decimal(6), four = Decimal(4), answer = Decimal(), none = Decimal()
+check(NSDecimalDivide(&answer, &six, &four, .plain) == .noError && answer == Decimal(string: "1.5")! && NSDecimalDivide(&answer, &six, &none, .plain) == .divideByZero && NSDecimalIsNotANumber(&answer), "division")
+NSDecimalMultiplyByPowerOf10(&answer, &six, -2, .plain); check("\(answer)" == "0.06" && NSDecimalCompare(&answer, &four) == .orderedAscending && NSDecimalNumber(value: 2).raising(toThePower: 3) == 8, "tens, order and powers")
+let wait = Measurement(value: 1500, unit: UnitDuration.milliseconds); check(wait.converted(to: .seconds).value == 1.5 && wait.unit.symbol == "ms" && Measurement(value: 2, unit: UnitDuration.seconds).converted(to: .microseconds).value.rounded() == 2e6, "parts of a second")
 print(failed == 0 ? "all good" : "\(failed) failed"); exit(failed == 0 ? 0 : 1)

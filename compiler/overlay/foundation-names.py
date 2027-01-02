@@ -154,7 +154,9 @@ with open(os.path.join(out, 'Foundation.apinotes'), 'w') as f:
     hidden = "    MethodKind: {}\n    SwiftPrivate: true\n"
     decimal = '  Properties:\n  - Name: decimalValue\n    PropertyKind: Instance\n    SwiftPrivate: true\n'
     f.write('- Name: NSNumber\n' + decimal)
-    f.write("- Name: NSDecimalNumber\n  Methods:\n  - Selector: 'initWithDecimal:'\n" + hidden.format('Instance') + decimal
+    f.write("- Name: NSDecimalNumber\n  Methods:\n  - Selector: 'initWithDecimal:'\n" + hidden.format('Instance')
+            + "  - Selector: 'decimalNumberByRaisingToPower:'\n    MethodKind: Instance\n    SwiftName: 'raising(toThePower:)'\n"
+            + "  - Selector: 'decimalNumberByRaisingToPower:withBehavior:'\n    MethodKind: Instance\n    SwiftName: 'raising(toThePower:withBehavior:)'\n" + decimal
             + '  - Name: notANumber\n    PropertyKind: Class\n    SwiftName: notANumber\n')
     f.write('- Name: NSKeyedUnarchiver\n  Methods:\n')
     for m in 'Class:', 'Classes:': f.write(f"  - Selector: 'unarchivedObjectOf{m}fromData:error:'\n" + hidden.format('Class'))
