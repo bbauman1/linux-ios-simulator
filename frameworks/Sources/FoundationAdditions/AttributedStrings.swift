@@ -88,7 +88,7 @@ extension AttributeContainer {
 extension Dictionary where Key == NSAttributedString.Key, Value == Any {
   public init(_ container: AttributeContainer) { self = objcAttributes(container) }
   public init<S: AttributeScope>(_ container: AttributeContainer, including scope: KeyPath<AttributeScopes, S.Type>) throws { self = objcAttributes(container, S.self) }
-  public init<S: AttributeScope>(_ container: AttributeContainer, including scope: S.Type) throws { self = objcAttributes(container, scope) }
+  // Not with a type too: with both, Swift 6.4.4 no longer finds `Dictionary(pairs) { $1 }` for some values.
 }
 extension AttributedString {
   public init<S: AttributeScope>(_ text: NSAttributedString, including scope: KeyPath<AttributeScopes, S.Type>) throws { try self.init(text, including: S.self) }
