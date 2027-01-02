@@ -1511,8 +1511,8 @@ public final class Planner {
             let spec = InfoPlistSpec(target: target, catalogs: catalogs)
             let specPath = try write(jsonText(spec) + "\n", layout.intermediates.appending(path: "info-plist.json"))
             let destination = folder.appending(path: "Info.plist")
-            if let source = spec.source, !Files.exists(source) {
-                diagnostics.error("\(target.id): Info.plist file is missing", path: source)
+            if let missing = spec.missing {
+                diagnostics.warn("\(target.id): Info.plist file is missing, so the app gets one with the usual keys. Xcode would stop here", path: missing)
             }
             add("Process Info.plist for \(target.name)", tool("info-plist", ["--spec", specPath, "--output", destination]),
                 inputs: [specPath] + (spec.source.map { Files.exists($0) ? [$0] : [] } ?? []), outputs: [destination])

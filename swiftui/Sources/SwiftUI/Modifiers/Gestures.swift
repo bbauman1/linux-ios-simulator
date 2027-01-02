@@ -55,6 +55,9 @@ public struct _GestureStep<Base: Gesture>: Gesture {
         base._install(target, actions)
     }
 }
+/// What Apple's `onChanged` and `onEnded` return. Apps name them to take a gesture's value: `_EndedGesture<DragGesture>.Value`.
+public typealias _ChangedGesture = _GestureStep
+public typealias _EndedGesture = _GestureStep
 extension Gesture {
     public func onChanged(_ action: @escaping (Value) -> Void) -> _GestureStep<Self> {
         _GestureStep(base: self) { actions in let next = actions.changed; actions.changed = { action($0); next($0) } }
