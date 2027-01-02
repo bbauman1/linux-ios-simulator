@@ -53,7 +53,7 @@ public final class Planner {
         var extraModules: Set<String> = []
     }
 
-    private struct Key: Hashable { var id: String; var host: Bool }
+    struct Key: Hashable { var id: String; var host: Bool }
 
     private let graph: BuildGraph
     private let toolchain: Toolchain
@@ -1104,7 +1104,7 @@ public final class Planner {
     /// A module is compiled without what SIMFoundation.h brings, and headers written for Apple's Foundation miss Core Foundation's types
     /// then. So Objective-C reads the headers of a package as text, and as a module only when something says `@import`.
     /// The header that Swift writes for a target says it too, for modules that its files import. It isn't written yet, so the files are read.
-    private func withoutUnusedModuleMaps(_ flags: [String], _ sources: [String], swift: [Key]) -> [String] {
+    func withoutUnusedModuleMaps(_ flags: [String], _ sources: [String], swift: [Key]) -> [String] {
         let option = "-fmodule-map-file="
         guard toolchain.objcInterop, flags.contains(where: { $0.hasPrefix(option) }) else { return flags }
         var used: Set<String> = []

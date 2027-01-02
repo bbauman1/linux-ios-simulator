@@ -148,12 +148,11 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         let load = LoadOptions(context: SettingsContext(configuration: "Debug"), locations: BuildLocations(root: output), toolchain: toolchain)
         let graph = try Workspace.load(folder.appendingPathComponent("Fixtures/HelloObjC").path, options: load)
         let app = try #require(graph.targets["HelloObjC/HelloObjC"])
-        app.settings.set("OTHER_CFLAGS", "-fmodule-map-file=\(output)/logs.modulemap -fmodule-map-file=\(output)/other.modulemap")
-        app.sources += [SourceFile(path: output + "/Use.m"), SourceFile(path: output + "/Use.swift")]
-        let plan = try Planner(graph: graph, load: load, options: PlanOptions(tool: "simbuild")).plan(targets: [app.id])
-        let compile = try #require(plan.tasks.first { $0.command.contains { $0.hasSuffix("/Use.m") } }).command
-        #expect(compile.contains("-fmodule-map-file=\(output)/logs.modulemap") == imports)
-        #expect(!compile.contains("-fmodule-map-file=\(output)/other.modulemap"))
+        app.sources = [SourceFile(path: output + "/Use.m"), SourceFile(path: output + "/Use.swift")]
+        let maps = ["logs", "other"].map { "-fmodule-map-file=\(output)/\($0).modulemap" }
+        let planner = Planner(graph: graph, load: load, options: PlanOptions(tool: "simbuild"))
+        let kept = planner.withoutUnusedModuleMaps(["-DA=1"] + maps, [output + "/Use.m"], swift: [Planner.Key(id: app.id, host: false)])
+        #expect(kept == ["-DA=1"] + (imports ? [maps[0]] : []))
     }
 
     /// Xcode finds any header of the project by its name, and knows that a framework's header is the one it was copied from.
