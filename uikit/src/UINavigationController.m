@@ -333,7 +333,6 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
     if (item.tintColor) self.tintColor = item.tintColor;
     if (Glass()) {
       _glass = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR];
-      if (done) _glass.glassTint = self.tintColor;
       [self addSubview:_glass];
     }
     if (image) {
@@ -420,11 +419,13 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   else if (_item.action) [UIApplication.sharedApplication sendAction:_item.action to:_item.target from:_item forEvent:e];
 }
 - (void)didMoveToSuperview { [super didMoveToSuperview]; [self simStateChanged]; }
-- (void)tintColorDidChange { if (_glass && _item.style == UIBarButtonItemStyleDone) _glass.glassTint = self.tintColor; [self simStateChanged]; }
+- (void)tintColorDidChange { [self simStateChanged]; }
+- (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simStateChanged]; }
 - (void)simStateChanged {
   [super simStateChanged];
   BOOL done = _item.style == UIBarButtonItemStyleDone;
   UIColor *c = !self.enabled ? UIColor.tertiaryLabelColor : !Glass() ? self.tintColor : done ? UIColor.whiteColor : _item.tintColor ?: UIColor.labelColor;
+  if (_glass && done) _glass.glassTint = self.enabled ? self.tintColor : SIMOffOnGlass(self.tintColor, self.traitCollection);
   _label.textColor = c;
   _image.tintColor = _plate && self.enabled ? UIColor.secondaryLabelColor : c;
   if (Glass() && SIMIsPad()) _image.tintAdjustmentMode = UIViewTintAdjustmentModeNormal;  // stays black behind a sheet

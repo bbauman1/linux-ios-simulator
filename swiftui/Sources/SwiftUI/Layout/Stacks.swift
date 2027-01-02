@@ -130,8 +130,10 @@ public struct ZStackLayout: Layout {
     }
     public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { box(proposal, subviews).box.size }
     public func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        // What fills the space fills the stack, also where nothing said how large that is.
+        // What fills the space fills the stack, also where nothing said how large that is, or where another child is larger than the
+        // space. Measured on iOS 27.2 with test-apps/14-glass-swiftui, page menu-places.
         var proposal = proposal
+        for axis in [Axis.horizontal, .vertical] { if let p = proposal[axis], bounds.size[axis] > p { proposal[axis] = bounds.size[axis] } }
         for axis in [Axis.horizontal, .vertical] where proposal[axis] == nil {
             proposal[axis] = max(bounds.size[axis], subviews.map { $0.sizeThatFits(proposal)[axis] }.max() ?? 0)
         }

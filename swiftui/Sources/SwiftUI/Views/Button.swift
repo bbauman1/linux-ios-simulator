@@ -122,6 +122,7 @@ private struct BorderlessLook: ButtonStyle {
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.isInBar) private var isInBar
     @Environment(\.barRow) private var barRow
+    @Environment(\.barButtonSize) private var barSize
     /// A color that the app sets around the button wins over the tint, but not for the icon of a label in a glass bar.
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -130,10 +131,10 @@ private struct BorderlessLook: ButtonStyle {
             .effect { if !$0.hasOwnShape { $0.contentShape = Path($0.bounds) } }
             .buttonForeground(own, isEnabled ? (configuration.role == .destructive ? AnyShapeStyle(Color.red.steady) : AnyShapeStyle(TintShapeStyle())) : AnyShapeStyle(DisabledLabelStyle()))
             .opacity(configuration.isPressed ? 0.2 : 1)
-            // In a stack in the bar at the bottom of iOS 27.2, texts keep their distance.
-            .modifyItems { [inStack = barRow == .stack] in
+            // In a stack in a bar of iOS 27.2, texts keep their distance.
+            .modifyItems { [inStack = barRow == .stack, atTop = barSize <= 44] in
                 guard inStack else { return $0 }
-                let side: CGFloat = $0.traits.textLeading != nil ? 11 : 1
+                let side: CGFloat = $0.traits.textLeading != nil ? (atTop ? 12 : 11) : atTop ? 2 : 1
                 return PaddingItem($0, id: $1, env: $2, insets: EdgeInsets(top: 0, leading: side, bottom: 0, trailing: side))
             }
     }
@@ -199,7 +200,7 @@ struct FilledButtonBody: View {
         let shape = border.kind == .automatic || border.kind == .rounded(nil) ? (usesGlass && border.kind == .automatic ? .capsule : .roundedRectangle(radius: padding.radius)) : border
         let tint = configuration.role == .destructive ? AnyShapeStyle(Color.red.steady) : AnyShapeStyle(TintShapeStyle())
         let label = own ?? (isEnabled ? (isProminent ? AnyShapeStyle(Color.white) : tint) : AnyShapeStyle(DisabledLabelStyle()))
-        let fill = !isEnabled ? AnyShapeStyle(Color.secondaryFill) : isProminent ? tint : ownTint.map { !$0.isAccent } == true || configuration.role == .destructive ? AnyShapeStyle(_OpacityShapeStyle(base: tint, value: 0.15)) : AnyShapeStyle(Color.secondaryFill)
+        let fill = !isEnabled ? AnyShapeStyle(Color.secondaryFill) : isProminent ? (configuration.role == .destructive ? tint : AnyShapeStyle(ProminentTintShapeStyle())) : ownTint.map { !$0.isAccent } == true || configuration.role == .destructive ? AnyShapeStyle(_OpacityShapeStyle(base: tint, value: 0.15)) : AnyShapeStyle(Color.secondaryFill)
         configuration.label
             .frame(maxWidth: isFlexible ? .infinity : nil)
             .buttonForeground(own, label)
