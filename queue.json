@@ -129,6 +129,14 @@
    "title": "Run Firefox for iOS",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nFirefox for iOS builds from its unmodified project and works against made-up web pages: welcome pages, home page, suggestions, search, links, bookmarks, history, find in page, tabs, private tabs, settings and the dark theme. What that took:\n\n- **Mozilla's Rust library from source.** Firefox gets its bookmarks, history, logins and search from a library that Mozilla only offers compiled for Apple's systems. tapsim builds it from its public source, once, and keeps the result in its cache.\n- **Scripts of a project** get their lists of input and output files (`.xcfilelist`), and find the Mac's `grep` and `unzip` behavior as well as its `sed`.\n- **Linking**: frameworks that only hold packages, Mac libraries named with a version, and SQLite for code that includes `<sqlite3.h>`.\n- **Stand-ins** for libraries without source make the objects that apps keep, so an app that reads `Library.shared` starts.\n- **UIKit**: a page presented while another one leaves comes after it, popovers stay above the keyboard, hints that are measured after their layout keep their lines, constraints outlive a move to a neighbor view, rows find their height from views outside the content view, search fields show an app's own clear picture. Also pasting item providers, function keys, `uniformAcrossSiblings`, and smaller names.\n- **WebKit**: style sheets that a scheme handler gives without naming a type, the navigation answer that only keeps links out of other apps counts as allowed, and the old page's title is gone before the new address is told.\n- **Web servers inside apps** start on machines without IPv6, such as most containers.\n- **Foundation and others**: CFNetwork's errors, Markdown for `NSAttributedString`, Dispatch sources are `Sendable` by their protocol, proxies and the HTTPS policy of web pages, identities for password managers, tent blurs in Accelerate, and smaller names.\n\nMozilla's statistics and crash reports are stand-ins that do nothing.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
    "since": 1798907723.8186877
+  },
+  {
+   "pr": 1000472,
+   "branch": "viewer/sdwebimage",
+   "sha": "9e11a02b615ed367c3d799af06354046504b63b0",
+   "title": "SDWebImage builds again with the Objective-C compiler, and every release tries it",
+   "body": "SDWebImage makes a Core Image color from a UIKit color in Objective-C (`initWithColor:`). That got lost when Core Image moved to objects that Swift and Objective-C share, so apps with SDWebImage no longer built on main. The public release 2027.01.02-ea364a9 isn't affected.\n\nThe fix is the Core Image part of the branch mapkit/untried-apps, by the maps thread: `initWithColor:`, and a color's red, green and blue.\n\nNew: `scripts/objc-packages-app`, a small app that uses SDWebImage's cache, resizing and filters. Every release has to build and open it, next to RxSwift-MVVM and Builder.",
+   "since": 1798907810.1983318
   }
  ],
  "refused": {
@@ -164,8 +172,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798907803.9919634,
-  "beat": 1798907803.9919634
+  "since": 1798907813.1494982,
+  "beat": 1798907813.1494985
  },
  "limit": 8,
  "runs": [
@@ -483,7 +491,7 @@
   1000455,
   1000456
  ],
- "last": 1000471,
+ "last": 1000472,
  "pulls": {
   "1000124": 596,
   "1000120": 598,
