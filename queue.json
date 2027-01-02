@@ -215,15 +215,6 @@
    "hurry": false
   },
   {
-   "pr": 1000434,
-   "branch": "apps/third",
-   "sha": "fde151e1c4ed8284b19975b07bf4aa6cec03ff98",
-   "title": "More gaps found with well-known SwiftUI apps",
-   "body": "More gaps found with well-known SwiftUI apps that nobody had tried (winston, Damus, bitchat, Construct, Feather, Meshtastic):\n\n- Foundation: `Scanner.scanUnsignedLongLong` and Core Foundation's allocator callbacks are there for the Objective-C compiler.\n- Darwin and os: task roles, when a process began, and activities (`os_activity_scope_enter` and friends).\n- UIKit: `UIActivityItemProvider`, `UIPressType`'s Swift name, and a scene delegate's `window` that is optional twice, as an app's delegate's already was. A share sheet's provider may override `activityViewControllerLinkMetadata`.\n- Packages with Objective-C: `CFReadStreamRef` and `CFWriteStreamRef` in headers, `sun_len`, more names of Secure Transport, and more of the crash reporter KSCrash's stand-in (its list of loaded libraries).\n- Packages that ask for `MemberImportVisibility` build with the Objective-C compiler, where C's names come from other modules than on a Mac. ConsoleKit builds as on Linux.\n- SwiftUI: an `Equatable` view with bindings compares what its bindings had when it was last drawn, so it follows them again. An app's own transition on a `Group` or `ForEach` applies to each view in it. Icons in lists have the sizes measured on iOS 27.2, also for resizable pictures and shapes, and nothing behind a `TabView` or a `NavigationStack` shows, also in the safe areas (measured too). Each of several views with an `anchorPreference` has an anchor of its own.\n- Foundation and system: item providers hand out `any NSSecureCoding`, files have their protection, `getopt_long` is there beside Foundation, `CFMessagePort` works within an app, Dispatch takes `@Sendable` work as on iOS in Swift 6, and Darwin has Apple's `__darwin_` names.\n- Headers of Objective-C packages: AVFAudio, ReplayKit, `TRUE` and `FALSE`, `CF_EXTERN_C_BEGIN`, and stand-ins that no longer clash with the names of an app.\n- Network and Security: one `SSLProtocol` for both compilers, the `sec_protocol_options` functions take C strings as on iOS, and their older names and `SecTrustEvaluateAsync` exist. Swift server packages such as AsyncHTTPClient need them.\n- MapKit and NearbyInteraction: a map's `userTrackingMode` can be set, and sessions take each kind of configuration.\n- Packages that import an Apple framework with `@preconcurrency` get the same leniency for Foundation, whose notification tokens are `Sendable` on iOS.\n- The source rewriter leaves a function's parameter alone when a member of the type has the same name.\n- `dlsym` with Apple's numbers for its special handles, written as `bitPattern: -2`, finds the function instead of ending the app.\n- Compiled libraries (static ones for the iOS Simulator) can use the network: sockets, `kqueue`, `sigaction` and `sysctl` with Apple's numbers and structures. bitchat's Tor library, written in Rust, starts.\n- The OpenSSL package's compiled framework is replaced by Linux's own OpenSSL 3.\n- Xcode projects: build scripts written as a list of lines run. Packages on SwiftNIO stay on sockets and don't see `Network`. `@import Darwin` and `@import MachO` work in Objective-C headers, with headers for the format of Apple's program files.\n- Foundation: an app's own `URLSession.data(for:)` and `String(localized:)` win over Foundation's, and `URLCache` can change its size in apps with Objective-C.\n- SwiftUI: a view that measures an anchor in `onAppear` gets its real size, not 0.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
-   "since": 1798897079.4008803,
-   "hurry": false
-  },
-  {
    "pr": 1000435,
    "branch": "metal/sprite-shaders",
    "sha": "5f196b8b7b13e5231dc75cc0e2c9601075e9b57b",
@@ -265,13 +256,14 @@
   "1000402": "it conflicts with main in frameworks/Sources/CoreImage/Rest.swift. Merge origin/main into your branch, commit, and run this again",
   "1000411": "it conflicts with main in uikit-bridge/Sources/UIKit/MoreNames.swift. Merge origin/main into your branch, commit, and run this again",
   "1000413": "it conflicts with main in frameworks/Sources/Darwin/Control.swift, frameworks/Sources/FoundationAdditions/AppleFoundation.swift, uikit-bridge/Sources/UIKit/MoreNames.swift, uikit/src/UIApplication.m. Merge origin/main into your branch, commit, and run this again",
-  "1000394": "setup or the test apps fail on your branch together with main at 7f8f5ca. If main alone fails too, tell the thread that owns the part. The end of the output:\nFoundation no longer builds with the compiler for Objective-C, which apps with Objective-C code need.\n130 |   public init(from decoder: any Decoder) throws { var list = try decoder.unkeyedContainer(); self.init(width: try list.decode(CGFloat.self), height: try list.decode(CGFloat.self)) }\n131 |   public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(width); try list.encode(height) }\n\n/home/claude/ghost/.sim/merge/compiler/overlay/CoreFoundation/Geometry.swift:133:19: warning: 'retroactive' attribute does not apply; 'CGRect' is declared in this module; this is an error in the Swift 6 language mode\n131 |   public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(width); try list.encode(height) }\n132 | }\n133 | extension CGRect: @retroactive Codable {\n    |                   `- warning: 'retroactive' attribute does not apply; 'CGRect' is declared in this module; this is an error in the Swift 6 language mode\n134 |   public init(from decoder: any Decoder) throws { var list = try decoder.unkeyedContainer(); self.init(origin: try list.decode(CGPoint.self), size: try list.decode(CGSize.self)) }\n135 |   public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(origin); try list.encode(size) }\n\n/home/claude/ghost/.sim/merge/compiler/overlay/CoreFoundation/Geometry.swift:133:19: warning: 'retroactive' attribute does not apply; 'CGRect' is declared in this module; this is an error in the Swift 6 language mode\n131 |   public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(width); try list.encode(height) }\n132 | }\n133 | extension CGRect: @retroactive Codable {\n    |                   `- warning: 'retroactive' attribute does not apply; 'CGRect' is declared in this module; this is an error in the Swift 6 language mode\n134 |   public init(from decoder: any Decoder) throws { var list = try decoder.unkeyedContainer(); self.init(origin: try list.decode(CGPoint.self), size: try list.decode(CGSize.self)) }\n135 |   public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(origin); try list.encode(size) }\n<unknown>:0: warning: using (deprecated) legacy driver, Swift installation does not contain swift-driver at: '/home/claude/ghost/.sim/merge/.sim/objc/sim-swift/usr/bin/swift-driver-new'\n<unknown>:0: error: no such file or directory: '/home/claude/ghost/.sim/merge/compiler/overlay/../../frameworks/Sources/FoundationAdditions/AttributedStringCoding.swift'\nCode that only stock Swift needs goes between #if !SIM_OBJC_RUNTIME and #endif. The whole output is in /home/claude/ghost/.sim/merge/.sim/objc/check/log"
+  "1000394": "setup or the test apps fail on your branch together with main at 7f8f5ca. If main alone fails too, tell the thread that owns the part. The end of the output:\nFoundation no longer builds with the compiler for Objective-C, which apps with Objective-C code need.\n130 |   public init(from decoder: any Decoder) throws { var list = try decoder.unkeyedContainer(); self.init(width: try list.decode(CGFloat.self), height: try list.decode(CGFloat.self)) }\n131 |   public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(width); try list.encode(height) }\n\n/home/claude/ghost/.sim/merge/compiler/overlay/CoreFoundation/Geometry.swift:133:19: warning: 'retroactive' attribute does not apply; 'CGRect' is declared in this module; this is an error in the Swift 6 language mode\n131 |   public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(width); try list.encode(height) }\n132 | }\n133 | extension CGRect: @retroactive Codable {\n    |                   `- warning: 'retroactive' attribute does not apply; 'CGRect' is declared in this module; this is an error in the Swift 6 language mode\n134 |   public init(from decoder: any Decoder) throws { var list = try decoder.unkeyedContainer(); self.init(origin: try list.decode(CGPoint.self), size: try list.decode(CGSize.self)) }\n135 |   public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(origin); try list.encode(size) }\n\n/home/claude/ghost/.sim/merge/compiler/overlay/CoreFoundation/Geometry.swift:133:19: warning: 'retroactive' attribute does not apply; 'CGRect' is declared in this module; this is an error in the Swift 6 language mode\n131 |   public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(width); try list.encode(height) }\n132 | }\n133 | extension CGRect: @retroactive Codable {\n    |                   `- warning: 'retroactive' attribute does not apply; 'CGRect' is declared in this module; this is an error in the Swift 6 language mode\n134 |   public init(from decoder: any Decoder) throws { var list = try decoder.unkeyedContainer(); self.init(origin: try list.decode(CGPoint.self), size: try list.decode(CGSize.self)) }\n135 |   public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(origin); try list.encode(size) }\n<unknown>:0: warning: using (deprecated) legacy driver, Swift installation does not contain swift-driver at: '/home/claude/ghost/.sim/merge/.sim/objc/sim-swift/usr/bin/swift-driver-new'\n<unknown>:0: error: no such file or directory: '/home/claude/ghost/.sim/merge/compiler/overlay/../../frameworks/Sources/FoundationAdditions/AttributedStringCoding.swift'\nCode that only stock Swift needs goes between #if !SIM_OBJC_RUNTIME and #endif. The whole output is in /home/claude/ghost/.sim/merge/.sim/objc/check/log",
+  "1000434": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798897956.186141,
-  "beat": 1798897956.186141
+  "since": 1798897960.7252877,
+  "beat": 1798897960.725288
  },
  "limit": 8,
  "runs": [
@@ -444,18 +436,6 @@
    ],
    "since": 1798897818.4032223,
    "beat": 1798897927.3182657
-  },
-  {
-   "by": "c7129cf8",
-   "kind": "check",
-   "prs": [
-    1000434
-   ],
-   "shas": [
-    "fde151e1c4ed8284b19975b07bf4aa6cec03ff98"
-   ],
-   "since": 1798897956.186139,
-   "beat": 1798897956.186139
   }
  ],
  "failed": [],
@@ -878,7 +858,8 @@
   "xcode-build/more-apps",
   "apps/objc-gaps-3",
   "xcode-build/old-xibs",
-  "xcode-build/next"
+  "xcode-build/next",
+  "apps/third"
  ],
  "behind": [
   [
