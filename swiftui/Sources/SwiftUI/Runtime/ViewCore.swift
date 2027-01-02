@@ -20,7 +20,7 @@ extension View where Body == Never {
 public struct EmptyView: View, PrimitiveView {
     public typealias Body = Never
     nonisolated public init() {}
-    func makeNode(_ context: NodeContext) -> Node { Node(context) }
+    func makeNode(_ context: NodeContext) -> Node { EmptyNode(context) }
 }
 
 public struct TupleView<T>: View, PrimitiveView {
