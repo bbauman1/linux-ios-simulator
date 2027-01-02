@@ -126,7 +126,9 @@
    "title": "Toolbar buttons can be aimed straight at a web view",
    "body": "`UIBarButtonItem(barButtonSystemItem: .refresh, target: webView, action: #selector(webView.reload))` is a common way to make a browser's toolbar. tapsim ended the app when the button was tapped. The actions reload, reloadFromOrigin, goBack, goForward and stopLoading can now be called by name.\n\nFound by tapping through the apps of the README with the public release (Hacking with Swift, project 4).",
    "since": 1798885054.8565745,
-   "hurry": false
+   "hurry": false,
+   "ok": "d2de34acf1222d28f5fd991179bc557931daebd6",
+   "on": "6648885e08d135b74f72d35666f715580e704883"
   },
   {
    "pr": 1000388,
@@ -191,23 +193,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798886958.3436913,
-  "beat": 1798886958.3436916
+  "since": 1798886975.4549189,
+  "beat": 1798886975.4549189
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "e9048c49",
-   "kind": "check",
-   "prs": [
-    1000387
-   ],
-   "shas": [
-    "d2de34acf1222d28f5fd991179bc557931daebd6"
-   ],
-   "since": 1798885559.9069755,
-   "beat": 1798886876.559009
-  },
   {
    "by": "a96884e8",
    "kind": "check",
