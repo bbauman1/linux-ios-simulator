@@ -121,16 +121,24 @@ final class ProbeController: UIViewController, UIScrollViewDelegate {
     }
 }
 
-@main
-final class AppDelegate: UIResponder, UIApplicationDelegate {
+final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
 
-    func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        let window = ProbeWindow(frame: UIScreen.main.bounds), controller = ProbeController()
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
+        let window = ProbeWindow(windowScene: scene as! UIWindowScene), controller = ProbeController()
         window.onTouch = { controller.record($0, $1) }
         window.rootViewController = controller
         window.makeKeyAndVisible()
         self.window = window
-        return true
+    }
+}
+
+/// Uses a scene, because iOS 27 doesn't start apps without one.
+@main
+final class AppDelegate: UIResponder, UIApplicationDelegate {
+    func application(_ application: UIApplication, configurationForConnecting session: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        let configuration = UISceneConfiguration(name: nil, sessionRole: session.role)
+        configuration.delegateClass = SceneDelegate.self
+        return configuration
     }
 }
