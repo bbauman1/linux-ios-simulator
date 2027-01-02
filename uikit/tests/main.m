@@ -2680,6 +2680,10 @@ static void TestBarsAndCommands(void) {
   hidden.selectedRange = NSMakeRange(2, 1);
   hidden.contentOffset = CGPointMake(0, 20);
   CHECK(hidden.scrolls && hidden.changes, "and of a text view: %d %d", hidden.scrolls, hidden.changes);
+  NSArray *(^fits)(NSArray *, NSString *) = ^(NSArray *all, NSString *wanted) { return [NSBundle preferredLocalizationsFromArray:all forPreferences:@[ wanted ]]; };
+  CHECK([fits(@[ @"ro", @"en_GB", @"en" ], @"en-US") isEqual:@[ @"en" ]] && [fits(@[ @"ro", @"en-GB" ], @"en-US") isEqual:@[ @"en-GB" ]]);
+  CHECK([fits(@[ @"it", @"zh_CN", @"zh_TW" ], @"zh-Hant-HK") isEqual:@[ @"zh_TW" ]] && [fits(@[ @"zh_HK", @"zh-Hans" ], @"zh-Hans-US") isEqual:@[ @"zh-Hans" ]]);
+  CHECK([fits(@[ @"ro", @"pt", @"pt_BR" ], @"pt-BR") isEqual:@[ @"pt_BR" ]] && [fits(@[ @"ro", @"nb" ], @"de") isEqual:@[ @"ro" ]] && !fits(@[], @"de").count);
   // Observed structs arrive whole
   Noted *noted = [Noted new]; noted.values = [NSMutableArray new];
   Structs *parts = [Structs new]; parts.inner = [UIScrollView new];
@@ -11367,9 +11371,10 @@ static void TestTurning(NSString *dir) {
 
 // How much of a view is covered, from what is on the screen: white under a black symbol.
 static double Covered(UIView *v) {
-  NSString *path = @"/tmp/uikit-symbol-effects.png";
+  NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"uikit-symbol-effects-%d.png", getpid()]];  // tests run side by side
   SIMHostWritePNG(path);
   UIImage *i = [UIImage imageWithContentsOfFile:path];
+  [NSFileManager.defaultManager removeItemAtPath:path error:NULL];
   CGRect r = [v convertRect:CGRectInset(v.bounds, -30, -30) toView:nil];
   double sum = 0;
   size_t w = CGImageGetWidth(i.CGImage), h = CGImageGetHeight(i.CGImage);

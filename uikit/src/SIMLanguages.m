@@ -1,0 +1,52 @@
+// Which of an app's languages fits the phone's. GNUstep only takes one that is spelled the same, so an app with "en" on a phone set to "en-US" got
+// the first language in its folder.
+#import "UIKitPrivate.h"
+
+// Language, script and region in lower case, such as "zh", "hans", "". Chinese has two scripts, which a region implies.
+static NSArray<NSString *> *Parts(NSString *code) {
+  static NSDictionary *old, *traditional;
+  if (!old) old = @{@"english" : @"en", @"french" : @"fr", @"german" : @"de", @"italian" : @"it", @"japanese" : @"ja", @"spanish" : @"es", @"dutch" : @"nl"};
+  if (!traditional) traditional = @{@"tw" : @1, @"hk" : @1, @"mo" : @1};
+  NSArray<NSString *> *all = [[code.lowercaseString stringByReplacingOccurrencesOfString:@"_" withString:@"-"] componentsSeparatedByString:@"-"];
+  NSString *language = old[all[0]] ?: all[0], *script = @"", *region = @"";
+  if ([language isEqual:@"no"]) language = @"nb";
+  for (NSUInteger i = 1; i < all.count; i++) {
+    if (all[i].length == 4) script = all[i];
+    else if (all[i].length == 2 || all[i].length == 3) region = all[i];
+  }
+  if ([language isEqual:@"zh"] && !script.length) script = traditional[region] ? @"hant" : @"hans";
+  return @[ language, script, region ];
+}
+// The best for one wanted language, or nil: the same, then the one without a region, then one of another region.
+static NSString *Match(NSArray<NSString *> *all, NSString *wanted) {
+  NSArray<NSString *> *w = Parts(wanted);
+  NSString *best = nil;
+  int most = 0;
+  for (NSString *l in all) {
+    NSArray<NSString *> *p = Parts(l);
+    if (![p[0] isEqual:w[0]] || (p[1].length && w[1].length && ![p[1] isEqual:w[1]])) continue;
+    int points = [p[2] isEqual:w[2]] ? 3 : !p[2].length ? 2 : 1;
+    if (points > most) { most = points; best = l; }
+  }
+  return best;
+}
+
+@implementation NSBundle (SIMLanguages)
++ (NSArray<NSString *> *)preferredLocalizationsFromArray:(NSArray<NSString *> *)all { return [self preferredLocalizationsFromArray:all forPreferences:NSLocale.preferredLanguages]; }
++ (NSArray<NSString *> *)preferredLocalizationsFromArray:(NSArray<NSString *> *)all forPreferences:(NSArray<NSString *> *)wanted {
+  for (NSString *w in wanted ?: NSLocale.preferredLanguages) {
+    NSString *l = Match(all, w);
+    if (l) return @[ l ];
+  }
+  return all.count ? @[ all[0] ] : @[];
+}
+- (NSArray<NSString *> *)preferredLocalizations {
+  NSMutableArray<NSString *> *all = [self.localizations mutableCopy], *wanted = [NSLocale.preferredLanguages mutableCopy] ?: [NSMutableArray new];
+  [all removeObject:@"Base"];
+  // Without any of the phone's languages an app runs in the one it was written in.
+  NSString *own = self.infoDictionary[@"CFBundleDevelopmentRegion"];
+  if ([own isKindOfClass:NSString.class] && own.length) [wanted addObject:own];
+  if (all.count) return [NSBundle preferredLocalizationsFromArray:all forPreferences:wanted];
+  return [own isKindOfClass:NSString.class] && own.length ? @[ own ] : @[];
+}
+@end
