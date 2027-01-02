@@ -132,24 +132,37 @@ extension PKCanvasView: PKToolPickerObserver {
     panel?.owner = owner; guard shows != isVisible else { return }; isVisible = shows; tell { $0.toolPickerVisibilityDidChange(self) }; tell { $0.toolPickerFramesObscuredDidChange(self) }
   }
   fileprivate func close() { for i in wishes.indices where wishes[i].responder === panel?.owner { wishes[i].shows = false }; update() }
-  open func frameObscured(in view: UIView) -> CGRect { guard let panel, let window = panel.window, window === view.window || window === view else { return .null }; return view.convert(panel.frame, from: window).intersection(view.bounds) }
+  /// Nothing in a wide window, where the tools float above the page
+  open func frameObscured(in view: UIView) -> CGRect { guard let panel, !panel.floats, let window = panel.window, window === view.window || window === view else { return .null }; return view.convert(panel.frame, from: window).intersection(view.bounds) }
 }
 
-/// Undo, redo and done over the tools, their widths and colors
+/// Undo, redo and done over the tools, their widths and colors. In a wide window all of it is one bar that floats above the page.
 @MainActor private final class Panel: UIView {
   unowned let picker: PKToolPicker; weak var owner: UIResponder?
-  private var widths = false
+  private var widths = false, filled: CGFloat = 0
+  var floats: Bool { traitCollection.userInterfaceIdiom == .pad && (superview?.bounds.width ?? 0) >= 600 }
   private let row = UIScrollView()
   init(_ picker: PKToolPicker) { self.picker = picker; super.init(frame: .zero); backgroundColor = .secondarySystemBackground; layer.shadowOpacity = 0.12; layer.shadowRadius = 8; row.showsHorizontalScrollIndicator = false; accessibilityIdentifier = "PKToolPicker" }
   required init?(coder: NSCoder) { nil }
-  func place() { guard let window = superview else { return }; let high = 138 + window.safeAreaInsets.bottom; frame = CGRect(x: 0, y: window.bounds.height - high, width: window.bounds.width, height: high); autoresizingMask = [.flexibleWidth, .flexibleTopMargin]; fill() }
-  override func layoutSubviews() { super.layoutSubviews(); if row.frame.width != bounds.width { fill() } }
+  func place() {
+    guard let window = superview else { return }
+    layer.cornerRadius = floats ? 28 : 0
+    if floats { frame.size.height = Self.floating; autoresizingMask = [.flexibleLeftMargin, .flexibleRightMargin, .flexibleTopMargin] } else {
+      let high = 138 + window.safeAreaInsets.bottom
+      frame = CGRect(x: 0, y: window.bounds.height - high, width: window.bounds.width, height: high); autoresizingMask = [.flexibleWidth, .flexibleTopMargin]
+    }
+    fill()
+  }
+  private static let floating: CGFloat = 92
+  override func layoutSubviews() { super.layoutSubviews(); if let superview, filled != superview.bounds.width { place() } }
   private func button(_ symbol: String, _ label: String, _ frame: CGRect, _ work: @escaping () -> Void) -> UIButton { let new = UIButton(type: .system, primaryAction: UIAction { _ in work() }); new.setTitle(nil, for: .normal); new.setImage(UIImage(systemName: symbol), for: .normal); new.accessibilityLabel = label; new.frame = frame; addSubview(new); return new }
   func fill() {
-    guard bounds.width > 0 else { return }; subviews.forEach { $0.removeFromSuperview() }; row.subviews.forEach { $0.removeFromSuperview() }
-    let undo = owner?.undoManager, back = button("arrow.uturn.backward", "Undo", CGRect(x: 8, y: 2, width: 44, height: 40)) { [weak self] in undo?.undo(); self?.fill() }, again = button("arrow.uturn.forward", "Redo", CGRect(x: 52, y: 2, width: 44, height: 40)) { [weak self] in undo?.redo(); self?.fill() }; back.isEnabled = undo?.canUndo == true; again.isEnabled = undo?.canRedo == true
-    if picker.prefersDismissControlVisible { _ = button("checkmark", "Done", CGRect(x: bounds.width - 52, y: 2, width: 44, height: 40)) { [weak self] in self?.picker.close() } }
-    if let item = picker.accessoryItem, let action = item.primaryAction { let new = button("ellipsis.circle", item.title ?? "More", CGRect(x: bounds.width - 98, y: 2, width: 44, height: 40)) { [weak item] in if let item { let press = UIButton(primaryAction: action); _ = item; press.sendActions(for: .primaryActionTriggered) } }; if let image = item.image { new.setImage(image, for: .normal) } }
+    let floats = floats
+    guard let window = superview else { return }; filled = window.bounds.width; subviews.forEach { $0.removeFromSuperview() }; row.subviews.forEach { $0.removeFromSuperview() }
+    let undo = owner?.undoManager, back = button("arrow.uturn.backward", "Undo", CGRect(x: 8, y: floats ? 6 : 2, width: 44, height: 40)) { [weak self] in undo?.undo(); self?.fill() }, again = button("arrow.uturn.forward", "Redo", CGRect(x: floats ? 8 : 52, y: floats ? 48 : 2, width: 44, height: 40)) { [weak self] in undo?.redo(); self?.fill() }; back.isEnabled = undo?.canUndo == true; again.isEnabled = undo?.canRedo == true
+    var ends: [UIButton] = []
+    if picker.prefersDismissControlVisible { ends.append(button("checkmark", "Done", CGRect(x: bounds.width - 52, y: 2, width: 44, height: 40)) { [weak self] in self?.picker.close() }) }
+    if let item = picker.accessoryItem, let action = item.primaryAction { let new = button("ellipsis.circle", item.title ?? "More", CGRect(x: bounds.width - 98, y: 2, width: 44, height: 40)) { [weak item] in if let item { let press = UIButton(primaryAction: action); _ = item; press.sendActions(for: .primaryActionTriggered) } }; if let image = item.image { new.setImage(image, for: .normal) }; ends.append(new) }
     let current = picker.selectedToolItem; row.frame = CGRect(x: 0, y: 42, width: bounds.width, height: 54); addSubview(row); var x: CGFloat = 12
     if widths, let range = current.range {
       for i in 0..<5 { let part = CGFloat(i) / 4, wide = range.lowerBound + (range.upperBound - range.lowerBound) * part * part, dot = 5 + CGFloat(i) * 5, new = UIButton(primaryAction: UIAction { [weak self] _ in current.width = wide; self?.widths = false; self?.picker.changed() }); new.frame = CGRect(x: x, y: 2, width: 50, height: 50); new.accessibilityLabel = "Width \(i + 1)"; let ball = UIView(frame: CGRect(x: 25 - dot / 2, y: 25 - dot / 2, width: dot, height: dot)); ball.layer.cornerRadius = dot / 2; ball.backgroundColor = .label; ball.isUserInteractionEnabled = false; new.addSubview(ball); row.addSubview(new); x += 54 }
@@ -159,12 +172,23 @@ extension PKCanvasView: PKToolPickerObserver {
         new.frame = CGRect(x: x, y: 0, width: 36, height: 54); new.accessibilityLabel = item.label; new.isSelected = on; if on { new.accessibilityTraits.insert(.selected) }; let art = Art(item); art.frame = CGRect(x: 3, y: on ? 2 : 14, width: 30, height: 52); art.isUserInteractionEnabled = false; new.addSubview(art); new.clipsToBounds = true; row.addSubview(new); x += 40
       }
     }
-    row.contentSize = CGSize(width: x + 8, height: 54); guard let color = current.color else { return }; x = 16
-    for (name, one) in [("Black", UIColor.black), ("Blue", .systemBlue), ("Green", .systemGreen), ("Yellow", .systemYellow), ("Red", .systemRed)] {
-      let new = UIButton(primaryAction: UIAction { [weak self] _ in current.color = one; self?.picker.changed() }), same = one.resolvedColor(with: traitCollection) == color.resolvedColor(with: traitCollection); new.frame = CGRect(x: x, y: 102, width: 28, height: 28); new.backgroundColor = PKInkingTool.convertColor(one, from: .light, to: traitCollection.userInterfaceStyle); new.layer.cornerRadius = 14; new.accessibilityLabel = name
-      if same { new.layer.borderWidth = 3; new.layer.borderColor = UIColor.tertiarySystemBackground.cgColor; let ring = UIView(frame: new.frame.insetBy(dx: -3, dy: -3)); ring.layer.cornerRadius = 17; ring.layer.borderWidth = 2; ring.layer.borderColor = new.backgroundColor?.cgColor; ring.isUserInteractionEnabled = false; addSubview(ring) }; addSubview(new); x += 42
+    row.contentSize = CGSize(width: x + 8, height: 54)
+    // Side by side: undo over redo, the tools, two rows of colors, then done over the accessory
+    let space = window.bounds.width - 40 - 56 - (current.color == nil ? 0 : 130) - (ends.isEmpty ? 12 : 56), tools = min(x + 8, space)
+    if floats {
+      row.frame = CGRect(x: 56, y: Self.floating - 54, width: tools, height: 54)
+      let whole = window.bounds.width - 40 - space + tools
+      frame = CGRect(x: ((window.bounds.width - whole) / 2).rounded(), y: window.bounds.height - window.safeAreaInsets.bottom - 16 - Self.floating, width: whole, height: Self.floating)
+      for (i, end) in ends.enumerated() { end.frame.origin = CGPoint(x: whole - 52, y: ends.count == 1 ? (Self.floating - 40) / 2 : i == 0 ? 6 : 48) }
     }
-    let well = UIColorWell(frame: CGRect(x: x, y: 102, width: 28, height: 28)); well.selectedColor = color; well.addAction(UIAction { [weak self, weak well] _ in if let new = well?.selectedColor { current.color = new; self?.picker.changed() } }, for: .valueChanged); addSubview(well)
+    guard let color = current.color else { return }
+    var n = 0
+    func next() -> CGRect { defer { n += 1 }; return floats ? CGRect(x: 56 + tools + 12 + CGFloat(n % 3) * 40, y: 13 + CGFloat(n / 3) * 38, width: 28, height: 28) : CGRect(x: 16 + CGFloat(n) * 42, y: 102, width: 28, height: 28) }
+    for (name, one) in [("Black", UIColor.black), ("Blue", .systemBlue), ("Green", .systemGreen), ("Yellow", .systemYellow), ("Red", .systemRed)] {
+      let new = UIButton(primaryAction: UIAction { [weak self] _ in current.color = one; self?.picker.changed() }), same = one.resolvedColor(with: traitCollection) == color.resolvedColor(with: traitCollection); new.frame = next(); new.backgroundColor = PKInkingTool.convertColor(one, from: .light, to: traitCollection.userInterfaceStyle); new.layer.cornerRadius = 14; new.accessibilityLabel = name
+      if same { new.layer.borderWidth = 3; new.layer.borderColor = UIColor.tertiarySystemBackground.cgColor; let ring = UIView(frame: new.frame.insetBy(dx: -3, dy: -3)); ring.layer.cornerRadius = 17; ring.layer.borderWidth = 2; ring.layer.borderColor = new.backgroundColor?.cgColor; ring.isUserInteractionEnabled = false; addSubview(ring) }; addSubview(new)
+    }
+    let well = UIColorWell(frame: next()); well.selectedColor = color; well.addAction(UIAction { [weak self, weak well] _ in if let new = well?.selectedColor { current.color = new; self?.picker.changed() } }, for: .valueChanged); addSubview(well)
   }
 }
 /// A simple picture of a tool, tip up
