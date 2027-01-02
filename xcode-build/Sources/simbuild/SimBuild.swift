@@ -26,6 +26,9 @@ struct SimBuild: ParsableCommand {
         if let tool = ProcessInfo.processInfo.environment[ToolSteps.autolinkVariable] {
             do { Foundation.exit(try ToolSteps.extractAutolink(with: tool, Array(CommandLine.arguments.dropFirst()))) } catch { print(error); Foundation.exit(1) }
         }
+        if let linker = ProcessInfo.processInfo.environment[ToolSteps.linkerVariable] {
+            do { Foundation.exit(try ToolSteps.link(with: linker, Array(CommandLine.arguments.dropFirst()))) } catch { print(error); Foundation.exit(1) }
+        }
         main(nil)
     }
 }

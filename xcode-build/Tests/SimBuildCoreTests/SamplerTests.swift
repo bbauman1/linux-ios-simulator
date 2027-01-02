@@ -78,6 +78,14 @@ private let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent(
         for name in ["swiftc", "swift-autolink-extract"] { try FileManager.default.createSymbolicLink(atPath: folder + "/bin/" + name, withDestinationPath: "swiftly") }
         let proxied = try runProcess([tool, "tool", "link", "--", folder + "/bin/swiftc", "-o", folder + "/twice"] + objects)
         #expect(proxied.status == 0, "\(proxied.output)\(proxied.errors)")
+
+        // The Objective-C compiler's driver takes no other tool for the names, so there the linker gets each one once.
+        try Files.writeIfChanged("#!/bin/sh\nexec '\(real)' \"$@\"\n", to: folder + "/old/swiftc")
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder + "/old/swiftc")
+        let old = try runProcess([tool, "tool", "link", "--", folder + "/old/swiftc", "-use-ld=lld", "-Xlinker", "--trace", "-o", folder + "/old/it's once"] + objects)
+        try #require(old.status == 0, "\(old.output)\(old.errors)")
+        #expect((old.output + old.errors).split(separator: "\n").filter { $0.hasSuffix("/libFoundation.so") }.count == 1)
+        #expect(try runProcess([folder + "/old/it's once"]).output == "true\n")
     }
 
     @Test(arguments: ["Debug", "Release"]) func buildsAndRuns(configuration: String) throws {

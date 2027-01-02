@@ -127,12 +127,13 @@ public enum ToolSteps {
         throw CocoaError(.executableNotLoadable, userInfo: [NSFilePathErrorKey: command[0]])
     }
 
-    public static let autolinkVariable = "SIMBUILD_AUTOLINK_EXTRACT"
+    public static let autolinkVariable = "SIMBUILD_AUTOLINK_EXTRACT", linkerVariable = "SIMBUILD_LINKER"
 
     /// Links with swiftc. Every Swift object names the libraries it needs, and swiftc hands all those names to the linker, which then opens the
     /// same library once for each object. An app with thousands of files runs into Linux's limit of 65,530 mapped files that way, and the linker
     /// says "Cannot allocate memory". So simbuild takes the place of the tool that collects the names, and keeps each one once.
     public static func link(_ command: [String]) throws -> Never {
+        var command = command
         let compiler = command.first ?? "swiftc"
         let folders = compiler.contains("/") ? [compiler.deletingLastPathComponent] : (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map(String.init)
         var places: [String] = []
@@ -145,8 +146,31 @@ public enum ToolSteps {
         if let tool = places.map({ $0.appending(path: "swift-autolink-extract") }).first(where: FileManager.default.isExecutableFile(atPath:)) {
             setenv(autolinkVariable, tool, 1)
             setenv("SWIFT_DRIVER_SWIFT_AUTOLINK_EXTRACT_EXEC", try FileManager.default.destinationOfSymbolicLink(atPath: "/proc/self/exe"), 1)
+        } else if let linker = (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map({ String($0).appending(path: "ld.lld") }).first(where: FileManager.default.isExecutableFile(atPath:)) {
+            // The Objective-C compiler comes with Swift's older driver, which takes no other tool for this. There simbuild takes the linker's place.
+            setenv(linkerVariable, linker, 1)
+            command += ["-Xclang-linker", "--ld-path=" + (try FileManager.default.destinationOfSymbolicLink(atPath: "/proc/self/exe"))]
         }
         try replaceProcess(with: command)
+    }
+
+    /// The linker's arguments with each library once. Long lists come in files.
+    static func linkerArguments(_ arguments: [String]) throws -> [String] {
+        var seen: Set<String> = []
+        return try arguments.flatMap { $0.hasPrefix("@") ? splitWords(String(decoding: try read(String($0.dropFirst())), as: UTF8.self)) : [$0] }.filter { !$0.hasPrefix("-l") || seen.insert($0).inserted }
+    }
+
+    public static func link(with linker: String, _ arguments: [String]) throws -> Int32 {
+        let list = FileManager.default.temporaryDirectory.path.appending(path: "simbuild-link-" + UUID().uuidString + ".rsp")
+        let quoted = try linkerArguments(arguments).map { "\"" + $0.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\"" }
+        try Data((quoted.joined(separator: "\n") + "\n").utf8).write(to: URL(fileURLWithPath: list))
+        defer { try? FileManager.default.removeItem(atPath: list) }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: linker)
+        process.arguments = ["@" + list]
+        try process.run()
+        process.waitUntilExit()
+        return process.terminationStatus
     }
 
     /// `usr/lib/swift` of the toolchain.
