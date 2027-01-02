@@ -4876,6 +4876,21 @@ static void TestBarButtonWithoutTarget(void) {
   w.hidden = YES;
 }
 // An app that hides the bar itself gets its room too.
+@interface CountingLayout : UICollectionViewFlowLayout
+@property(nonatomic) NSInteger asked;
+@end
+@implementation CountingLayout
+- (BOOL)shouldInvalidateLayoutForBoundsChange:(CGRect)b { _asked++; [self.collectionView numberOfSections]; return NO; }
+@end
+static void TestInsetBeforeFirstLayout(void) {
+  CountingLayout *l = [CountingLayout new];
+  UICollectionView *v = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, 200, 200) collectionViewLayout:l];
+  v.contentInset = UIEdgeInsetsMake(0, 12, 6, 12);
+  CHECK(l.asked == 0);
+  [v layoutIfNeeded];
+  v.contentInset = UIEdgeInsetsMake(5, 20, 6, 12);
+  CHECK(l.asked > 0);
+}
 static void TestBarHiddenByApp(void) {
   UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   UIViewController *a = [UIViewController new];
@@ -4963,7 +4978,7 @@ static void TestMaskLeavesTree(void) {
   UIView *page = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)], *fade = [[UIView alloc] initWithFrame:page.bounds], *other = [UIView new];
   [page addSubview:fade]; [page addSubview:other];
   page.layer.mask = fade.layer;
-  CHECK(!fade.layer.superlayer && page.layer.sublayers.count == 1 && fade.superview == page, "%lu", (unsigned long)page.layer.sublayers.count);
+  CHECK(fade.layer.superlayer == page.layer && page.layer.sublayers.count == 1 && fade.superview == page, "%lu", (unsigned long)page.layer.sublayers.count);
   page.layer.mask = fade.layer;
   CHECK(page.layer.mask == fade.layer, "the mask stays");
 }
@@ -13130,7 +13145,7 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestOwnBars(); TestBarButtonWithoutTarget(); TestBarHiddenByApp(); TestRestlessLayout(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestOwnBars(); TestBarButtonWithoutTarget(); TestBarHiddenByApp(); TestInsetBeforeFirstLayout(); TestRestlessLayout(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
       TestNextPageWhileOneLeaves();

@@ -357,7 +357,7 @@ public enum ToolSteps {
             // The compiler answers most questions like one for iOS.
             let timers = holdTimers(text)
             if keepConditions {
-                let adapted = adaptForInterop(timers ?? text, hasDarwin: hasDarwin, hasOwnBundle: hasOwnBundle) ?? timers
+                let adapted = adaptForInterop(timers ?? text, hasDarwin: hasDarwin, hasOwnBundle: hasOwnBundle, namesBindable: namesBindable) ?? timers
                 let imports = rewriteSubmoduleImports(adapted ?? text) ?? adapted
                 let named = (hasUIKit ? importUIKit(imports ?? text, checksMembers: checksMembers) : nil) ?? imports
                 return (writeKeyPaths(named ?? text) ?? named).map(keep) ?? ()
@@ -582,7 +582,7 @@ public enum ToolSteps {
 
     /// Files that the compiler with interop would misread. There a module has both Darwin and Glibc once one of its files, or of its
     /// dependencies, needs Darwin, while code expects only one of them. Foundation brings Darwin along.
-    static func adaptForInterop(_ original: String, hasDarwin: Bool = true, hasOwnBundle: Bool = false) -> String? {
+    static func adaptForInterop(_ original: String, hasDarwin: Bool = true, hasOwnBundle: Bool = false, namesBindable: Bool = false) -> String? {
         // `Darwin.close(file)` says it by name, also in a file that only imports Foundation.
         let text = hasDarwin && original.contains("Darwin.") && !original.contains("canImport(Darwin)") ? showDarwin(original) ?? original : original
         let linux = hasDarwin && (text.contains("canImport(Darwin)") || text.contains(#/(?m)^\s*(?:@\w+ )?(?:public )?import (?:Foundation|UIKit|SwiftUI)\b/#)) ? text.replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) } : text
@@ -596,7 +596,11 @@ public enum ToolSteps {
         // Core Graphics and UIKit bring Linux's versions of these types too, and only Foundation's name for them is clear.
         let files = (crypto.contains("mode_t") || crypto.contains("off_t")) && !crypto.contains("typealias mode_t"), found = files && crypto.contains(#/(?m)^\s*(?:import \w+; )*(?:\w+ )?import Foundation\b/#)
         let types = found ? crypto.replacing(#/(^|[^\w.])(mode_t|off_t)\b/#) { "\($0.1)Foundation.\($0.2)" } : crypto
-        let combine = publishCombine(types) ?? types
+        let bindable = (namesBindable ? nameBindable(types) : nil) ?? types
+        // Most of Core Foundation's names are in Foundation here. A file may import only a few types of that by name.
+        let single = bindable.contains(#/\b(?:kCF|CF)[A-Z]/#) && !bindable.contains(#/import Foundation\b(?!\.)/#) && bindable.contains(#/import \w+ Foundation\./#)
+            ? bindable.replacing("import CoreFoundation", with: "import CoreFoundation; import Foundation", maxReplacements: 1) : bindable
+        let combine = publishCombine(single) ?? single
         let bundles = nameBundle(combine, hasOwn: hasOwnBundle) ?? combine
         // Foundation for Linux has an empty type of this name: see ComponentsStyle.swift in frameworks/.
         let spans = bundles.replacing(#/\bDate\.ComponentsFormatStyle\b/#, with: "Date._ComponentsFormatStyle")

@@ -334,7 +334,8 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
   [super setFrame:f];
 }
 - (void)setBounds:(CGRect)b {
-  if (_collectionViewLayout && !CGRectEqualToRect(b, self.bounds) && [_collectionViewLayout shouldInvalidateLayoutForBoundsChange:b]) [_collectionViewLayout invalidateLayoutWithContext:[_collectionViewLayout invalidationContextForBoundsChange:b]];
+  // Before the first layout there is nothing to start over. Layouts that look at the sections when asked would fix their number too early.
+  if (_placedSize.width > 0 && _collectionViewLayout && !CGRectEqualToRect(b, self.bounds) && [_collectionViewLayout shouldInvalidateLayoutForBoundsChange:b]) [_collectionViewLayout invalidateLayoutWithContext:[_collectionViewLayout invalidationContextForBoundsChange:b]];
   [super setBounds:b];
 }
 - (void)simPlace {

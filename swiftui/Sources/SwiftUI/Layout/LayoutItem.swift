@@ -97,6 +97,9 @@ struct RenderContext {
     /// The safe area as it was before the keyboard took part of it.
     var withoutKeyboard: CGRect?
     var spaces: [AnyHashable: CGPoint] = [:]
+    /// How the effects around this, such as `scaleEffect`, move what is drawn in the window. All places here leave them out.
+    var tilt: ProjectionTransform?
+    var spaceTilts: [AnyHashable: ProjectionTransform] = [:]
     var spaceSizes: [AnyHashable: CGSize] = [:]
     /// For `ContainerRelativeShape`.
     var containerShape: ContainerArea?
@@ -223,11 +226,11 @@ final class ItemModifierNode<Content: View>: Node {
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        child = reconcile(child, apart { (view as! ItemModifierView<Content>).content as any View }, env)
+        child = reconcile(child, apart { look(view, as: ItemModifierView<Content>.self) { $0.pointee.content as any View } }, env)
     }
     override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
-        let transform = (view as! ItemModifierView<Content>).transform
+        let transform = look(view, as: ItemModifierView<Content>.self) { $0.pointee.transform }
         return super.makeItems().wrapped { [host, id, env] in transform($0, host.itemID(id, $0.id), env) }
     }
 }
