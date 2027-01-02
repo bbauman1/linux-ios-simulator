@@ -1381,6 +1381,7 @@ public final class Planner {
     private func planShaders(_ shaders: [String], of target: BuildTarget, into folder: String) -> String {
         let settings = target.settings, output = folder.appending(path: "default.metallib")
         let options = searchFolders("MTL_HEADER_SEARCH_PATHS", settings).flatMap { ["-I", $0] } + settings.list("MTL_PREPROCESSOR_DEFINITIONS").flatMap { ["-D", $0] }
+            + (settings.list("MTL_COMPILER_FLAGS").contains("-fcikernel") ? ["-fcikernel"] : [])  // Core Image's kernels ask for it with #if
         // Shaders and the app's own code often share headers.
         let headers = target.headers.map { settings.expand($0.path) }.filter(Files.exists)
         add("Compile Metal shaders of \(target.name)", toolchain.metalCompiler + options + ["-o", output] + shaders,

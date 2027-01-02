@@ -3,6 +3,10 @@ import Foundation
 // Filters that move pixels: distortions, tiles, and the corners of a picture.
 
 typealias Spot = SIMD2<Float>
+extension Spot {
+  /// For `warped`: z is 1 where there is such a place
+  var place: SIMD4<Float> { x.isFinite && y.isFinite ? .init(min(max(x, -1e6), 1e6), min(max(y, -1e6), 1e6), 1, 0) : .zero }
+}
 extension Spot { var length: Float { (x * x + y * y).squareRoot() }; func turned(_ angle: Float) -> Spot { let c = cos(angle), s = sin(angle); return .init(x * c - y * s, x * s + y * c) } }
 extension CIFilter {
   func spot(_ key: String) -> Spot { let p = point(key); return .init(Float(p.x), Float(p.y)) }
@@ -14,10 +18,12 @@ private let middle = CIVector(x: 150, y: 150)
 
 extension CIImage {
   /// A picture whose every point takes its color from the place that `from` gives. It draws only the part that these places need.
-  func warped(_ extent: CGRect? = nil, _ from: @escaping (Spot) -> Spot) -> CIImage {
+  func warped(_ extent: CGRect? = nil, _ from: @escaping (Spot) -> Spot) -> CIImage { warped(extent) { Pixels($0) { x, y in from(Spot(Float(x) + 0.5, Float(y) + 0.5)).place } } }
+  /// The same with the places for a whole area at once, each as Spot.place
+  func warped(_ extent: CGRect? = nil, places: @escaping (Area) -> Pixels) -> CIImage {
     let render = render, own = self.extent
     return CIImage(extent ?? own) { area in
-      let places = Pixels(area) { x, y in let p = from(Spot(Float(x) + 0.5, Float(y) + 0.5)); return p.x.isFinite && p.y.isFinite ? .init(min(max(p.x, -1e6), 1e6), min(max(p.y, -1e6), 1e6), 1, 0) : .zero }
+      let places = places(area)
       var low = Spot(repeating: .infinity), high = Spot(repeating: -.infinity)
       for p in places.data where p.z == 1 { let s = Spot(p.x, p.y); low = pointwiseMin(low, s); high = pointwiseMax(high, s) }
       guard low.x <= high.x else { return Pixels(area) }

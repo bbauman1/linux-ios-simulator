@@ -106,14 +106,6 @@ public struct CGPDFDictionaryRef: RawRepresentable, Hashable, @unchecked Sendabl
   public init(rawValue: OpaquePointer) { self.rawValue = rawValue }
   public init(_ rawValue: OpaquePointer) { self.rawValue = rawValue }
 }
-public struct CGDataProviderSequentialCallbacks: @unchecked Sendable {
-  public var version: UInt32 = 0
-  public init() {  }
-}
-public struct CGDataProviderDirectCallbacks: @unchecked Sendable {
-  public var version: UInt32 = 0
-  public init() {  }
-}
 public struct CGDeviceColor: @unchecked Sendable {
   public var blue: Float = 0
   public var green: Float = 0
@@ -430,9 +422,6 @@ nonisolated(unsafe) public let kCGUseLegacyHDREcosystem: CFString = "kCGUseLegac
 // let kCGStatusWindowLevel: CGWindowLevel
 // let kCGTornOffMenuWindowLevel: CGWindowLevel
 // let kCGUtilityWindowLevel: CGWindowLevel
-public func CGColorSpaceCreateLinearized(_ a: CGColorSpace) -> CGColorSpace? { _idle(); return nil }
-public func CGColorSpaceCreateExtended(_ a: CGColorSpace) -> CGColorSpace? { _idle(); return nil }
-public func CGColorSpaceCreateExtendedLinearized(_ a: CGColorSpace) -> CGColorSpace? { _idle(); return nil }
 public func CGContextGetEDRTargetHeadroom(_ a: CGContext) -> Float { _idle(); return 0 }
 public func CGConvertColorDataWithFormat(_ a: Int, _ b: Int, _ c: UnsafeMutableRawPointer!, _ d: CGColorDataFormat, _ e: UnsafeMutableRawPointer!, _ f: CGColorDataFormat, _ g: CFDictionary!) -> Bool { _idle(); return false }
 public func CGImageCreateCopyWithContentHeadroom(_ a: Float, _ b: CGImage) -> CGImage? { _idle(); return nil }

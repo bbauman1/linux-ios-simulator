@@ -319,7 +319,10 @@ final class Cache<Value>: @unchecked Sendable {
 public final class CIColor: NSObject, @unchecked Sendable {
   public let red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat
   public override convenience init() { self.init(red: 0, green: 0, blue: 0, alpha: 1) }
-  public init(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat = 1) { self.red = red; self.green = green; self.blue = blue; self.alpha = alpha }
+  public init(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat = 1) { self.red = red; self.green = green; self.blue = blue; self.alpha = alpha; space = nil }
+  /// Nil if the space isn't one of red, green and blue
+  public init?(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat = 1, colorSpace: CGColorSpace) { guard colorSpace.model == .rgb else { return nil }; self.red = red; self.green = green; self.blue = blue; self.alpha = alpha; space = colorSpace }
+  private let space: CGColorSpace?
   public convenience init(cgColor: CGColor) {
     let c = cgColor.converted(to: CGColorSpace(name: CGColorSpace.sRGB)!, intent: .defaultIntent, options: nil)?.components ?? [0, 0, 0, 1]
     self.init(red: c[0], green: c.count > 3 ? c[1] : c[0], blue: c.count > 3 ? c[2] : c[0], alpha: c.last!)
@@ -331,8 +334,14 @@ public final class CIColor: NSObject, @unchecked Sendable {
   public private(set) lazy var components: UnsafePointer<CGFloat> = { let all = UnsafeMutablePointer<CGFloat>.allocate(capacity: 4); all.initialize(from: [red, green, blue, alpha], count: 4); made = all; return UnsafePointer(all) }()
   private var made: UnsafeMutablePointer<CGFloat>?
   deinit { made?.deallocate() }
-  public var colorSpace: CGColorSpace { CGColorSpace(name: CGColorSpace.sRGB)! }
-  var light: SIMD4<Float> { .init(linear(Float(red)), linear(Float(green)), linear(Float(blue)), Float(alpha)) }
+  public var colorSpace: CGColorSpace { space ?? CGColorSpace(name: CGColorSpace.sRGB)! }
+  var light: SIMD4<Float> {
+    func whole(_ v: CGFloat) -> Float { v < 0 ? -linear(Float(-v)) : linear(Float(v)) }
+    guard let space, let name = (space.name as String?)?.lowercased(), !name.hasSuffix("extendedsrgb"), !name.hasSuffix("colorspacesrgb") else { return .init(whole(red), whole(green), whole(blue), Float(alpha)) }
+    if name.contains("linearsrgb") { return .init(Float(red), Float(green), Float(blue), Float(alpha)) }
+    guard let c = CGColor(colorSpace: space, components: [red, green, blue, alpha])?.converted(to: CGColorSpace(name: CGColorSpace.sRGB)!, intent: .defaultIntent, options: nil)?.components, c.count == 4 else { return .init(whole(red), whole(green), whole(blue), Float(alpha)) }
+    return .init(whole(c[0]), whole(c[1]), whole(c[2]), Float(alpha))
+  }
   var premultiplied: SIMD4<Float> { var v = light * Float(alpha); v.w = Float(alpha); return v }
   public override func isEqual(_ object: Any?) -> Bool { (object as? CIColor).map { ($0.red, $0.green, $0.blue, $0.alpha) == (red, green, blue, alpha) } ?? false }
   public override var hash: Int { [red, green, blue, alpha].hashValue }
@@ -363,7 +372,15 @@ public struct CIContextOption: RawRepresentable, Hashable, Sendable { public let
 public struct CIImageRepresentationOption: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue } }
 /// Draws on the processor.
 public final class CIContext: NSObject, @unchecked Sendable {
-  public init(options: [CIContextOption: Any]? = nil) { plain = options?[.workingColorSpace] is NSNull; plainOutput = plain || options?[.outputColorSpace] is NSNull }
+  /// The space that filters work in, nil if colors stay as they are
+  public let workingColorSpace: CGColorSpace?
+  public let workingFormat: CIFormat
+  public init(options: [CIContextOption: Any]? = nil) {
+    let space = options?[.workingColorSpace]
+    workingColorSpace = space is NSNull ? nil : space.flatMap { CFGetTypeID($0 as AnyObject) == CGColorSpace.typeID ? ($0 as! CGColorSpace) : nil } ?? CGColorSpace(name: CGColorSpace.linearSRGB)
+    workingFormat = options?[.workingFormat] as? CIFormat ?? (options?[.workingFormat] as? NSNumber).map { CIFormat(rawValue: $0.int32Value) } ?? .RGBAh
+    plain = options?[.workingColorSpace] is NSNull; plainOutput = plain || options?[.outputColorSpace] is NSNull
+  }
   /// Without a working space nothing is converted; without one for the output, results keep the light they were worked out in.
   private let plain: Bool, plainOutput: Bool
   private func lines(_ image: CIImage, _ area: Area) -> Line {
@@ -411,7 +428,7 @@ public final class CIContext: NSObject, @unchecked Sendable {
       return new
     }
   }
-  private func file(_ image: CIImage, _ type: String, _ options: [CIImageRepresentationOption: Any]) -> Data? {
+  func file(_ image: CIImage, _ type: String, _ options: [CIImageRepresentationOption: Any]) -> Data? {
     let data = NSMutableData()
     guard let made = createCGImage(image, from: image.extent), let writer = CGImageDestinationCreateWithData(data, type as NSString, 1, nil) else { return nil }
     CGImageDestinationAddImage(writer, made, Dictionary(uniqueKeysWithValues: options.map { ($0.key.rawValue, $0.value) }) as NSDictionary)
@@ -419,7 +436,7 @@ public final class CIContext: NSObject, @unchecked Sendable {
   }
   public func pngRepresentation(of image: CIImage, format: CIFormat, colorSpace: CGColorSpace, options: [CIImageRepresentationOption: Any] = [:]) -> Data? { file(image, "public.png", options) }
   public func jpegRepresentation(of image: CIImage, colorSpace: CGColorSpace, options: [CIImageRepresentationOption: Any] = [:]) -> Data? { file(image, "public.jpeg", options) }
-  private func write(_ data: Data?, to url: URL) throws {
+  func write(_ data: Data?, to url: URL) throws {
     guard let data else { throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: url.path]) }
     try data.write(to: url)
   }
