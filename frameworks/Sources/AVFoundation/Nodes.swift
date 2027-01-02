@@ -270,11 +270,19 @@ open class AVAudioInputNode: AVAudioIONode, AVAudioMixing, @unchecked Sendable {
       if engine?.isInManualRenderingMode != true { simsound_microphone_read(block.channels[0], UInt32(block.frames), clock, Self.microphone.sampleRate) }
       return
     }
-    guard let list = given.call(UInt32(block.frames)) else { return }
-    let buffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: list)), format = given.format, stride = format.isInterleaved ? Int(format.channelCount) : 1
-    guard let first = buffers.first, first.mData != nil else { return }
-    let count = min(block.frames, Int(first.mDataByteSize) / (format.width * stride))
-    unpack({ UnsafeRawPointer(buffers[format.isInterleaved ? 0 : $0].mData!) + (format.isInterleaved ? $0 * format.width : 0) }, format, stride, count, into: block, at: 0)
+    // Something that changes the speed reads ahead, but the app is never asked for more than the engine's longest round.
+    let most = max(1, engine.map { $0.isInManualRenderingMode ? Int($0.manualRenderingMaximumFrameCount) : block.frames } ?? block.frames)
+    var at = 0
+    while at < block.frames {
+      let wanted = min(block.frames - at, most)
+      guard let list = given.call(UInt32(wanted)) else { return }
+      let buffers = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: list)), format = given.format, stride = format.isInterleaved ? Int(format.channelCount) : 1
+      guard let first = buffers.first, first.mData != nil else { return }
+      let count = min(wanted, Int(first.mDataByteSize) / (format.width * stride))
+      unpack({ UnsafeRawPointer(buffers[format.isInterleaved ? 0 : $0].mData!) + (format.isInterleaved ? $0 * format.width : 0) }, format, stride, count, into: block, at: at)
+      guard count == wanted else { return }
+      at += count
+    }
   }
 }
 open class AVAudioOutputNode: AVAudioIONode, @unchecked Sendable {}
@@ -542,8 +550,13 @@ open class AVAudioEngine: NSObject, @unchecked Sendable {
   open var manualRenderingBlock: AVAudioEngineManualRenderingBlock {
     { [unowned self] frames, list, status in
       guard isInManualRenderingMode, isRunning, let buffer = AVAudioPCMBuffer(pcmFormat: manualRenderingFormat, frameCapacity: frames) else { status?.pointee = -80801; return .cannotDoInCurrentContext }
+      // The app's input may use this very list and change it meanwhile.
+      let list = UnsafeMutableAudioBufferListPointer(list), places = list.map { ($0.mData, $0.mDataByteSize) }
       fill(buffer, frames); status?.pointee = 0
-      for (to, from) in zip(UnsafeMutableAudioBufferListPointer(list), buffer.list) { if let place = to.mData { memcpy(place, from.mData!, Int(min(to.mDataByteSize, from.mDataByteSize))) } }
+      for (i, (to, from)) in zip(places, buffer.list).enumerated() {
+        guard let place = to.0 else { continue }
+        let size = min(to.1, from.mDataByteSize); memcpy(place, from.mData!, Int(size)); list[i].mData = place; list[i].mDataByteSize = size
+      }
       return .success
     }
   }
