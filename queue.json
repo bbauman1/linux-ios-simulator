@@ -144,15 +144,6 @@
    "hurry": false
   },
   {
-   "pr": 1000449,
-   "branch": "ipad/apps-8",
-   "sha": "c3a2a6a32c2fb7962ff275591aae323cfe1300f7",
-   "title": "iPad: fixes from seven more apps, covers with a clear background and tabs in sheets",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9SiLJAcGa4xzzxkXwn6Qq6J)_\n\nThe fourth part of running open source iPad apps unedited.\n\n- **JavaScript:** apps can hand their own objects to scripts (`JSExport`), and a value passed from a script stays alive (Zavala).\n- **JSON:** the looser kind, JSON5, is read in apps with Objective-C too (legado).\n- **Text views:** a tap recognizer that shares its touches no longer stops a text view from being edited (Nextcloud Notes). An app hears about changes in a text view's storage (Neon Vision Editor, whose text was reset).\n- **Keyboard:** a bar above it that leaves its place to constraints is as wide as the keyboard.\n- **Bars:** a color for a navigation bar that has neither a title nor buttons doesn't make one appear.\n- **iPhone bars:** the main item of an editor's bar stands at the left edge on iOS 27.2, as in Apple's picture.\n- **Names:** more audio ports, and queries for Siri in modules that are on the main actor (Blankie).\n- **Sheets on iPad:** a tab bar inside a sheet is no longer cut off at the bottom, in SwiftUI and UIKit.\n- **Covers:** a full-screen cover with a clear background shows the page below it (Manicule's menus).\n- **Text fields:** the \"Paste\" menu closes with any touch beside it.\n- **Split views:** the sidebar button works when the app gives a constant for which columns show (ShoppingList).\n- **SharePlay:** the observer, the state and the sharing sheet have Apple's types, so that apps with them build (Softcover).\n\nApple's pictures, added here, confirm the colored bars and the clear covers on iPhones with iOS 18.0 and 27.2. Two things are still guesses, and the test app has pages for both: how far the tab bar stands from a sheet's edge, and the sidebar button with a constant.\n\nTests cover each of the changes in SwiftUI, UIKit and the frameworks.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6qwi5P7MAP5JYpK34N",
-   "since": 1798901509.5988421,
-   "hurry": false
-  },
-  {
    "pr": 1000450,
    "branch": "apps/seventh",
    "sha": "feb2aafa57727a70325a99f77ced538269df4d2a",
@@ -195,13 +186,14 @@
   "1000411": "it conflicts with main in uikit-bridge/Sources/UIKit/MoreNames.swift. Merge origin/main into your branch, commit, and run this again",
   "1000413": "it conflicts with main in frameworks/Sources/Darwin/Control.swift, frameworks/Sources/FoundationAdditions/AppleFoundation.swift, uikit-bridge/Sources/UIKit/MoreNames.swift, uikit/src/UIApplication.m. Merge origin/main into your branch, commit, and run this again",
   "1000394": "setup or the test apps fail on your branch together with main at 7f8f5ca. If main alone fails too, tell the thread that owns the part. The end of the output:\nFoundation no longer builds with the compiler for Objective-C, which apps with Objective-C code need.\n130 |   public init(from decoder: any Decoder) throws { var list = try decoder.unkeyedContainer(); self.init(width: try list.decode(CGFloat.self), height: try list.decode(CGFloat.self)) }\n131 |   public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(width); try list.encode(height) }\n\n/home/claude/ghost/.sim/merge/compiler/overlay/CoreFoundation/Geometry.swift:133:19: warning: 'retroactive' attribute does not apply; 'CGRect' is declared in this module; this is an error in the Swift 6 language mode\n131 |   public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(width); try list.encode(height) }\n132 | }\n133 | extension CGRect: @retroactive Codable {\n    |                   `- warning: 'retroactive' attribute does not apply; 'CGRect' is declared in this module; this is an error in the Swift 6 language mode\n134 |   public init(from decoder: any Decoder) throws { var list = try decoder.unkeyedContainer(); self.init(origin: try list.decode(CGPoint.self), size: try list.decode(CGSize.self)) }\n135 |   public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(origin); try list.encode(size) }\n\n/home/claude/ghost/.sim/merge/compiler/overlay/CoreFoundation/Geometry.swift:133:19: warning: 'retroactive' attribute does not apply; 'CGRect' is declared in this module; this is an error in the Swift 6 language mode\n131 |   public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(width); try list.encode(height) }\n132 | }\n133 | extension CGRect: @retroactive Codable {\n    |                   `- warning: 'retroactive' attribute does not apply; 'CGRect' is declared in this module; this is an error in the Swift 6 language mode\n134 |   public init(from decoder: any Decoder) throws { var list = try decoder.unkeyedContainer(); self.init(origin: try list.decode(CGPoint.self), size: try list.decode(CGSize.self)) }\n135 |   public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(origin); try list.encode(size) }\n<unknown>:0: warning: using (deprecated) legacy driver, Swift installation does not contain swift-driver at: '/home/claude/ghost/.sim/merge/.sim/objc/sim-swift/usr/bin/swift-driver-new'\n<unknown>:0: error: no such file or directory: '/home/claude/ghost/.sim/merge/compiler/overlay/../../frameworks/Sources/FoundationAdditions/AttributedStringCoding.swift'\nCode that only stock Swift needs goes between #if !SIM_OBJC_RUNTIME and #endif. The whole output is in /home/claude/ghost/.sim/merge/.sim/objc/check/log",
-  "1000434": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h. Merge origin/main into your branch, commit, and run this again"
+  "1000434": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h. Merge origin/main into your branch, commit, and run this again",
+  "1000449": "setup or the test apps fail on your branch together with main at 58f7165. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt simbuild in 174 s\nBuilt frameworks in 226 s\nCould not build swiftui. The end of /home/claude/tapsim/.sim/merge/.sim/logs/swiftui.log:\nwarning: save unknown driver flag -disable-implicit-concurrency-module-import as additional swift-frontend flag\nSwiftUI/Layout/Stacks.swift:416:54: error: contextual closure type '@MainActor (AnchorItem, AnchorItem.Place, ViewHost) -> Void' expects 3 arguments, but 2 were used in closure body\n414 |         LayoutView(layout: Choice(axes: axes), content: ShownScreens(choices: content.modifyItems {\n415 |             let id = $1\n416 |             return AnchorItem($0, id: id, env: $2) { _, host in if shown.current != id { host.scheduleAfterLayout { shown.set(id, transaction: Transaction()) } } }\n    |                                                      `- error: contextual closure type '@MainActor (AnchorItem, AnchorItem.Place, ViewHost) -> Void' expects 3 arguments, but 2 were used in closu\n417 |         }) { items in items.firstIndex { $0.id == id } ?? 0 })\n418 |     }\n\nSwiftUI/Layout/Stacks.swift:416:95: error: value of type 'AnchorItem.Place' has no member 'scheduleAfterLayout'\n414 |         LayoutView(layout: Choice(axes: axes), content: ShownScreens(choices: content.modifyItems {\n415 |             let id = $1\n416 |             return AnchorItem($0, id: id, env: $2) { _, host in if shown.current != id { host.scheduleAfterLayout { shown.set(id, transaction: Transaction()) } } }\n    |                                                                                               `- error: value of type 'AnchorItem.Place' has no member 'scheduleAfterLayout'\n417 |         }) { items in items.firstIndex { $0.id == id } ?? 0 })\n418 |     }\nThe first errors in it:\nSwiftUI/Layout/Stacks.swift:416:54: error: contextual closure type '@MainActor (AnchorItem, AnchorItem.Place, ViewHost) -> Void' expects 3 arguments, but 2 were used in closure body\nSwiftUI/Layout/Stacks.swift:416:95: error: value of type 'AnchorItem.Place' has no member 'scheduleAfterLayout'"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798901778.8229313,
-  "beat": 1798901778.8229315
+  "since": 1798901788.7693152,
+  "beat": 1798901788.7693155
  },
  "limit": 8,
  "runs": [
@@ -268,18 +260,6 @@
    ],
    "since": 1798901438.3092387,
    "beat": 1798901684.1675615
-  },
-  {
-   "by": "728e358e",
-   "kind": "check",
-   "prs": [
-    1000449
-   ],
-   "shas": [
-    "c3a2a6a32c2fb7962ff275591aae323cfe1300f7"
-   ],
-   "since": 1798901523.4689438,
-   "beat": 1798901744.3293772
   },
   {
    "by": "781ecceb",
