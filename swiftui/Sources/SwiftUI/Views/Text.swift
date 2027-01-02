@@ -206,7 +206,7 @@ private struct TextModifiersKey: EnvironmentKey { static var defaultValue: [Text
 extension EnvironmentValues { var textModifiers: [Text.Modifier] { get { self[TextModifiersKey.self] } set { self[TextModifiersKey.self] = newValue } } }
 extension View {
     /// For every text inside. What a text says itself wins.
-    private func texts(_ modifier: Text.Modifier) -> some View { transformEnvironment(\.textModifiers) { $0.append(modifier) } }
+    private func texts(_ modifier: Text.Modifier) -> some View { changeEnvironment(\.textModifiers, by: modifier) { $0.append(modifier) } }
     nonisolated public func italic(_ isActive: Bool = true) -> some View { texts(.italic(isActive)) }
     nonisolated public func underline(_ isActive: Bool = true, pattern: Text.LineStyle.Pattern = .solid, color: Color? = nil) -> some View { texts(.underline(isActive ? .init(pattern: pattern, color: color) : nil)) }
     nonisolated public func strikethrough(_ isActive: Bool = true, pattern: Text.LineStyle.Pattern = .solid, color: Color? = nil) -> some View { texts(.strikethrough(isActive ? .init(pattern: pattern, color: color) : nil)) }

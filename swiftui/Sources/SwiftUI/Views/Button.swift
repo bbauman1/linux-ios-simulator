@@ -257,6 +257,17 @@ extension View {
 private struct AlertKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues { var isInAlert: Bool { get { self[AlertKey.self] } set { self[AlertKey.self] = newValue } } }
 
+/// A button's action often holds all of the view around it, as in a row of a list, so it is another one whenever anything there changes.
+/// What the style makes of the button only knows `newest`, and isn't worked out again for that.
+private struct StyledButton: View {
+    final class Newest { var action: () -> Void = {} }
+    let style: AnyButtonStyle, configuration: PrimitiveButtonStyleConfiguration
+    @State private var newest = Newest()
+    var body: some View {
+        newest.action = configuration.action
+        return style.make(.init(role: configuration.role, label: configuration.label, action: { [newest] in newest.action() }))
+    }
+}
 public struct Button<Label: View>: View {
     let role: ButtonRole?, action: @MainActor () -> Void, label: Label
     @Environment(\.buttonStyle) private var style
@@ -264,7 +275,7 @@ public struct Button<Label: View>: View {
     @Environment(\.usesGlass) private var usesGlass
     @preconcurrency public init(role: ButtonRole? = nil, action: @escaping @MainActor () -> Void, @ViewBuilder label: () -> Label) { (self.role, self.action, self.label) = (role, action, label()) }
     public var body: some View {
-        (style ?? AnyButtonStyle(BorderlessButtonStyle())).make(.init(role: role, label: StyleContent(view: isInAlert && !usesGlass && role == .cancel ? AnyView(InARow(content: label.fontWeight(.semibold))) : AnyView(InARow(content: label))), action: action))
+        StyledButton(style: style ?? AnyButtonStyle(BorderlessButtonStyle()), configuration: .init(role: role, label: StyleContent(view: isInAlert && !usesGlass && role == .cancel ? AnyView(InARow(content: label.fontWeight(.semibold))) : AnyView(InARow(content: label))), action: action))
             .environment(\.buttonFillsRow, style?.fillsRow ?? true)
             .trait { $0.isButton = true; if let role { $0.buttonRole = role } }
     }
