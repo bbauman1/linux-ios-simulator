@@ -49,7 +49,7 @@ private struct StyleKey: EnvironmentKey { static let defaultValue = PhotosPicker
 extension EnvironmentValues { var photosPickerStyle: PhotosPickerStyle { get { self[StyleKey.self] } set { self[StyleKey.self] = newValue } } }
 
 /// What the modifiers around a picker change about it.
-struct PhotosPickerWords { var title: String?, prompt: String?, staysOpen = false, primary = PHPickerPrimaryButtonType.automatic, secondary = PHPickerSecondaryButtonType.automatic, onPrimary: (@MainActor () -> Void)?, onSecondary: (@MainActor () -> Void)? }
+struct PhotosPickerWords { var title: String?, prompt: String?, staysOpen = false, container: String?, primary = PHPickerPrimaryButtonType.automatic, secondary = PHPickerSecondaryButtonType.automatic, onPrimary: (@MainActor () -> Void)?, onSecondary: (@MainActor () -> Void)? }
 private struct WordsKey: EnvironmentKey { nonisolated(unsafe) static let defaultValue = PhotosPickerWords() }
 extension EnvironmentValues { var photosPickerWords: PhotosPickerWords { get { self[WordsKey.self] } set { self[WordsKey.self] = newValue } } }
 
@@ -159,6 +159,10 @@ extension View {
   public func photosPickerButtonType(primary: PHPickerPrimaryButtonType, secondary: PHPickerSecondaryButtonType) -> some View { transformEnvironment(\.photosPickerWords) { ($0.primary, $0.secondary) = (primary, secondary) } }
   public func photosPickerOnPrimaryAction(_ action: @escaping @MainActor () -> Void) -> some View { transformEnvironment(\.photosPickerWords) { $0.onPrimary = action } }
   public func photosPickerOnSecondaryAction(_ action: @escaping @MainActor () -> Void) -> some View { transformEnvironment(\.photosPickerWords) { $0.onSecondary = action } }
+  /// Shows only what is in this album.
+  public func photosPickerContainerIdentifier(_ containerIdentifier: String?) -> some View { transformEnvironment(\.photosPickerWords) { $0.container = containerIdentifier } }
+  /// The pictures are handed over as they are, with all they say about themselves.
+  public func photosPickerMetadataOptions(_ metadataOptions: PHPickerMetadataOptions) -> some View { self }
   public func photosPickerStyle(_ style: PhotosPickerStyle) -> some View { environment(\.photosPickerStyle, style) }
   /// The picker has no search, staging area or other extras to turn off.
   public func photosPickerDisabledCapabilities(_ capabilities: PHPickerCapabilities) -> some View { self }
@@ -218,7 +222,8 @@ private struct PhotosGrid: View {
     .accessibilityAddTraits(index == nil ? .isButton : [.isButton, .isSelected])
   }
   var body: some View {
-    let assets = _PhotoLibrary.shared.assets().filter { request.filter?._accepts($0) ?? true }
+    let album = words.container.flatMap { _PhotoLibrary.shared.test(album: $0) }
+    let assets = _PhotoLibrary.shared.assets().filter { (request.filter?._accepts($0) ?? true) && (album?($0) ?? true) }
     Group {
       if assets.isEmpty { ContentUnavailableView("No Photos", systemImage: "photo.on.rectangle") } else if isCompact {
         ScrollView(.horizontal) { HStack(spacing: 2) { ForEach(assets) { cell($0, side: 100) } } }.frame(height: 100)
@@ -246,5 +251,14 @@ private struct PhotosGrid: View {
         }
       }
     }
+  }
+}
+/// Sheets for shared albums and for Apple Reference Images. There are none of either here.
+extension View {
+  public func photosSharedAlbumCustomizationSheet(isPresented: Binding<Bool>, albumIdentifier: String?, photoLibrary: PHPhotoLibrary, onCompletion: (((any Error)?) -> Void)? = nil) -> some View {
+    _closesAtOnce(isPresented, "photosSharedAlbumCustomizationSheet: there are no shared albums") { onCompletion?(CocoaError(.featureUnsupported)) }
+  }
+  public func photosReferenceImageViewer(fileURL: Binding<URL?>, adjustedImage: CGImage? = nil, onProcessingCompletion: ((Result<URL, any Error>) -> Void)?) -> some View {
+    _closesAtOnce(Binding { fileURL.wrappedValue != nil } set: { if !$0 { fileURL.wrappedValue = nil } }, "photosReferenceImageViewer") { onProcessingCompletion?(.failure(CocoaError(.featureUnsupported))) }
   }
 }

@@ -12,6 +12,10 @@ private final class Half: AUAudioUnit, @unchecked Sendable {
     parameterTree = AUParameterTree.createTree(withChildren: [AUParameterTree.createParameter(withIdentifier: "gain", name: "Gain", address: 0, min: 0, max: 1, unit: .linearGain, unitName: nil, flags: [.flag_IsReadable, .flag_IsWritable], valueStrings: nil, dependentParameters: nil)])
     parameterTree!.implementorValueObserver = { _, value in state.gain = value }; parameterTree!.implementorValueProvider = { _ in state.gain }
   }
+  // An app frees its own memory here, once for each time that it got some.
+  var isReady = false
+  override func allocateRenderResources() throws { try super.allocateRenderResources(); isReady = true }
+  override func deallocateRenderResources() { super.deallocateRenderResources(); check(isReady, "frees only what is there"); isReady = false }
   override var inputBusses: AUAudioUnitBusArray { ins }
   override var outputBusses: AUAudioUnitBusArray { outs }
   override var internalRenderBlock: AUInternalRenderBlock {

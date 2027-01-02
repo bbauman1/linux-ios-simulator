@@ -17,3 +17,10 @@ import UIKit
   public init(role: Role, documentURL: URL) {}
   public var body: some View { EmptyView() }
 }
+extension View {
+  /// No document is ever handed in here, so none of these are called.
+  @MainActor @preconcurrency public func onAssignedDocumentWillSubmit(_ action: @escaping @Sendable (URL) async -> Bool) -> some View { self }
+  @MainActor @preconcurrency public func onAssignedDocumentDidSubmit(_ action: @escaping (URL) -> Void) -> some View { self }
+  @MainActor @preconcurrency public func onAssignedDocumentWillWithdraw(_ action: @escaping @Sendable (URL) async -> Bool) -> some View { self }
+  @MainActor @preconcurrency public func onAssignedDocumentDidWithdraw(_ action: @escaping (URL) -> Void) -> some View { self }
+}

@@ -1,3 +1,4 @@
+@_exported import CoreAudioCTypes
 @_exported import Foundation
 
 public typealias AudioFormatID = UInt32
@@ -9,23 +10,14 @@ public let kAudioFormatFlagIsFloat: AudioFormatFlags = 1, kAudioFormatFlagIsBigE
 public let kAudioFormatFlagIsNonInterleaved: AudioFormatFlags = 32, kAudioFormatFlagsNativeEndian: AudioFormatFlags = 0, kAudioFormatFlagsNativeFloatPacked: AudioFormatFlags = 9
 public let kAudioChannelLayoutTag_Mono: AudioChannelLayoutTag = 100 << 16 | 1, kAudioChannelLayoutTag_Stereo: AudioChannelLayoutTag = 101 << 16 | 2
 
-public struct AudioStreamBasicDescription: Equatable, Sendable {
-  public var mSampleRate = 0.0, mFormatID: AudioFormatID = 0, mFormatFlags: AudioFormatFlags = 0, mBytesPerPacket: UInt32 = 0, mFramesPerPacket: UInt32 = 0, mBytesPerFrame: UInt32 = 0, mChannelsPerFrame: UInt32 = 0
-  public var mBitsPerChannel: UInt32 = 0, mReserved: UInt32 = 0
-  public init() {}
-  public init(mSampleRate: Double, mFormatID: AudioFormatID, mFormatFlags: AudioFormatFlags, mBytesPerPacket: UInt32, mFramesPerPacket: UInt32, mBytesPerFrame: UInt32, mChannelsPerFrame: UInt32, mBitsPerChannel: UInt32, mReserved: UInt32) {
-    self.mSampleRate = mSampleRate; self.mFormatID = mFormatID; self.mFormatFlags = mFormatFlags; self.mBytesPerPacket = mBytesPerPacket; self.mFramesPerPacket = mFramesPerPacket; self.mBytesPerFrame = mBytesPerFrame
-    self.mChannelsPerFrame = mChannelsPerFrame; self.mBitsPerChannel = mBitsPerChannel; self.mReserved = mReserved
+// The structures themselves are in modules/CoreAudioCTypes, because the C++ of packages uses them too.
+extension AudioStreamBasicDescription: @retroactive Equatable {
+  public static func == (a: Self, b: Self) -> Bool {
+    a.mSampleRate == b.mSampleRate && a.mFormatID == b.mFormatID && a.mFormatFlags == b.mFormatFlags && a.mBytesPerPacket == b.mBytesPerPacket && a.mFramesPerPacket == b.mFramesPerPacket
+      && a.mBytesPerFrame == b.mBytesPerFrame && a.mChannelsPerFrame == b.mChannelsPerFrame && a.mBitsPerChannel == b.mBitsPerChannel && a.mReserved == b.mReserved
   }
 }
-public struct AudioBuffer {
-  public var mNumberChannels: UInt32, mDataByteSize: UInt32, mData: UnsafeMutableRawPointer?
-  public init(mNumberChannels: UInt32 = 0, mDataByteSize: UInt32 = 0, mData: UnsafeMutableRawPointer? = nil) { self.mNumberChannels = mNumberChannels; self.mDataByteSize = mDataByteSize; self.mData = mData }
-}
-/// A count, and the first of that many buffers.
-public struct AudioBufferList {
-  public var mNumberBuffers: UInt32, mBuffers: AudioBuffer
-  public init(mNumberBuffers: UInt32 = 0, mBuffers: AudioBuffer = .init()) { self.mNumberBuffers = mNumberBuffers; self.mBuffers = mBuffers }
+extension AudioBufferList {
   public static func sizeInBytes(maximumBuffers: Int) -> Int { MemoryLayout<AudioBufferList>.size + (maximumBuffers - 1) * MemoryLayout<AudioBuffer>.stride }
   public static func allocate(maximumBuffers: Int) -> UnsafeMutableAudioBufferListPointer {
     let raw = UnsafeMutableRawPointer.allocate(byteCount: sizeInBytes(maximumBuffers: maximumBuffers), alignment: 16); raw.initializeMemory(as: UInt8.self, repeating: 0, count: sizeInBytes(maximumBuffers: maximumBuffers))

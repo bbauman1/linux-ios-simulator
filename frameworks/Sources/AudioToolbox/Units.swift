@@ -17,11 +17,6 @@ public typealias AudioUnitParameterID = UInt32
 public typealias AudioUnitParameterValue = Float32
 public typealias AURenderCallback = (UnsafeMutableRawPointer, UnsafeMutablePointer<AudioUnitRenderActionFlags>, UnsafePointer<AudioTimeStamp>, UInt32, UInt32, UnsafeMutablePointer<AudioBufferList>?) -> OSStatus
 public typealias AudioUnitPropertyListenerProc = (UnsafeMutableRawPointer, AudioUnit, AudioUnitPropertyID, AudioUnitScope, AudioUnitElement) -> Void
-public struct AudioUnitRenderActionFlags: OptionSet, Sendable {
-  public var rawValue: UInt32; public init(rawValue: UInt32) { self.rawValue = rawValue }
-  public static let unitRenderAction_PreRender = Self(rawValue: 1 << 2), unitRenderAction_PostRender = Self(rawValue: 1 << 3), unitRenderAction_OutputIsSilence = Self(rawValue: 1 << 4), offlineUnitRenderAction_Preflight = Self(rawValue: 1 << 5)
-  public static let offlineUnitRenderAction_Render = Self(rawValue: 1 << 6), offlineUnitRenderAction_Complete = Self(rawValue: 1 << 7), unitRenderAction_PostRenderError = Self(rawValue: 1 << 8), unitRenderAction_DoNotCheckRenderArgs = Self(rawValue: 1 << 9)
-}
 public struct AudioComponentFlags: OptionSet, Sendable { public let rawValue: UInt32; public init(rawValue: UInt32) { self.rawValue = rawValue }; public static let unsearchable = Self(rawValue: 1), sandboxSafe = Self(rawValue: 2), isV3AudioUnit = Self(rawValue: 4), requiresAsyncInstantiation = Self(rawValue: 8), canLoadInProcess = Self(rawValue: 16) }
 public struct AudioComponentInstantiationOptions: OptionSet, Sendable { public let rawValue: UInt32; public init(rawValue: UInt32) { self.rawValue = rawValue }; public static let loadOutOfProcess = Self(rawValue: 1), loadInProcess = Self(rawValue: 2) }
 public struct AudioComponentDescription: Equatable, Hashable, Sendable {
