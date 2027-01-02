@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import SimBuildCore
 
@@ -9,6 +10,15 @@ import Testing
         /a.m:2:8: error: incompatible block pointer types sending 'void (^)(__strong id, BOOL)' to parameter of type 'void (^)(__strong id, bool)'
         """) == "a.done = ^(BOOL value) { };\n[b run:^(id x, bool y) { }]; c = ^(bool z) { };")
         #expect(BoolBlocks.rewrite(text, path: "/a.m", errors: "/a.m:1:8: error: something else") == nil)
+    }
+    @Test func givesFunctionsTheTypeOfTheirHeader() throws {
+        let header = FileManager.default.temporaryDirectory.appendingPathComponent("bool-\(UUID().uuidString).h").path
+        defer { try? FileManager.default.removeItem(atPath: header) }
+        try "#import <a.h>\nint draw(id data,\n  bool pattern);\nvoid other(BOOL x);\n".write(toFile: header, atomically: true, encoding: .utf8)
+        let text = "static int a;\nint draw(id data, BOOL pattern) {\n  BOOL x = pattern;\n}\n"
+        #expect(BoolBlocks.concerns(text) && !BoolBlocks.concerns("- (void)a:(BOOL)b {\n}"))
+        #expect(BoolBlocks.rewrite(text, path: "/a.m", errors: "/a.m:2:5: error: conflicting types for 'draw'\n\(header):2:5: note: previous declaration is here")
+            == text.replacingOccurrences(of: "BOOL pattern)", with: "bool pattern)"))
     }
 }
 

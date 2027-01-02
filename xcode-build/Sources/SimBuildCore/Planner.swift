@@ -1285,6 +1285,8 @@ public final class Planner {
         // Apple's C++ library brings uint32_t along with most of its headers, and libraries such as GEOS forget to ask for it.
         if !host, isCxx { arguments += ["-include", "cstdint"] }
         if !host, isCxx, let names = cxxNames { arguments += ["-include", names] }
+        // With Apple's C++ library, <cmath> has these outside of std too.
+        if !host, isCxx, !isObjC, notes.isTrue("asks for finite numbers without std", about: source.path, { ($0.contains("isfinite") || $0.contains("isnan") || $0.contains("isinf")) && $0.contains(#/(?m)(^|[^:\w.>])(isfinite|isnan|isinf)\(/#) }) { arguments += ["-include", "math.h"] }
         // From Apple's <sys/cdefs.h>
         if !host, !isObjC, notes.isTrue("names __unused", about: source.path, { $0.contains("__unused") }) { arguments.append("-D__unused=__attribute__((__unused__))") }
         if !host, isCxx, !toolchain.objcInterop, target.sources.contains(where: { $0.path.pathExtension == "mm" }) { arguments += ["-include", "cmath"] }
