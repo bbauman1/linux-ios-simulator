@@ -18,6 +18,8 @@ open class JSVirtualMachine: NSObject, @unchecked Sendable {
     return context.called(held, this!, (0..<Int(count)).map { arguments![$0]! }, &thrown!.pointee)
   }, { object in let held = Unmanaged<Held>.fromOpaque(object!); held._withUnsafeGuaranteedRef { $0.drops }.list.append(held) })
   public override init() { _ = Self.hooks; raw = js_machine_new() }
+  /// Apple's may answer nil, so apps unwrap it.
+  public convenience init?(_ nothing: Void = ()) { self.init() }
   deinit { js_machine_free(raw); while let held = drops.list.popLast() { held.release() } }
   func newContext(_ owner: JSContext) -> OpaquePointer { lock.withLock { js_enter(raw); return js_context_new(raw, Unmanaged.passUnretained(owner).toOpaque()) } }
   func freeContext(_ context: OpaquePointer) { lock.withLock { js_enter(raw); js_context_free(context) }; free() }
