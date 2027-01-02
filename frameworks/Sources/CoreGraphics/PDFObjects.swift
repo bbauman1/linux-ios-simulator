@@ -502,7 +502,7 @@ extension CGPDFDocument {
                 left -= 1
                 let count = sim_pdf_outline_title(_handle, one, nil, 0)
                 var units = [UInt16](repeating: 0, count: count + 1), point = [Double.nan, .nan]
-                _ = sim_pdf_outline_title(_handle, one, &units, count)
+                _ = sim_pdf_outline_title(_handle, one, &units, units.count)
                 let entry = NSMutableDictionary()
                 entry[kCGPDFOutlineTitle as String] = String(decoding: units.prefix(count).prefix { $0 != 0 }, as: UTF16.self)
                 let page = sim_pdf_outline_page(_handle, one, &point)
@@ -537,7 +537,7 @@ private func at(_ array: CGPDFArrayRef, _ index: Int) -> PDFObject? { PDFObject.
 public func CGPDFArrayGetCount(_ array: CGPDFArrayRef) -> Int { PDFObject.of(array).items?.count ?? 0 }
 @discardableResult public func CGPDFArrayGetObject(_ array: CGPDFArrayRef, _ index: Int, _ value: UnsafeMutablePointer<CGPDFObjectRef?>?) -> Bool {
     guard let found = at(array, index) else { return false }
-    value?.pointee = CGPDFObjectRef(found.pointer)
+    value?.pointee = found.pointer
     return true
 }
 @discardableResult public func CGPDFArrayGetNull(_ array: CGPDFArrayRef, _ index: Int) -> Bool { at(array, index)?.type == .null }
@@ -551,14 +551,14 @@ public func CGPDFArrayGetCount(_ array: CGPDFArrayRef) -> Int { PDFObject.of(arr
 @discardableResult public func CGPDFArrayGetStream(_ array: CGPDFArrayRef, _ index: Int, _ value: UnsafeMutablePointer<CGPDFStreamRef?>?) -> Bool { at(array, index)?.put(.stream, value) ?? false }
 public typealias CGPDFArrayApplierBlock = (Int, CGPDFObjectRef, UnsafeMutableRawPointer?) -> Bool
 public func CGPDFArrayApplyBlock(_ array: CGPDFArrayRef, _ block: CGPDFArrayApplierBlock, _ info: UnsafeMutableRawPointer?) {
-    for (i, one) in (PDFObject.of(array).items ?? []).enumerated() where !block(i, CGPDFObjectRef(one.target.pointer), info) { return }
+    for (i, one) in (PDFObject.of(array).items ?? []).enumerated() where !block(i, one.target.pointer, info) { return }
 }
 
 private func of(_ dictionary: CGPDFDictionaryRef, _ key: UnsafePointer<CChar>) -> PDFObject? { PDFObject.of(dictionary)[String(cString: key)] }
 public func CGPDFDictionaryGetCount(_ dictionary: CGPDFDictionaryRef) -> Int { PDFObject.of(dictionary).entries?.count ?? 0 }
 @discardableResult public func CGPDFDictionaryGetObject(_ dictionary: CGPDFDictionaryRef, _ key: UnsafePointer<CChar>, _ value: UnsafeMutablePointer<CGPDFObjectRef?>?) -> Bool {
     guard let found = of(dictionary, key) else { return false }
-    value?.pointee = CGPDFObjectRef(found.pointer)
+    value?.pointee = found.pointer
     return true
 }
 @discardableResult public func CGPDFDictionaryGetBoolean(_ dictionary: CGPDFDictionaryRef, _ key: UnsafePointer<CChar>, _ value: UnsafeMutablePointer<CGPDFBoolean>?) -> Bool { of(dictionary, key)?.put(.boolean, value) ?? false }
@@ -574,7 +574,7 @@ public typealias CGPDFDictionaryApplierFunction = (UnsafePointer<CChar>, CGPDFOb
 public typealias CGPDFDictionaryApplierBlock = (UnsafePointer<CChar>, CGPDFObjectRef, UnsafeMutableRawPointer?) -> Bool
 public func CGPDFDictionaryApplyFunction(_ dictionary: CGPDFDictionaryRef, _ function: CGPDFDictionaryApplierFunction, _ info: UnsafeMutableRawPointer?) { CGPDFDictionaryApplyBlock(dictionary, { function($0, $1, $2); return true }, info) }
 public func CGPDFDictionaryApplyBlock(_ dictionary: CGPDFDictionaryRef, _ block: CGPDFDictionaryApplierBlock, _ info: UnsafeMutableRawPointer?) {
-    for (key, one) in (PDFObject.of(dictionary).entries ?? [:]).sorted(by: { $0.key < $1.key }) where !key.withCString({ block($0, CGPDFObjectRef(one.target.pointer), info) }) { return }
+    for (key, one) in (PDFObject.of(dictionary).entries ?? [:]).sorted(by: { $0.key < $1.key }) where !key.withCString({ block($0, one.target.pointer, info) }) { return }
 }
 
 public func CGPDFStringGetLength(_ string: CGPDFStringRef) -> Int { if case .string(let all) = PDFObject.of(string).value { all.count - 1 } else { 0 } }
