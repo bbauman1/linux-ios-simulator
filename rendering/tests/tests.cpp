@@ -1878,6 +1878,14 @@ static void more_image_files() {
     CHECK(is(p.at(0, 1), 255, 0, 0) && is(p.at(3, 1), 255, 0, 0) && is(p.at(0, 0), 0, 255, 0) && is(p.at(1, 0), 255, 0, 0) && is(p.at(2, 0), 0, 255, 0));
     sr_release(i);
 
+    // Xcode's own kind of PNG: red, half clear green, blue, clear
+    static const uint8_t apple[] = {137,80,78,71,13,10,26,10,0,0,0,4,67,103,66,73,80,0,32,2,43,213,179,127,0,0,0,13,73,72,68,82,0,0,0,2,0,0,0,2,8,6,0,0,0,114,182,13,36,0,0,0,20,73,68,65,84,99,100,96,248,255,159,161,129,177,145,229,63,3,35,3,99,3,67,3,0,55,98,28,126,0,0,0,0,73,69,78,68,174,66,96,130};
+    SrImage *own = sr_image_create_encoded(apple, sizeof apple, 1);
+    CHECK(own);
+    if (own) { const Pixels q = read(own); CHECK(is(q.at(0, 0), 255, 0, 0, 255, 0) && is(q.at(1, 0), 0, 128, 0, 128, 0) && is(q.at(0, 1), 0, 0, 255, 255, 0) && is(q.at(1, 1), 0, 0, 0, 0, 0)); }
+    sr_release(own);
+    for (size_t n = 0; n < sizeof apple; n++) sr_release(sr_image_create_encoded(apple, n, 1));  // cut off anywhere, like other PNGs: no crash
+
     // Needs an encoder that not every machine has
     file.clear();
     for (int i = 0; i < w * h; i++) px[1][i * 4] = i % w < w / 2 ? 250 : 20, px[1][i * 4 + 1] = 90;

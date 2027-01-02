@@ -138,6 +138,7 @@ sk_sp<SkColorFilter> tint_filter(SkColor4f);
 sk_sp<SkColorFilter> matrix_filter(const double *matrix20);
 sk_sp<SkSurface> make_surface(int w, int h);
 sk_sp<SkSurface> surface_on(void *pixels, int w, int h, int64_t bytes_per_row);  // the same on somebody else's memory
+std::vector<uint8_t> plain_png(const void *data, size_t length);  // from Apple's own kind of PNG, else empty
 std::unique_ptr<class SkCodec> open_codec(const void *data, size_t length);  // PNG, JPEG or WebP
 SrImage *wrap_image(sk_sp<SkImage>, double scale);
 bool encode_image(SkImage *, double jpeg_quality, SrDataWriter, void *user);

@@ -1662,6 +1662,11 @@ static void TestEffects(void) {
   CHECK(Read(back, SR_MATERIAL) == 0);
 }
 static void TestButtons(void) {
+  UIButton *lines = [UIButton new];
+  [lines setTitle:@"add\nphoto" forState:UIControlStateNormal];
+  CGFloat oneLine = lines.intrinsicContentSize.height;
+  lines.titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
+  CHECK(lines.titleLabel.numberOfLines == 0 && lines.intrinsicContentSize.height > oneLine + 10);
   UIView *root = FreshRoot();
   UIImage *plus = [UIImage systemImageNamed:@"plus"];
   UIButtonConfiguration *c = [UIButtonConfiguration borderedButtonConfiguration];
