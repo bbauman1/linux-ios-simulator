@@ -135,7 +135,9 @@
    "title": "Glass over small movements is twice as fast, and apps see the version of iOS",
    "body": "## What changes\nFound with open source apps made for iOS 26 and 27, opened unedited.\n\n**Speed**\n- Glass over a page where only a little moves, such as falling dots or a small animation, is worked out again only in the tiles that read what changed. A page with many glass cards over moving dots takes 6 ms a picture instead of 17. The result is at most one step of 255 off while something moves, and exact once it rests.\n\n**Fixes**\n- `ProcessInfo.operatingSystemVersion`, `operatingSystemVersionString` and `isOperatingSystemAtLeast(_:)` tell the version of iOS in apps without Objective-C too. They told that of Linux, such as 6.18, so apps turned off features of newer systems.\n- SwiftUI views hosted with `sizingOptions = .intrinsicContentSize` get their new room also when something asked for their size before the next frame. A chat's messages stayed invisible until the screen was touched.\n- Permission questions keep to the left in apps written from right to left: they are in the system's language.\n\n**Test pages** in app 14, for Apple's pictures\n- `beyond-safe-area`: what a border, mask, overlay or background after `ignoresSafeArea` covers.\n- `light-tints`: labels of prominent buttons in light tints, also in bars.\n\n## Checks\nRenderer 11,128 checks, SwiftUI 837 tests, UIKit 1,288 (iOS 27) and 2,990 (iOS 18), Foundation additions 257, all passing. New tests compare glass that was kept with glass drawn afresh, for five kinds of glass.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
    "since": 1798884448.6650052,
-   "hurry": false
+   "hurry": false,
+   "ok": "46d8224ec1ad1ef3314618e9cad42688bd189f09",
+   "on": "1ae2318ae53dc76feb0b7586565f548a2b925a3f"
   },
   {
    "pr": 1000386,
@@ -178,8 +180,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798885362.8916304,
-  "beat": 1798885362.8916304
+  "since": 1798885367.7082522,
+  "beat": 1798885367.7082524
  },
  "limit": 8,
  "runs": [
@@ -206,18 +208,6 @@
    ],
    "since": 1798883683.2314882,
    "beat": 1798885291.2257652
-  },
-  {
-   "by": "18edd0d3",
-   "kind": "check",
-   "prs": [
-    1000385
-   ],
-   "shas": [
-    "46d8224ec1ad1ef3314618e9cad42688bd189f09"
-   ],
-   "since": 1798884454.6940773,
-   "beat": 1798885328.0501287
   },
   {
    "by": "83416590",
