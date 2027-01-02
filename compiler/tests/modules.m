@@ -70,6 +70,26 @@ static BOOL Watching(void) {
   @autoreleasepool { Watcher *gone = [Watcher new]; [q addObserver:gone forKeyPath:@"name" options:0 context:NULL]; }
   q.name = @"c"; return YES;
 }
+/// Checks for an iOS version follow the look that the app runs with. Other systems are no matter of ours.
+static BOOL Versions(void) {
+  setenv("SIM_IOS", "18", 1);
+  int seen = 0;
+  if (@available(iOS 13.0, *)) seen |= 1;
+  if (@available(iOS 27.0, *)) seen |= 2;
+  if (!@available(iOS 26, *)) seen |= 4;
+  if (@available(macOS 99, watchOS 99, *)) seen |= 8;
+  if (__builtin_available(iOS 13, *)) seen |= 16;
+  return seen == (1 | 4 | 8 | 16);
+}
+/// Reading a file without asking for its encoding, and the file system's name of a URL.
+static BOOL Reading(void) {
+  NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString], *text = @"h\u00e9llo";
+  if (![text writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:NULL]) return NO;
+  NSURL *url = [NSURL fileURLWithPath:path];
+  char name[1024];
+  return [[NSString stringWithContentsOfFile:path usedEncoding:nil error:NULL] isEqual:text] && [[NSString stringWithContentsOfURL:url usedEncoding:nil error:NULL] isEqual:text]
+      && [url getFileSystemRepresentation:name maxLength:sizeof name] && !strcmp(name, path.UTF8String) && !strcmp(url.fileSystemRepresentation, name);
+}
 int main(void) {
   @autoreleasepool {
     SInt32 four = 4;
@@ -87,6 +107,9 @@ int main(void) {
     BOOL vectors = Vectors(), watching = Watching();
     puts(vectors ? "ok vectors and bit fields in objects" : "FAIL vectors in objects");
     puts(watching ? "ok observers that come and go" : "FAIL observers that come and go");
-    return ok && !problem && !wrong && vectors && watching ? 0 : 1;
+    BOOL versions = Versions(), reading = Reading();
+    puts(versions ? "ok version checks" : "FAIL version checks");
+    puts(reading ? "ok reading without an encoding" : "FAIL reading without an encoding");
+    return ok && !problem && !wrong && vectors && watching && versions && reading ? 0 : 1;
   }
 }
