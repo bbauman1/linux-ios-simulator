@@ -85,7 +85,8 @@
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nA 3D scene without any lights was black here. Apple's simulator shows its surfaces in their plain colors, and now tapsim does too. Many small SceneKit apps add no lights.\n\n**Fixed**, all measured on Apple's simulator (iOS 18.0 and 27.2 give the same numbers)\n- Without a light, or with only hidden lights or ambient ones, `blinn`, `phong` and `lambert` surfaces show their plain color. Any other light ends that, even one with an intensity of 0. Physically based surfaces stay dark.\n- Ambient light counts once. It was added twice, so scenes with a lamp and ambient light were too bright.\n- Physically based surfaces in even light were too bright at their edges. At the edge of an orange ball red was 135 where Apple has 106; now it is 117.\n\n**Not yet**\n- With the default light on, the edge of a physically based ball is still up to 28 brighter than Apple's.\n\n**Tests**\n13 new checks with Apple's numbers in SceneKitPictureTests (63 pass). SceneKitTests (290) pass with the final version; the overlay, particle, shape and game scene tests passed before the last change, which only concerns physically based surfaces. MetalScope's example, a 360 degree picture, was black and now shows and turns.\n\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
    "since": 1798850137.4202926,
    "ok": "c681410f05ecb32fac3c60abb0add07b1b3669b8",
-   "on": "95704789bafe9a130554a676850545e60d742108"
+   "on": "95704789bafe9a130554a676850545e60d742108",
+   "pull": 685
   },
   {
    "pr": 1000249,
@@ -628,7 +629,8 @@
   "1000237": 681,
   "1000242": 682,
   "1000245": 683,
-  "1000247": 684
+  "1000247": 684,
+  "1000248": 685
  },
  "clashed": [
   "mapkit/shared-names",
