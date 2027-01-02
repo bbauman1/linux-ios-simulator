@@ -548,7 +548,9 @@ final class PackageLoader {
     private func compiledLibrary(_ name: String, _ json: [String: Any], directory: String) -> String? {
         if let own = OwnLibrary.path(for: name) { return own }
         if let path = json["path"] as? String { return absolute(path, relativeTo: directory) }
-        return Self.downloaded(name, package: directory)
+        // A package in a local folder has them in the folder of the whole build.
+        let scratch = ["root-build", ".build"].map { options.locations.packages.appending(path: "\($0)/checkouts/\(directory.lastPathComponent)") }
+        return ([directory] + scratch).lazy.compactMap { Self.downloaded(name, package: $0) }.first
     }
     /// SwiftPM puts what it downloads beside the folder with the packages, under the package's name in small letters.
     static func downloaded(_ name: String, package: String) -> String? {
