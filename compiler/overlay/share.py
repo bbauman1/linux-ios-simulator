@@ -101,7 +101,7 @@ def apart(text):
         for m in d.members:
             if m.kind not in ('var', 'let') or not m.shown: continue
             i = m.text.index(m.code); first = re.match(rf'.*?\b{m.kind}\s+(?=`?{m.name}\b)', m.code, re.S)[0]; parts = [p.strip() for p in split(m.code[len(first):], ',')]
-            if len(parts) < 2 or not all(re.match(rf'`?{WORD}`?\s*([:=]|$)', p) for p in parts): continue
+            if '{' in parts[0] or len(parts) < 2 or not all(re.match(rf'`?{WORD}`?\s*([:=]|$)', p) for p in parts): continue
             for k in range(len(parts) - 2, -1, -1):
                 if re.fullmatch(rf'`?{WORD}`?', parts[k]): parts[k] += ': ' + until(split(parts[k + 1], ':')[1])
             body = body.replace(m.text, m.text[:i] + '\n  '.join(first + p for p in parts) + m.text[i + len(m.code):], 1)
