@@ -98,6 +98,52 @@ BOOL SIMTileKinds(void) {
   return near.enabled && lamp.enabled && [lamp isEqualToNode:lamp] && ![SKNode nodeWithFileNamed:@"nothing"] && [SKReferenceNode referenceNodeWithFileNamed:@"nothing"].children.count == 0;
 }
 
+@implementation Chase
+- (BOOL)isValidNextState:(Class)next { return next == Rest.class; }
+- (void)didEnterWithPreviousState:(GKState *)previous { self.entered += 1; }
+@end
+@implementation Rest
+- (void)didEnterWithPreviousState:(GKState *)previous { self.before = previous; }
+@end
+@implementation Health
+- (void)updateWithDeltaTime:(NSTimeInterval)seconds { self.points += seconds; }
+@end
+
+BOOL SIMPlayKinds(void) {
+  Chase *chase = [Chase state]; Rest *rest = [Rest state]; GKStateMachine *mind = [GKStateMachine stateMachineWithStates:@[chase, rest]];
+  if (![mind enterState:Chase.class] || [mind enterState:Chase.class] || ![mind enterState:Rest.class] || chase.entered != 1 || rest.before != chase || mind.currentState != rest) return NO;
+  if ([mind stateForClass:Chase.class] != chase || rest.stateMachine != mind) return NO;
+
+  GKEntity *enemy = [GKEntity entity]; Health *health = [Health new]; [enemy addComponent:health]; [enemy updateWithDeltaTime:2];
+  GKComponentSystem<Health *> *all = [[GKComponentSystem alloc] initWithComponentClass:Health.class]; [all addComponentWithEntity:enemy]; [all updateWithDeltaTime:1];
+  if (health.points != 3 || [enemy componentForClass:Health.class] != health || all.components.count != 1 || all[0] != health) return NO;
+  [enemy removeComponentForClass:Health.class]; if (enemy.components.count) return NO;
+
+  GKGridGraph<GKGridGraphNode *> *grid = [GKGridGraph graphFromGridStartingAt:(vector_int2){0, 0} width:3 height:3 diagonalsAllowed:NO];
+  GKGridGraphNode *from = [grid nodeAtGridPosition:(vector_int2){0, 0}], *to = [grid nodeAtGridPosition:(vector_int2){2, 0}];
+  if ([from findPathToNode:to].count != 3) return NO;
+  [grid removeNodes:@[[grid nodeAtGridPosition:(vector_int2){1, 0}]]];
+  if ([grid findPathFromNode:from toNode:to].count != 5 || grid.nodes.count != 8 || [grid nodeAtGridPosition:(vector_int2){1, 0}]) return NO;
+
+  vector_float2 square[] = {{4, 4}, {4, 6}, {6, 6}, {6, 4}}; GKPolygonObstacle *wall = [GKPolygonObstacle obstacleWithPoints:square count:4];
+  GKObstacleGraph *around = [GKObstacleGraph graphWithObstacles:@[wall] bufferRadius:0.5];
+  GKGraphNode2D *a = [GKGraphNode2D nodeWithPoint:(vector_float2){0, 5}], *b = [GKGraphNode2D nodeWithPoint:(vector_float2){10, 5}];
+  [around connectNodeUsingObstacles:a]; [around connectNodeUsingObstacles:b];
+  if (wall.vertexCount != 4 || [around findPathFromNode:a toNode:b].count < 3) return NO;
+
+  GKQuadtree<NSString *> *tree = [GKQuadtree quadtreeWithBoundingQuad:(GKQuad){{0, 0}, {10, 10}} minimumCellSize:1]; [tree addElement:@"here" withPoint:(vector_float2){1, 1}];
+  if ([tree elementsInQuad:(GKQuad){{0, 0}, {2, 2}}].count != 1 || [tree elementsInQuad:(GKQuad){{5, 5}, {9, 9}}].count) return NO;
+
+  GKRuleSystem *rules = [GKRuleSystem new]; __block int asked = 0;
+  [rules addRule:[GKRule ruleWithBlockPredicate:^BOOL(GKRuleSystem *s) { asked += 1; return YES; } action:^(GKRuleSystem *s) { [s assertFact:@"near" grade:0.5]; }]]; [rules evaluate];
+  if (!asked || [rules gradeForFact:@"near"] != 0.5f) return NO;
+  GKRandomDistribution *die = [GKRandomDistribution d6]; for (int i = 0; i < 50; i++) { NSInteger n = [die nextInt]; if (n < 1 || n > 6) return NO; }
+  if ([[GKMersenneTwisterRandomSource alloc] initWithSeed:5].nextInt != [[GKMersenneTwisterRandomSource alloc] initWithSeed:5].nextInt) return NO;
+  GKAgent2D *hunter = [GKAgent2D new], *prey = [GKAgent2D new]; prey.position = (vector_float2){100, 0}; hunter.maxSpeed = 10; hunter.maxAcceleration = 10;
+  hunter.behavior = [GKBehavior behaviorWithGoal:[GKGoal goalToSeekAgent:prey] weight:1]; for (int i = 0; i < 30; i++) [hunter updateWithDeltaTime:0.1];
+  return hunter.position.x > 1;
+}
+
 /// Has only two of the methods, as most apps do
 @interface Opponent : NSObject <GKMatchDelegate, GKMatchmakerViewControllerDelegate, GKLocalPlayerListener>
 @end

@@ -1,0 +1,231 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+GKARC4RandomSource
+ dropValues(_:) dropValuesWithCount:
+ init(seed:) initWithSeed:
+GKAgent2D
+ update(deltaTime:) updateWithDeltaTime:
+GKAgent3D
+ update(deltaTime:) updateWithDeltaTime:
+GKBehavior
+ init(goal:weight:) behaviorWithGoal:weight:
+ init(goals:) behaviorWithGoals:
+ init(goals:andWeights:) behaviorWithGoals:andWeights:
+ init(weightedGoals:) behaviorWithWeightedGoals:
+ remove(_:) removeGoal:
+ setWeight(_:for:) setWeight:forGoal:
+ weight(for:) weightForGoal:
+GKBillowNoiseSource
+ init(frequency:octaveCount:persistence:lacunarity:seed:) initWithFrequency:octaveCount:persistence:lacunarity:seed:
+GKCheckerboardNoiseSource
+ checkerboardNoise(withSquareSize:) checkerboardNoiseWithSquareSize:
+ init(squareSize:) initWithSquareSize:
+GKCircleObstacle
+ init(radius:) initWithRadius:
+GKComponent
+ update(deltaTime:) updateWithDeltaTime:
+GKComponentSystem
+ addComponent(foundIn:) addComponentWithEntity:
+ classForGenericArgument(at:) classForGenericArgumentAtIndex:
+ init(componentClass:) initWithComponentClass:
+ removeComponent(foundIn:) removeComponentWithEntity:
+ update(deltaTime:) updateWithDeltaTime:
+GKCompositeBehavior
+ init(behaviors:) behaviorWithBehaviors:
+ init(behaviors:andWeights:) behaviorWithBehaviors:andWeights:
+ remove(_:) removeBehavior:
+ setWeight(_:for:) setWeight:forBehavior:
+ weight(for:) weightForBehavior:
+GKConstantNoiseSource
+ constantNoise(withValue:) constantNoiseWithValue:
+ init(value:) initWithValue:
+GKCylindersNoiseSource
+ cylindersNoise(withFrequency:) cylindersNoiseWithFrequency:
+ init(frequency:) initWithFrequency:
+GKDecisionNode
+ createBranch(predicate:attribute:) createBranchWithPredicate:attribute:
+ createBranch(value:attribute:) createBranchWithValue:attribute:
+ createBranch(weight:attribute:) createBranchWithWeight:attribute:
+GKDecisionTree
+ export(to:error:) exportToURL:error:
+ findAction(forAnswers:) findActionForAnswers:
+ init(attribute:) initWithAttribute:
+ init(examples:actions:attributes:) initWithExamples:actions:attributes:
+ init(url:error:) initWithURL:error:
+GKEntity
+ update(deltaTime:) updateWithDeltaTime:
+GKGameModel
+ apply(_:) applyGameModelUpdate:
+ gameModelUpdates(for:) gameModelUpdatesForPlayer:
+ isLoss(for:) isLossForPlayer:
+ isWin(for:) isWinForPlayer:
+ score(for:) scoreForPlayer:
+GKGaussianDistribution
+ init(randomSource:lowestValue:highestValue:) initWithRandomSource:lowestValue:highestValue:
+ init(randomSource:mean:deviation:) initWithRandomSource:mean:deviation:
+GKGoal
+ init(toAlignWith:maxDistance:maxAngle:) goalToAlignWithAgents:maxDistance:maxAngle:
+ init(toAvoid:maxPredictionTime:)#[GKAgent] goalToAvoidAgents:maxPredictionTime:
+ init(toAvoid:maxPredictionTime:)#[GKObstacle] goalToAvoidObstacles:maxPredictionTime:
+ init(toCohereWith:maxDistance:maxAngle:) goalToCohereWithAgents:maxDistance:maxAngle:
+ init(toFleeAgent:) goalToFleeAgent:
+ init(toFollow:maxPredictionTime:forward:) goalToFollowPath:maxPredictionTime:forward:
+ init(toInterceptAgent:maxPredictionTime:) goalToInterceptAgent:maxPredictionTime:
+ init(toReachTargetSpeed:) goalToReachTargetSpeed:
+ init(toSeekAgent:) goalToSeekAgent:
+ init(toSeparateFrom:maxDistance:maxAngle:) goalToSeparateFromAgents:maxDistance:maxAngle:
+ init(toStayOn:maxPredictionTime:) goalToStayOnPath:maxPredictionTime:
+ init(toWander:) goalToWander:
+GKGraph
+ add(_:) addNodes:
+ connectToLowestCostNode(node:bidirectional:) connectNodeToLowestCostNode:bidirectional:
+ findPath(from:to:) findPathFromNode:toNode:
+ init(_:) initWithNodes:
+ remove(_:) removeNodes:
+GKGraphNode
+ addConnections(to:bidirectional:) addConnectionsToNodes:bidirectional:
+ cost(to:) costToNode:
+ estimatedCost(to:) estimatedCostToNode:
+ findPath(from:) findPathFromNode:
+ findPath(to:) findPathToNode:
+ removeConnections(to:bidirectional:) removeConnectionsToNodes:bidirectional:
+GKGraphNode2D
+ init(point:) initWithPoint:
+ node(withPoint:) nodeWithPoint:
+GKGraphNode3D
+ init(point:) initWithPoint:
+ node(withPoint:) nodeWithPoint:
+GKGridGraph
+ classForGenericArgument(at:) classForGenericArgumentAtIndex:
+ connectToAdjacentNodes(node:) connectNodeToAdjacentNodes:
+ init(fromGridStartingAt:width:height:diagonalsAllowed:) initFromGridStartingAt:width:height:diagonalsAllowed:
+ init(fromGridStartingAt:width:height:diagonalsAllowed:nodeClass:) initFromGridStartingAt:width:height:diagonalsAllowed:nodeClass:
+ node(atGridPosition:) nodeAtGridPosition:
+GKGridGraphNode
+ init(gridPosition:) initWithGridPosition:
+GKLinearCongruentialRandomSource
+ init(seed:) initWithSeed:
+GKMersenneTwisterRandomSource
+ init(seed:) initWithSeed:
+GKMeshGraph
+ classForGenericArgument(at:) classForGenericArgumentAtIndex:
+ connectUsingObstacles(node:) connectNodeUsingObstacles:
+ init(bufferRadius:minCoordinate:maxCoordinate:) initWithBufferRadius:minCoordinate:maxCoordinate:
+ init(bufferRadius:minCoordinate:maxCoordinate:nodeClass:) initWithBufferRadius:minCoordinate:maxCoordinate:nodeClass:
+ triangle(at:) triangleAtIndex:
+GKMinmaxStrategist
+ bestMove(for:) bestMoveForPlayer:
+ randomMove(for:fromNumberOfBestMoves:) randomMoveForPlayer:fromNumberOfBestMoves:
+GKNSPredicateRule
+ evaluatePredicate(in:) evaluatePredicateWithSystem:
+ init(predicate:) initWithPredicate:
+GKNoise
+ add(_:) addWithNoise:
+ applyTurbulence(frequency:power:roughness:seed:) applyTurbulenceWithFrequency:power:roughness:seed:
+ clamp(lowerBound:upperBound:) clampWithLowerBound:upperBound:
+ displaceWithNoises(x:y:z:) displaceXWithNoise:yWithNoise:zWithNoise:
+ init(_:) initWithNoiseSource:
+ init(_:gradientColors:) initWithNoiseSource:gradientColors:
+ init(componentNoises:selectionNoise:) noiseWithComponentNoises:selectionNoise:
+ init(componentNoises:selectionNoise:componentBoundaries:boundaryBlendDistances:) noiseWithComponentNoises:selectionNoise:componentBoundaries:boundaryBlendDistances:
+ maximum(_:) maximumWithNoise:
+ minimum(_:) minimumWithNoise:
+ move(by:) moveBy:
+ multiply(_:) multiplyWithNoise:
+ raiseToPower(_:) raiseToPowerWithNoise:
+ remapValues(toCurveWithControlPoints:) remapValuesToCurveWithControlPoints:
+ remapValues(toTerracesWithPeaks:terracesInverted:) remapValuesToTerracesWithPeaks:terracesInverted:
+ rotate(by:) rotateBy:
+ scale(by:) scaleBy:
+ value(atPosition:) valueAtPosition:
+GKNoiseMap
+ init(_:) initWithNoise:
+ init(_:size:origin:sampleCount:seamless:) initWithNoise:size:origin:sampleCount:seamless:
+ interpolatedValue(at:) interpolatedValueAtPosition:
+ setValue(_:at:) setValue:atPosition:
+ value(at:) valueAtPosition:
+GKObstacleGraph
+ classForGenericArgument(at:) classForGenericArgumentAtIndex:
+ connectUsingObstacles(node:) connectNodeUsingObstacles:
+ connectUsingObstacles(node:ignoring:) connectNodeUsingObstacles:ignoringObstacles:
+ connectUsingObstacles(node:ignoringBufferRadiusOf:) connectNodeUsingObstacles:ignoringBufferRadiusOfObstacles:
+ init(obstacles:bufferRadius:) initWithObstacles:bufferRadius:
+ init(obstacles:bufferRadius:nodeClass:) initWithObstacles:bufferRadius:nodeClass:
+ isConnectionLocked(from:to:) isConnectionLockedFromNode:toNode:
+ lockConnection(from:to:) lockConnectionFromNode:toNode:
+ nodes(for:) nodesForObstacle:
+ unlockConnection(from:to:) unlockConnectionFromNode:toNode:
+GKOctree
+ add(_:at:) addElement:withPoint:
+ add(_:in:) addElement:withBox:
+ elements(at:) elementsAtPoint:
+ elements(in:) elementsInBox:
+ init(boundingBox:minimumCellSize:) initWithBoundingBox:minimumCellSize:
+ remove(_:) removeElement:
+ remove(_:using:) removeElement:withNode:
+GKPath
+ float2(at:) float2AtIndex:
+ float3(at:) float3AtIndex:
+ init(graphNodes:radius:) initWithGraphNodes:radius:
+ point(at:) pointAtIndex:
+GKPerlinNoiseSource
+ init(frequency:octaveCount:persistence:lacunarity:seed:) initWithFrequency:octaveCount:persistence:lacunarity:seed:
+GKPolygonObstacle
+ vertex(at:) vertexAtIndex:
+GKQuadtree
+ add(_:at:) addElement:withPoint:
+ add(_:in:) addElement:withQuad:
+ elements(at:) elementsAtPoint:
+ elements(in:) elementsInQuad:
+ init(boundingQuad:minimumCellSize:) initWithBoundingQuad:minimumCellSize:
+ remove(_:) removeElement:
+ remove(_:using:) removeElement:withNode:
+GKRTree
+ elements(inBoundingRectMin:rectMax:) elementsInBoundingRectMin:rectMax:
+ init(maxNumberOfChildren:) initWithMaxNumberOfChildren:
+GKRandom
+ nextInt(upperBound:) nextIntWithUpperBound:
+GKRandomDistribution
+ init(forDieWithSideCount:) distributionForDieWithSideCount:
+ init(lowestValue:highestValue:) distributionWithLowestValue:highestValue:
+ init(randomSource:lowestValue:highestValue:) initWithRandomSource:lowestValue:highestValue:
+ nextInt(upperBound:) nextIntWithUpperBound:
+GKRandomSource
+ arrayByShufflingObjects(in:) arrayByShufflingObjectsInArray:
+ init(coder:) initWithCoder:
+GKRidgedNoiseSource
+ init(frequency:octaveCount:lacunarity:seed:) initWithFrequency:octaveCount:lacunarity:seed:
+GKRule
+ evaluatePredicate(in:) evaluatePredicateWithSystem:
+ init(blockPredicate:action:) ruleWithBlockPredicate:action:
+ init(predicate:assertingFact:grade:) ruleWithPredicate:assertingFact:grade:
+ init(predicate:retractingFact:grade:) ruleWithPredicate:retractingFact:grade:
+ performAction(in:) performActionWithSystem:
+GKRuleSystem
+ add(_:)#GKRule addRule:
+ add(_:)#[GKRule] addRulesFromArray:
+ grade(forFact:) gradeForFact:
+ maximumGrade(forFacts:) maximumGradeForFacts:
+ minimumGrade(forFacts:) minimumGradeForFacts:
+GKSCNNodeComponent
+ init(node:) initWithNode:
+GKSKNodeComponent
+ init(node:) initWithNode:
+GKScene
+ init(fileNamed:) sceneWithFileNamed:
+ init(fileNamed:rootNode:) sceneWithFileNamed:rootNode:
+GKSphereObstacle
+ init(radius:) initWithRadius:
+GKSpheresNoiseSource
+ init(frequency:) initWithFrequency:
+ spheresNoise(withFrequency:) spheresNoiseWithFrequency:
+GKState
+ didEnter(from:) didEnterWithPreviousState:
+ update(deltaTime:) updateWithDeltaTime:
+ willExit(to:) willExitWithNextState:
+GKStateMachine
+ enter(_:) enterState:
+ init(states:) initWithStates:
+ update(deltaTime:) updateWithDeltaTime:
+GKVoronoiNoiseSource
+ init(frequency:displacement:distanceEnabled:seed:) initWithFrequency:displacement:distanceEnabled:seed:
+ voronoiNoise(withFrequency:displacement:distanceEnabled:seed:) voronoiNoiseWithFrequency:displacement:distanceEnabled:seed:

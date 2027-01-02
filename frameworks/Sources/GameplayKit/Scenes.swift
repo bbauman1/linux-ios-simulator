@@ -37,7 +37,7 @@ extension GKNoise {
         set { _gradient = newValue.map { at, color in var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0; color.getRed(&r, green: &g, blue: &b, alpha: &a); return (at.doubleValue, SIMD4(Double(r), Double(g), Double(b), Double(a))) }.sorted { $0.at < $1.at } }
     }
     public convenience init(_ noiseSource: GKNoiseSource, gradientColors: [NSNumber: UIColor]) { self.init(noiseSource); self.gradientColors = gradientColors }
-    public convenience init(noiseSource: GKNoiseSource, gradientColors: [NSNumber: UIColor]) { self.init(noiseSource); self.gradientColors = gradientColors }
+    /*@nonobjc*/ public convenience init(noiseSource: GKNoiseSource, gradientColors: [NSNumber: UIColor]) { self.init(noiseSource); self.gradientColors = gradientColors }
 }
 
 /// Ties a SpriteKit node to an entity. As the delegate of an agent it moves the node with it.

@@ -1,6 +1,7 @@
 #import <SpriteKit/SpriteKit.h>
 #import <SceneKit/SceneKit.h>
 #import <GameKit/GameKit.h>
+#import <GameplayKit/GameplayKit.h>
 NS_ASSUME_NONNULL_BEGIN
 /// A node of a game, written in Objective-C as the games before Swift are
 @interface Ship : SKSpriteNode
@@ -15,6 +16,17 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) NSInteger updates, actions, physics, sizes;
 @property (nonatomic, strong, nullable) SKView *shownIn;
 @end
+/// What an enemy does, in states and components
+@interface Chase : GKState
+@property (nonatomic) NSInteger entered;
+@end
+@interface Rest : GKState
+@property (nonatomic, weak, nullable) GKState *before;
+@end
+@interface Health : GKComponent
+@property (nonatomic) double points;
+@end
+BOOL SIMPlayKinds(void);
 /// Tile maps, lights and shaders, made with the methods of their classes
 @interface Board : SKTileMapNode
 @end

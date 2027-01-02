@@ -93,12 +93,6 @@ def sameas(n):
 def accelerate():   # Objective-C's Accelerate.h brings in the header with the functions.
     modules('Accelerate'); subprocess.run([sys.executable, here + '/c-functions.py', 'Accelerate', root, inc + '/Accelerate/vDSP.h', tmp + '/Accelerate/ForC.swift'], check=True, stdout=subprocess.DEVNULL)
     return ['-import-underlying-module']
-def gameplay():
-    G = E.get('GNUSTEP_PREFIX', '/opt/openswift/gnustep'); d = here + '/GameplayKit'
-    shutil.copytree(d + '/include', inc + '/GameplayKit', dirs_exist_ok=True); shutil.copy(d + '/StateMachine.swift', tmp + '/GameplayKit/StateMachine.swift')
-    subprocess.run(['clang', '-O2', '-fPIC', '-fobjc-runtime=gnustep-2.0', '-fblocks', '-fexceptions', '-fobjc-exceptions', '-fobjc-arc', '-w', '-DGNUSTEP', '-DGNUSTEP_BASE_LIBRARY=1', '-D_NATIVE_OBJC_EXCEPTIONS',
-                    '-isystem', G + '/include', '-c', d + '/StateMachine.m', '-o', tmp + '/GKState.o'], check=True)
-    return ['-import-underlying-module', tmp + '/GKState.o']
 def coremidi(): modules('CoreMIDITypes'); return []
 def coreaudiotypes(): modules('CoreAudioCTypes', 'CoreMIDITypes'); return []
 def audiotoolbox():   # C's functions, and a header for them under each of the names that C code imports
@@ -119,9 +113,10 @@ def audiotoolbox():   # C's functions, and a header for them under each of the n
 # compiler/overlay/objc/NAME.h has what such a header can't: structures, sets of choices and delegates, for Swift too. NAME.swift is compiled along.
 OBJC = {'AuthenticationServices', 'Contacts', 'DeviceCheck', 'LocalAuthentication', 'MapKit', 'SafariServices', 'StoreKit', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit'}
 # Of these, Objective-C gets everything that it can express, under the names in objc/NAME.names. share.py says how. objc/NAME.more.h has what comes after the classes.
-SHARED = {'_StoreKit_UIKit': [], 'GameKit': [], 'CoreMotion': [], 'SceneKit': ['SpriteKit', 'CoreImage', 'CoreVideo', 'ModelIO', 'Metal', 'IOSurface'], 'SpriteKit': ['CoreImage', 'CoreVideo', 'Metal', 'IOSurface'], 'IOSurface': [], 'Metal': ['IOSurface'], 'CoreVideo': ['Metal', 'IOSurface'], 'CoreImage': ['CoreVideo', 'Metal', 'IOSurface'], 'ModelIO': [], 'MetalPerformanceShaders': ['Metal'], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
+SHARED = {'_StoreKit_UIKit': [], 'GameplayKit': ['SpriteKit', 'SceneKit'], 'GameKit': [], 'CoreMotion': [], 'SceneKit': ['SpriteKit', 'CoreImage', 'CoreVideo', 'ModelIO', 'Metal', 'IOSurface'], 'SpriteKit': ['CoreImage', 'CoreVideo', 'Metal', 'IOSurface'], 'IOSurface': [], 'Metal': ['IOSurface'], 'CoreVideo': ['Metal', 'IOSurface'], 'CoreImage': ['CoreVideo', 'Metal', 'IOSurface'], 'ModelIO': [], 'MetalPerformanceShaders': ['Metal'], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
 # The same for whole families: these classes with all of their children. share.py's opened() prepares them.
-FAMILIES = {'SpriteKit': ['SKNode', 'SKView'], 'SceneKit': ['SCNNode', 'SCNView', 'SCNScene']}
+FAMILIES = {'SpriteKit': ['SKNode', 'SKView'], 'SceneKit': ['SCNNode', 'SCNView', 'SCNScene'],
+            'GameplayKit': ['GKState', 'GKEntity', 'GKComponent', 'GKGraphNode', 'GKRule', 'GKRandomSource']}
 def shared(n, files=None):
     read = lambda p: open(p).read() if os.path.exists(p) else ''
     s = share.Shared({f: refs.prepare(n, re.sub(r'^#if !canImport\(\w+\)\n(?:(?!#(?:else|if|endif)).*\n)*#endif\n', '', open(f).read(), flags=re.M)) for f in files or swift_files(folder(n))}, read(f'{here}/objc/{n}.names'), read(own(n)), [shared(o) for o in SHARED[n]], n == 'Metal')
@@ -170,7 +165,7 @@ def header(n, files):
         with open(types, 'w') as f: f.write((open(own(n)).read() if os.path.exists(own(n)) else '#import <Foundation/Foundation.h>\n') + '\n'.join(s.header) + '\n')
     has = os.path.exists(types); flags = []; parts = ''; exports = '  export *\n'
     if n in SHARED:   # Only what the Swift module passes on too. Core Video's users don't get all of Metal's operators.
-        exports = ''.join(f'  export {m}\n' for m in sorted({'Foundation', *{'MetalKit': ['UIKit'], 'SceneKit': ['Metal', 'SpriteKit', 'UIKit']}.get(n, []), *re.findall(r'^@_exported import (\w+)', '\n'.join(open(f).read() for f in files), re.M)}))
+        exports = ''.join(f'  export {m}\n' for m in sorted({'Foundation', *{'MetalKit': ['UIKit'], 'SceneKit': ['Metal', 'SpriteKit', 'UIKit'], 'GameplayKit': ['UIKit']}.get(n, []), *re.findall(r'^@_exported import (\w+)', '\n'.join(open(f).read() for f in files), re.M)}))
     # Other modules are built at the same time, and clang looks at every map in the folder: at its size first, and at the text later. So the
     # map that others see is written once, in one step. Until then the module has a map of its own.
     own_map = f'{tmp}/{n}/own.modulemap'; seen = f'{d}/module.modulemap'
@@ -249,7 +244,7 @@ def subclassed(n, text):
     return text[:start] + '\n'.join(body) + text[end:]
 def linked(flags):  # The compiler would take objects and archives for Swift files.
     return [w for f in flags for w in (('-Xlinker', f) if f.endswith(('.o', '.a')) else (f,))]
-SPECIAL = {'CryptoKit': cryptokit, 'Security': security, 'Compression': compression, 'Network': network, 'JavaScriptCore': javascript, 'PDFKit': pdf, 'CoreMIDI': coremidi, 'CoreAudioTypes': coreaudiotypes, 'AudioToolbox': audiotoolbox, 'GameplayKit': gameplay, 'simd': simd, 'Metal': metal,
+SPECIAL = {'CryptoKit': cryptokit, 'Security': security, 'Compression': compression, 'Network': network, 'JavaScriptCore': javascript, 'PDFKit': pdf, 'CoreMIDI': coremidi, 'CoreAudioTypes': coreaudiotypes, 'AudioToolbox': audiotoolbox, 'simd': simd, 'Metal': metal,
            'SpriteKit': box2d, 'SceneKit': bullet, '_MapData': mapdata, 'System': system, 'CoreText': renderer, 'ImageIO': sameas('ImageIO'), 'CoreImage': coreimage, 'CoreML': coreml, 'Accelerate': accelerate,
            'SwiftData': lambda: swift_files(f'{fw}/Sources/SQLiteFile')}
 def swift_files(d): return sorted(os.path.join(p, f) for p, _, fs in os.walk(d) for f in fs if f.endswith('.swift'))

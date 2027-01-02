@@ -107,7 +107,7 @@ if [ -e "$ov/include/WebKit/WebKit.h" ] && [ -n "${UIKIT_LIB:-}" ] && [ -n "${OB
     quiet "${C[@]}" -fno-modules -Wno-deprecated-declarations -c metal/Painter.m -o "$O/Painter.o"
     quiet "${C[@]}" -fno-modules -Wno-deprecated-declarations -c metal/Game.m -o "$O/Game.o"
     quiet "$SWIFTC" "${F[@]}" -Xcc -I"$ov/include" -Xcc -I"$ov/essentials" -Xcc -I../../objc-frameworks/include -I metal metal/main.swift "$O/Painter.o" "$O/Game.o" \
-      -L "$UIKIT_LIB" -L "$OBJC_FRAMEWORKS" -lUIKit -lMediaFrameworks -lCoreFoundation -lswiftMetalPerformanceShaders -lswiftCoreImage -lswiftSceneKit -lswiftSpriteKit -lswiftGameKit -Xlinker --allow-shlib-undefined -o "$O/metal"
+      -L "$UIKIT_LIB" -L "$OBJC_FRAMEWORKS" -lUIKit -lMediaFrameworks -lCoreFoundation -lswiftMetalPerformanceShaders -lswiftCoreImage -lswiftSceneKit -lswiftSpriteKit -lswiftGameKit -lswiftGameplayKit -Xlinker --allow-shlib-undefined -o "$O/metal"
     python3 ../../frameworks/Tests/OnUIKit/make-scene.py "$O/Small.sks"
     TAPSIM_METALC=$(realpath ../../objc-frameworks/metal/metalc) HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/metal" "$O/Small.sks"
   fi

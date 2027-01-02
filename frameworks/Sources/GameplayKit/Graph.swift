@@ -87,17 +87,18 @@ open class GKGridGraphNode: GKGraphNode {
 }
 
 open class GKGraph: NSObject {
-    public private(set) var nodes: [GKGraphNode]?
-    public override init() { nodes = []; super.init() }
-    public init(_ nodes: [GKGraphNode]) { self.nodes = nodes; super.init() }
+    private var all: [GKGraphNode]
+    open var nodes: [GKGraphNode]? { all }
+    public override init() { all = []; super.init() }
+    public init(_ nodes: [GKGraphNode]) { all = nodes; super.init() }
     /// Without nodes
-    public required init?(coder: NSCoder) { nodes = []; super.init() }
+    public required init?(coder: NSCoder) { all = []; super.init() }
 
-    open func add(_ nodes: [GKGraphNode]) { for node in nodes where !self.nodes!.contains(where: { $0 === node }) { self.nodes!.append(node) } }
+    open func add(_ nodes: [GKGraphNode]) { for node in nodes where !all.contains(where: { $0 === node }) { all.append(node) } }
     open func remove(_ nodes: [GKGraphNode]) {
         let gone = Set(nodes.map(ObjectIdentifier.init))
-        self.nodes!.removeAll { gone.contains(ObjectIdentifier($0)) }
-        for node in self.nodes! + nodes { node.connectedNodes.removeAll { gone.contains(ObjectIdentifier($0)) } }
+        all.removeAll { gone.contains(ObjectIdentifier($0)) }
+        for node in all + nodes { node.connectedNodes.removeAll { gone.contains(ObjectIdentifier($0)) } }
         for node in nodes { node.connectedNodes = [] }
     }
     open func connectToLowestCostNode(node: GKGraphNode, bidirectional: Bool) {

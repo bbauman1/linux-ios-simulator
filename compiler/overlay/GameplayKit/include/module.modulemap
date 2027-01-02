@@ -1,4 +1,0 @@
-module GameplayKit [system] {
-  header "StateMachine.h"
-  export *
-}

@@ -18,6 +18,8 @@ open class GKStateMachine: NSObject {
         for state in states { state.stateMachine = self }
     }
     open func state<T: GKState>(forClass stateClass: T.Type) -> T? { states[ObjectIdentifier(stateClass)] as? T }
+    /// The same for a class that is only known while the app runs
+    func _state(_ stateClass: AnyClass) -> GKState? { states[ObjectIdentifier(stateClass)] }
     open func canEnterState(_ stateClass: AnyClass) -> Bool { states[ObjectIdentifier(stateClass)] != nil && currentState?.isValidNextState(stateClass) ?? true }
     @discardableResult
     open func enter(_ stateClass: AnyClass) -> Bool {

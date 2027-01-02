@@ -115,7 +115,7 @@ open class GKNoise: NSObject, @unchecked Sendable {
     var _gradient: [(at: Double, color: SIMD4<Double>)] = [(-1, .init(0, 0, 0, 1)), (1, .init(1, 1, 1, 1))]
 
     public init(_ noiseSource: GKNoiseSource) { field = { noiseSource.value($0) }; super.init() }
-    public convenience init(noiseSource: GKNoiseSource) { self.init(noiseSource) }
+    /*@nonobjc*/ public convenience init(noiseSource: GKNoiseSource) { self.init(noiseSource) }
     public override convenience init() { self.init(GKNoiseSource()) }
     /// Chooses among noises by the value of another: the range from -1 to 1 is shared equally, or cut at the boundaries, with a soft change around each.
     public convenience init(componentNoises noises: [GKNoise], selectionNoise: GKNoise) {
@@ -167,7 +167,7 @@ open class GKNoise: NSObject, @unchecked Sendable {
     open func maximum(_ noise: GKNoise) { join(noise, max) }
     open func minimum(_ noise: GKNoise) { join(noise, min) }
     open func displaceWithNoises(x: GKNoise, y: GKNoise, z: GKNoise) { let a = x.field, b = y.field, c = z.field; place { $0 + SIMD3(a($0), b($0), c($0)) } }
-    open func displaceXWithNoise(_ x: GKNoise, yWithNoise y: GKNoise, zWithNoise z: GKNoise) { displaceWithNoises(x: x, y: y, z: z) }
+    /*@nonobjc*/ open func displaceXWithNoise(_ x: GKNoise, yWithNoise y: GKNoise, zWithNoise z: GKNoise) { displaceWithNoises(x: x, y: y, z: z) }
     open func applyTurbulence(frequency: Double, power: Double, roughness: Int32, seed: Int32) {
         let push = (0..<3).map { GKPerlinNoiseSource(frequency: frequency, octaveCount: Int(roughness), persistence: 0.5, lacunarity: 2, seed: seed &+ Int32($0) &* 101) }
         place { p in let q = p + SIMD3(0.193, 0.402, 0.776); return p + SIMD3(push[0].value(q), push[1].value(q), push[2].value(q)) * power }
@@ -201,8 +201,8 @@ open class GKNoiseMap: NSObject, @unchecked Sendable {
 
     public override convenience init() { self.init(GKNoise()) }
     public convenience init(_ noise: GKNoise) { self.init(noise, size: .init(1, 1), origin: .init(0, 0), sampleCount: .init(100, 100), seamless: false) }
-    public convenience init(noise: GKNoise) { self.init(noise) }
-    public convenience init(noise: GKNoise, size: vector_double2, origin: vector_double2, sampleCount: vector_int2, seamless: Bool) { self.init(noise, size: size, origin: origin, sampleCount: sampleCount, seamless: seamless) }
+    /*@nonobjc*/ public convenience init(noise: GKNoise) { self.init(noise) }
+    /*@nonobjc*/ public convenience init(noise: GKNoise, size: vector_double2, origin: vector_double2, sampleCount: vector_int2, seamless: Bool) { self.init(noise, size: size, origin: origin, sampleCount: sampleCount, seamless: seamless) }
     /// Seamless maps can be laid side by side: near the edges they turn into the noise on the other side.
     public init(_ noise: GKNoise, size: vector_double2, origin: vector_double2, sampleCount: vector_int2, seamless: Bool) {
         self.size = size; self.origin = origin; self.sampleCount = .init(max(sampleCount.x, 1), max(sampleCount.y, 1)); isSeamless = seamless; _noise = noise

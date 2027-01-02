@@ -116,8 +116,8 @@ def apart(text):
 NUMBERS = {'Int': 'NSInteger', 'UInt': 'NSUInteger', 'Bool': 'BOOL', 'Float': 'float', 'Double': 'double', 'Int8': 'int8_t', 'UInt8': 'uint8_t', 'Int16': 'int16_t', 'UInt16': 'uint16_t',
            'Int32': 'int32_t', 'UInt32': 'uint32_t', 'Int64': 'int64_t', 'UInt64': 'uint64_t', 'CGFloat': 'CGFloat'}
 FIELDS = {'Int': 'NSUInteger', 'UInt': 'unsigned long', 'ObjCBool': 'BOOL', 'SIMD2<Float>': 'simd_float2', 'SIMD4<Float>': 'simd_float4'}  # of structures
-VALUES = {'NSRange', 'CGAffineTransform', 'CGImagePropertyOrientation', 'CGVector', 'CGSize', 'CGPoint', 'CGRect', 'TimeInterval', 'CFTimeInterval', 'Void', 'simd_float2', 'simd_float3', 'simd_float4', 'simd_float2x2', 'simd_float3x3', 'matrix_float2x2', 'matrix_float3x3', 'matrix_float4x4', 'simd_float4x4', 'simd_quatf'}
-OBJECTS = {'String', 'Data', 'URL', 'Error', 'Any', 'AnyObject', 'NSObject', 'NSNumber', 'NSError', 'Date', 'Bundle', 'NSObjectProtocol', 'DispatchQueue', 'IOSurfaceRef', 'NSZone', 'CGImage', 'CGColorSpace', 'UIView', 'UIImage', 'CALayer', 'RunLoop', 'RunLoop.Mode', 'NSCoder', 'AnyHashable', 'AnyClass', 'CGContext', 'CGColor', 'NSValue', 'CGPath', 'UIColor', 'NSAttributedString', 'NSMutableDictionary', 'NSMutableData', 'UITouch', 'UIEvent', 'Selector', 'ObjCBool', 'Self', 'URLRequest', 'UIBezierPath', 'OperationQueue', 'UIViewController', 'UIWindow', 'UIFont', 'CAAnimation', 'CAMediaTimingFunction'}
+VALUES = {*(f'{k}_{t}{n}' for k in ('vector', 'simd') for t in ('float', 'double', 'int', 'uint') for n in (2, 3, 4)), 'NSRange', 'CGAffineTransform', 'CGImagePropertyOrientation', 'CGVector', 'CGSize', 'CGPoint', 'CGRect', 'TimeInterval', 'CFTimeInterval', 'Void', 'simd_float2', 'simd_float3', 'simd_float4', 'simd_float2x2', 'simd_float3x3', 'matrix_float2x2', 'matrix_float3x3', 'matrix_float4x4', 'simd_float4x4', 'simd_quatf'}
+OBJECTS = {'NSPredicate', 'String', 'Data', 'URL', 'Error', 'Any', 'AnyObject', 'NSObject', 'NSNumber', 'NSError', 'Date', 'Bundle', 'NSObjectProtocol', 'DispatchQueue', 'IOSurfaceRef', 'NSZone', 'CGImage', 'CGColorSpace', 'UIView', 'UIImage', 'CALayer', 'RunLoop', 'RunLoop.Mode', 'NSCoder', 'AnyHashable', 'AnyClass', 'CGContext', 'CGColor', 'NSValue', 'CGPath', 'UIColor', 'NSAttributedString', 'NSMutableDictionary', 'NSMutableData', 'UITouch', 'UIEvent', 'Selector', 'ObjCBool', 'Self', 'URLRequest', 'UIBezierPath', 'OperationQueue', 'UIViewController', 'UIWindow', 'UIFont', 'CAAnimation', 'CAMediaTimingFunction'}
 POINTERS = {'UnsafeRawPointer', 'UnsafeMutableRawPointer', 'OpaquePointer'}
 
 class Shared:
@@ -434,6 +434,7 @@ class Shared:
             if m.kind == 'init' and not m.shown and not {'override', 'required'} & set(m.modifiers): text = text.replace(m.text, m.text[:m.at] + '@nonobjc ' + m.text[m.at:], 1)
             make = m.kind == 'init' and m.shown and s.makers.get(d.name, {}).get(m.key)
             if make and 'override' in m.modifiers and make not in used and s.keeps(d.name, m): used.add(make); shims.append(s.maker(d, m, s.selector(d.name, m), make))
+            if m.kind and '@nonobjc' in m.attributes: continue   # another spelling of the same, which Objective-C already has
             if not m.shown or m.kind not in ('func', 'var', 'let', 'init') or 'override' in m.modifiers or '@_implements' in m.text: continue
             if m.kind == 'func' and not m.params and m.name in asked_as - {None} | {'version'}: text = text.replace(m.text, m.text[:m.at] + '@nonobjc ' + m.text[m.at:], 1); continue   # A property or NSObject has this name there.
             n = s.selector(d.name, m)

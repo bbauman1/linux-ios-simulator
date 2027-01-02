@@ -27,6 +27,7 @@ open class GKEntity: NSObject {
     open func component<T: GKComponent>(ofType componentClass: T.Type) -> T? { components.first { type(of: $0) == componentClass } as? T }
     open func removeComponent<T: GKComponent>(ofType componentClass: T.Type) { remove { type(of: $0) == componentClass } }
 
+    func _remove(_ componentClass: AnyClass) { remove { type(of: $0) == componentClass } }
     private func remove(_ matches: (GKComponent) -> Bool) {
         guard let index = components.firstIndex(where: matches) else { return }
         components[index].willRemoveFromEntity()

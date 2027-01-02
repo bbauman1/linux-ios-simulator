@@ -2,7 +2,10 @@ import Foundation
 import simd
 
 public protocol GKAgentDelegate: NSObjectProtocol { func agentWillUpdate(_ agent: GKAgent); func agentDidUpdate(_ agent: GKAgent) }
-extension GKAgentDelegate { public func agentWillUpdate(_ agent: GKAgent) {}; public func agentDidUpdate(_ agent: GKAgent) {} }
+extension GKAgentDelegate {
+    public func agentWillUpdate(_ agent: GKAgent) {}
+    public func agentDidUpdate(_ agent: GKAgent) {}
+}
 
 /// Something that moves by itself: its goals push it, as far as its strength and speed allow.
 open class GKAgent: GKComponent {
@@ -234,8 +237,8 @@ open class GKBehavior: NSObject, NSCopying {
     open func remove(_ goal: GKGoal) { goals.removeAll { $0.goal === goal } }
     open func removeAllGoals() { goals = [] }
     open var goalCount: Int { goals.count }
-    open subscript(index: Int) -> GKGoal { goals[index].goal }
-    open subscript(goal: GKGoal) -> NSNumber! { get { goals.first { $0.goal === goal }.map { NSNumber(value: $0.weight) } } set { if let newValue { setWeight(newValue.floatValue, for: goal) } else { remove(goal) } } }
+    /*@nonobjc*/ open subscript(index: Int) -> GKGoal { goals[index].goal }
+    /*@nonobjc*/ open subscript(goal: GKGoal) -> NSNumber! { get { goals.first { $0.goal === goal }.map { NSNumber(value: $0.weight) } } set { if let newValue { setWeight(newValue.floatValue, for: goal) } else { remove(goal) } } }
     func push(_ agent: GKAgent, _ time: Float) -> SIMD3<Float> { goals.reduce(.zero) { $0 + $1.goal.push(agent, time) * $1.weight } }
     open func copy(with zone: NSZone? = nil) -> Any { let other = GKBehavior(); other.goals = goals; return other }
 }
@@ -249,8 +252,8 @@ open class GKCompositeBehavior: GKBehavior {
     open func remove(_ behavior: GKBehavior) { behaviors.removeAll { $0.behavior === behavior } }
     open func removeAllBehaviors() { behaviors = [] }
     open var behaviorCount: Int { behaviors.count }
-    open subscript(index: Int) -> GKBehavior { behaviors[index].behavior }
-    open subscript(behavior: GKBehavior) -> NSNumber { get { NSNumber(value: weight(for: behavior)) } set { setWeight(newValue.floatValue, for: behavior) } }
+    /*@nonobjc*/ open subscript(index: Int) -> GKBehavior { behaviors[index].behavior }
+    /*@nonobjc*/ open subscript(behavior: GKBehavior) -> NSNumber { get { NSNumber(value: weight(for: behavior)) } set { setWeight(newValue.floatValue, for: behavior) } }
     override func push(_ agent: GKAgent, _ time: Float) -> SIMD3<Float> { behaviors.reduce(super.push(agent, time)) { $0 + $1.behavior.push(agent, time) * $1.weight } }
     open override func copy(with zone: NSZone? = nil) -> Any { let other = GKCompositeBehavior(); other.goals = goals; other.behaviors = behaviors; return other }
 }

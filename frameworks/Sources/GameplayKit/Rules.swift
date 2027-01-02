@@ -38,8 +38,8 @@ open class GKRuleSystem: NSObject {
     open func maximumGrade(forFacts facts: [Any]) -> Float { facts.map(grade).max() ?? 0 }
 
     // Swift's own values, which turn into objects by themselves on iOS
-    @_disfavoredOverload public func assertFact(_ fact: AnyHashable, grade: Float = 1) { change(fact.base, by: grade) }
-    @_disfavoredOverload public func retractFact(_ fact: AnyHashable, grade: Float = 1) { change(fact.base, by: -grade) }
+    @_disfavoredOverload /*@nonobjc*/ public func assertFact(_ fact: AnyHashable, grade: Float = 1) { change(fact.base, by: grade) }
+    @_disfavoredOverload /*@nonobjc*/ public func retractFact(_ fact: AnyHashable, grade: Float = 1) { change(fact.base, by: -grade) }
     @_disfavoredOverload public func grade(forFact fact: AnyHashable) -> Float { grade(fact.base) }
 
     private func grade(_ fact: Any) -> Float { known.first { same($0.fact, fact) }?.grade ?? 0 }
