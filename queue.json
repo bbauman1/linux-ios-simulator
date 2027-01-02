@@ -201,6 +201,14 @@
    "title": "Text fields keep their side, and separators start at the field",
    "body": "SwiftUI's text fields of one line, found by looking at pictures of open source apps while something typed into them:\n\n- A text longer than its field ended in \"\u2026\" while someone typed, and the cursor stood below the line, somewhere in the middle. The line now moves along so that the cursor stays in view, and only as far as it has to. Without the keyboard it ends in dots, as before.\n- `multilineTextAlignment(.trailing)` and `.center` were ignored in fields of one line, for the text and the placeholder. They are common in forms, for amounts.\n- The line below a list's row starts at the field's edge, wherever its text stands.\n\nTested with new tests (`FieldLineTests`), all 856 tests of SwiftUI before the last point and the tests of lists, rows and fields after it, and a form with every case as a picture.",
    "since": 1798895472.4990687
+  },
+  {
+   "pr": 1000427,
+   "branch": "viewer/merge-env",
+   "sha": "e3bc7abb24265333c755972452a51d9c9f13a686",
+   "title": "The merge test ignores settings of the shell it is started from",
+   "body": "A merge test that is started from a shell with SIMFRAMEWORKS_DIR or the like used the libraries of that other build. That hid faults, or made the test fail when that build changed. Settings whose names start with SIM no longer reach the test.",
+   "since": 1798895667.5297346
   }
  ],
  "refused": {
@@ -231,8 +239,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798895669.0685697,
-  "beat": 1798895669.06857
+  "since": 1798895672.874509,
+  "beat": 1798895672.874509
  },
  "limit": 8,
  "runs": [
@@ -574,7 +582,7 @@
   1000407,
   1000409
  ],
- "last": 1000426,
+ "last": 1000427,
  "pulls": {
   "1000084": 569,
   "1000086": 570,
