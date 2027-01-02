@@ -101,6 +101,8 @@ final class Delegate: UIResponder, UIApplicationDelegate {
         let layer = CALayer(); layer.opacity = 0.5
         check(opacity(of: layer) == 0.5, "a value of an unknown object")
         check(made(NSObject.self) != nil, "an object of an unknown class")
+        let kind: AnyClass = Screen.self
+        check(kind.isSubclass(of: NSObject.self) && kind.isSubclass(of: Screen.self) && !NSObject.isSubclass(of: Screen.self), "classes and their superclasses")
         check(!(Editor() as UIView).canBecomeFirstResponder, "an override in an extension with a condition")
         UIView().watchAll(screen)
         let number = NSNumber(value: 0.25)
