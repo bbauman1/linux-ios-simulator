@@ -44,7 +44,9 @@
    "sha": "a10e2f5f8dd01b0c522e2a800dcc3f3625bd3705",
    "title": "Pictures from an app's own pixels: fewer copies, always the latest pixels, and faster 3D charts",
    "body": "Apps that make a picture from their own pixels in every frame, such as games, emulators and video filters, spent more time on copying than on anything else.\n\n- A `CGImage` from a data provider is copied once, by the renderer and on all cores. Before, it was copied up to four times, mostly on one core. Blue first, without alpha, gray and alpha only are turned into the renderer's order on the way.\n- `CGDataProvider(dataInfo:data:size:releaseData:)` in Swift keeps the app's memory until the provider is released, as in Objective-C, and doesn't copy it.\n- What an app writes into the memory of a bitmap context itself is in the next image of that context. Before, every image after the first showed the first one, until something was drawn with Core Graphics.\n- An image keeps the data provider that it handed out, as on iOS, so apps can ask for one pixel at a time. Reading the pixels takes 1 ms for a full screen, was 11.\n- Large memory that an app asks for again in every frame is kept (up to 64 MB) instead of handed back to the system and cleared anew.\n- 3D charts are painted by the renderer, with many samples at once. The picture differs from before by at most one step of 255.\n\nOn four cores: a full iPhone screen from `Data` through a provider to an image 6 to 10 ms, now 3 to 4. A 3D surface of 8,192 triangles over 1100 x 1100 pixels 14 ms of CPU time, now 6.\n\nNew tests write into contexts of each format between images. Others compare every pixel for each order of colors, and triangles in space that cover each other, with and without see-through ones.",
-   "since": 1798854593.146491
+   "since": 1798854593.146491,
+   "ok": "a10e2f5f8dd01b0c522e2a800dcc3f3625bd3705",
+   "on": "bc6f03e70778066c78b7d85a908bba2917eabcd0"
   },
   {
    "pr": 1000258,
@@ -107,14 +109,14 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798856211.7951586,
-  "beat": 1798856211.7951586
+  "since": 1798856218.8889856,
+  "beat": 1798856218.8889856
  },
  "limit": 8,
  "runs": [
   {
    "by": "8cd56ac2",
-   "kind": "check",
+   "kind": "train",
    "prs": [
     1000257
    ],
