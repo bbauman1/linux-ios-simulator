@@ -32,15 +32,6 @@
    "on": "97e1921290c8ae4eaea4debf60ae02202c95a88d"
   },
   {
-   "pr": 1000432,
-   "branch": "apps/objc-again",
-   "sha": "9488dbfe03e20f43f676596cb1949805ffe99ea8",
-   "title": "Apps with Objective-C packages build again",
-   "body": "Apps with Objective-C packages stopped building on main. With that compiler, 23 frameworks were missing and Firebase didn't compile:\n\n- mach.h and Darwin.h both declared vm_allocate and vm_deallocate. Darwin's are used where it is there, and give shared memory, which vm_remap needs\n- Network uses Interfaces.swift, which Foundation for that compiler left out\n- ModelIO: methods whose result inherits from a generic class can't be in Objective-C\n- PaperKit's private `editing` hid UIViewController's; RealityKit didn't import Metal; PHASE's `new()` replaces NSObject's\n\nChecked by compiling all of them with the Objective-C compiler. Builds on apps/more-gaps.",
-   "since": 1798896753.6039534,
-   "hurry": false
-  },
-  {
    "pr": 1000417,
    "branch": "apps/more-gaps",
    "sha": "6900479d81b0d7b70ef9b3113eeef1d8283dc28e",
