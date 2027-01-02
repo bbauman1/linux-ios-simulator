@@ -1853,7 +1853,7 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
         let members = actions.isEmpty ? "[:]" : "m", make = actions.isEmpty ? "" : "\nvar m: [String: @MainActor @Sendable (\(type), UIKit::_SIMArguments) -> Any?] = [:]\n\(actions.joined())"
         out += when(t.condition, "extension \(name) { nonisolated \(generic ? "" : "fileprivate ")static func \(f)() { \(make)UIKit::_simMembers(\(type).self, [\(names.sorted().map { "\"\($0)\"" }.joined(separator: ", "))], \(members)) } }")
         if !t.given.isEmpty, !generic, isClass {
-            out += when(t.condition, "extension \(name) { nonisolated fileprivate static func \(f)_named() { UIKit::_simNamed(\(name).self, \"\(t.given)\") } }")
+            out += when(t.condition, "extension \(name) { nonisolated fileprivate static func \(f)_named() { UIKit::_simObjCName(\(name).self, \"\(t.given)\") } }")
             calls.append(when(t.condition, "\(name).\(f)_named()"))
         }
         if t.hasOwnInit, !generic, isClass {

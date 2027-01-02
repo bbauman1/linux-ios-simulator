@@ -456,6 +456,7 @@ final class _Classes: @unchecked Sendable {
         add(to: c, t)
         so_add_method(c, so_sel("init"), unsafeBitCast(_boxInit, to: _P.self), "@@:", nil)
         so_peer_ready(c)
+        if let name = given[ObjectIdentifier(t)] { so_class_also(c, name) }
         return c
     }
     /// Takes `p`, made by Objective-C, as the other half of a new Swift object.

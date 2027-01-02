@@ -15,7 +15,7 @@ enum Framework { class Plain: NSObject { var n = 6 }; class Manager: NSObject { 
         precondition(o.manager === m && o.plain === p && m.n == 4 && p.n == 5)
         // By its name in Objective-C
         let named = UINib(data: try! JSONSerialization.data(withJSONObject: ["version": 1, "objects": [["class": "NSObject", "customClass": "TSTNamed", "id": "d"]]]), bundle: nil).instantiate(withOwner: nil, options: nil)
-        precondition((named.first as? Named)?.n == 8)
+        precondition((named.first as? Named)?.n == 8 && NSClassFromString("TSTNamed") == Named.self)
         // The same class from a framework is passed on as it is, and another class that only shares the name isn't
         let twin = Framework.Plain()
         o.setValue(twin, forKey: "plain")
