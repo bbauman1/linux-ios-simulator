@@ -18,8 +18,8 @@
    "title": "Keychain, sign-in, suites and Safari pages for Objective-C packages",
    "body": "Packages written in Objective-C, such as Google Sign-In, AppAuth and RevenueCat's, needed things that only Swift code had.\n\n- **Keychain:** SecItemAdd, CopyMatching, Update and Delete work from Objective-C. They use the keychain of the Swift module Security, with iOS's own key names. Before, every call failed.\n- **Frameworks for Objective-C:** LocalAuthentication, the web sign-in sessions of AuthenticationServices and SafariServices, and SFSafariViewController's delegate. Sign in with Apple itself stays Swift only.\n- **Foundation with the compiler for Objective-C:** NSDecimalRound, NSDecimalAdd and the others with pointers to Decimal, and the writing directions of Locale.\n- **Smaller:** `@import CoreMedia`, CGDataProvider from a file name, whole-number constants of Swift frameworks (they were declared as double), UIPasteboard's openURL:.\n\nTests: compiler/tests/objc_frameworks.m covers the keychain, web sessions, local authentication and CoreMedia; compiler/tests/interop_decimals.swift covers the decimals and directions.\n\nAlso:\n- Settings with a suite name are read back in apps whose bundle identifier differs from the program's name, and so are domains by name (new test interop_suites, run as an app, twice). The patch for GNUstep has the same fix for the next compiler package.\n- What only Objective-C files import is linked, with Swift's older driver too.\n- `WKWebView.requestMediaPlaybackState`.\n- With the Objective-C compiler, a struct with a CTFont takes a UIFont, as it does without it.\n- SwiftUI: the background of a page ends where the page ends, above an app's own tab bar.",
    "since": 1798849583.6484046,
-   "ok": "75fe43da8e9966d9d9ebaf10053db8ec99ba87f1",
-   "on": "63eb765548304828edd24eb34c24e7aa1478cc0f",
+   "ok": "4b8ee84599a0efb3b5bd67542e09e60018bf7e80",
+   "on": "8a7be244efb6508c1b357e7c079041d3cca83ab1",
    "hurry": false
   },
   {
@@ -100,23 +100,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798856065.1986854,
-  "beat": 1798856065.1986854
+  "since": 1798856067.7595387,
+  "beat": 1798856067.7595387
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "7ea75ab4",
-   "kind": "check",
-   "prs": [
-    1000246
-   ],
-   "shas": [
-    "4b8ee84599a0efb3b5bd67542e09e60018bf7e80"
-   ],
-   "since": 1798854769.2077365,
-   "beat": 1798855965.0085359
-  },
   {
    "by": "8cd56ac2",
    "kind": "check",
