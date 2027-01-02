@@ -4973,6 +4973,33 @@ static void tilted_cards() {
 }
 
 // The same card for several frames, in which it turns, shrinks and at last changes color. Its flat picture is kept, and must fit each time.
+// An app that writes into the pixels below a context gets them in each new image, and older images stay as they were.
+static void written_pixels() {
+    for (int f = 0; f < 12; f++) {
+        const int format = f % 6, size = format < SR_PIXELS_ALPHA ? 4 : 1;
+        const bool p3 = f >= 6, swap = format == SR_PIXELS_BGRA || format == SR_PIXELS_BGRX, solid = format == SR_PIXELS_RGBX || format == SR_PIXELS_BGRX;
+        if (p3 && (size == 1 || solid)) continue;
+        std::vector<uint8_t> px(20 * 10 * 4);
+        SrContext *c = sr_context_create_bitmap_on(px.data(), 20, 10, 80, (SrPixelFormat)(format | (p3 ? SR_PIXELS_DISPLAY_P3 : 0)), 1);
+        sr_context_shares_pixels(c);
+        SrImage *made[3];
+        const uint8_t levels[3] = {100, 7, 200};
+        for (int k = 0; k < 3; k++) {
+            for (int y = 0; y < 10; y++) for (int x = 0; x < 20; x++) std::memset(px.data() + y * 80 + x * size, levels[k], (size_t)size);  // gray, so it is the same in Display P3
+            if (size == 4) px[swap ? 2 : 0] = 0;  // no red in the first one
+            made[k] = sr_context_copy_image(c);
+        }
+        for (int k = 0; k < 3; k++) {
+            uint8_t out[800];
+            CHECK(sr_image_read_rgba(made[k], out, 80, true));
+            const int v = format == SR_PIXELS_ALPHA ? 0 : levels[k], a = solid || format == SR_PIXELS_GRAY ? 255 : levels[k];
+            CHECK(std::abs(out[796] - v) < 2 && std::abs(out[797] - v) < 2 && std::abs(out[798] - v) < 2 && out[799] == a);
+            if (size == 4 && !p3) CHECK(out[0] == 0 && out[1] == v && out[2] == v);
+            sr_release(made[k]);
+        }
+        sr_release(c);
+    }
+}
 // Pixels that an app made, in each order, and triangles in space.
 static void pixels_and_triangles() {
     const int w = 37, h = 300, stride = w * 4 + 12;
@@ -5202,6 +5229,7 @@ int main() {
     tilted_layers();
     tilted_cards();
     pixels_and_triangles();
+    written_pixels();
     tilted_cards_go_on();
     coarse_shadows();
     sr_release(nullptr);

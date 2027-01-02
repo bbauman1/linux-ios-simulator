@@ -230,6 +230,8 @@ SR_API void sr_pdf_add_page(SrPdf *, const SrPicture *, SrSize);  // a null pict
 SR_API bool sr_pdf_finish(SrPdf *, void (*write)(void *user, const void *bytes, size_t count), void *user);
 // A context that owns pixels, transparent at first.
 SR_API SrContext *sr_context_create_bitmap(int32_t pixel_width, int32_t pixel_height, double scale);
+// For a context over the caller's pixels: the caller also writes them itself, so that an image of them has to look at them anew.
+SR_API void sr_context_shares_pixels(SrContext *);
 SR_API SrImage *sr_context_copy_image(SrContext *);  // bitmap contexts only
 // For a whole frame on the caller's memory, such as memory shared with another process: 8 bits each for red, green, blue and
 // alpha, premultiplied. Starts transparent, whatever is in the memory. Unlike sr_context_create_bitmap_on, it draws on several

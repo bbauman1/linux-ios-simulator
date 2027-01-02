@@ -1126,6 +1126,7 @@ struct SrContext : SrObject {
     };
     std::unique_ptr<SkPictureRecorder> recorder;
     sk_sp<SkSurface> surface;
+    bool shares_pixels = false;  // sr_context_shares_pixels
     std::unique_ptr<Frame> frame;  // for large pictures: draws on several cores, once somebody looks
     SkCanvas *canvas = nullptr;
     double scale = 1;
@@ -1490,8 +1491,19 @@ void sr_context_flush(SrContext *c) {
     sr_context_draw_start(c, nullptr, nullptr);
     sr_drawing_wait();
 }
+void sr_context_shares_pixels(SrContext *c) { if (c) c->shares_pixels = true; }
 SrImage *sr_context_copy_image(SrContext *c) {
     sr_context_flush(c);
+    // Skia hands out the same picture until something is drawn, and doesn't see what the app writes into the pixels itself. Also, nobody fills in the
+    // alpha of pixels that have none, and pictures may be drawn with it.
+    SkPixmap now;
+    if (c && c->surface && c->surface->peekPixels(&now) && (c->shares_pixels || now.isOpaque()) && (!now.colorSpace() || now.colorSpace()->isSRGB())) {
+        const SkColorType type = now.colorType();
+        const bool four = type == kRGBA_8888_SkColorType || type == kRGB_888x_SkColorType || type == kBGRA_8888_SkColorType, blue = type == kBGRA_8888_SkColorType;
+        const SrPixelFormat format = type == kAlpha_8_SkColorType ? SR_PIXELS_ALPHA : type == kGray_8_SkColorType ? SR_PIXELS_GRAY : now.isOpaque() ? (blue ? SR_PIXELS_BGRX : SR_PIXELS_RGBX) : blue ? SR_PIXELS_BGRA : SR_PIXELS_RGBA;
+        if (four || format == SR_PIXELS_ALPHA || format == SR_PIXELS_GRAY) return sr_image_create_pixels(now.addr(), now.width(), now.height(), (int64_t)now.rowBytes(), format, c->scale);
+    }
+    if (c && c->surface && c->shares_pixels) c->surface->notifyContentWillChange(SkSurface::kRetain_ContentChangeMode);
     return c && c->surface ? wrap_image(in_srgb(c->surface->makeImageSnapshot()), c->scale) : nullptr;
 }
 

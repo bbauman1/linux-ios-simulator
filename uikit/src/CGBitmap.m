@@ -365,6 +365,7 @@ CGContextRef CGBitmapContextCreateWithData(void *data, size_t w, size_t h, size_
   void *pixels = data ?: calloc(h, stride);
   SrContext *sr = pixels ? sr_context_create_bitmap_on(pixels, (int32_t)w, (int32_t)h, (int64_t)stride, IsP3(s) ? f | SR_PIXELS_DISPLAY_P3 : f, 1) : NULL;
   if (!sr) { if (!data) free(pixels); return NULL; }
+  if (data) sr_context_shares_pixels(sr);
   sr_context_translate(sr, 0, (double)h);
   sr_context_scale(sr, 1, -1);
   SIMCGBitmapContext *c = [[SIMCGBitmapContext alloc] initTaking:sr];
@@ -391,7 +392,7 @@ SIMCGContext *SIMImageContext(size_t w, size_t h, double k, BOOL opaque) {
 CGContextRef CGBitmapContextCreate(void *data, size_t w, size_t h, size_t bpc, size_t stride, CGColorSpaceRef s, uint32_t info) {
   return CGBitmapContextCreateWithData(data, w, h, bpc, stride, s, info, NULL, NULL);
 }
-void *CGBitmapContextGetData(CGContextRef c) { SIMCGBitmapContext *b = Bitmap(c); return b ? b->_data : NULL; }
+void *CGBitmapContextGetData(CGContextRef c) { SIMCGBitmapContext *b = Bitmap(c); if (b) sr_context_shares_pixels(b->_c); return b ? b->_data : NULL; }
 size_t CGBitmapContextGetWidth(CGContextRef c) { SIMCGBitmapContext *b = Bitmap(c); return b ? b->_w : 0; }
 size_t CGBitmapContextGetHeight(CGContextRef c) { SIMCGBitmapContext *b = Bitmap(c); return b ? b->_h : 0; }
 size_t CGBitmapContextGetBytesPerRow(CGContextRef c) { SIMCGBitmapContext *b = Bitmap(c); return b ? b->_stride : 0; }

@@ -179,6 +179,12 @@ extension CGContext {
             same(out.count, 40, "size of \(alpha)"); same([out[0..<4], out[8..<12], out[28..<32]].map { [UInt8]($0) }, [want, want, want], "pixels of \(alpha)")
             same(image.dataProvider === image.dataProvider, true, "the same provider")
         }
+        // An app that writes into a context's own memory, with and without alpha
+        for alpha in [CGImageAlphaInfo.premultipliedLast, .noneSkipLast, .noneSkipFirst, .premultipliedFirst] {
+            let sheet = CGContext(data: nil, width: 4, height: 4, bitsPerComponent: 8, bytesPerRow: 16, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: alpha.rawValue | ([.noneSkipFirst, .premultipliedFirst].contains(alpha) ? 0x2000 : 0))!
+            let images = [9, 7, 30].map { memset(sheet.data!, Int32($0), 64); return sheet.makeImage()! }
+            same(images.map { ($0.dataProvider!.data! as Data)[0] }, [9, 7, 30], "what was written each time, \(alpha)")
+        }
         final class Ended: @unchecked Sendable { var count = 0 }
         let ended = Ended(), own = UnsafeMutableRawPointer.allocate(byteCount: 4, alignment: 4); own.storeBytes(of: 0xff00_00ff, as: UInt32.self)
         do {
