@@ -378,7 +378,7 @@ FIXES = {
                               (r'^GS_EXPORT NSString \*const (?=NSKeyValueChange\w+Key;)', 'GS_EXPORT NSKeyValueChangeKey const '),
                               (r'(?<=change: \()NSDictionary\s*\*', 'nullable NSDictionary<NSKeyValueChangeKey, id> *'), (r'(?<=observeValueForKeyPath: \()NSString\s*\*', 'nullable NSString *'),
                               (r'(?<=ofObject: \()id(?=\)anObject)', 'nullable id')],
-    'NSThread.h': [(r'(?<=modes: \()NSArray\s*\*(?=\)anArray)', 'nullable NSArray<NSString *> *')],
+    'NSThread.h': [(r'^- \(id\) init;', '- (instancetype)init NS_DESIGNATED_INITIALIZER;'), (r'(?<=modes: \()NSArray\s*\*(?=\)anArray)', 'nullable NSArray<NSString *> *')],
     'NSRunLoop.h': [(r'(?<=modes: \()NSArray\s*\*', 'NSArray<NSRunLoopMode> *'), (r'(?<=[mM]ode: \()NSString\s*\*', 'NSRunLoopMode'), (r'nullable\) NSString\* currentMode', 'nullable) NSRunLoopMode currentMode')],
     'NSPropertyList.h': [(r'^typedef NSUInteger NSPropertyListReadOptions;', 'typedef NSPropertyListMutabilityOptions NSPropertyListReadOptions;'),
                          (r'(?<=format: \()NSPropertyListFormat\*', 'nullable NSPropertyListFormat *')],

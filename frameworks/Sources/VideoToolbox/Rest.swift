@@ -580,13 +580,14 @@ nonisolated(unsafe) public let kVTCompressionPropertyKey_StereoCameraBaseline: C
 nonisolated(unsafe) public let kVTCompressionPropertyKey_ViewPackingKind: CFString = "kVTCompressionPropertyKey_ViewPackingKind"
 nonisolated(unsafe) public let kVTViewPackingKind_SideBySide: CFString = "kVTViewPackingKind_SideBySide"
 nonisolated(unsafe) public let kVTViewPackingKind_OverUnder: CFString = "kVTViewPackingKind_OverUnder"
-public func VTCompressionSessionGetPixelBufferPool(_ a: VTCompressionSession) -> CVPixelBufferPool? { _idle(); return nil }
 public func VTIsStereoMVHEVCEncodeSupported() -> Bool { _idle(); return false }
 @discardableResult public func VTCompressionSessionBeginPass(_ a: VTCompressionSession, flags: VTCompressionSessionOptionFlags, _ c: UnsafeMutablePointer<UInt32>?) -> OSStatus { _idle(); return -4 }
 public func VTCompressionSessionEndPass(_ a: VTCompressionSession, furtherPassesRequestedOut: UnsafeMutablePointer<DarwinBoolean>? = nil, _ c: UnsafeMutablePointer<UInt32>?) -> OSStatus { _idle(); return -4 }
 @discardableResult public func VTCompressionSessionGetTimeRangesForNextPass(_ a: VTCompressionSession, timeRangeCountOut: UnsafeMutablePointer<CMItemCount>, timeRangeArrayOut: UnsafeMutablePointer<UnsafePointer<CMTimeRange>?>) -> OSStatus { _idle(); return -4 }
 public func VTCompressionSessionGetTypeID() -> CFTypeID { _cfTypeID(of: VTCompressionSession.self) }
-@discardableResult public func VTDecompressionSessionCreate(allocator: CFAllocator? = nil, formatDescription: CMVideoFormatDescription, decoderSpecification: CFDictionary? = nil, imageBufferAttributes: CFDictionary? = nil, decompressionSessionOut: UnsafeMutablePointer<VTDecompressionSession?>) -> OSStatus { _idle(); return -4 }
+@discardableResult public func VTDecompressionSessionCreate(allocator: CFAllocator? = nil, formatDescription: CMVideoFormatDescription, decoderSpecification: CFDictionary? = nil, imageBufferAttributes: CFDictionary? = nil, decompressionSessionOut: UnsafeMutablePointer<VTDecompressionSession?>) -> OSStatus {
+  VTDecompressionSessionCreate(allocator: allocator, formatDescription: formatDescription, decoderSpecification: decoderSpecification, imageBufferAttributes: imageBufferAttributes, outputCallback: nil, decompressionSessionOut: decompressionSessionOut)
+}
 nonisolated(unsafe) public let kVTDecompressionPropertyKey_MaxOutputPresentationTimeStampOfFramesBeingDecoded: CFString = "kVTDecompressionPropertyKey_MaxOutputPresentationTimeStampOfFramesBeingDecoded"
 nonisolated(unsafe) public let kVTDecompressionPropertyKey_MinOutputPresentationTimeStampOfFramesBeingDecoded: CFString = "kVTDecompressionPropertyKey_MinOutputPresentationTimeStampOfFramesBeingDecoded"
 nonisolated(unsafe) public let kVTDecompressionPropertyKey_NumberOfFramesBeingDecoded: CFString = "kVTDecompressionPropertyKey_NumberOfFramesBeingDecoded"
@@ -637,7 +638,9 @@ nonisolated(unsafe) public let kVTDecompressionPropertyKey_UsingGPURegistryID: C
 nonisolated(unsafe) public let kVTVideoDecoderSpecification_PreferredDecoderGPURegistryID: CFString = "kVTVideoDecoderSpecification_PreferredDecoderGPURegistryID"
 nonisolated(unsafe) public let kVTVideoDecoderSpecification_RequiredDecoderGPURegistryID: CFString = "kVTVideoDecoderSpecification_RequiredDecoderGPURegistryID"
 public func VTVideoDecoderExtensionProperties(_ a: CMFormatDescription) throws -> [VTExtensionPropertiesKey : Any] { throw _unavailable() }
-@discardableResult public func VTDecompressionSessionDecodeFrame(_ a: VTDecompressionSession, sampleBuffer: CMSampleBuffer, flags: VTDecodeFrameFlags, frameOptions: CFDictionary? = nil, frameRefcon: UnsafeMutableRawPointer? = nil, infoFlagsOut: UnsafeMutablePointer<VTDecodeInfoFlags>? = nil) -> OSStatus { _idle(); return -4 }
+@discardableResult public func VTDecompressionSessionDecodeFrame(_ a: VTDecompressionSession, sampleBuffer: CMSampleBuffer, flags: VTDecodeFrameFlags, frameOptions: CFDictionary? = nil, frameRefcon: UnsafeMutableRawPointer? = nil, infoFlagsOut: UnsafeMutablePointer<VTDecodeInfoFlags>? = nil) -> OSStatus {
+  VTDecompressionSessionDecodeFrame(a, sampleBuffer: sampleBuffer, flags: flags, frameRefcon: frameRefcon, infoFlagsOut: infoFlagsOut)
+}
 public func VTDecompressionSessionCopyBlackPixelBuffer(_ a: VTDecompressionSession, pixelBufferOut: UnsafeMutablePointer<CVPixelBuffer?>) -> OSStatus { _idle(); return -4 }
 public func VTIsStereoMVHEVCDecodeSupported() -> Bool { _idle(); return false }
 public func VTDecompressionSessionGetTypeID() -> CFTypeID { _cfTypeID(of: VTDecompressionSession.self) }
@@ -667,7 +670,6 @@ public func VTPixelRotationSessionGetTypeID() -> CFTypeID { _cfTypeID(of: VTPixe
 public func VTRegisterProfessionalVideoWorkflowVideoEncoders() { _idle() }
 public func VTRegisterProfessionalVideoWorkflowVideoDecoders() { _idle() }
 public func VTRegisterSupplementalVideoDecoderIfAvailable(_ a: CMVideoCodecType) { _idle() }
-@discardableResult public func VTCopySupportedPropertyDictionaryForEncoder(width: Int32, height: Int32, codecType: CMVideoCodecType, encoderSpecification: CFDictionary? = nil, encoderIDOut: UnsafeMutablePointer<CFString?>? = nil, supportedPropertiesOut: UnsafeMutablePointer<CFDictionary?>? = nil) -> OSStatus { _idle(); return -4 }
 nonisolated(unsafe) public let kVTVideoEncoderList_EncoderID: CFString = "kVTVideoEncoderList_EncoderID"
 nonisolated(unsafe) public let kVTVideoEncoderList_EncoderName: CFString = "kVTVideoEncoderList_EncoderName"
 nonisolated(unsafe) public let kVTVideoEncoderList_DisplayName: CFString = "kVTVideoEncoderList_DisplayName"
