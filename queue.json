@@ -8,7 +8,8 @@
    "body": "More open source apps build from their unedited code, and schemes share what they can.\n\n- **Schemes, as in Xcode:** schemes that run the same target in the same configuration now use one build folder and the same app data, also together with a plain `tapsim run` when that builds the same app. Before, a second scheme compiled everything again and started with an empty app. `simbuild same-build` says what a scheme comes down to; it takes about 0.1 seconds. An app that was run with `--scheme` before starts once with fresh data.\n- **A scheme's own configuration counts:** a scheme that runs \"Release\" or \"Staging\" is built that way, unless `--configuration` names another.\n- **iPad apps:** an app that is only for iPad starts on an iPad if no device is named.\n- **Build phases:** scripts for `/bin/sh` run in bash, which is what `/bin/sh` is on a Mac.\n- **What two modules offer together** with SwiftUI is seen in a whole target, as with Apple's compiler, also when no single file imports both.\n- **Source rewriter:** blocks with Swift's own types become closures, and a date formatter's names of months and days can be unwrapped.\n- **Names:** `UITapGestureRecognizer.buttonMaskRequired`, `UIPasteboard.typeAutomatic`, keyboard extensions, `textInputMode` to override, colors of underlines in attributed strings, `requestAgeRange`, `participantID` of CloudKit shares, the keyboard types of an intent's text, encryption entries of Mach-O files, Darwin's order of `addrinfo`, and smaller ones.\n- CloudKit compiles for apps with Objective-C again.\n- **Foundation and Combine:** `collect(.byTime)` and `collect(.byTimeOrCount)`, conditional `NSExpression`s, resource values of `NSURL`, byte counts and addresses in the metrics of a request, `URLFileProtection`, and `Scanner.scanHexInt64`.\n- **Apps with Objective-C:** `@import CoreMedia` works, and `NS_UNAVAILABLE` takes a method away as it does on Apple's systems.\n- **Imports simbuild adds:** `Security` only for code that uses it, `Darwin` for code that writes `Darwin.close` with only Foundation imported.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
    "since": 1798856064.8937705,
    "ok": "75b9c17a9dba45148893fe11ae5a3ab23fc7a129",
-   "on": "a61cea599595a3f721ce7f52f909acc8457f5b06"
+   "on": "a61cea599595a3f721ce7f52f909acc8457f5b06",
+   "pull": 698
   },
   {
    "pr": 1000246,
@@ -59,7 +60,8 @@
    "body": "Bars place an app's own views where iOS 18 does, and three faults found by running the SwiftMessages and SwipeCellKit examples are fixed.\n\n- **Bars on iOS 18**, measured with a probe on Apple's simulator: an app's own view starts 16 points from the side, items are 8 apart, and toolbar items stand side by side without a gap. Views that are too tall are cut to 44 points. The iOS 27 look is unchanged.\n- **Constraints**: `updateConstraints` is called once on every view that overrides it, also when the view never asked for it. SwiftMessages' cards had no width without it. A class's own `layoutMargins` now count, so SwipeCellKit's rows no longer squeeze while they move.\n- **Storyboards**: an unwind segue finds its page at any depth, such as in a navigation controller inside a tab bar. If no page takes it, the log says so.\n- **Pictures in bar buttons** take the bar's tint unless they ask to keep their colors.\n\n- **Button baselines**: the first and last baseline of a one-line title are the same again. Two changes that met on main had put them a third of a point apart, which failed a check there.\n\nTested with new checks for the measured positions, the constraints and the unwind, and by opening both examples.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
    "since": 1798856408.214807,
    "ok": "68a113cdfe43214196a42073e859dad836801b5b",
-   "on": "a61cea599595a3f721ce7f52f909acc8457f5b06"
+   "on": "a61cea599595a3f721ce7f52f909acc8457f5b06",
+   "pull": 697
   },
   {
    "pr": 1000268,
@@ -609,7 +611,9 @@
   "1000256": 692,
   "1000241": 693,
   "1000252": 694,
-  "1000253": 695
+  "1000253": 695,
+  "1000266": 697,
+  "1000263": 698
  },
  "clashed": [
   "mapkit/shared-names",
