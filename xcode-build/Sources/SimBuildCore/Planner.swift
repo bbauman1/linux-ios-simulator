@@ -1363,9 +1363,10 @@ public final class Planner {
             add("Compile \(path.lastPathComponent)", tool("mapping-model", ["--module", target.moduleName, "--output", output, path]), inputs: Files.allFiles(path), outputs: [output])
             stamps.append(output)
         }
+        let made = Set(target.scripts.filter { scriptRuns($0, settings) }.flatMap { $0.outputPaths(settings) })
         for resource in target.resources {
             let path = settings.expand(resource.path)
-            guard Files.exists(path) || claimedOutputs.contains(path) else {
+            guard Files.exists(path) || claimedOutputs.contains(path) || made.contains(path) else {
                 diagnostics.warn("\(target.id): resource is missing", path: path)
                 continue
             }
@@ -1527,6 +1528,14 @@ public final class Planner {
             case .resource: if !target.resources.contains(where: { $0.path == path }) { target.resources.append(ResourceFile(path: path)) }
             case .ignored: break
             }
+        }
+    }
+
+    private func scriptRuns(_ phase: ScriptPhase, _ settings: SettingsScope) -> Bool {
+        switch options.scripts {
+        case .none: false
+        case .auto: MacTools.used(in: phase.script).isEmpty && !phase.outputPaths(settings).isEmpty
+        default: true
         }
     }
 

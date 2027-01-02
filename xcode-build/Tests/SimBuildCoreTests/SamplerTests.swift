@@ -96,6 +96,7 @@ private let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent(
         let file = folder + "/Sampler.xcodeproj/project.pbxproj"
         var text = try String(contentsOfFile: file, encoding: .utf8)
         text = text.replacing("A00000000000000000000027, );", with: "A00000000000000000000027, B00000000000000000000004, B00000000000000000000001, );", maxReplacements: 1)
+            .replacing("A0000000000000000000002B, A00000000000000000000061, );", with: "A0000000000000000000002B, B00000000000000000000003, A00000000000000000000061, );", maxReplacements: 1)
             .replacing("A00000000000000000000025 = {isa", with: """
                 B00000000000000000000001 = {isa = PBXShellScriptBuildPhase; files = (); inputPaths = (); outputPaths = ("$(DERIVED_FILE_DIR)/made.txt", ); shellPath = /bin/sh; shellScript = "echo made > $SCRIPT_OUTPUT_FILE_0"; };
                 B00000000000000000000002 = {isa = PBXBuildFile; fileRef = B00000000000000000000003; };
