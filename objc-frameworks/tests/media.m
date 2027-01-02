@@ -49,36 +49,6 @@ static void Ear(void) {
   const int s = socket(AF_UNIX, SOCK_STREAM, 0); bind(s, (struct sockaddr *)&a, sizeof a); listen(s, 1); setenv("SIMLINK_SOUND", a.sun_path, 1);
   pthread_t t; pthread_create(&t, NULL, Hear, (void *)(intptr_t)s);
 }
-static void Put(NSMutableData *d, uint32_t v) { v = CFSwapInt32HostToBig(v); [d appendBytes:&v length:4]; }
-/// A small ICC profile: sRGB's colors, with light instead of steps for the eye (gamma 1).
-static NSMutableData *Profile(void) {
-  static const double colors[3][3] = {{0.4360, 0.2225, 0.0139}, {0.3851, 0.7169, 0.0971}, {0.1431, 0.0606, 0.7139}};
-  NSMutableData *d = [NSMutableData dataWithLength:128]; uint8_t *b = d.mutableBytes;
-  memcpy(b + 16, "RGB XYZ ", 8); memcpy(b + 36, "acsp", 4);
-  Put(d, 6);
-  const char *names[] = {"rXYZ", "gXYZ", "bXYZ", "rTRC", "gTRC", "bTRC"};
-  for (int i = 0; i < 6; i++) { [d appendBytes:names[i] length:4]; Put(d, i < 3 ? 204 + i * 20 : 264); Put(d, i < 3 ? 20 : 12); }
-  for (int i = 0; i < 3; i++) { [d appendBytes:"XYZ \0\0\0\0" length:8]; for (int k = 0; k < 3; k++) Put(d, (uint32_t)lround(colors[i][k] * 65536)); }
-  [d appendBytes:"curv\0\0\0\0\0\0\0\0" length:12];
-  return d;
-}
-static void Profiles(void) {
-  NSMutableData *d = Profile();
-  CGColorSpaceRef space = CGColorSpaceCreateWithICCData((__bridge CFTypeRef)d), rgb = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-  CHECK(space && CGColorSpaceGetNumberOfComponents(space) == 3 && CGColorSpaceGetModel(space) == kCGColorSpaceModelRGB);
-  if (space) {
-    uint8_t px[4] = {0}; CGContextRef c = CGBitmapContextCreate(px, 1, 1, 8, 4, rgb, kCGImageAlphaPremultipliedLast);
-    CGColorRef half = CGColorCreate(space, (CGFloat[]){0.5, 1, 0, 1});
-    CGContextSetFillColorWithColor(c, half); CGContextFillRect(c, CGRectMake(0, 0, 1, 1));
-    CHECK(is(px, 188, 255, 0, 255));
-    CGColorRelease(half); CGContextRelease(c);
-  }
-  CGColorSpaceRelease(space); CGColorSpaceRelease(rgb);
-  // Cut short, or of a kind that isn't read
-  CHECK(!CGColorSpaceCreateWithICCData((__bridge CFTypeRef)[d subdataWithRange:NSMakeRange(0, 230)]));
-  CHECK(!CGColorSpaceCreateWithICCData((__bridge CFTypeRef)[NSData data]));
-  memcpy((uint8_t *)d.mutableBytes + 16, "CMYK", 4); CHECK(!CGColorSpaceCreateWithICCData((__bridge CFTypeRef)d));
-}
 int main(void) {
   @autoreleasepool {
     CHECK(!RunRuntimeTests());
@@ -563,7 +533,6 @@ int main(void) {
     [screen stopRequestingMediaData]; [sync removeRenderer:screen.sampleBufferRenderer atTime:kCMTimeInvalid completionHandler:nil];
     CHECK(!sync.renderers.count);
   }
-  Profiles();
   printf("%d passed, %d failed\n", passed, failed);
   return failed != 0;
 }

@@ -9,9 +9,6 @@ CG_EXTERN CFStringRef _Nullable CGImageGetUTType(CGImageRef _Nullable image);
 CG_EXTERN CGColorRenderingIntent CGImageGetRenderingIntent(CGImageRef _Nullable image);
 CG_EXTERN const CGFloat *_Nullable CGImageGetDecode(CGImageRef _Nullable image);
 CG_EXTERN bool CGImageGetShouldInterpolate(CGImageRef _Nullable image);
-/// From profiles made of curves and a matrix, as displays and cameras have. NULL for others.
-CG_EXTERN CGColorSpaceRef _Nullable CGColorSpaceCreateWithICCData(CFTypeRef _Nullable profile) CF_RETURNS_RETAINED;
-CG_EXTERN CGColorSpaceRef _Nullable CGColorSpaceCreateWithICCProfile(CFDataRef _Nullable profile) CF_RETURNS_RETAINED;
 typedef uint32_t CGImageByteOrderInfo, CGImagePixelFormatInfo;
 enum { kCGImagePixelFormatMask = 0xF0000, kCGImagePixelFormatPacked = 0 };
 enum { kCGImageByteOrderMask = 0x7000, kCGImageByteOrderDefault = 0, kCGImageByteOrder16Little = 1 << 12, kCGImageByteOrder16Big = 3 << 12 };
