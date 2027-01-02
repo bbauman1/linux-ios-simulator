@@ -158,7 +158,8 @@ def header(n, files):
     for h in (f'{n}.h', f'{n}-Swift.h'): os.path.exists(f'{d}/{h}') and os.remove(f'{d}/{h}')
     if n in IN_C:
         with open(f'{d}/{n}.h', 'w') as f: f.write('#ifdef __swift__\n' + (open(own(n)).read() if has else '#import <Foundation/Foundation.h>\n') + f'#else\n#include_next <{n}/{n}.h>\n#endif\n')
-        module(f'{n}.h'); return ['-import-underlying-module'] if has and n != 'AVFoundation' else [], lambda: None
+        own_swift = f'{here}/objc/{n}.swift'
+        module(f'{n}.h'); return (['-import-underlying-module'] if has and n != 'AVFoundation' else []) + ([own_swift] if os.path.exists(own_swift) else []), lambda: None
     if has: shutil.copy(types, f'{d}/{n}Types.h'); module(f'{n}Types.h'); flags += ['-import-underlying-module']
     head, body = constants(n, files)
     if body:

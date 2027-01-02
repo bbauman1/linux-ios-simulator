@@ -145,6 +145,11 @@ typedef struct task_basic_info_64 task_basic_info_64_data_t;
 typedef struct mach_task_basic_info mach_task_basic_info_data_t;
 typedef struct task_thread_times_info task_thread_times_info_data_t;
 typedef struct task_vm_info task_vm_info_data_t;
+// A program of 64 bits gets those numbers for the plain name too.
+#define task_basic_info task_basic_info_64
+typedef struct task_basic_info_64 task_basic_info_data_t;
+#define TASK_BASIC_INFO TASK_BASIC_INFO_64
+#define TASK_BASIC_INFO_COUNT TASK_BASIC_INFO_64_COUNT
 #define TASK_BASIC_INFO_64_COUNT ((mach_msg_type_number_t)(sizeof(task_basic_info_64_data_t) / sizeof(natural_t)))
 #define MACH_TASK_BASIC_INFO_COUNT ((mach_msg_type_number_t)(sizeof(mach_task_basic_info_data_t) / sizeof(natural_t)))
 #define TASK_THREAD_TIMES_INFO_COUNT ((mach_msg_type_number_t)(sizeof(task_thread_times_info_data_t) / sizeof(natural_t)))

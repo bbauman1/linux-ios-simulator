@@ -5,7 +5,6 @@
 NS_ASSUME_NONNULL_BEGIN
 #pragma clang arc_cf_code_audited begin  // Swift gets the objects themselves, not Unmanaged ones
 
-typedef struct SIM_BRIDGED CGColorSpace *CGColorSpaceRef;
 typedef struct SIM_BRIDGED CGDataProvider *CGDataProviderRef;
 
 typedef NS_ENUM(int32_t, CGColorSpaceModel) {

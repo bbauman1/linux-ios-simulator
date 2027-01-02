@@ -1,0 +1,27 @@
+// Objective-C has these as strings, so they turn into NSString and CFString with `as`.
+extension AVMediaType: _SwiftNewtypeWrapper, _ObjectiveCBridgeable {}
+extension AVFileType: _SwiftNewtypeWrapper, _ObjectiveCBridgeable {}
+extension AVLayerVideoGravity: _SwiftNewtypeWrapper, _ObjectiveCBridgeable {}
+extension AVMetadataKeySpace: _SwiftNewtypeWrapper, _ObjectiveCBridgeable {}
+extension AVMetadataKey: _SwiftNewtypeWrapper, _ObjectiveCBridgeable {}
+extension AVMetadataIdentifier: _SwiftNewtypeWrapper, _ObjectiveCBridgeable {}
+extension AVMediaCharacteristic: _SwiftNewtypeWrapper, _ObjectiveCBridgeable {}
+extension AVCaptureReactionType: _SwiftNewtypeWrapper, _ObjectiveCBridgeable {}
+extension AVVideoCodecType: _SwiftNewtypeWrapper, _ObjectiveCBridgeable {}
+extension AVAudioTimePitchAlgorithm: _SwiftNewtypeWrapper, _ObjectiveCBridgeable {}
+extension AVMetadataExtraAttributeKey: _SwiftNewtypeWrapper, _ObjectiveCBridgeable {}
+extension AVMetadataFormat: _SwiftNewtypeWrapper, _ObjectiveCBridgeable {}
+extension AVOutputSettingsPreset: _SwiftNewtypeWrapper, _ObjectiveCBridgeable {}
+extension AVCaptionSettingsKey: _SwiftNewtypeWrapper, _ObjectiveCBridgeable {}
+extension AVFileTypeProfile: _SwiftNewtypeWrapper, _ObjectiveCBridgeable {}
+extension AVVideoApertureMode: _SwiftNewtypeWrapper, _ObjectiveCBridgeable {}
+extension AVPlayerIntegratedTimelineSnapshotsOutOfSyncReason: _SwiftNewtypeWrapper, _ObjectiveCBridgeable {}
+extension AVAssetPlaybackConfigurationOption: _SwiftNewtypeWrapper, _ObjectiveCBridgeable {}
+extension AVVideoRange: _SwiftNewtypeWrapper, _ObjectiveCBridgeable {}
+extension AVAssetDownloadedAssetEvictionPriority: _SwiftNewtypeWrapper, _ObjectiveCBridgeable {}
+extension AVContentKeySystem: _SwiftNewtypeWrapper, _ObjectiveCBridgeable {}
+extension AVContentKeySessionServerPlaybackContextOption: _SwiftNewtypeWrapper, _ObjectiveCBridgeable {}
+extension AVCaptureDeviceExposureSignal: _SwiftNewtypeWrapper, _ObjectiveCBridgeable {}
+extension AVCaptureSceneMonitoringStatus: _SwiftNewtypeWrapper, _ObjectiveCBridgeable {}
+extension AVSpatialCaptureDiscomfortReason: _SwiftNewtypeWrapper, _ObjectiveCBridgeable {}
+extension AVCaptureAncillaryDataUserKey: _SwiftNewtypeWrapper, _ObjectiveCBridgeable {}

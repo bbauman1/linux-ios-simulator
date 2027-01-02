@@ -9,6 +9,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#if __has_include(<CoreFoundation/CFCGTypes.h>)  // Core Foundation has the same types, and a file may import both.
+#include <CoreFoundation/CFCGTypes.h>
+#else
 typedef double CGFloat;
 #define CGFLOAT_IS_DOUBLE 1
 #define CGFLOAT_MIN __DBL_MIN__
@@ -18,6 +21,7 @@ typedef struct CGSize { CGFloat width, height; } CGSize;
 typedef struct CGVector { CGFloat dx, dy; } CGVector;
 typedef struct CGRect { CGPoint origin; CGSize size; } CGRect;
 typedef struct CGAffineTransform { CGFloat a, b, c, d, tx, ty; } CGAffineTransform;
+#endif
 #ifndef NS_ENUM
 #define NS_ENUM(type, name) type name; enum
 #endif
@@ -44,6 +48,7 @@ typedef struct CGAffineTransform { CGFloat a, b, c, d, tx, ty; } CGAffineTransfo
 typedef double CFTimeInterval;
 // These types are Objective-C objects underneath, so they can go in arrays.
 #define SIM_BRIDGED __attribute__((objc_bridge(id)))
+typedef struct SIM_BRIDGED CGColorSpace *CGColorSpaceRef;
 
 #ifdef __cplusplus
 #define CG_EXTERN extern "C"

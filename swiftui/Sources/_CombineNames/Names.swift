@@ -1,7 +1,7 @@
 // What apps see of Combine without importing it. tapsim's app builds import this module into every file, so that files which only
 // import Foundation can observe and publish, as on iOS. `Future` is left out for apps that have one of their own, `Cancellable` for the picture library Nuke, which has its own, and `Subscription` too: Apple's sample app Food Truck has a type of that
 // name, and uses it in files that import SwiftUI and StoreKit without saying which one it means. `Record` belongs to the network library Apollo, and `Subject`
-// to the e-book library Readium, `Subscriber` to Telegram's signals: a name from here wins over one from a package that a file imports.
+// to the e-book library Readium, `Subscriber` and `Empty` to Telegram's signals and components: a name from here wins over one from a package that a file imports.
 @_exported import class Combine.AnyCancellable
 @_exported import class Combine.CurrentValueSubject
 @_exported import class Combine.ObservableObjectPublisher
@@ -23,7 +23,6 @@
 @_exported import struct Combine.AsyncThrowingPublisher
 @_exported import struct Combine.CombineIdentifier
 @_exported import struct Combine.Deferred
-@_exported import struct Combine.Empty
 @_exported import struct Combine.Fail
 @_exported import struct Combine.ImmediateScheduler
 @_exported import struct Combine.Just

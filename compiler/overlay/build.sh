@@ -9,7 +9,7 @@ python3 -I "$here/make-foundation-headers.py" "$G/include" "$out/include"
 [ -z "${C_CORE_FOUNDATION:-}" ] || sed -i "1i #define SIM_C_CORE_FOUNDATION" "$out/include/Foundation/AppleNames.h"
 python3 -I "$here/foundation-names.py" "$out/include"
 cp "$here"/include/*.h "$here"/include/module.modulemap "$here/../../frameworks/modules/TargetConditionals.h" "$here/../../objc-frameworks/include/Availability.h" "$out/include/"
-cp -r "$here"/include/{sys,pthread} "$out/include/" # C headers that Apple has and Linux lacks or fills differently
+cp -r "$here"/include/{sys,pthread,os} "$out/include/" # C headers that Apple has and Linux lacks or fills differently
 [ -z "${C_CORE_FOUNDATION:-}" ] || echo '#pragma once' > "$out/include/MacTypes.h" # see below: that Core Foundation brings Boolean and Apple's old number names itself
 # Foundation.h has it all; these make `import Foundation.NSObject` and the like compile.
 names=$(cd "$out/include/Foundation" && printf '  module %s {}\n' $(ls NS*.h | sed 's/\.h$//'))

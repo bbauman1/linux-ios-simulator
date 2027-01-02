@@ -460,7 +460,7 @@ struct Test: ParsableCommand {
 struct Tool: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Steps that a build plan calls.", shouldDisplay: false,
-        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, StringSymbolNames.self, Strings.self, Nib.self, DataModel.self, MappingModel.self, DataModelClasses.self, ModelClass.self, IntentClasses.self, FindTests.self, CompileManifest.self, CompileSwift.self, NameClasses.self, Link.self, ConvertLibrary.self,
+        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, StringSymbolNames.self, Strings.self, Nib.self, DataModel.self, MappingModel.self, DataModelClasses.self, ModelClass.self, IntentClasses.self, FindTests.self, CompileManifest.self, CompileSwift.self, NameClasses.self, CompileBlocks.self, Link.self, ConvertLibrary.self,
                       PrepareSources.self, RunScript.self])
 
     struct Copy: ParsableCommand {
@@ -573,6 +573,12 @@ struct Tool: ParsableCommand {
         @Option var outputMap: String
         @Argument(parsing: .captureForPassthrough) var command: [String] = []
         func run() throws { try ToolSteps.compileSwift(outputMap: outputMap, command: command.first == "--" ? Array(command.dropFirst()) : command) }
+    }
+
+    struct CompileBlocks: ParsableCommand {
+        static let configuration = CommandConfiguration(commandName: "compile-blocks")
+        @Argument(parsing: .captureForPassthrough) var command: [String] = []
+        func run() throws { throw ExitCode(try ToolSteps.compileBlocks(command.first == "--" ? Array(command.dropFirst()) : command)) }
     }
 
     struct NameClasses: ParsableCommand {

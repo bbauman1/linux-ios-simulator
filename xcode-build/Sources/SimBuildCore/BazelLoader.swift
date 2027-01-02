@@ -93,13 +93,44 @@ final class BazelLoader {
     /// Paths in flags start at the workspace, where Bazel runs the compiler.
     private func flags(_ words: [String]) -> [String] {
         var result: [String] = [], isPath = false
-        for word in words.flatMap({ $0.contains("\"") ? [$0] : splitWords($0) }) where !["-Werror", "-warnings-as-errors", "-g"].contains(word) {
-            if isPath { result.append(absolute(word, relativeTo: root)); isPath = false; continue }
+        for word in words.flatMap({ $0.contains("\"") && !$0.contains("\\\"") ? [$0] : splitWords($0) }) where !["-Werror", "-warnings-as-errors", "-g"].contains(word) {
+            if isPath {
+                let path = absolute(word, relativeTo: root)  // `-include stdint.h` names a header of the system's.
+                result.append(result.last == "-include" && !FileManager.default.fileExists(atPath: path) ? word : path); isPath = false; continue
+            }
             isPath = ["-I", "-isystem", "-iquote", "-include", "-F"].contains(word)
             if let option = ["-I", "-F", "-iquote", "-isystem"].first(where: { word.hasPrefix($0) && word.count > $0.count }) { result.append(option + absolute(String(word.dropFirst(option.count)), relativeTo: root)) }
             else { result.append(word) }
         }
         return result
+    }
+
+    // MARK: ARM only
+    //
+    // Many projects for iOS describe ARM alone, since that is all they ship, although their libraries know Intel too. On an Intel
+    // machine such a target loses the flags that say ARM and the files written for it, and gets the Intel files that lie in the same folders.
+
+    static func saysARM(_ flag: String) -> Bool { flag.range(of: "^-D([A-Za-z0-9_]*_)?(ARM64|AARCH64|NEON|NEON64|NEON_AARCH64)(=1)?$", options: .regularExpression) != nil }
+
+    static func forIntel(_ sources: [SourceFile]) -> [SourceFile] {
+        func ending(_ path: String) -> Substring { path.lastPathComponent.deletingPathExtension.lowercased().split(separator: "_").last ?? "" }
+        let kept = sources.filter { !["neon", "neon64", "arm64", "aarch64"].contains(ending($0.path)) }
+        var known = Set(kept.map(\.path)), added: [SourceFile] = []
+        for folder in Set(sources.map(\.path.deletingLastPathComponent)).sorted() {
+            for name in ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted() where fileRole(name) == .clang {
+                let flags: [String]
+                switch ending(name) {
+                case "sse", "sse2": flags = ["-msse2"]
+                case "sse41": flags = ["-msse4.1"]
+                case "sse42": flags = ["-msse4.2"]
+                case "avx2": flags = ["-mavx2", "-mfma"]
+                default: continue
+                }
+                let path = folder.appending(path: name)
+                if known.insert(path).inserted { added.append(SourceFile(path: path, flags: flags)) }
+            }
+        }
+        return kept + added
     }
 
     // MARK: Targets
@@ -146,14 +177,19 @@ final class BazelLoader {
         if !missing.isEmpty { leftOut["source files are missing, perhaps because a git submodule wasn't fetched", default: []].append(label); return [] }
 
         let isSwift = item.kind == "swift_library", folder = item.folder, copts = flags(texts(label, "copts"))
-        var values: [String: [String]] = [:]
+        var values: [String: [String]] = [:], onlyForARM = false
         var layer = ["PRODUCT_MODULE_NAME": text(label, "module_name") ?? c99Identifier(label.drop { $0 == "/" }.replacingOccurrences(of: ":", with: "_"))]
         if isSwift {
             var words = copts + texts(label, "defines").map { "-D" + $0 }
             if let place = words.firstIndex(of: "-swift-version"), place + 1 < words.count { layer["SWIFT_VERSION"] = words[place + 1]; words.removeSubrange(place...place + 1) }
             values["OTHER_SWIFT_FLAGS"] = words
         } else {
-            values["OTHER_CFLAGS"] = copts + (texts(label, "local_defines") + texts(label, "defines")).map { "-D" + $0 }
+            var words = copts + (texts(label, "local_defines") + texts(label, "defines")).map { "-D" + $0 }
+            #if arch(x86_64)
+            onlyForARM = words.contains(where: Self.saysARM)
+            words.removeAll(where: Self.saysARM)
+            #endif
+            values["OTHER_CFLAGS"] = words
             values["OTHER_CPLUSPLUSFLAGS"] = values["OTHER_CFLAGS"]! + flags(texts(label, "cxxopts"))
         }
         var links = texts(label, "linkopts").flatMap(splitWords)
@@ -173,6 +209,7 @@ final class BazelLoader {
                 }
             }
         }
+        if onlyForARM { target.sources = Self.forIntel(target.sources) }
         if !isSwift {
             let headers = texts(label, "hdrs").flatMap(files).filter { fileRole($0) == .header }
             target.headers += headers.map { HeaderFile(path: $0, visibility: .public) }

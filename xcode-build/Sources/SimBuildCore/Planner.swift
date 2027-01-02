@@ -598,6 +598,9 @@ public final class Planner {
         return found
     }
 
+    /// What every C++ file gets with `-include`, if the toolchain has it.
+    private lazy var cxxNames = toolchain.headerSearchPaths.map { $0.appending(path: "SIMCxx.h") }.first { FileManager.default.fileExists(atPath: $0) }
+
     /// What every Objective-C file gets with `-include`. A module's headers don't see that, so they get it as their first header.
     private func moduleStart(_ target: BuildTarget, _ layout: Layout) throws -> String? {
         guard toolchain.objcInterop, let place = toolchain.objcFlags.firstIndex(of: "-include"), place + 1 < toolchain.objcFlags.count,
@@ -1224,6 +1227,7 @@ public final class Planner {
             arguments += [type == "mm" ? "-DSIM_APPLE_CXX=1" : "-D__APPLE__=1", "-fblocks", "-D__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__=180000",
                           "-DGPR_ABSEIL_SYNC=1"] // gRPC is built for Linux, and its locks have another size there than on Apple's systems.
         }
+        if !host, isCxx, let names = cxxNames { arguments += ["-include", names] }
         // The C++ library of Apple's systems brings the functions of math.h along with nearly every header.
         if !host, isCxx, !toolchain.objcInterop, target.sources.contains(where: { $0.path.pathExtension == "mm" }) { arguments += ["-include", "cmath"] }
         // abseil itself is built for Linux, but the C++ above expects this destructor outside of the header, as on Apple's systems.
@@ -1231,6 +1235,8 @@ public final class Planner {
         arguments += settings.list("OTHER_CFLAGS").filter { !["-ObjC", "$(inherited)"].contains($0) }
         if isCxx { arguments += settings.list("OTHER_CPLUSPLUSFLAGS").filter { !settings.list("OTHER_CFLAGS").contains($0) } }
         arguments += source.flags
+        if !host, !isObjC, readText(source.path)?.contains("__unused") == true { arguments.append("-D__unused=__attribute__((__unused__))") }  // from Apple's <sys/cdefs.h>
+        if !host, toolchain.objcInterop, isObjC, readText(source.path).map(BoolBlocks.concerns) == true { arguments = tool("compile-blocks", ["--"] + arguments) }
         add("Compile \(source.path.lastPathComponent)", arguments, inputs: [source.path] + inputs, outputs: [base + ".o"],
             dependencyFile: base + ".d")
         return base + ".o"

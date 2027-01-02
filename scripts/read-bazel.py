@@ -6,7 +6,7 @@
 Without a label it starts at every ios_application that isn't for tests. BUILD files are written in Starlark, a part of
 Python. They can only name rules here: no imports, no files but through glob, no names that begin with "__".
 Rules that a workspace writes itself are listed with their attributes, and nothing of them is run."""
-import ast, builtins, glob as globs, json, os, re, sys
+import ast, builtins, glob as globs, json, os, platform, re, sys
 
 
 class Select:
@@ -197,6 +197,7 @@ class Reader:
 
     # MARK: Settings
 
+    MACHINE = "arm64" if platform.machine() in ("aarch64", "arm64") else "x86_64"
     CONDITIONS = re.compile(r"ios|simulator|sim_|x86_64|apple|os:ios|debug|dbg")
 
     def holds(self, condition, package):
@@ -225,7 +226,10 @@ class Reader:
             result = None
             for part in value.parts:
                 if isinstance(part, dict):
-                    hit = next((v for c, v in part.items() if self.holds(str(c), package)), None) if any(":" in str(c) for c in part) else part
+                    hit = part
+                    if any(":" in str(c) for c in part):  # A simulator is both the ARM one and the Intel one here, so a condition that names this machine's kind wins.
+                        hits = sorted((c for c in map(str, part) if self.holds(c, package)), key=lambda c: self.MACHINE not in c)
+                        hit = next((v for c, v in part.items() if hits and str(c) == hits[0]), None)
                     if hit is None: hit = next((v for c, v in part.items() if "conditions:default" in str(c)), None)
                     part = hit
                 part = self.settle(part, package)

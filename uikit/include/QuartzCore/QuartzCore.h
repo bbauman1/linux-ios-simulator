@@ -1,7 +1,9 @@
 // Clean-room subset of QuartzCore, written from public documentation.
 #pragma once
 #import <CoreGraphics/CoreGraphics.h>
+#ifdef __OBJC__  // C and C++ get the transforms and the clock
 #import <QuartzCore/CAAnimation.h>
+#endif
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -25,12 +27,13 @@ CG_EXTERN bool CATransform3DEqualToTransform(CATransform3D a, CATransform3D b);
 CG_EXTERN CATransform3D CATransform3DInvert(CATransform3D t);
 CG_EXTERN CGAffineTransform CATransform3DGetAffineTransform(CATransform3D t);
 
+CG_EXTERN CFTimeInterval CACurrentMediaTime(void);
+
+#ifdef __OBJC__
 @interface NSValue (CATransform3DAdditions)
 + (NSValue *)valueWithCATransform3D:(CATransform3D)t;
 @property(readonly) CATransform3D CATransform3DValue;
 @end
-
-CG_EXTERN CFTimeInterval CACurrentMediaTime(void);
 
 typedef NSString *CALayerCornerCurve NS_STRING_ENUM;
 CG_EXTERN CALayerCornerCurve const kCACornerCurveCircular;
@@ -287,9 +290,12 @@ CG_EXTERN CAShapeLayerLineJoin const kCALineJoinMiter, kCALineJoinRound, kCALine
 @property(nonatomic, copy) CAShapeLayerLineJoin lineJoin;
 @property(nonatomic, copy, nullable) NSArray<NSNumber *> *lineDashPattern;
 @end
+#endif
 
 NS_ASSUME_NONNULL_END
+#ifdef __OBJC__
 #if __has_include(<OpenGLES/EAGLDrawable.h>)
 #import <OpenGLES/EAGLDrawable.h>
 #endif
 #import <QuartzCore/CAEmitterLayer.h>
+#endif

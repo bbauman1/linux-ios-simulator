@@ -1,6 +1,17 @@
 import Testing
 @testable import SimBuildCore
 
+@Suite struct BoolBlockTests {
+    @Test func givesBlocksTheWantedType() {
+        let text = "a.done = ^(bool value) { };\n[b run:^(id x, BOOL y) { }]; c = ^(bool z) { };"
+        #expect(BoolBlocks.rewrite(text, path: "/a.m", errors: """
+        /a.m:1:8: error: incompatible block pointer types assigning to 'void (^ _Nullable)(BOOL)' from 'void (^)(bool)'
+        /a.m:2:8: error: incompatible block pointer types sending 'void (^)(__strong id, BOOL)' to parameter of type 'void (^)(__strong id, bool)'
+        """) == "a.done = ^(BOOL value) { };\n[b run:^(id x, bool y) { }]; c = ^(bool z) { };")
+        #expect(BoolBlocks.rewrite(text, path: "/a.m", errors: "/a.m:1:8: error: something else") == nil)
+    }
+}
+
 @Suite struct SelectorComparisonTests {
     @Test(arguments: [
         ("if (action == @selector(copy:)) {", "if (sel_isEqual(action , @selector(copy:))) {"),
