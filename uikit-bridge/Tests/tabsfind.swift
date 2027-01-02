@@ -112,6 +112,14 @@ final class Rows: NSObject, UITabBarController.Sidebar.Delegate {
   hovered.hoverStyle = .init(shape: .capsule)
   check(hovered.hoverStyle?.isEnabled == true)
   check(UIDocumentBrowserViewController(forOpening: nil).allowsDocumentCreation)
+  let move = UIDocumentBrowserViewController(forOpening: nil).transitionController(forDocumentAt: URL(fileURLWithPath: "/tmp/a.txt")), loading = Progress(totalUnitCount: 4)
+  move.loadingProgress = loading
+  check(move.loadingProgress === loading && move.simLoadingFraction == 0)
+  loading.completedUnitCount = 1
+  RunLoop.main.run(until: Date() + 0.2)
+  check(move.simLoadingFraction == 0.25)
+  move.loadingProgress = nil
+  check(move.loadingProgress == nil && move.simLoadingFraction == 1)
   check(!UIScribbleInteraction.isPencilInputExpected)
   let grid = Grid()
   check((grid as UICollectionViewDataSource).indexTitles(for: UICollectionView(frame: .zero, collectionViewLayout: UICollectionViewFlowLayout())) == ["A", "B"])

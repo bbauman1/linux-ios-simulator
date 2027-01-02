@@ -44,6 +44,24 @@ open class Comparison: NSComparisonPredicate, @unchecked Sendable {}
     let queue = Foundation.OperationQueue(), working: any Working = queue, hits = Hits()
     working.addOperation { hits.add() }; queue.addOperation { hits.add() }; queue.waitUntilAllOperationsAreFinished()
     precondition(hits.count == 2)
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("own-\(UUID().uuidString)"), manager = FileManager.default
+    try! manager.createDirectory(at: folder, withIntermediateDirectories: true); defer { try? manager.removeItem(at: folder) }
+    let old = folder.appendingPathComponent("old"), new = folder.appendingPathComponent("new"), kept = folder.appendingPathComponent("kept")
+    func text(_ url: Foundation.URL) -> String? { try? String(contentsOf: url, encoding: .utf8) }
+    try! Data("1".utf8).write(to: old); try! Data("2".utf8).write(to: new)
+    precondition(try! manager.replaceItemAt(old, withItemAt: new) == old && text(old) == "2" && text(new) == nil)
+    try! Data("3".utf8).write(to: new); try! manager.replaceItemAt(old, withItemAt: new, backupItemName: "kept", options: .withoutDeletingBackupItem)
+    precondition(text(old) == "3" && text(kept) == "2")
+    precondition((try? manager.replaceItemAt(old, withItemAt: new)) == nil && text(old) == "3")
+    // Sockets with the types of Apple's constants
+    var pair: [Int32] = [0, 0], on: Int32 = 1, waiting: Int32 = 0, size = socklen_t(4); let stream: Int32 = SOCK_STREAM
+    precondition(socketpair(AF_UNIX, SOCK_STREAM, 0, &pair) == 0 && stream == 1 && setsockopt(pair[0], SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size)) == 0)
+    precondition(write(pair[0], "abc", 3) == 3 && getsockopt(pair[1], SOL_SOCKET, SO_NREAD, &waiting, &size) == 0 && waiting == 3)
+    shutdown(pair[1], SHUT_RDWR); close(pair[1]); precondition(send(pair[0], "abc", 3, 0) == -1 && errno == EPIPE)
+    precondition(setsockopt(pair[0], SOL_SOCKET, SO_SNDBUF, &on, size) == 0 && Int32(SOCK_STREAM.rawValue) == 1 && Int32(IPPROTO_TCP) == 6); close(pair[0])
+    let progress = Progress(totalUnitCount: 4); progress.completedUnitCount = 1
+    precondition(progress.localizedDescription == "25% completed" && progress.localizedAdditionalDescription == "1 of 4")
+    progress.localizedDescription = "Working"; precondition(progress.localizedDescription == "Working"); progress.localizedDescription = nil; precondition(progress.localizedDescription == "25% completed")
     print("Types of an app with Foundation's names: passed")
   }
 }

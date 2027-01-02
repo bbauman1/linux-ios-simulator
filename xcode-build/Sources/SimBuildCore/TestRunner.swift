@@ -308,6 +308,11 @@ public struct TestLauncher {
         self.folder = folder
     }
 
+    /// What Xcode sets while tests run. Apps and packages look for these to find out that they are being tested.
+    public static func environment(for product: BuiltProduct) -> [String: String] {
+        ["XCTestConfigurationFilePath": product.path.deletingPathExtension + ".xctestconfiguration", "XCTestBundlePath": product.path, "XCTestSessionIdentifier": UUID().uuidString]
+    }
+
     /// A stand-in app bundle made of links. Files of the app win, so that `Bundle.main` is what the app expects.
     public func prepare() throws -> String {
         guard let executable = product.executable else { throw SimBuildError("\(product.target) has no tests") }

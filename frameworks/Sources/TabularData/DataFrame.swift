@@ -23,6 +23,9 @@ extension DataFrameProtocol {
   public func sorted<T>(on id: ColumnID<T>, by areInIncreasingOrder: (T, T) throws -> Bool) rethrows -> DataFrame { try sorted(on: id.name, T.self, by: areInIncreasingOrder) }
   @discardableResult public func sorted<T>(on name: String, _ type: T.Type, by areInIncreasingOrder: (T, T) throws -> Bool) rethrows -> DataFrame { let column = base[name, type]; return pick(try ordered { a, b in guard let x = column[a] else { return false }; guard let y = column[b] else { return true }; return try areInIncreasingOrder(x, y) }) }
   public func sorted(on ids: String..., order: Order = .ascending) -> DataFrame { let list = ids.map { base[$0] }; return pick(ordered { a, b in for column in list { if compare(column[a], column[b], order) { return true }; if compare(column[b], column[a], order) { return false } }; return false }) }
+  /// Rows that are equal in the first column are in the order of the next one.
+  public func sorted<T0: Comparable, T1: Comparable>(on a: ColumnID<T0>, _ b: ColumnID<T1>, order: Order = .ascending) -> DataFrame { sorted(on: a.name, b.name, order: order) }
+  public func sorted<T0: Comparable, T1: Comparable, T2: Comparable>(on a: ColumnID<T0>, _ b: ColumnID<T1>, _ c: ColumnID<T2>, order: Order = .ascending) -> DataFrame { sorted(on: a.name, b.name, c.name, order: order) }
   /// Equal rows keep their order, and missing values go last
   private func ordered(_ before: (Int, Int) throws -> Bool) rethrows -> [Int] { try picked.sorted(by: before) }
   func pick(_ rows: [Int]) -> DataFrame { DataFrame(columns: base.list.map { AnyColumn($0.box.pick(rows)) }) }
@@ -148,6 +151,8 @@ struct Luck: RandomNumberGenerator { var state: UInt64; init(_ seed: Int?) { sta
   public mutating func sort(on name: String, order: Order = .ascending) { self = sorted(on: name, order: order) }
   public mutating func sort<T: Comparable>(on name: String, _ type: T.Type, order: Order = .ascending) { self = sorted(on: name, type, order: order) }
   public mutating func sort<T: Comparable>(on id: ColumnID<T>, order: Order = .ascending) { self = sorted(on: id, order: order) }
+  public mutating func sort<T0: Comparable, T1: Comparable>(on a: ColumnID<T0>, _ b: ColumnID<T1>, order: Order = .ascending) { self = sorted(on: a, b, order: order) }
+  public mutating func sort<T0: Comparable, T1: Comparable, T2: Comparable>(on a: ColumnID<T0>, _ b: ColumnID<T1>, _ c: ColumnID<T2>, order: Order = .ascending) { self = sorted(on: a, b, c, order: order) }
   public mutating func sort<T>(on name: String, _ type: T.Type, by areInIncreasingOrder: (T, T) throws -> Bool) rethrows { self = try sorted(on: name, type, by: areInIncreasingOrder) }
 
   // MARK: Summary
