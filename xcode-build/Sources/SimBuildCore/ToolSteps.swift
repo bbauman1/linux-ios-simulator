@@ -373,7 +373,8 @@ public enum ToolSteps {
             let held = holdTimers(networking ?? text) ?? networking
             let numbered = (separateNetworking ? nameErrorCodes(held ?? text) : nil) ?? held
             let versions = rewriteVersionChecks(numbered ?? text, keepOpaque: rewriter.isEmpty) ?? numbered
-            let actors = (isLenient ? relaxActors(versions ?? text) : nil) ?? versions
+            let relaxed = relaxFoundation(versions ?? text) ?? versions
+            let actors = (isLenient ? relaxActors(relaxed ?? text) : nil) ?? relaxed
             let matches = enumerateAtOnce(actors ?? text) ?? actors
             let bindable = (namesBindable ? nameBindable(matches ?? text) : nil) ?? matches
             let bundles = nameBundle(bindable ?? text, hasOwn: hasOwnBundle) ?? bindable
@@ -742,6 +743,16 @@ public enum ToolSteps {
         }
         return result == text ? nil : result
     }
+    /// On Apple `NSObjectProtocol` comes from Objective-C's own module, which no app imports by name. So in a file with
+    /// `@preconcurrency import AVFoundation` Swift only warns when it crosses actors, even beside `import Foundation`. Here it is
+    /// Foundation's, whose own import decides.
+    static func relaxFoundation(_ text: String) -> String? {
+        guard text.contains("NSObjectProtocol"), text.contains("@preconcurrency import "), let plain = text.firstMatch(of: #/(?m)^import Foundation\b/#),
+              let named = text.firstMatch(of: #/(?m)^@preconcurrency import (\w+)/#), simulatedFrameworksWithObjectiveC.contains(String(named.1)) else { return nil }
+        return text.replacingCharacters(in: plain.range, with: "@preconcurrency import Foundation")
+    }
+    private static let simulatedFrameworksWithObjectiveC: Set = ["AVFoundation", "AVKit", "CoreBluetooth", "CoreData", "CoreLocation", "CoreML", "CoreMotion", "EventKit", "HealthKit", "MapKit", "MediaPlayer", "MultipeerConnectivity",
+                                                                 "NearbyInteraction", "PassKit", "Photos", "Speech", "StoreKit", "UIKit", "UserNotifications", "Vision", "WatchConnectivity", "WebKit"]
     /// Marks what is on the main actor as `@preconcurrency`, for projects in Swift 5 mode. There Xcode only warns when the block of a
     /// timer, a notification or a web request changes a main actor class, as Apple's Foundation is written in Objective-C. With
     /// Foundation for Linux, which is written in Swift, it is an error.

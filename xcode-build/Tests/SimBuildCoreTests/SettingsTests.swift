@@ -296,4 +296,10 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(MacTools.used(in: "sh stamp.sh; python3 make.py", settings: settings) == ["PlistBuddy"])
         #expect(MacTools.used(in: "python3 make.py", settings: settings).isEmpty)
     }
+    @Test func foundationIsAsLenientAsTheFrameworkBesideIt() {
+        let file = "@preconcurrency import AVFoundation\nimport Foundation\nvar observer: NSObjectProtocol?\n"
+        #expect(ToolSteps.relaxFoundation(file) == "@preconcurrency import AVFoundation\n@preconcurrency import Foundation\nvar observer: NSObjectProtocol?\n")
+        #expect(ToolSteps.relaxFoundation("import AVFoundation\nimport Foundation\nvar observer: NSObjectProtocol?\n") == nil)
+        #expect(ToolSteps.relaxFoundation("@preconcurrency import OwnLibrary\nimport Foundation\nvar observer: NSObjectProtocol?\n") == nil)
+    }
 }
