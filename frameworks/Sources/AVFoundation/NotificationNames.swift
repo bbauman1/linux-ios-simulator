@@ -14,6 +14,8 @@ extension NSNotification.Name {
   public static let AVCaptureDeviceSubjectAreaDidChange = Self("AVCaptureDeviceSubjectAreaDidChangeNotification")
   public static let AVCaptureInputPortFormatDescriptionDidChange = Self("AVCaptureInputPortFormatDescriptionDidChangeNotification")
   public static let AVSampleBufferDisplayLayerFailedToDecode = Self("AVSampleBufferDisplayLayerFailedToDecodeNotification")
+  public static let AVSampleBufferDisplayLayerRequiresFlushToResumeDecodingDidChange = Self("AVSampleBufferDisplayLayerRequiresFlushToResumeDecodingDidChangeNotification")
+  public static let AVSampleBufferDisplayLayerReadyForDisplayDidChange = Self("AVSampleBufferDisplayLayerReadyForDisplayDidChangeNotification")
 }
 
 public typealias AVAudioPlayerNodeCompletionHandler = (AVAudioPlayerNodeCompletionCallbackType) -> Void
