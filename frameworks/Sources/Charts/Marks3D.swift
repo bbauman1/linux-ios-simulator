@@ -7,7 +7,7 @@ import simd
 
 /// What only marks in space have.
 struct Solid {
-  var function: ((Double, Double) -> Double)?, names: (x: Text, y: Text, z: Text)?
+  var function: ((Double, Double) -> Double)?
   var surface: BasicChart3DSurfaceStyle?, shape = BasicChart3DSymbolShape.sphere, size: CGFloat?, turn: Rotation3D?
   var roughness = 0.6, metalness = 0.0
 }
@@ -64,7 +64,7 @@ public struct SurfacePlot: Chart3DContent {
   public let _marks3D: [_ChartMark]
   public init(x: Text, y: Text, z: Text, function: @escaping (Double, Double) -> Double) {
     var mark = _ChartMark(.area)
-    (mark.solid.function, mark.solid.names) = (function, (x, y, z))
+    mark.solid.function = function  // the names are for VoiceOver
     _marks3D = [mark]
   }
   public init(x: LocalizedStringKey, y: LocalizedStringKey, z: LocalizedStringKey, function: @escaping (Double, Double) -> Double) { self.init(x: Text(x), y: Text(y), z: Text(z), function: function) }

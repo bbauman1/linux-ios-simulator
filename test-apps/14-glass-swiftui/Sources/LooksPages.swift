@@ -127,6 +127,39 @@ struct PressPage: View {
     }
 }
 
+/// Ordinary controls on glass and on a material: which of them keep the accent color?
+struct ControlsOnGlassPage: View {
+    @State private var choice = 1
+    @State private var isOn = true
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [.orange, .purple, .pink], startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
+            VStack(spacing: 20) {
+                controls.padding().glassEffect(in: .rect(cornerRadius: 24))
+                controls.padding().glassEffect(.clear, in: .rect(cornerRadius: 24))
+                controls.padding().background(.regularMaterial, in: .rect(cornerRadius: 24))
+            }
+        }
+    }
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Picker("Size", selection: $choice) { Text("Small").tag(0); Text("Medium").tag(1) }.pickerStyle(.menu)
+                Menu("Menu") { Button("One") {} }
+                Button("Button") {}
+                Link("Link", destination: URL(string: "https://example.com")!)
+            }
+            HStack {
+                Button("Bordered") {}.buttonStyle(.bordered)
+                Button("Prominent") {}.buttonStyle(.borderedProminent)
+                Button("Tinted") {}.tint(.green)
+            }
+            Toggle("Switch", isOn: $isOn).frame(width: 200)
+        }
+    }
+}
+
 /// Glass whose content fills it with a material or a color, to show whether the light on its edge lies above the content.
 struct FilledPage: View {
     private let shape = RoundedRectangle(cornerRadius: 28)

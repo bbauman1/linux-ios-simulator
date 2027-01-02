@@ -7,6 +7,7 @@ import SwiftUI
         WindowGroup {
             switch UserDefaults.standard.string(forKey: "page") ?? "wrap" {
             case "cards": Cards()
+            case "lone-spacers": LoneSpacersPage()
             case "wrap-widths": WrapWidthsPage()
             case "shadows": ShadowsPage()
             case "symbols": SymbolsPage(font: .body)
@@ -1771,6 +1772,33 @@ struct BorderedFieldsPage: View {
     }
 }
 /// How much smaller a secondary scale makes text.
+/// Stacks that hold nothing but a spacer, each in a gray box of its own size. Do they fill the line?
+struct LoneSpacersPage: View {
+    var body: some View {
+        VStack(spacing: 10) {
+            row("HStack, Spacer") { HStack { Spacer() } }
+            row("HStack, minLength 0") { HStack { Spacer(minLength: 0) } }
+            row("HStack, 3 views") { HStack { EmptyView(); Spacer(minLength: 0); EmptyView() } }
+            row("HStack, generic") { Ends(leading: EmptyView(), trailing: EmptyView()) }
+            row("HStack, one text") { Ends(leading: Text("A"), trailing: EmptyView()) }
+            row("HStack, two") { HStack { Spacer(); Spacer() } }
+            row("HStack, if") { HStack { if Bool.random() || true { Spacer() } } }
+            row("HStack, padded") { HStack { Spacer().padding(1) } }
+            row("Spacer") { Spacer() }
+            row("VStack, Spacer") { VStack { Spacer() } }
+            VStack { HStack { Spacer() }; Text("In a VStack") }.background(.yellow)
+            VStack { HStack { Spacer(minLength: 0) }; Text("In a VStack, 0") }.background(.orange)
+        }
+        .font(.footnote).padding(.horizontal, 30)
+    }
+    private struct Ends<A: View, B: View>: View {
+        let leading: A, trailing: B
+        var body: some View { HStack { leading; Spacer(minLength: 0); trailing } }
+    }
+    private func row(_ name: String, @ViewBuilder _ content: () -> some View) -> some View {
+        ZStack { Text(name); content() }.padding(6).background(.gray.opacity(0.4)).frame(height: 40)
+    }
+}
 struct TextScalePage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
