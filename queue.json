@@ -20,7 +20,8 @@
    "since": 1798857859.81405,
    "hurry": false,
    "ok": "24d2f966e3c1a39ce6fafcb72e5538543e0f8bd2",
-   "on": "afe38cd937d7778496f6be14346a55b9314166b0"
+   "on": "afe38cd937d7778496f6be14346a55b9314166b0",
+   "pull": 728
   },
   {
    "pr": 1000278,
@@ -139,7 +140,8 @@
    "since": 1798866511.7825985,
    "hurry": false,
    "ok": "bd4f0fbfa480db9cf0ffd1029eefa343bf3ce96c",
-   "on": "958877fb79aaed4ec0376f60c6d0aa2076d147e5"
+   "on": "958877fb79aaed4ec0376f60c6d0aa2076d147e5",
+   "pull": 727
   },
   {
    "pr": 1000320,
@@ -161,7 +163,8 @@
    "since": 1798866893.155697,
    "hurry": false,
    "ok": "22d40a50fadeb5a6ae64d261442e07cc4fe067bc",
-   "on": "958877fb79aaed4ec0376f60c6d0aa2076d147e5"
+   "on": "958877fb79aaed4ec0376f60c6d0aa2076d147e5",
+   "pull": 729
   },
   {
    "pr": 1000323,
@@ -171,7 +174,8 @@
    "body": "Found by running open source example apps (Eureka, preview-transition and others) page by page.\n\n- **Rows of a table** whose cell has empty labels and an app's own views held by constraints now get the height that these views ask for. Pickers that open between rows were 44 points high.\n- **Timers with a target** wait for their interval before they fire the first time, and keep their `userInfo`. Two timers inside the network service and map modules fired at once for the same reason.\n- **Patterns** such as `if case let font as UIFont = value` build.\n- **`applicationDidFinishLaunching(_:)`** is called in apps that don't have the newer method.\n\nTests: new ones for the rows, the timers and the launch method. The map control's timer has no test of its own.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
    "since": 1798867468.3010013,
    "ok": "552da0666191efd6794ebfb1dbaae1cad0414eb0",
-   "on": "757d7d830762b7301272138d8b7569375ef2e91e"
+   "on": "757d7d830762b7301272138d8b7569375ef2e91e",
+   "pull": 730
   }
  ],
  "refused": {
@@ -681,7 +685,11 @@
   "1000313": 722,
   "1000294": 723,
   "1000317": 724,
-  "1000291": 725
+  "1000291": 725,
+  "1000319": 727,
+  "1000272": 728,
+  "1000321": 729,
+  "1000323": 730
  },
  "clashed": [
   "mapkit/shared-names",
