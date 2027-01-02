@@ -112,6 +112,14 @@
    "title": "Widgets, proxies and connections for apps with Objective-C",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\nFaults that appeared when the work for large messaging apps (PR 738) met other changes on main. All of them concern apps that mix Swift and Objective-C.\n\n- WidgetKit and its SwiftUI part compile again for such apps.\n- Names that our Foundation or Darwin already has are no longer declared twice there: the proxy and host functions of CFNetwork, and `timingsafe_bcmp`.\n- Handlers of `NetworkListener.run` and `certificateValidator` may belong to an actor, as on iOS.\n- The build tool: Objective-C files find modules that only the Swift files of their target or of its dependencies import. The header that Swift writes names those. With a test.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
    "since": 1798877052.0996134
+  },
+  {
+   "pr": 1000358,
+   "branch": "uikit/core",
+   "sha": "c932119bbbb8c13c59936e2ed1819ac22944ddab",
+   "title": "Old apps: small window without a launch screen, and Apple's own PNGs",
+   "body": "Old and Objective-C apps: a small window without a launch screen, Apple's own PNGs, and names that example apps needed.\n\n- **Apps without a launch screen** (none of `UILaunchScreen`, `UILaunchScreens`, `UILaunchStoryboardName`) get what iOS 18 gives them: a screen of 320 x 480 points, scaled to the phone's width with black around it. Size, position, corners, status bar and home bar match a picture from Apple's simulator. iOS 27.2 gives them the whole screen, and so do we. Trees and touches keep using the device's points. On its side, the window's size is a guess.\n- **Xcode's own kind of PNG** (a `CgBI` chunk, premultiplied BGRA) is read. Some projects have such files in their asset catalogs, and those pictures were missing.\n- **Button titles** take several lines once their label is told to wrap by words or characters.\n- **A menu that opens under the finger** takes the touch from its button, which then gets a cancel and no tap.\n- **UIView's properties** are declared in categories, as in Apple's headers. Subclasses that declare `backgroundColor` again get a variable of their own, which pull-to-refresh libraries use.\n- **Every large class has its own `dealloc`**, so libraries that exchange it no longer exchange NSObject's.\n- **Names**: layout regions for bars, Objective-C names of corner configurations, restoration classes, coordinate spaces of focus containers, modal methods from before iOS 6, dynamic range names.\n- Cells keep a transform that is set while they are filled, and a popover's bubble is dark when its page asks for dark.\n\nTried with the unedited examples of MJRefresh, iCarousel, RSKImageCropper, TOCropViewController, MBProgressHUD and SVProgressHUD.\n\nTests: UIKit's Objective-C tests, the renderer's unit tests and the Swift side's 99 tests pass.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
+   "since": 1798877149.9338503
   }
  ],
  "refused": {
@@ -138,8 +146,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798877135.0213082,
-  "beat": 1798877135.0213082
+  "since": 1798877152.2276177,
+  "beat": 1798877152.2276177
  },
  "limit": 8,
  "runs": [
@@ -467,7 +475,7 @@
   1000348,
   1000327
  ],
- "last": 1000357,
+ "last": 1000358,
  "pulls": {
   "1000029": 530,
   "1000028": 531,
