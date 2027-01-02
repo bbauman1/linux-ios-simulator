@@ -380,6 +380,14 @@ void CFRunLoopAddTimer(CFRunLoopRef r, CFRunLoopTimerRef timer, CFRunLoopMode mo
   CFRunLoopWakeUp(r);
 }
 
+CFRunLoopTimerRef CFRunLoopTimerCreateWithHandler(CFAllocatorRef a, CFAbsoluteTime fireDate, CFTimeInterval interval, CFOptionFlags flags, CFIndex order, void (^block)(CFRunLoopTimerRef timer)) {
+  NSTimer *t = [[NSTimer alloc] initWithFireDate:[NSDate dateWithTimeIntervalSinceReferenceDate:fireDate] interval:interval repeats:interval > 0
+                                           block:^(NSTimer *x) { block((__bridge CFRunLoopTimerRef)x); }];
+  return (CFRunLoopTimerRef)CFBridgingRetain(t);
+}
+void CFRunLoopTimerInvalidate(CFRunLoopTimerRef timer) { [(__bridge NSTimer *)timer invalidate]; }
+Boolean CFRunLoopTimerIsValid(CFRunLoopTimerRef timer) { return ((__bridge NSTimer *)timer).isValid; }
+
 #pragma mark Bundles
 const CFStringRef kCFBundleVersionKey = (CFStringRef) @"CFBundleVersion", kCFBundleNameKey = (CFStringRef) @"CFBundleName", kCFBundleIdentifierKey = (CFStringRef) @"CFBundleIdentifier",
     kCFBundleExecutableKey = (CFStringRef) @"CFBundleExecutable";

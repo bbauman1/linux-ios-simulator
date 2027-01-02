@@ -71,8 +71,10 @@ public enum tls_ciphersuite_t: UInt16, Sendable {
 #else
 public typealias tls_ciphersuite_t = FoundationNetworking.tls_ciphersuite_t
 #endif
+#if !SIM_OBJC_RUNTIME
 /// The class behind DispatchData on Apple's systems
 public typealias __DispatchData = DispatchData
+#endif
 public let TLS_PSK_WITH_AES_128_GCM_SHA256: Int = 0x00A8
 /// Keys that both sides know in advance aren't used: a server that asks for one refuses the connection.
 public func sec_protocol_options_add_pre_shared_key(_ options: sec_protocol_options_t, _ psk: __DispatchData, _ psk_identity: __DispatchData) {}

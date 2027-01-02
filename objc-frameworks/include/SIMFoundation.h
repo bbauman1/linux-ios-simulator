@@ -39,6 +39,7 @@
 #import <Foundation/Foundation.h>
 #import <CoreFoundation/CoreFoundation.h>
 #include <Security/Security.h>
+#include <CFNetwork/CFNetwork.h>
 #include <os/lock.h>
 // Apple's runtime finds methods by name alone. libobjc2 also compares the type encoding, so a method
 // added at run time with a loosely written encoding ("v:@") would never be called. These use the

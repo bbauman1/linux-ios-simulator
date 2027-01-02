@@ -8,8 +8,20 @@ open class MPVolumeView: UIView {
   open var showsRouteButton = true
   public override init(frame: CGRect) { super.init(frame: frame); slider.value = 0.5; addSubview(slider) }
   public required init?(coder: NSCoder) { super.init(coder: coder); slider.value = 0.5; addSubview(slider) }
-  open override func layoutSubviews() { super.layoutSubviews(); slider.frame = bounds }
+  open override func layoutSubviews() { super.layoutSubviews(); slider.frame = volumeSliderRect(forBounds: bounds) }
   open override func sizeThatFits(_ size: CGSize) -> CGSize { CGSize(width: size.width, height: 34) }
+  open func maximumVolumeSliderImage(for a: UIControl.State) -> UIImage? { _idle(); return nil }
+  open func minimumVolumeSliderImage(for a: UIControl.State) -> UIImage? { _idle(); return nil }
+  open func setMaximumVolumeSliderImage(_ a: UIImage?, for b: UIControl.State) { _idle() }
+  open func setMinimumVolumeSliderImage(_ a: UIImage?, for b: UIControl.State) { _idle() }
+  open func setVolumeThumbImage(_ a: UIImage?, for b: UIControl.State) { _idle() }
+  /// The slider fills the view.
+  open func volumeSliderRect(forBounds bounds: CGRect) -> CGRect { bounds }
+  open func volumeThumbImage(for a: UIControl.State) -> UIImage? { _idle(); return nil }
+  open func volumeThumbRect(forBounds: CGRect, volumeSliderRect: CGRect, value: Float) -> CGRect { _idle(); return .zero }
+  open func routeButtonImage(for a: UIControl.State) -> UIImage? { _idle(); return nil }
+  open func routeButtonRect(forBounds: CGRect) -> CGRect { _idle(); return .zero }
+  open func setRouteButtonImage(_ a: UIImage?, for b: UIControl.State) { _idle() }
 }
 
 @MainActor @preconcurrency public protocol MPMediaPickerControllerDelegate: AnyObject {
