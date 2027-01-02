@@ -228,6 +228,14 @@ extension CGContext {
             part.copyBytes(to: to.assumingMemoryBound(to: UInt8.self), count: part.count); source.at += part.count; return part.count
         }, skipForward: nil, rewind: nil, releaseInfo: nil)
         check(CGDataProvider(sequentialInfo: pointer, callbacks: &inTurn)?.data.map { $0 as Data } == bytes.bytes, "a provider that is read in turn")
+        // Two squares drawn the same way round: a hole by the even-odd rule, and none by the other. Also in a unit square.
+        for size in [CGFloat(1), 100] {
+            let both = CGMutablePath()
+            for inset in [CGFloat(0), 0.3] { both.addRect(CGRect(x: inset * size, y: inset * size, width: (1 - 2 * inset) * size, height: (1 - 2 * inset) * size)) }
+            let middle = CGPoint(x: size / 2, y: size / 2), side = CGPoint(x: size * 0.1, y: size / 2)
+            let ring = both.normalized(using: .evenOdd), full = both.normalized()
+            check(!ring.contains(middle) && ring.contains(side) && full.contains(middle) && full.contains(side), "normalized, \(size)")
+        }
         finish("CoreGraphics, ImageIO")
     }
 }

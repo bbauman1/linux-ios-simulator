@@ -220,7 +220,6 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 @property(nonatomic) CGFloat simLineGap;
 /// Set on fonts that follow the text size setting; nil from it means no change.
 @property(nonatomic, copy) UIFont * (^simForSize)(NSInteger size);
-@property(nonatomic) BOOL simIsStandardSize;  // a text style's font at the standard text size, which can still be scaled
 - (UIFont *)simFontIn:(UITraitCollection *)traits;
 @end
 
@@ -380,8 +379,7 @@ void SIMTraitsChanged(id<UITraitEnvironment> who, UITraitCollection *old, UITrai
 /// The scroll view that fills a controller's view, if any.
 UIScrollView *SIMScrollOf(UIViewController *c);
 @interface UIScrollView () <SIMFrameClient, UIGestureRecognizerDelegate>
-// The stored delegate. Apps override `delegate` to hide a delegate of their own, and UIKit still has to ask that one.
-@property(nonatomic, readonly) id simDelegate;
+@property(nonatomic, readonly) id simDelegate;  // the stored one: apps override `delegate` to hide a delegate of their own, which is still asked
 /// Something inside is tied to what stays in place, such as the safe area, and is placed again on each move.
 @property(nonatomic) BOOL simHasPinned;
 /// Moves back at once when the content has become too short for the offset.
