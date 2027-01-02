@@ -127,7 +127,9 @@
    "sha": "51591a723dca8de854327a39b5ebf70193e8e1f3",
    "title": "AVFoundation compiles again for apps with Objective-C",
    "body": "AVFoundation, Network and eight more frameworks didn't compile for apps with Objective-C. Their sources add the numbers of socket types together, and only some of those had become plain numbers there.",
-   "since": 1798864205.1226828
+   "since": 1798864205.1226828,
+   "ok": "51591a723dca8de854327a39b5ebf70193e8e1f3",
+   "on": "24bf48b33bcaaac6f4ce01fd2768a6594b548e65"
   },
   {
    "pr": 1000305,
@@ -170,8 +172,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798865040.6005018,
-  "beat": 1798865040.600502
+  "since": 1798865056.9697895,
+  "beat": 1798865056.9697895
  },
  "limit": 8,
  "runs": [
@@ -228,18 +230,6 @@
    ],
    "since": 1798864193.7593865,
    "beat": 1798864968.7764559
-  },
-  {
-   "by": "5f2bc828",
-   "kind": "check",
-   "prs": [
-    1000304
-   ],
-   "shas": [
-    "51591a723dca8de854327a39b5ebf70193e8e1f3"
-   ],
-   "since": 1798864215.4915698,
-   "beat": 1798864980.1642203
   },
   {
    "by": "2febe3e8",
