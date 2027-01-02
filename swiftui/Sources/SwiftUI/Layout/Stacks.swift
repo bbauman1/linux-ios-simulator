@@ -413,7 +413,7 @@ public struct ViewThatFits<Content: View>: View {
         let shown = shown, id = shown.get()
         LayoutView(layout: Choice(axes: axes), content: ShownScreens(choices: content.modifyItems {
             let id = $1
-            return AnchorItem($0, id: id, env: $2) { _, host in if shown.current != id { host.scheduleAfterLayout { shown.set(id, transaction: Transaction()) } } }
+            return AnchorItem($0, id: id, env: $2) { _, _, host in if shown.current != id { host.scheduleAfterLayout { shown.set(id, transaction: Transaction()) } } }
         }) { items in items.firstIndex { $0.id == id } ?? 0 })
     }
 }
