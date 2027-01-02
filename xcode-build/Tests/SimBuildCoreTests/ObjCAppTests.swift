@@ -28,6 +28,26 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         #expect(try String(contentsOfFile: String(arguments), encoding: .utf8).contains("-lUIKit"))
     }
 
+    /// Wikipedia's sources read CocoaLumberjack only through a header of their framework, and through the one of its Swift classes.
+    @Test func keepsTheModuleMapsThatAProjectsHeadersUse() throws {
+        let output = FileManager.default.temporaryDirectory.appendingPathComponent("maps-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: output) }
+        try FileManager.default.createDirectory(atPath: output, withIntermediateDirectories: true)
+        func file(_ name: String, _ text: String) throws -> String { try text.write(toFile: output + "/" + name, atomically: true, encoding: .utf8); return output + "/" + name }
+        var toolchain = try Toolchain.load(folder.appendingPathComponent("../../examples/uikit-objc-toolchain.json").standardized.path)
+        toolchain.objcInterop = true
+        let load = LoadOptions(context: SettingsContext(configuration: "Debug"), locations: BuildLocations(root: output), toolchain: toolchain)
+        let graph = try Workspace.load(folder.appendingPathComponent("Fixtures/HelloObjC").path, options: load)
+        let app = try #require(graph.targets["HelloObjC/HelloObjC"])
+        let framework = BuildTarget(id: "HelloObjC/Kit", name: "Kit", kind: .framework, container: app.container, settings: app.settings)
+        framework.headers = [HeaderFile(path: try file("Logging.h", "@import Lumber;\n"), visibility: .public)]
+        framework.sources = [SourceFile(path: try file("Kit.swift", "import Foundation\npublic import Pictures\n"))]
+        graph.add(framework); app.addDependency(framework.id, link: true)
+        let flags = try ["Lumber", "Pictures", "Unused"].map { "-fmodule-map-file=" + (try file($0 + ".modulemap", "module \($0) {\n}\n")) }
+        let planner = Planner(graph: graph, load: load, options: PlanOptions(tool: "simbuild"))
+        #expect(planner.withoutUnusedModuleMaps(flags, app.sources.map(\.path), app) == Array(flags.prefix(2)))
+    }
+
     @Test func namesAPackagesBundleForObjectiveC() {
         let texts = Templates.objcBundleAccessor("My-Kit_My-Kit")
         #expect(texts.header.contains("#define SWIFTPM_MODULE_BUNDLE My_Kit_My_Kit_SWIFTPM_MODULE_BUNDLE()"))

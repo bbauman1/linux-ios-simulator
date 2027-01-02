@@ -41,6 +41,8 @@ extension AttributeScopes {
       let formatter = DateComponentsFormatter(); formatter.calendar = calendar; formatter.unitsStyle = style; formatter.allowedUnits = units; change(formatter)
       return formatter.string(from: seconds)
     }
+    let inDays = DateComponentsFormatter(); inDays.calendar = calendar; inDays.unitsStyle = .full
+    same(inDays.string(from: DateComponents(day: 7)), "7 days", "days don't become weeks"); same(inDays.string(from: DateComponents(weekOfMonth: 1)), "1 week", "a week stays one")
     same(duration(3725, .positional), "1:02:05", "positional"); same(duration(65, .positional), "1:05", "positional without hours")
     same(duration(3725, .full), "1 hour, 2 minutes, 5 seconds", "full"); same(duration(3725, .abbreviated), "1h 2m 5s", "abbreviated")
     same(duration(3725, .short), "1 hr, 2 min, 5 sec", "short"); same(duration(3725, .spellOut), "one hour, two minutes, five seconds", "spelled out")
@@ -146,6 +148,15 @@ extension AttributeScopes {
     same(try blocks("> a\nb\n>\n> - c\n\nd"), "a b<paragraph blockQuote|c<paragraph listItem 1 unorderedList blockQuote|d<paragraph", "a list in a quote")
     same(try blocks("|a|b|\n|:-:|--:|\n|1|`x|y`|\n\nz"), "a<tableCell 0 tableHeaderRow table 2|b<tableCell 1 tableHeaderRow table 2|1<tableCell 0 tableRow 1 table 2|x|y<tableCell 1 tableRow 1 table 2|z<paragraph", "a table")
     same(try blocks("- a\n\n  ```swift\n  x\n    y\n  ```\n- b\n\nT\n==\n\n    code"), "a<paragraph listItem 1 unorderedList|x\n  y\n<codeBlock 'swift' listItem 1 unorderedList|b<paragraph listItem 2 unorderedList|T<header 1|code\n<codeBlock ''", "code in a list and a heading by its line")
+    same(try blocks("- a\n- <p>b</p>\n- c"), "a<paragraph listItem 1 unorderedList|<p>b</p>\n<listItem 2 unorderedList|c<paragraph listItem 3 unorderedList", "HTML in a list")
+    same(try blocks("<div>\n*x*\n\ny <b>z</b>\n\n<!-- a\n\nb -->\n\n<my-tag a=\"1\">\nw"), "<div>\n*x*\n<|y <b>z</b><paragraph|<!-- a\n\nb -->\n<my-tag a=\"1\">\nw\n<", "HTML blocks")
+  }
+
+  static func markdownInOtherForms() throws {
+    let text = try AttributedString(markdown: "# A\n\nb **c** [d](https://a.co)"), old = try NSAttributedString(markdown: "# A\n\nb **c** [d](https://a.co)")
+    same(old.string, "Ab c d", "its text"); same(old.attribute(.inlinePresentationIntent, at: 3, effectiveRange: nil) as? Int, 2, "bold as a number")
+    same(AttributedString(old), text, "there and back")
+    same(try JSONDecoder().decode(AttributedString.self, from: JSONEncoder().encode(text)), text, "written and read")
   }
 
   static func detector() throws {
@@ -274,7 +285,7 @@ extension AttributeScopes {
   }
 
   @MainActor static func main() async throws {
-    formatters(); names(); try localization(); try markdown(); try detector(); systemVersion(); undo(); collections(); threads(); try files(); try await sharing(); await process(); await serialQueues()
+    formatters(); names(); try localization(); try markdown(); try markdownInOtherForms(); try detector(); systemVersion(); undo(); collections(); threads(); try files(); try await sharing(); await process(); await serialQueues()
     var size = 0; check(sysctlbyname("hw.machine", nil, &size, nil, 0) == 0 && size > 1, "sysctlbyname without Darwin")
     let plain = Data(String(repeating: "compress me ", count: 5000).utf8) as NSData
     check((try plain.compressed(using: .zlib)).length < 1000, "compressed"); check(try plain.compressed(using: .zlib).decompressed(using: .zlib) == plain, "decompressed"); check((try? plain.decompressed(using: .zlib)) == nil, "not compressed data")

@@ -76,6 +76,10 @@ extern void SIMWhenFreshAnimationsStart(void (^clock)(double later));
 - (void)simDisplayTree;
 @end
 
+@interface CALayer (SIMLeaving)
+/// What happens to a layer's animations when it leaves the screen: all but those that are meant to stay end.
+- (void)simRemovePassingAnimations;
+@end
 @interface CALayer (SIMOwnProperties)
 @property(nonatomic, readonly) BOOL simOwnMoves;
 /// Gives `shown` what animations make of the app's own properties at that time.
