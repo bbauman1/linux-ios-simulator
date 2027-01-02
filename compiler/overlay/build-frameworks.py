@@ -57,6 +57,10 @@ def coreimage():
     d = f'{fw}/Sources/CoreImage/faces'   # Core Image opens this library when an app looks for faces.
     subprocess.run(['clang++', '-std=c++17', '-O3', '-fPIC', '-shared', '-fvisibility=hidden', '-w', '-I', d, f'{d}/faces.cpp', *glob.glob(d + '/libfacedetection/*.cpp'), '-o', f'{out}/lib/libTapsimFaces.so'], check=True)
     return sameas('CoreImage')()
+def coreml():   # Core ML opens this library for models made of networks. Its loops run on the queues of libdispatch.
+    subprocess.run(['clang++', '-std=c++17', '-O3', '-ffp-contract=fast', '-fno-math-errno', '-fno-trapping-math', '-fPIC', '-shared', '-fvisibility=hidden', '-Wall', f'{fw}/Sources/CoreML/kernels/kernels.cpp',
+                    *(f for a, b in zip(flags, flags[1:]) if a == '-L' for f in (a, b)), '-ldispatch', '-o', f'{out}/lib/libTapsimNeural.so'], check=True)
+    return []
 def box2d(): b = script('box2d'); return ['-I', b + '/CBox2D', '-L', b, '-lCBox2D', '-Xlinker', '--exclude-libs=ALL']
 def bullet():
     b = script('bullet'); subprocess.run(['clang++', '-std=c++17', '-O2', '-DNDEBUG', '-fPIC', '-fvisibility=hidden', '-w', '-I', b + '/src/src', '-c',
@@ -124,7 +128,9 @@ OBJC |= set(SHARED)
 INSIDE = {'_Metal_UIKit': 'Metal'}
 # Modules that objc-frameworks/ has for Objective-C code. A header that Swift reads through another one gets only objc/NAME.h, because the rest are C's forms
 # of what the Swift module has.
-IN_C = {'CoreText', 'ImageIO', 'MobileCoreServices', 'AVFoundation'}
+IN_C = {'CoreText', 'ImageIO', 'MobileCoreServices', 'CoreMedia', 'AVFoundation'}
+# Of these, Swift reads the rest of the header too, where an app's own headers mention it.
+REST_IN_C = {'CoreMedia'}
 # Classes that Objective-C code makes subclasses of. Those lack Swift's table of methods, so each method is found by its Objective-C name
 # or can't be overridden.
 SUBCLASSED = {'WebKit': 'WKWebView', 'MetalKit': 'MTKView', '_Metal_UIKit': 'CAMetalLayer', 'AudioToolbox': 'AUAudioUnit'}
@@ -157,7 +163,7 @@ def header(n, files):
     if os.path.exists(old): parts = ''.join(re.findall(r'^  module .*\n', open(old).read(), re.M))
     for h in (f'{n}.h', f'{n}-Swift.h'): os.path.exists(f'{d}/{h}') and os.remove(f'{d}/{h}')
     if n in IN_C:
-        with open(f'{d}/{n}.h', 'w') as f: f.write('#ifdef __swift__\n' + (open(own(n)).read() if has else '#import <Foundation/Foundation.h>\n') + f'#else\n#include_next <{n}/{n}.h>\n#endif\n')
+        with open(f'{d}/{n}.h', 'w') as f: f.write('#ifdef __swift__\n' + (open(own(n)).read() if has else '#import <Foundation/Foundation.h>\n') + (f'#if __has_include_next(<{n}/{n}.h>)\n#include_next <{n}/{n}.h>\n#endif\n' if n in REST_IN_C else '') + f'#else\n#include_next <{n}/{n}.h>\n#endif\n')
         module(f'{n}.h'); return ['-import-underlying-module'] if has and n != 'AVFoundation' else [], lambda: None
     if has: shutil.copy(types, f'{d}/{n}Types.h'); module(f'{n}Types.h'); flags += ['-import-underlying-module']
     head, body = constants(n, files)
@@ -210,7 +216,7 @@ def subclassed(n, text):
 def linked(flags):  # The compiler would take objects and archives for Swift files.
     return [w for f in flags for w in (('-Xlinker', f) if f.endswith(('.o', '.a')) else (f,))]
 SPECIAL = {'CryptoKit': cryptokit, 'Security': security, 'Compression': compression, 'Network': network, 'JavaScriptCore': javascript, 'PDFKit': pdf, 'CoreMIDI': coremidi, 'CoreAudioTypes': coreaudiotypes, 'AudioToolbox': audiotoolbox, 'GameplayKit': gameplay, 'simd': simd, 'Metal': metal,
-           'SpriteKit': box2d, 'SceneKit': bullet, '_MapData': mapdata, 'System': system, 'CoreText': renderer, 'ImageIO': sameas('ImageIO'), 'CoreImage': coreimage, 'Accelerate': accelerate,
+           'SpriteKit': box2d, 'SceneKit': bullet, '_MapData': mapdata, 'System': system, 'CoreText': renderer, 'ImageIO': sameas('ImageIO'), 'CoreImage': coreimage, 'CoreML': coreml, 'Accelerate': accelerate,
            'SwiftData': lambda: swift_files(f'{fw}/Sources/SQLiteFile')}
 def swift_files(d): return sorted(os.path.join(p, f) for p, _, fs in os.walk(d) for f in fs if f.endswith('.swift'))
 

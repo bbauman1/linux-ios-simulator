@@ -58,13 +58,13 @@ extension SCNMaterial {
     func set(_ p: SCNMaterialProperty, _ s: MDLMaterialSemantic, number: Bool = false) {
       guard let from = m.property(with: s) else { return }
       switch from.type {
-      case .texture: if let t = from.textureSamplerValue?.texture { p.contents = (t as? MDLURLTexture)?.url ?? t.imageFromTexture()?.takeRetainedValue() }; (p.wrapS, p.wrapT) = (.repeat, .repeat)
+      case .texture: if let t = from.textureSamplerValue?.texture { p.contents = t }; (p.wrapS, p.wrapT) = (.repeat, .repeat)
       case .URL: p.contents = from.urlValue; (p.wrapS, p.wrapT) = (.repeat, .repeat)
       case .string: p.contents = from.stringValue; (p.wrapS, p.wrapT) = (.repeat, .repeat)
       case .float: if number { p.contents = NSNumber(value: from.floatValue) } else { p.contents = UIColor(white: CGFloat(from.floatValue), alpha: 1) }
       case .color, .float3, .float4:
         if let c = from.color { p.contents = UIColor(cgColor: c) }
-        else { let v = from.float4Value; p.contents = UIColor(red: CGFloat(v.x), green: CGFloat(v.y), blue: CGFloat(v.z), alpha: from.type == .float4 ? CGFloat(v.w) : 1) }
+        else { let v = m._isLinear ? SIMD4(_display(SIMD3(from.float4Value.x, from.float4Value.y, from.float4Value.z)), from.float4Value.w) : from.float4Value; p.contents = UIColor(red: CGFloat(v.x), green: CGFloat(v.y), blue: CGFloat(v.z), alpha: from.type == .float4 ? CGFloat(v.w) : 1) }
       default: break
       }
     }

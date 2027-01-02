@@ -1,4 +1,6 @@
+import FoundationAdditions
 import Foundation
+import Synchronization
 
 public let kCIInputImageKey = "inputImage", kCIInputBackgroundImageKey = "inputBackgroundImage", kCIInputTargetImageKey = "inputTargetImage", kCIInputMaskImageKey = "inputMaskImage", kCIOutputImageKey = "outputImage"
 public let kCIInputRadiusKey = "inputRadius", kCIInputScaleKey = "inputScale", kCIInputAspectRatioKey = "inputAspectRatio", kCIInputAngleKey = "inputAngle", kCIInputCenterKey = "inputCenter", kCIInputWidthKey = "inputWidth"
@@ -17,23 +19,55 @@ open class CIFilter: NSObject, NSCopying, @unchecked Sendable {
   open private(set) var name: String
   private let recipe: Recipe?
   private var values: [String: Any]
-  public override init() { name = ""; recipe = nil; values = [:] }
+  /// The app's own filter that a registered name stands for
+  private var own: CIFilter?
+  public override init() { name = ""; recipe = nil; values = [:]; super.init(); name = "\(type(of: self))" }
   init(name: String, recipe: Recipe) { self.name = name; self.recipe = recipe; values = recipe.defaults }
-  private init(_ other: CIFilter) { name = other.name; recipe = other.recipe; values = other.values }
+  private init(_ other: CIFilter) { name = other.name; recipe = other.recipe; values = other.values; own = other.own?.copy() as? CIFilter }
   /// Names that aren't here give nil, as wrong names do on iOS.
-  public convenience init?(name: String) { guard let recipe = recipes[name] else { return nil }; self.init(name: name, recipe: recipe) }
+  public convenience init?(name: String) {
+    if let made = registered.withLock({ $0[name] })?.constructor.filter(withName: name) { self.init(); self.name = name; own = made; return }
+    guard let recipe = recipes[name] else { return nil }; self.init(name: name, recipe: recipe)
+  }
   public convenience init?(name: String, parameters: [String: Any]?) { self.init(name: name); for (key, value) in parameters ?? [:] { setValue(value, forKey: key) } }
   public convenience init?(name: String, withInputParameters parameters: [String: Any]?) { self.init(name: name, parameters: parameters) }
   open func copy(with zone: NSZone? = nil) -> Any { CIFilter(self) }
-  open func setDefaults() { values = recipe?.defaults ?? [:] }
-  /*override*/ open func setValue(_ value: Any?, forKey key: String) { values[key] = value }
-  /*override*/ open func value(forKey key: String) -> Any? { key == kCIOutputImageKey ? outputImage : values[key] }
-  open var inputKeys: [String] { ((recipe?.images ?? []) + (recipe.map { Array($0.defaults.keys) } ?? [])).sorted() }
-  open var outputKeys: [String] { [kCIOutputImageKey] }
-  open var attributes: [String: Any] { var all: [String: Any] = [kCIAttributeFilterName: name, kCIAttributeFilterDisplayName: name]; for key in inputKeys { all[key] = [String: Any]() }; return all }
-  open var outputImage: CIImage? { recipe?.make(self) }
-  open class func filterNames(inCategory category: String?) -> [String] { recipes.keys.sorted() }
-  open class func filterNames(inCategories categories: [String]?) -> [String] { recipes.keys.sorted() }
+  open func setDefaults() { own?.setDefaults(); values = recipe?.defaults ?? [:] }
+  /*override*/ open func setValue(_ value: Any?, forKey key: String) {
+    if let own { return own.setValue(value, forKey: key) }
+    if recipe == nil, _ownProperty?(self, key, .some(value)) != nil { return }
+    values[key] = value
+  }
+  /*override*/ open func value(forKey key: String) -> Any? {
+    if key == kCIOutputImageKey { return outputImage }
+    if let own { return own.value(forKey: key) }
+    if let found = recipe == nil ? _ownProperty?(self, key, nil) : nil { return found }
+    return values[key]
+  }
+  open var inputKeys: [String] {
+    if let own { return own.inputKeys }
+    guard let recipe else { return Mirror(reflecting: self).children.compactMap(\.label).filter { $0.hasPrefix("input") } }
+    return facts[name]?.keys ?? recipe.images + recipe.defaults.keys.sorted()
+  }
+  open var outputKeys: [String] { own?.outputKeys ?? facts[name]?.outputs ?? [kCIOutputImageKey] }
+  open var attributes: [String: Any] {
+    if let own { return (registered.withLock { $0[name]?.attributes } ?? [:]).merging(own.attributes) { $1 } }
+    var all: [String: Any] = [kCIAttributeFilterName: name, kCIAttributeFilterDisplayName: name]
+    if let known = facts[name] { all[kCIAttributeFilterDisplayName] = known.name; all[kCIAttributeFilterCategories] = known.categories; all[kCIAttributeFilterAvailable_iOS] = known.since; return all.merging(known.values) { $1 } }
+    for key in inputKeys { all[key] = [kCIAttributeName: key, kCIAttributeClass: key.hasSuffix("Image") ? "CIImage" : "NSNumber"] }
+    return all
+  }
+  open var outputImage: CIImage? { own?.outputImage ?? recipe?.make(self) }
+  open class func filterNames(inCategory category: String?) -> [String] { filterNames(inCategories: category.map { [$0] }) }
+  open class func filterNames(inCategories categories: [String]?) -> [String] {
+    let wanted = categories ?? [], added = registered.withLock { all in all.filter { one in wanted.allSatisfy { (one.value.attributes[kCIAttributeFilterCategories] as? [String])?.contains($0) ?? false } }.keys }
+    return (recipes.keys.filter { name in wanted.allSatisfy { facts[name]?.categories.contains($0) ?? false } } + added).sorted()
+  }
+  /// Gives a filter of the app's own a name, by which `CIFilter(name:)` and the lists of names find it.
+  open class func registerName(_ name: String, constructor: any CIFilterConstructor, classAttributes: [String: Any] = [:]) { registered.withLock { $0[name] = (constructor, classAttributes) } }
+  open class func localizedName(forFilterName name: String) -> String? { registered.withLock { $0[name]?.attributes[kCIAttributeFilterDisplayName] as? String } ?? facts[name]?.name }
+  open class func localizedName(forCategory category: String) -> String { shownCategory(category) }
+  open class func localizedDescription(forFilterName name: String) -> String? { nil }
 
   // Numbers may come as NSNumber or any of Swift's own.
   func number(_ key: String) -> Float {
@@ -53,6 +87,17 @@ open class CIFilter: NSObject, NSCopying, @unchecked Sendable {
   func point(_ key: String) -> CGPoint { values[key] as? CGPoint ?? vector(key).cgPointValue }
   func set(_ value: Any?, _ key: String) { setValue(value, forKey: key) }
 }
+
+#if !SIM_OBJC_RUNTIME
+extension CIFilter: _KeyValueReadable {
+  /// `value(forKeyPath:)` is NSObject's, and for apps UIKit's.
+  public func setValue(_ value: Any?, forKeyPath path: String) { setValue(value, forKey: path) }
+}
+#endif
+
+private let registered = Mutex<[String: (constructor: any CIFilterConstructor, attributes: [String: Any])]>([:])
+/// Reads (nil) or writes a property of an app's own filter by its name. UIKit's Swift half knows them and sets this.
+nonisolated(unsafe) public var _ownProperty: ((NSObject, String, Any??) -> Any?)?
 
 func brightness(_ v: SIMD4<Float>) -> Float { 0.2126 * v.x + 0.7152 * v.y + 0.0722 * v.z }
 func rgb(_ v: SIMD4<Float>, _ change: (Float) -> Float) -> SIMD4<Float> { .init(change(v.x), change(v.y), change(v.z), v.w) }
@@ -339,9 +384,9 @@ let recipes: [String: Recipe] = {
     return one.blended(with: two) { let d = $0 == $1 ? 0 : labDifference(lab($0), lab($1)); return .init(d, d, d, 1) }
   }
   func area(_ start: SIMD4<Float>, _ add: @escaping (SIMD4<Float>, SIMD4<Float>) -> SIMD4<Float>, mean: Bool = false) -> Recipe {
-    Recipe([kCIInputExtentKey: CIVector(x: 0, y: 0, z: 640, w: 80)]) { f in
+    Recipe([kCIInputExtentKey: CIVector(x: 0, y: 0, z: 0, w: 0)]) { f in
       guard let image = f.image() else { return nil }
-      let rect = (f.value(forKey: kCIInputExtentKey) as? CGRect ?? f.vector(kCIInputExtentKey).cgRectValue).intersection(image.extent), render = image.render
+      let rect = f.part(of: image), render = image.render
       let value = Cache { () -> SIMD4<Float> in
         let part = Area(rect); if part.width == 0 || part.height == 0 { return .zero }
         let all = render(part); if !mean { return all.data.reduce(start, add) }
@@ -378,7 +423,7 @@ let recipes: [String: Recipe] = {
       return x > 0 && y > 0 && x <= n && y <= n && code[n - y][x - 1] ? black : white
     } }.samplingNearest()
   }
-  addDistortions(&all); addTiles(&all); addColors(&all); addEffects(&all); addMeasures(&all); addGenerators(&all); addTransitions(&all); addMoreFilters(&all)
+  addDistortions(&all); addTiles(&all); addModels(&all); addColors(&all); addEffects(&all); addMeasures(&all); addGenerators(&all); addTransitions(&all); addMoreFilters(&all)
   return all
 }()
 

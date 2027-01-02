@@ -402,6 +402,7 @@ static BOOL IsAdaptor(UIView *v) { return [v isKindOfClass:[_UITAMICAdaptorView 
 UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   if (item.customView.window) return item.customView;
   if ([root isKindOfClass:[_UIButtonBarButton class]] && ((_UIButtonBarButton *)root).item == item) return root;
+  if ([root.layer.name hasPrefix:@"SIMBarItem "] && [root.layer.name substringFromIndex:12].longLongValue == (long long)item.hash) return root;  // PencilKit's tools
   for (UIView *v in root.subviews) { UIView *f = SIMViewOfBarItem(v, item); if (f) return f; }
   return nil;
 }
@@ -509,7 +510,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
 - (void)simStateChanged {
   [super simStateChanged];
   BOOL done = _item.style == UIBarButtonItemStyleDone;
-  UIColor *c = !self.enabled ? UIColor.tertiaryLabelColor : !Glass() ? self.tintColor : done ? UIColor.whiteColor : _item.tintColor ?: UIColor.labelColor;
+  UIColor *c = !self.enabled ? UIColor.tertiaryLabelColor : !Glass() ? self.tintColor : done ? SIMLabelOnTintInBar(self.tintColor, self.traitCollection) : _item.tintColor ?: UIColor.labelColor;
   if (_glass && done) _glass.glassTint = self.enabled ? self.tintColor : SIMOffOnGlass(self.tintColor, self.traitCollection);
   _label.textColor = c;
   _image.tintColor = _plate && self.enabled ? UIColor.secondaryLabelColor : c;
