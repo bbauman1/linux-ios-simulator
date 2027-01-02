@@ -66,7 +66,8 @@ extension String {
   public init(localized key: StaticString, defaultValue: LocalizationValue, table: String? = nil, bundle: Bundle? = nil, locale: Locale = .current, comment: StaticString? = nil) {
     self = Translations.text("\(key)", defaultValue, table, bundle ?? .main, locale)
   }
-  public init(localized resource: LocalizedStringResource) {
+  /// Disfavored: a plain text in quotes takes the form above, or an app's own with a StaticString.
+  @_disfavoredOverload public init(localized resource: LocalizedStringResource) {
     self = Translations.text(resource.key, resource.defaultValue, resource.table, resource.bundle.bundle, resource.locale)
   }
 }

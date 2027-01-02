@@ -5,6 +5,8 @@ public struct Anchor<Value> {
     /// In window coordinates, without the effects around the view. See `RenderContext.tilt`.
     let value: Value, tilt: ProjectionTransform?
     let moved: (Value, CGPoint) -> Value, tilted: (Value, ProjectionTransform) -> Value
+    /// For an anchor from before the first layout: where the view turned out to be. `onAppear` of what such an anchor made runs with that anchor.
+    var settled: (() -> (Value, ProjectionTransform?)?)?
     public struct Source {
         let make: (CGRect) -> Value, moved: (Value, CGPoint) -> Value, tilted: (Value, ProjectionTransform) -> Value
     }
@@ -32,7 +34,8 @@ extension Anchor.Source where Value == CGPoint {
 }
 extension GeometryProxy {
     public subscript<T>(anchor: Anchor<T>) -> T {
-        let value = ProjectionTransform.change(from: anchor.tilt, to: tilt).map { anchor.tilted(anchor.value, $0) } ?? anchor.value
+        let (place, placeTilt) = anchor.settled?() ?? (anchor.value, anchor.tilt)
+        let value = ProjectionTransform.change(from: placeTilt, to: tilt).map { anchor.tilted(place, $0) } ?? place
         return anchor.moved(value, CGPoint(x: -origin.x, y: -origin.y))
     }
 }
@@ -52,15 +55,17 @@ private struct AnchorView<Content: View, A, K: PreferenceKey>: View {
     /// The frames are known only after a first layout, which happens before anything is shown.
     @State private var places: [Int: AnchorItem.Place] = [:]
     @State private var shown = Shown()
-    private final class Shown { var items: [Int: Weak] = [:] }
+    private final class Shown { var items: [Int: Weak] = [:], first: AnchorItem.Place?, firstID: Int? }
     private struct Weak { weak var item: AnchorItem? }
     var body: some View {
         let known = places
         let order = known.sorted { a, b in (a.value.frame.minY, a.value.frame.minX, a.key) < (b.value.frame.minY, b.value.frame.minX, b.key) }.map(\.value)
-        let anchors = (order.isEmpty ? [.init()] : order).map { Anchor(value: source.make($0.frame), tilt: $0.tilt, moved: source.moved, tilted: source.tilted) }
+        var anchors = (order.isEmpty ? [.init()] : order).map { Anchor(value: source.make($0.frame), tilt: $0.tilt, moved: source.moved, tilted: source.tilted) }
+        let _ = order.isEmpty ? anchors[0].settled = { [shown, source] in shown.first.map { (source.make($0.frame), $0.tilt) } } : ()
         content.modifyItems { [shown] base, id, env in
             AnchorItem(base, id: id, env: env) { item, new, host in
                 shown.items[id] = Weak(item: item)
+                if shown.first == nil || known.isEmpty && id == shown.firstID { (shown.first, shown.firstID) = (new, id) }
                 guard known[id] != new else { return }
                 host.scheduleAfterLayout {
                     var next = places.filter { shown.items[$0.key]?.item != nil }

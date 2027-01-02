@@ -440,6 +440,10 @@ public final class Planner {
             for name in toolchain.modulePathsWhenImported.keys where !isLinuxPackage(target) && swift.contains(where: { notes.isTrue("needs \(name) with \(asked)", about: $0) { ImportReport.requires(name, $0, conditions: Set(active)) } || name == "Darwin" && asksTheSystem($0) }) {
                 output.extraModules.insert(name)
             }
+            // Swift reads the headers of an app's own Objective-C too, through its bridging header.
+            if toolchain.objcInterop, !swift.isEmpty, target.headers.contains(where: { notes.isTrue("a header that imports Darwin", about: $0.path) { $0.contains("@import Darwin") } }) {
+                output.extraModules.insert("Darwin")
+            }
             // Code for UIKit that can also be built on Linux: next to Foundation, which brings Darwin's C library along, it can't have Linux's.
             if toolchain.nativePlatformConditions, toolchain.modulePathsWhenImported["Darwin"] != nil, !isLinuxPackage(target), !output.extraModules.contains("Darwin"),
                swift.contains(where: { importedModules($0).contains("UIKit") }), swift.contains(where: { notes.isTrue("chooses a C library", about: $0) { $0.contains("import Darwin") && $0.contains("import Glibc") } }) {
@@ -1198,8 +1202,8 @@ public final class Planner {
             if settings.bool("CLANG_ENABLE_OBJC_WEAK") { arguments.append("-fobjc-weak") }
             // Without the compiler that knows Objective-C, these files are C and C++ with blocks, such as an audio unit's signal
             // processing. They get the headers of Apple's kernel, and Dispatch as Linux has it: its queues are no objects.
+            if !host { arguments += (toolchain.modulePathsWhenImported["Darwin"] ?? []).map { "-I" + $0 } }
             if !host, !toolchain.objcInterop {
-                arguments += (toolchain.modulePathsWhenImported["Darwin"] ?? []).map { "-I" + $0 }
                 arguments += ["-I" + toolchain.swiftc.deletingLastPathComponent.deletingLastPathComponent.appending(path: "lib/swift"), "-DOS_OBJECT_USE_OBJC=0"]
             }
             // Clang reads the changed text in place of the file, so paths, lines and what it includes stay the same.

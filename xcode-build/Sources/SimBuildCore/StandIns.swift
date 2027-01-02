@@ -254,6 +254,8 @@ public struct StandIn {
     var systemLibraries: [String] {
         guard !hasSwift, headers != nil else { return [] }
         var files = ["ogg": ["libogg.so.0"], "vorbis": ["libvorbis.so.0", "libvorbisfile.so.3"], "opus": ["libopus.so.0"]][module] ?? []
+        // Every OpenSSL 3 keeps the functions of the ones before. A name that only a newer one has is missing when the app is linked.
+        if module == "OpenSSL", let headers, readText(headers.appending(path: "opensslv.h"))?.contains(#/OPENSSL_VERSION_MAJOR +3\b/#) == true { files = ["libssl.so.3", "libcrypto.so.3"] }
         // ffmpeg's own libraries stay the same for programs as long as this number does.
         if module.wholeMatch(of: #/lib(av|sw)[a-z]+/#) != nil, let headers,
            let major = ["version_major.h", "version.h"].lazy.compactMap({ name in readText(headers.appending(path: name))?.firstMatch(of: #/_VERSION_MAJOR +(\d+)/#)?.1 }).first {

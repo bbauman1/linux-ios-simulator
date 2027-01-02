@@ -1,8 +1,8 @@
 # Functions of Linux's own libraries that work as Apple's do, so that converted libraries can call them directly.
 # support.c has those that work differently.
 # C
-abort abs access aligned_alloc asprintf atexit atof atoi atol atoll bcmp bcopy bsearch bzero calloc chdir chmod chown close
-closedir dirfd div dlclose dlerror dprintf dup dup2 execv execve execvp exit _exit _Exit fchmod fchown fclose fdopen fdopendir
+abort abs access aligned_alloc asprintf atexit atof atoi atol atoll bcmp bcopy bsearch bzero calloc chdir chmod chown
+closedir dirfd div dlclose dlerror dprintf execv execve execvp exit _exit _Exit fchmod fchown fclose fdopen fdopendir
 feof ferror fflush ffs fgetc fgets fileno flock fopen fork fprintf fputc fputs fread free freopen fseek fseeko fsync ftell ftello
 ftruncate fwrite getc getchar getcwd getegid getentropy getenv geteuid getgid gethostname getline getpgid getpid getppid getsid
 gettimeofday getuid gmtime gmtime_r isatty labs lchown link llabs localtime localtime_r lseek malloc memccpy memchr memcmp memcpy

@@ -296,13 +296,15 @@ int apple_unlinkat(int folder, const char *path, int flags) { return unlinkat(li
 int apple_linkat(int from, const char *path, int to, const char *other, int flags) {
     return linkat(linux_folder(from), path, linux_folder(to), other, linux_at(flags));
 }
+#include "sockets.c"
+
 int apple_fcntl(int file, int command, ...) {
     va_list list; va_start(list, command);
     long argument = va_arg(list, long);
     va_end(list);
     int flags;
     switch (command) {
-        case 0: case 1: case 2: return fcntl(file, command, (int)argument);
+        case 1: case 2: return fcntl(file, command, (int)argument);
         case 3:
             if ((flags = fcntl(file, F_GETFL)) < 0) return flags;
             command = flags & 3;
@@ -311,7 +313,8 @@ int apple_fcntl(int file, int command, ...) {
             return command;
         case 4: return fcntl(file, F_SETFL, linux_flags((int)argument));
         case 51: case 85: return fsync(file);
-        case 67: return fcntl(file, F_DUPFD_CLOEXEC, (int)argument);
+        case 0: return same_queue(file, fcntl(file, F_DUPFD, (int)argument));
+        case 67: return same_queue(file, fcntl(file, F_DUPFD_CLOEXEC, (int)argument));
         case 50: {
             char name[32];
             snprintf(name, sizeof name, "/proc/self/fd/%d", file);
@@ -448,6 +451,17 @@ int apple_sysctlbyname(const char *name, void *to, size_t *size, const void *fro
     if (size) *size = length;
     return 0;
 }
+// By number, for the same few values. 6 stands for the hardware.
+int apple_sysctl(const int *name, unsigned count, void *to, size_t *size, const void *from, size_t from_size) {
+    const char *known = count != 2 || name[0] != 6 ? 0 : name[1] == 24 ? "hw.memsize" : name[1] == 3 || name[1] == 25 ? "hw.ncpu" : 0;
+    if (!known) { errno = ENOENT; return -1; }
+    return apple_sysctlbyname(known, to, size, from, from_size);
+}
+// How the whole machine uses its memory: no answer, as in an app that may not ask.
+unsigned apple_mach_host_self(void) { return 1; }
+int apple_host_statistics64(unsigned host, int kind, int *to, unsigned *count) { return 5; }
+int apple_host_statistics(unsigned host, int kind, int *to, unsigned *count) { return 5; }
+
 size_t apple_confstr(int name, char *to, size_t size) {
     if (name < 65536 || name > 65538) { errno = EINVAL; return 0; }     // the folders for temporary files
     const char *folder = getenv("TMPDIR");
@@ -491,6 +505,39 @@ static int linux_signal(int number) {
     }
 }
 void (*apple_signal(int number, void (*handler)(int)))(int) { return signal(linux_signal(number), handler); }
+
+struct apple_action { void (*handler)(int, void *, void *); uint32_t mask; int flags; };
+struct apple_signal_info { int number, error, code, process; uint32_t user; int status; void *address; uint64_t rest[9]; };
+static struct apple_action actions[65];
+static int apple_number(int number) { for (int i = 1; i < 32; i++) if (linux_signal(i) == number) return i; return number; }
+static void on_signal(int number, siginfo_t *info, void *context) {
+    struct apple_signal_info i = {apple_number(number), to_apple(info->si_errno), info->si_code};
+    if (number == SIGSEGV || number == SIGBUS || number == SIGILL || number == SIGFPE) i.address = info->si_addr;
+    else { i.process = info->si_pid; i.user = info->si_uid; if (number == SIGCHLD) i.status = info->si_status; }
+    void (*handler)(int, void *, void *) = actions[number].handler;
+    if ((intptr_t)handler > 1) handler(i.number, &i, 0);        // without the registers, which Linux keeps in another form
+}
+int apple_sigaction(int number, const struct apple_action *to, struct apple_action *old) {
+    struct sigaction action = {0}, before;
+    number = linux_signal(number);
+    if (number <= 0 || number > 64) { errno = EINVAL; return -1; }
+    struct apple_action last = actions[number];
+    if (to) {
+        actions[number] = *to;
+        if ((intptr_t)to->handler <= 1) action.sa_handler = (intptr_t)to->handler ? SIG_IGN : SIG_DFL; else action.sa_sigaction = on_signal;
+        sigemptyset(&action.sa_mask);
+        for (int i = 1; i < 32; i++) if (to->mask & 1u << (i - 1) && linux_signal(i)) sigaddset(&action.sa_mask, linux_signal(i));
+        int f = to->flags;
+        action.sa_flags = SA_SIGINFO | (f & 1 ? SA_ONSTACK : 0) | (f & 2 ? SA_RESTART : 0) | (f & 4 ? SA_RESETHAND : 0) | (f & 8 ? SA_NOCLDSTOP : 0)
+            | (f & 0x10 ? SA_NODEFER : 0) | (f & 0x20 ? SA_NOCLDWAIT : 0);
+    }
+    if (sigaction(number, to ? &action : 0, &before)) { actions[number] = last; return -1; }
+    if (old) {
+        if (before.sa_sigaction == on_signal) *old = last;
+        else *old = (struct apple_action){before.sa_handler == SIG_IGN ? (void (*)(int, void *, void *))1 : 0};   // one of Linux's own can't be called from there
+    }
+    return 0;
+}
 int apple_kill(pid_t process, int number) { return kill(process, linux_signal(number)); }
 int apple_raise(int number) { return raise(linux_signal(number)); }
 
