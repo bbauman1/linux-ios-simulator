@@ -1666,6 +1666,7 @@ static void TestButtons(void) {
   [lines setTitle:@"add\nphoto" forState:UIControlStateNormal];
   CGFloat oneLine = lines.intrinsicContentSize.height;
   lines.titleLabel.lineBreakMode = NSLineBreakByWordWrapping;
+  CHECK(CGSizeEqualToSize(lines.titleLabel.shadowOffset, CGSizeZero));
   CHECK(lines.titleLabel.numberOfLines == 0 && lines.intrinsicContentSize.height > oneLine + 10);
   UIView *root = FreshRoot();
   UIImage *plus = [UIImage systemImageNamed:@"plus"];
