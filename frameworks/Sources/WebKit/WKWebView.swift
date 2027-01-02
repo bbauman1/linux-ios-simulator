@@ -52,8 +52,16 @@ import Security
 
   open var allowsBackForwardNavigationGestures = false { didSet { for g in edges { g.isEnabled = allowsBackForwardNavigationGestures } } }
   open var customUserAgent: String? { didSet { sendUserAgent() } }
-  /// Not there yet: words can't be looked for in a page.
-  open var findInteraction: UIFindInteraction? { nil }
+  private var finder: WebFinder?
+  /// Nil until it is turned on.
+  open var findInteraction: UIFindInteraction? { finder?.interaction }
+  open var isFindInteractionEnabled: Bool {
+    get { finder != nil }
+    set {
+      guard newValue != (finder != nil) else { return }
+      if newValue { let new = WebFinder(self); finder = new; addInteraction(new.interaction) } else if let old = finder { old.interaction.dismissFindNavigator(); removeInteraction(old.interaction); finder = nil }
+    }
+  }
   open var pageZoom: CGFloat = 1 { didSet { applyZoom() } }
   /// What browsers set as "viewScale", for larger text
   var viewScale: CGFloat = 1 { didSet { if viewScale != oldValue { applyZoom() } } }
@@ -61,7 +69,7 @@ import Security
   var observedRendering: UInt = 0
   private func applyZoom() { run("document.documentElement.style.zoom = \(pageZoom * viewScale)") }
   open var mediaType: String?
-  open var allowsLinkPreview = true, isInspectable = false, isFindInteractionEnabled = false
+  open var allowsLinkPreview = true, isInspectable = false
   open private(set) var minimumViewportInset = UIEdgeInsets.zero, maximumViewportInset = UIEdgeInsets.zero
   /// Kept: pages see one height here, whatever the bars do.
   open func setMinimumViewportInset(_ minimum: UIEdgeInsets, maximumViewportInset maximum: UIEdgeInsets) { minimumViewportInset = minimum; maximumViewportInset = maximum }
@@ -604,7 +612,7 @@ import Security
     guard JSONSerialization.isValidJSONObject([v]), let d = try? JSONSerialization.data(withJSONObject: [v]) else { return nil }
     return String(String(decoding: d, as: UTF8.self).dropFirst().dropLast())
   }
-  private func evaluate(_ expression: String, waits: Bool, _ done: ((Any?, (any Error)?) -> Void)?) {
+  /*@nonobjc*/ func evaluate(_ expression: String, waits: Bool, _ done: ((Any?, (any Error)?) -> Void)?) {
     guard Browser.shared.isRunning else { DispatchQueue.main.async { done?(nil, WKError(.webViewInvalidated, "There is no Chromium to run scripts in.")) }; return }
     ready {
       self.send("Runtime.evaluate", ["expression": self.inside(expression), "returnByValue": true, "awaitPromise": waits, "userGesture": true]) { r, failure in
