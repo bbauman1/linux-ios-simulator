@@ -67,6 +67,7 @@ UIKIT_EXTERN UIAccessibilityPriority const UIAccessibilityPriorityHigh, UIAccess
 typedef NSString *NSTextEffectStyle NS_TYPED_ENUM;
 UIKIT_EXTERN NSTextEffectStyle const NSTextEffectLetterpressStyle;
 typedef NS_ENUM(NSInteger, NSWritingDirectionFormatType) { NSWritingDirectionEmbedding = 0 << 1, NSWritingDirectionOverride = 1 << 1 };
+enum { NSTextWritingDirectionEmbedding = NSWritingDirectionEmbedding, NSTextWritingDirectionOverride = NSWritingDirectionOverride };  // their older names
 
 /// Marked text. The scheme chooses the colour, the app's tint without one. The looks are from memory of iOS.
 typedef NSString *NSTextHighlightStyle NS_TYPED_ENUM;

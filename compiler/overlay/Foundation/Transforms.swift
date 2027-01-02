@@ -35,3 +35,7 @@ extension NSMutableString {
     replaceCharacters(in: range, with: new); updatedRange?.pointee = NSRange(location: range.location, length: new.utf16.count); return true
   }
 }
+extension NSString {
+  /// Apple's Swift also copies an NSString.
+  @nonobjc @_disfavoredOverload public convenience init(string: NSString) { self.init(string: string as String) }
+}

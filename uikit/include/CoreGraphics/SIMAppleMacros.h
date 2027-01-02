@@ -277,3 +277,6 @@
 #ifndef NS_WARN_UNUSED_RESULT
 #define NS_WARN_UNUSED_RESULT __attribute__((warn_unused_result))
 #endif
+// Names that GNUstep takes for texts to translate. Apple leaves them to apps, and one library calls a method `_`.
+#undef _
+#undef __
