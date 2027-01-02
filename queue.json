@@ -79,17 +79,6 @@
    "on": "f80b8f7805f68b69d3edde5b14eeecc6a2e2f54d"
   },
   {
-   "pr": 1000409,
-   "branch": "glass/grays",
-   "sha": "458ea61549d4ad70b745b57f35384deea1fec0ae",
-   "title": "Grays on materials keep the color below, large titles beside buttons, prominent tabs, sharper 3D charts",
-   "body": "Liquid Glass and materials, fitted to new captures of iOS 27.2 and 18.0 (test app 14: grays-on-materials, texts-on-materials, light-tints, inline-large, prominent-tab).\n\n- Gray shapes, text and symbols on materials (`.secondary`, `.tertiary`, `.primary.opacity(x)`, ...) keep the color below them. Within 5 levels of 255 over white, black, red, blue and yellow; they were up to 45 off. The same on iOS 18 and 27.\n- Prominent buttons in bars have black labels on light tints. Pastel and gray tints on glass are closer, and turned-off buttons too.\n- `.toolbarTitleDisplayMode(.inlineLarge)`: the large title stands beside the buttons and becomes small and centered when the page scrolls.\n- `Tab(role: .prominent)` has a round button of its own beside the bar.\n- The status bar also looks at the page right of its icons.\n- 3D charts stay sharp while they are turned. Gradients, gray texts on glass and texts with dates draw faster, so long lists scroll with 60 pictures a second.\n\nTests: renderer, SwiftUI, UIKit and Charts suites pass.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
-   "since": 1798891164.2195861,
-   "ok": "458ea61549d4ad70b745b57f35384deea1fec0ae",
-   "on": "8065c544ce115a327b4542fd45e14edaf983e9f0",
-   "pull": 799
-  },
-  {
    "pr": 1000410,
    "branch": "swiftui/merge",
    "sha": "f5d7623dad4c28617013cb1881a0e8a231eddf0d",
@@ -285,8 +274,6 @@
  ],
  "failed": [],
  "landed": [
-  1000201,
-  1000219,
   1000219,
   1000221,
   1000219,
@@ -484,7 +471,9 @@
   1000403,
   1000399,
   1000403,
-  1000407
+  1000407,
+  1000407,
+  1000409
  ],
  "last": 1000416,
  "pulls": {
