@@ -200,7 +200,9 @@ extension MKTileOverlayPath: Hashable {
   /// Measured on iOS 18.0 and 27.2: the screen's scale once the renderer is on a map, and 1 before.
   open private(set) var contentScaleFactor: CGFloat = 1
   weak var map: MKMapView?
-  @MainActor func attach(to map: MKMapView) { self.map = map; let scale = map.traitCollection.displayScale; contentScaleFactor = scale > 0 ? scale : 3 }
+  /// What draws in this one's place: the renderer of a view from before iOS 7, in MapKitForObjC.swift.
+  @nonobjc final var standIn: MKOverlayRenderer?, standInDraws = false
+  @MainActor func attach(to map: MKMapView) { self.map = map; standIn?.attach(to: map); let scale = map.traitCollection.displayScale; contentScaleFactor = scale > 0 ? scale : 3 }
   /*dynamic*/ public init(overlay: any MKOverlay) { self.overlay = overlay }
   /// Draws nothing. Apps return it where they have no other answer.
   public convenience override init() { self.init(overlay: MKPolyline(coordinates: [], count: 0)) }
@@ -232,6 +234,7 @@ extension MKTileOverlayPath: Hashable {
   /// Whether the app may have changed how this draws.
   final var isOwn: Bool { String(reflecting: type(of: self)).hasPrefix("MapKit.") }
   final func paint(_ context: CGContext, _ projection: Projection) {
+    if standInDraws, let standIn { return standIn.paint(context, projection) }
     if isOwn, let me = self as? MKOverlayPathRenderer { return me.paintPath(context, projection) }
     if isOwn, let me = self as? MKTileOverlayRenderer { return me.paintTiles(context, projection) }
     // Apps hear the next power of two, as measured. Apple draws tiles of that scale and then fits them to the map, so widths come out a little off.
@@ -248,6 +251,13 @@ extension MKTileOverlayPath: Hashable {
   }
 }
 public typealias MKZoomScale = CGFloat
+// Linux Foundation's NSValue holds only a few types. Two numbers fit into its rectangle.
+extension NSValue {
+  public convenience init(mkCoordinate c: CLLocationCoordinate2D) { self.init(rect: CGRect(x: c.latitude, y: c.longitude, width: 0, height: 0)) }
+  public convenience init(mkCoordinateSpan s: MKCoordinateSpan) { self.init(rect: CGRect(x: s.latitudeDelta, y: s.longitudeDelta, width: 0, height: 0)) }
+  public var mkCoordinateValue: CLLocationCoordinate2D { let r = rectValue; return .init(latitude: r.origin.x, longitude: r.origin.y) }
+  public var mkCoordinateSpanValue: MKCoordinateSpan { let r = rectValue; return .init(latitudeDelta: r.origin.x, longitudeDelta: r.origin.y) }
+}
 public func MKRoadWidthAtZoomScale(_ zoomScale: MKZoomScale) -> CGFloat { 9 / max(zoomScale, 1e-9) }
 
 /*@objc(MKOverlayPathRenderer)*/ /*@objcMembers*/ open class MKOverlayPathRenderer: MKOverlayRenderer {

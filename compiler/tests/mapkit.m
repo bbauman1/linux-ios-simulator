@@ -58,6 +58,24 @@ static BOOL near(double a, double b) { return fabs(a - b) < 1e-6 * MAX(1, fabs(b
 - (void)setRegion:(MKCoordinateRegion)region animated:(BOOL)animated { self.moves++; [super setRegion:region animated:animated]; }
 @end
 
+// As before iOS 7
+@interface Spot : MKOverlayView
+@property(nonatomic) int drawn;
+@end
+@implementation Spot
+- (void)drawMapRect:(MKMapRect)rect zoomScale:(MKZoomScale)scale inContext:(CGContextRef)context { self.drawn++; CGContextFillRect(context, [self rectForMapRect:self.overlay.boundingMapRect]); }
+@end
+@interface OldGuide : NSObject <MKMapViewDelegate>
+@property(nonatomic) NSUInteger added;
+@end
+@implementation OldGuide
+- (MKOverlayView *)mapView:(MKMapView *)map viewForOverlay:(id<MKOverlay>)overlay {
+  if (![overlay isKindOfClass:[MKPolygon class]]) return [[Spot alloc] initWithOverlay:overlay];
+  MKPolygonView *view = [[MKPolygonView alloc] initWithPolygon:overlay]; view.fillColor = UIColor.redColor; view.alpha = 0.5; return view;
+}
+- (void)mapView:(MKMapView *)map didAddOverlayViews:(NSArray *)views { self.added += views.count; }
+@end
+
 @interface Guide : NSObject <MKMapViewDelegate>
 @property(nonatomic) Sketch *sketch;
 @property(nonatomic) int chosen;
@@ -120,6 +138,12 @@ int main(void) {
     [map removeAnnotation:cafe]; [map addAnnotation:cafe]; spin(^BOOL { return [map viewForAnnotation:cafe] != nil; }); check([map viewForAnnotation:cafe] == view && view.reuses == 1, @"reuse");
     [map registerClass:[CafeView class] forAnnotationViewWithReuseIdentifier:@"made"]; check([[map dequeueReusableAnnotationViewWithIdentifier:@"made" forAnnotation:cafe] isKindOfClass:[CafeView class]], @"the map makes an own marker");
     [map exchangeOverlayAtIndex:1 withOverlayAtIndex:2]; [map removeOverlays:map.overlays]; [map removeAnnotations:map.annotations]; check(map.overlays.count == 0 && map.annotations.count == 0, @"remove");
+    OldGuide *old = [OldGuide new]; map.delegate = old; [map addOverlays:@[area, circle]]; [window layoutIfNeeded];
+    UIGraphicsBeginImageContextWithOptions(map.bounds.size, YES, 1); [map.layer renderInContext:UIGraphicsGetCurrentContext()]; UIGraphicsEndImageContext();
+    Spot *spotView = (Spot *)[map viewForOverlay:circle]; MKPolygonView *areaView = (MKPolygonView *)[map viewForOverlay:area];
+    check(old.added == 2 && [spotView isKindOfClass:[Spot class]] && spotView.drawn > 0 && [areaView isKindOfClass:[MKPolygonView class]] && areaView.polygon == area && areaView.fillColor == UIColor.redColor, @"views for overlays");
+    [map removeOverlays:map.overlays]; map.delegate = guide;
+    NSValue *kept = [NSValue valueWithMKCoordinate:lyon]; check(near(kept.MKCoordinateValue.longitude, lyon.longitude) && near([NSValue valueWithMKCoordinateSpan:region.span].MKCoordinateSpanValue.latitudeDelta, region.span.latitudeDelta), @"places in values");
     MKMapCamera *camera = [MKMapCamera cameraLookingAtCenterCoordinate:lyon fromDistance:5000 pitch:0 heading:90]; map.camera = camera; check(fabs(map.camera.heading - 90) < 0.01 && fabs(map.centerCoordinate.latitude - lyon.latitude) < 1e-3, @"camera");
 
     MKMapSnapshotOptions *options = [MKMapSnapshotOptions new]; options.region = region; options.size = CGSizeMake(120, 80); options.scale = 2;

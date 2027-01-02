@@ -129,7 +129,7 @@ IN_C = {'CoreText', 'ImageIO', 'MobileCoreServices', 'AVFoundation'}
 # or can't be overridden.
 SUBCLASSED = {'WebKit': 'WKWebView', 'MetalKit': 'MTKView', '_Metal_UIKit': 'CAMetalLayer', 'AudioToolbox': 'AUAudioUnit',
               'MapKit': 'MKMapView MKShape MKPointAnnotation MKMultiPoint MKPolyline MKGeodesicPolyline MKPolygon MKCircle MKUserLocation MKAnnotationView MKMarkerAnnotationView MKPinAnnotationView MKUserLocationView '
-                        'MKTileOverlay MKOverlayRenderer MKOverlayPathRenderer MKPolylineRenderer MKPolygonRenderer MKCircleRenderer MKTileOverlayRenderer'}
+                        'MKTileOverlay MKOverlayRenderer MKOverlayPathRenderer MKPolylineRenderer MKPolygonRenderer MKCircleRenderer MKTileOverlayRenderer MKOverlayView MKOverlayPathView MKPolygonView MKPolylineView MKCircleView'}
 NOT_IN_OBJC = re.compile(r'SpatialAudioExperience|AUMessageChannel|static func _|\basync\b|Result<|: FullscreenState|_ javaScript: String, in frame|WKFindConfiguration|completionHandler: \(@MainActor @Sendable \(Result')
 def own(n): return f'{here}/objc/{n}.h'
 NUMBERS = {'Int': 'NSInteger', 'UInt': 'NSUInteger', 'Int32': 'int32_t', 'OSStatus': 'int32_t', 'UInt32': 'uint32_t', 'Int64': 'int64_t', 'UInt64': 'uint64_t', 'Float': 'float'}

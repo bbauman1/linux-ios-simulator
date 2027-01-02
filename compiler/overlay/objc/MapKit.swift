@@ -30,6 +30,8 @@ extension MKLocalSearchCompleterDelegate {
 @objc(MKMapViewDelegate) @preconcurrency @MainActor public protocol MKMapViewDelegate: NSObjectProtocol {
   @objc(mapView:viewForAnnotation:) optional func mapView(_ mapView: MKMapView, viewFor annotation: any MKAnnotation) -> MKAnnotationView?
   @objc(mapView:rendererForOverlay:) optional func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer
+  @objc(mapView:viewForOverlay:) optional func _mapView(_ mapView: MKMapView, viewForOverlay overlay: any MKOverlay) -> MKOverlayView?
+  @objc(mapView:didAddOverlayViews:) optional func _mapView(_ mapView: MKMapView, didAddOverlayViews views: [MKOverlayView])
   @objc(mapView:didAddAnnotationViews:) optional func mapView(_ mapView: MKMapView, didAdd views: [MKAnnotationView])
   @objc(mapView:didAddOverlayRenderers:) optional func mapView(_ mapView: MKMapView, didAdd renderers: [MKOverlayRenderer])
   @objc optional func mapView(_ mapView: MKMapView, regionWillChangeAnimated animated: Bool)
@@ -58,9 +60,15 @@ extension MKLocalSearchCompleterDelegate {
 extension MKMapViewDelegate {
   func mapView(_ mapView: MKMapView, viewFor annotation: any MKAnnotation) -> MKAnnotationView? { self.mapView?(mapView, viewFor: annotation) ?? nil }
   func mapView(_ mapView: MKMapView, selectionAccessoryFor annotation: any MKAnnotation) -> MKSelectionAccessory? { self.mapView?(mapView, selectionAccessoryFor: annotation) ?? nil }
-  func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer { self.mapView?(mapView, rendererFor: overlay) ?? MKOverlayRenderer(overlay: overlay) }
+  func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer {
+    self.mapView?(mapView, rendererFor: overlay) ?? _mapView?(mapView, viewForOverlay: overlay).flatMap { $0 }.map(ViewRenderer.init) ?? MKOverlayRenderer(overlay: overlay)
+  }
   func mapView(_ mapView: MKMapView, didAdd views: [MKAnnotationView]) { self.mapView?(mapView, didAdd: views) }
-  func mapView(_ mapView: MKMapView, didAdd renderers: [MKOverlayRenderer]) { self.mapView?(mapView, didAdd: renderers) }
+  func mapView(_ mapView: MKMapView, didAdd renderers: [MKOverlayRenderer]) {
+    self.mapView?(mapView, didAdd: renderers)
+    let views = renderers.compactMap { ($0 as? ViewRenderer)?.view }
+    if !views.isEmpty { _mapView?(mapView, didAddOverlayViews: views) }
+  }
   func mapView(_ mapView: MKMapView, regionWillChangeAnimated animated: Bool) { self.mapView?(mapView, regionWillChangeAnimated: animated) }
   func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) { self.mapView?(mapView, regionDidChangeAnimated: animated) }
   func mapViewDidChangeVisibleRegion(_ mapView: MKMapView) { mapViewDidChangeVisibleRegion?(mapView) }
@@ -190,6 +198,77 @@ public extension MKPinAnnotationView {
     get { pinTintColor == .systemGreen ? 1 : pinTintColor == .systemPurple ? 2 : 0 }
     set { pinTintColor = newValue == 1 ? .systemGreen : newValue == 2 ? .systemPurple : .systemRed }
   }
+}
+
+// From before iOS 7, when each overlay had a view. The view lies on no screen: it has a renderer, which draws for it.
+@objc(MKOverlayView) @objcMembers open class MKOverlayView: UIView {
+  @nonobjc final let drawer: MKOverlayRenderer
+  public var overlay: any MKOverlay { drawer.overlay }
+  @objc(initWithOverlay:) public convenience init(overlay: any MKOverlay) { self.init(drawer: MKOverlayRenderer(overlay: overlay)) }
+  @nonobjc init(drawer: MKOverlayRenderer) { self.drawer = drawer; super.init(frame: .zero) }
+  public required init?(coder: NSCoder) { drawer = MKOverlayRenderer(); super.init(coder: coder) }
+  open override var alpha: CGFloat { didSet { drawer.alpha = alpha } }
+  open override func setNeedsDisplay() { drawer.setNeedsDisplay() }
+  @objc(pointForMapPoint:) open dynamic func _point(_ p: MKMapPoint) -> CGPoint { drawer.point(for: p) }
+  @objc(mapPointForPoint:) open dynamic func _mapPoint(_ p: CGPoint) -> MKMapPoint { drawer.mapPoint(for: p) }
+  @objc(rectForMapRect:) open dynamic func _rect(_ r: MKMapRect) -> CGRect { drawer.rect(for: r) }
+  @objc(mapRectForRect:) open dynamic func _mapRect(_ r: CGRect) -> MKMapRect { drawer.mapRect(for: r) }
+  @objc(canDrawMapRect:zoomScale:) open dynamic func _canDraw(_ r: MKMapRect, _ zoomScale: CGFloat) -> Bool { true }
+  @objc(drawMapRect:zoomScale:inContext:) open dynamic func _draw(_ r: MKMapRect, _ zoomScale: CGFloat, _ context: CGContext) { drawer.draw(r, zoomScale: zoomScale, in: context) }
+  @objc(setNeedsDisplayInMapRect:) open dynamic func _setNeedsDisplay(_ r: MKMapRect) { drawer.setNeedsDisplay() }
+  @objc(setNeedsDisplayInMapRect:zoomScale:) open dynamic func _setNeedsDisplay(_ r: MKMapRect, _ zoomScale: CGFloat) { drawer.setNeedsDisplay() }
+}
+@objc(MKOverlayPathView) @objcMembers open class MKOverlayPathView: MKOverlayView {
+  @nonobjc final var pen: MKOverlayPathRenderer { drawer as! MKOverlayPathRenderer }
+  @objc(initWithOverlay:) public convenience init(path overlay: any MKOverlay) { self.init(drawer: MKOverlayPathRenderer(overlay: overlay)) }
+  public var fillColor: UIColor? { get { pen.fillColor } set { pen.fillColor = newValue } }
+  public var strokeColor: UIColor? { get { pen.strokeColor } set { pen.strokeColor = newValue } }
+  public var lineWidth: CGFloat { get { pen.lineWidth } set { pen.lineWidth = newValue } }
+  public var lineJoin: CGLineJoin { get { pen.lineJoin } set { pen.lineJoin = newValue } }
+  public var lineCap: CGLineCap { get { pen.lineCap } set { pen.lineCap = newValue } }
+  public var miterLimit: CGFloat { get { pen.miterLimit } set { pen.miterLimit = newValue } }
+  public var lineDashPhase: CGFloat { get { pen.lineDashPhase } set { pen.lineDashPhase = newValue } }
+  public var lineDashPattern: [NSNumber]? { get { pen.lineDashPattern } set { pen.lineDashPattern = newValue } }
+  public var path: CGPath? { get { pen.path } set { pen.path = newValue } }
+  @objc(createPath) open dynamic func createPath() { pen.createPath() }
+  @objc(invalidatePath) open dynamic func invalidatePath() { pen.invalidatePath() }
+  @objc(applyStrokePropertiesToContext:atZoomScale:) open dynamic func _stroke(_ context: CGContext, _ zoomScale: CGFloat) { pen.applyStrokeProperties(to: context, atZoomScale: zoomScale) }
+  @objc(applyFillPropertiesToContext:atZoomScale:) open dynamic func _fill(_ context: CGContext, _ zoomScale: CGFloat) { pen.applyFillProperties(to: context, atZoomScale: zoomScale) }
+  @objc(strokePath:inContext:) open dynamic func _stroke(_ path: CGPath, in context: CGContext) { pen.strokePath(path, in: context) }
+  @objc(fillPath:inContext:) open dynamic func _fill(_ path: CGPath, in context: CGContext) { pen.fillPath(path, in: context) }
+}
+@objc(MKPolygonView) @objcMembers open class MKPolygonView: MKOverlayPathView {
+  public var polygon: MKPolygon { overlay as! MKPolygon }
+  @objc(initWithPolygon:) public convenience init(polygon: MKPolygon) { self.init(drawer: MKPolygonRenderer(polygon: polygon)) }
+}
+@objc(MKPolylineView) @objcMembers open class MKPolylineView: MKOverlayPathView {
+  public var polyline: MKPolyline { overlay as! MKPolyline }
+  @objc(initWithPolyline:) public convenience init(polyline: MKPolyline) { self.init(drawer: MKPolylineRenderer(polyline: polyline)) }
+}
+@objc(MKCircleView) @objcMembers open class MKCircleView: MKOverlayPathView {
+  public var circle: MKCircle { overlay as! MKCircle }
+  @objc(initWithCircle:) public convenience init(circle: MKCircle) { self.init(drawer: MKCircleRenderer(circle: circle)) }
+}
+/// Lets the view draw if the app wrote its class, and else the renderer itself, which draws sharper.
+final class ViewRenderer: MKOverlayRenderer {
+  let view: MKOverlayView
+  init(_ view: MKOverlayView) {
+    self.view = view
+    super.init(overlay: view.overlay)
+    (standIn, standInDraws) = (view.drawer, String(reflecting: type(of: view)).hasPrefix("MapKit."))
+    (alpha, view.drawer.alpha) = (view.alpha, view.alpha)
+  }
+  override func canDraw(_ mapRect: MKMapRect, zoomScale: MKZoomScale) -> Bool { MainActor.assumeIsolated { view._canDraw(mapRect, zoomScale) } }
+  override func draw(_ mapRect: MKMapRect, zoomScale: MKZoomScale, in context: CGContext) { nonisolated(unsafe) let context = context; MainActor.assumeIsolated { view._draw(mapRect, zoomScale, context) } }
+}
+public extension MKMapView {
+  @objc(viewForOverlay:) func _view(forOverlay overlay: any MKOverlay) -> MKOverlayView? { (renderer(for: overlay) as? ViewRenderer)?.view }
+}
+public extension NSValue {
+  @objc(valueWithMKCoordinate:) class func _make(_ place: CLLocationCoordinate2D) -> NSValue { .init(mkCoordinate: place) }
+  @objc(valueWithMKCoordinateSpan:) class func _make(_ span: MKCoordinateSpan) -> NSValue { .init(mkCoordinateSpan: span) }
+  @objc(MKCoordinateValue) var _place: CLLocationCoordinate2D { mkCoordinateValue }
+  @objc(MKCoordinateSpanValue) var _span: MKCoordinateSpan { mkCoordinateSpanValue }
 }
 
 // Functions. The short ones are in MapKit.h.

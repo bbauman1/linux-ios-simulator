@@ -1786,6 +1786,11 @@ static void TestFlow(void) {
   CHECK([g.picked isEqual:at(1, 1)], "%@", g.picked);
   UICollectionViewCell *d = [c cellForItemAtIndexPath:at(0, 3)];
   __block BOOL done = NO;
+  // A cell keeps the list's size, also when its own code wants nothing but constraints, as JSQMessagesViewController's cells do.
+  UIView *inner = [UIView new]; d.translatesAutoresizingMaskIntoConstraints = inner.translatesAutoresizingMaskIntoConstraints = NO; [d.contentView addSubview:inner];
+  [NSLayoutConstraint activateConstraints:@[ [inner.widthAnchor constraintEqualToConstant:10], [inner.topAnchor constraintEqualToAnchor:d.contentView.topAnchor], [inner.bottomAnchor constraintEqualToAnchor:d.contentView.bottomAnchor], [inner.trailingAnchor constraintEqualToAnchor:d.contentView.trailingAnchor] ]];
+  SIMHostAdvance(0);
+  CHECK(CGRectEqualToRect(d.frame, CGRectMake(20, 87, 80, 40)) && CGRectEqualToRect(inner.frame, CGRectMake(70, 0, 10, 40)), "%@ %@", NSStringFromCGRect(d.frame), NSStringFromCGRect(inner.frame));
   [c performBatchUpdates:^{
     [g.rows[0] removeObjectAtIndex:0];
     [g.rows[0] insertObject:@"n" atIndex:3];
