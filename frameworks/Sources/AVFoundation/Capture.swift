@@ -468,7 +468,7 @@ open class AVCapturePhotoOutput: AVCaptureOutput, @unchecked Sendable {
             photo?.photoCount = i + 1
             self.hand(photo ?? AVCapturePhoto(), photo == nil ? error : nil, to: delegate)
           }
-          if let live, error == nil { self.film(askedelegate, settings, view, listens, at: t, to: live, delegate) { delegate.photoOutput(self, didFinishCaptureFor: settings, error: nil) } }
+          if let live, error == nil { self.film(asked.value, settings, view, listens, at: t, to: live, delegate) { delegate.photoOutput(self, didFinishCaptureFor: settings, error: nil) } }
           else { delegate.photoOutput(self, didFinishCaptureFor: settings, error: error) }
         }
       }
