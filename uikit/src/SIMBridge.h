@@ -22,7 +22,9 @@ enum { SIMTypeColor = 100, SIMTypeColorSpace, SIMTypePath, SIMTypeImage, SIMType
 @interface SIMCGPath : NSObject { @public SrPath *_p; BOOL _fixed; /* can't change, so a copy is the path itself */ }
 - (instancetype)initTaking:(SrPath *)p;
 @end
-@interface SIMCGImage : NSObject { @public SrImage *_i; BOOL _opaque; /* made without an alpha channel */ BOOL _mask; /* from CGImageMaskCreate; white is where it paints */ BOOL _drawn; /* by UIGraphics, whose pictures have blue first at Apple */ }
+@interface SIMCGImage : NSObject { @public SrImage *_i; BOOL _opaque; /* made without an alpha channel */ BOOL _mask; /* from CGImageMaskCreate; white is where it paints */ BOOL _drawn; /* by UIGraphics, whose pictures have blue first at Apple */
+  /* What CGImageCreate was given, which its data provider and the other getters give back. Without it: RGBA with the alpha multiplied in. */
+  id _pixels, _space; size_t _stride; uint32_t _info; uint8_t _bits, _pixelBits; }
 - (instancetype)initTaking:(SrImage *)i;
 @end
 @class SIMPatternPaint;

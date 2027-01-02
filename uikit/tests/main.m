@@ -4137,6 +4137,11 @@ static void TestParts(void) {
   if (_turns++ < 3) _item.rightBarButtonItems = @[ [[UIBarButtonItem alloc] initWithTitle:[NSString stringWithFormat:@"Turn %d", _turns] style:UIBarButtonItemStylePlain target:nil action:nil] ];
 }
 @end
+// Apps from before properties connect outlets to instance variables.
+@interface SIMOldOwner : UIViewController { @public UILabel *_score; UIView *board; }
+@end
+@implementation SIMOldOwner
+@end
 // What Interface Builder calls attributed text
 /// Keeps the content at 100, as layouts for chats do.
 @interface PinnedLayout : UICollectionViewFlowLayout { @public int times; } @end
@@ -4267,6 +4272,13 @@ static void TestOutletsInVariables(void) {
   CHECK(first && o->name == first && !o->_other);  // one is kept, and the weak one isn't
 }
 static void TestStyledTextInNibs(void) {
+  NSData *old = [NSJSONSerialization dataWithJSONObject:@{@"objects" : @[
+    @{@"class" : @"UILabel", @"id" : @"x"}, @{@"class" : @"UIView", @"id" : @"y"},
+    @{@"class" : @"UIViewController", @"customClass" : @"SIMOldOwner", @"id" : @"z", @"outlets" : @[ @{@"property" : @"_score", @"destination" : @"x"}, @{@"property" : @"board", @"destination" : @"y"} ]} ]} options:0 error:NULL];
+  SIMOldOwner *owner = [[UINib nibWithData:old bundle:nil] instantiateWithOwner:nil options:nil].lastObject;
+  CHECK([owner isKindOfClass:SIMOldOwner.class] && [owner->_score isKindOfClass:UILabel.class] && [owner->board isKindOfClass:UIView.class]);
+  CGRect screen = UIScreen.mainScreen.bounds, room = UIScreen.mainScreen.applicationFrame;
+  CHECK(CGRectGetMaxY(room) == CGRectGetMaxY(screen) && room.origin.y == UIApplication.sharedApplication.statusBarFrame.size.height);
   NSDictionary *text = @{@"attributedString" : @[
     @{@"string" : @"Big ", @"NSFont" : @{@"font" : @{@"type" : @"boldSystem", @"size" : @20}}, @"NSParagraphStyle" : @{@"paragraphStyle" : @{@"alignment" : @2, @"lineSpacing" : @3}}},
     @{@"string" : @"red", @"NSColor" : @{@"color" : @[ @1, @0, @0, @1 ]}, @"NSKern" : @2} ]};
@@ -4875,6 +4887,36 @@ static void TestMenuAboveKeyboard(void) {
   CHECK(!SIMHostFindElement(@"Two"));
   [f resignFirstResponder]; SIMHostAdvance(1);
 }
+// Calls and their order as on iOS 18.0 and 27.2 (layout-questions/mask-view.swift).
+@interface MovingMask : UIView @end
+static NSMutableArray<NSString *> *gMoves;
+@implementation MovingMask
+- (void)willMoveToSuperview:(UIView *)v { [gMoves addObject:v ? @"will view" : @"will no view"]; }
+- (void)didMoveToSuperview { [gMoves addObject:self.superview ? @"view" : @"no view"]; }
+- (void)willMoveToWindow:(UIWindow *)w { [gMoves addObject:w ? @"will window" : @"will no window"]; }
+- (void)didMoveToWindow { [gMoves addObject:self.window ? @"window" : @"no window"]; }
+@end
+static void TestMaskMoves(void) {
+  gMoves = [NSMutableArray new];
+  NSArray *(^told)(void) = ^{ NSArray *t = [gMoves copy]; [gMoves removeAllObjects]; return t; };
+  UIViewController *c = [UIViewController new]; gWindow.rootViewController = c;
+  UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 50, 50)], *m = [[MovingMask alloc] initWithFrame:CGRectMake(0, 0, 9, 9)];
+  v.maskView = m;
+  CHECK([told() isEqual:(@[ @"will view", @"view" ])]);
+  CHECK(m.superview == v && m.nextResponder == v && !m.window && v.subviews.count == 0 && m.layer.superlayer == v.layer);
+  [c.view addSubview:v];
+  CHECK([told() isEqual:(@[ @"will window", @"window" ])] && m.window == gWindow);
+  v.maskView = nil;
+  CHECK([told() isEqual:(@[ @"will no view", @"will no window", @"no window", @"no view" ])] && !m.superview && !v.layer.mask && !m.layer.superlayer);
+  v.maskView = m;
+  CHECK([told() isEqual:(@[ @"will window", @"will view", @"window", @"view" ])]);
+  [c.view addSubview:m];  // as a subview it is no mask any more
+  CHECK(!v.maskView && !v.layer.mask && m.superview == c.view && c.view.subviews.lastObject == m);
+  v.maskView = m;
+  CHECK(m.superview == v && ![c.view.subviews containsObject:m] && v.layer.mask == m.layer);
+  [m removeFromSuperview];
+  CHECK(!v.maskView && !v.layer.mask && !m.window);
+}
 static void TestSmallNames(void) {
   CGFloat h, s, b, a;
   [[UIColor colorWithHue:0.7 saturation:0.4 brightness:0.8 alpha:0.5] getHue:&h saturation:&s brightness:&b alpha:&a];
@@ -5477,6 +5519,20 @@ static void TestBarButtonWithoutTarget(void) {
   bar.items = @[ item ]; [p.view addSubview:bar]; SIMHostAdvance(0.1);
   SIMHostTap(Center(@"Halt")); SIMHostAdvance(0.3);
   CHECK(gStops == 1);
+  w.hidden = YES;
+}
+// The glass around one wide symbol is 12 points wider than it, and a circle around others. Measured on iOS 27.2.
+static void TestWideSymbolInBar(void) {
+  if (SIMSystemVersion() != 27) return;
+  UIViewController *vc = [UIViewController new];
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  w.rootViewController = [[UINavigationController alloc] initWithRootViewController:vc]; [w makeKeyAndVisible];
+  UIBarButtonItem *(^symbol)(NSString *) = ^(NSString *name) { return [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:name] style:UIBarButtonItemStylePlain target:nil action:nil]; };
+  UIBarButtonItem *people = symbol(@"person.3.fill"), *star = symbol(@"star");
+  vc.navigationItem.leftBarButtonItem = people; vc.navigationItem.rightBarButtonItem = star;
+  [w layoutIfNeeded];
+  UIView *(^shown)(UIBarButtonItem *) = ^(UIBarButtonItem *i) { return (UIView *)[i valueForKey:@"view"]; };
+  CHECK(fabs(shown(people).bounds.size.width - 58) < 1 && shown(star).bounds.size.width == 44, @"%@ %@", shown(people), shown(star));
   w.hidden = YES;
 }
 // An app that hides the bar itself gets its room too.
@@ -12463,6 +12519,10 @@ static void TestBundles(NSString *dir) {
   CHECK([b pathForResource:@"page" ofType:@".html"].length > 0);
   CHECK([[b URLForResource:@"page" withExtension:@".html"] isEqual:[b URLForResource:@"page" withExtension:@"html"]]);
   CHECK([b pathsForResourcesOfType:@".html" inDirectory:nil].count == 1);
+  [NSFileManager.defaultManager createDirectoryAtPath:[folder stringByAppendingPathComponent:@"art/deep"] withIntermediateDirectories:YES attributes:nil error:NULL];
+  [@"ship" writeToFile:[folder stringByAppendingPathComponent:@"art/deep/ship.scn"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+  CHECK([[b pathForResource:@"art/deep/ship.scn" ofType:nil] hasSuffix:@"/art/deep/ship.scn"] && [b pathForResource:@"art/deep/ship" ofType:@"scn"].length > 0);
+  CHECK([b pathForResource:@"deep/ship" ofType:@"scn" inDirectory:@"art"].length > 0 && [b URLForResource:@"art/deep/ship" withExtension:@"scn"] && ![b pathForResource:@"art/ship" ofType:@"scn"]);
   CHECK([[b localizedStringForKey:@"hello" value:nil table:@"Table"] isEqual:@"Good day"]);
   CHECK([[b localizedStringForKey:@"bye" value:nil table:@"Plain"] isEqual:@"Farewell"]);
 }
@@ -13919,12 +13979,12 @@ int main(int argc, char **argv) {
       TestOrderActions();
       TestFreshAnimations();
       TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestLinks();
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestConstraintInWeakOutlet(); TestLabelSettingsByName(); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarImageInsets(); TestArrangement(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestConstraintInWeakOutlet(); TestLabelSettingsByName(); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarImageInsets(); TestArrangement(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames(); TestMaskMoves();
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestNarrowTables(); TestWrappedButtons(); TestFixedPaths(); TestScrollViewInMovedCard(); TestContentUnderBars(); TestBarBeforeLayout();
     TestCommonNames();
     TestGeometryText();
-    TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestOwnBars(); TestBarButtonWithoutTarget(); TestBarHiddenByApp(); TestInsetBeforeFirstLayout(); TestTurnedCells(); TestOwnDealloc(); TestBarRegions(); TestDynamicRangeNames(); TestRestlessLayout(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestOwnBars(); TestBarButtonWithoutTarget(); TestWideSymbolInBar(); TestBarHiddenByApp(); TestInsetBeforeFirstLayout(); TestTurnedCells(); TestOwnDealloc(); TestBarRegions(); TestDynamicRangeNames(); TestRestlessLayout(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
       TestNextPageWhileOneLeaves();

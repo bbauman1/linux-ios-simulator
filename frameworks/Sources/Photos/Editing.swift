@@ -29,20 +29,22 @@ open class PHContentEditingInput: NSObject, @unchecked Sendable {
   open var contentType: UTType { asset.asset.type }
   open var playbackStyle: PHAssetPlaybackStyle { asset.playbackStyle }
   open var adjustmentData: PHAdjustmentData? { nil }
-  open var livePhoto: PHLivePhoto? { nil }
+  public private(set) lazy var livePhoto: PHLivePhoto? = PHLivePhoto(asset.asset, .zero)
   open var fullSizeImageURL: URL? { mediaType == .image ? asset.asset.url : nil }
   open var fullSizeImageOrientation: Int32 {
     guard let url = fullSizeImageURL, let source = CGImageSourceCreateWithURL(url as CFURL, nil), let facts = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [String: Any] else { return 1 }
     return (facts["Orientation"] as? NSNumber)?.int32Value ?? 1
   }
   public private(set) lazy var displaySizeImage: UIImage? = mediaType == .image ? UIImage(contentsOfFile: asset.asset.url.path) : _filmStill(asset.asset, 1024).map { UIImage(cgImage: $0) }
-  open var audiovisualAsset: AVAsset? { mediaType == .video ? AVURLAsset(url: asset.asset.url) : nil }
+  open var audiovisualAsset: AVAsset? { mediaType == .video ? AVURLAsset(url: asset.asset.url) : asset.asset.film.map { AVURLAsset(url: $0) } }
 }
 open class PHContentEditingOutput: NSObject, @unchecked Sendable {
   open var adjustmentData: PHAdjustmentData?
   public let renderedContentURL: URL
   open var defaultRenderedContentType: UTType? { UTType(filenameExtension: renderedContentURL.pathExtension) }
   open var supportedRenderedContentTypes: [UTType] { defaultRenderedContentType.map { [$0] } ?? [] }
+  /// The changed film of a Live Photo, next to the picture
+  var film: URL { renderedContentURL.deletingPathExtension().appendingPathExtension("mov") }
   private init(_ ending: String) { renderedContentURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "." + ending) }
   public convenience init(contentEditingInput: PHContentEditingInput) { self.init(contentEditingInput.asset.asset.url.pathExtension) }
   public convenience init(placeholderForCreatedAsset: PHObjectPlaceholder) { self.init((placeholderForCreatedAsset.localIdentifier as NSString).pathExtension) }

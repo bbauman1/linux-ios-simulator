@@ -340,6 +340,8 @@ SSL(SSLSetIOFuncs, SSLReadFunc r, SSLWriteFunc w) SSL(SSLSetConnection, SSLConne
 SSL(SSLSetCertificate, CFArrayRef a) SSL(SSLSetProtocolVersionMin, SSLProtocol v) SSL(SSLSetProtocolVersionMax, SSLProtocol v)
 SSL(SSLSetEnabledCiphers, const SSLCipherSuite *s, size_t n) SSL(SSLHandshake) SSL(SSLClose)
 SSL(SSLRead, void *d, size_t n, size_t *done) SSL(SSLWrite, const void *d, size_t n, size_t *done) SSL(SSLGetBufferedReadSize, size_t *n)
+SSL(SSLSetSessionOption, SSLSessionOption o, Boolean v) SSL(SSLSetClientSideAuthenticate, SSLAuthenticate a) SSL(SSLSetPeerID, const void *d, size_t n)
+SSL(SSLCopyPeerTrust, SecTrustRef *t) SSL(SSLSetALPNProtocols, CFArrayRef a)
 
 #pragma mark sysctl
 __attribute__((constructor)) static void IgnorePipes(void) { signal(SIGPIPE, SIG_IGN); }  // see SO_NOSIGPIPE

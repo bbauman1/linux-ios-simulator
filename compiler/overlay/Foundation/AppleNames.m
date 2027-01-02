@@ -174,14 +174,6 @@ KEPT(tls_protocol_version_t, TLSMaximumSupportedProtocolVersion, setTLSMaximumSu
   [self _didCreateTask:task];
   return task;
 }
-// GNUstep throws for these two. There is never anything to resume from, and Apple's tasks then end with "unsupported URL".
-+ (void)load {
-  NSURLRequest *(^nowhere)(void) = ^{ return [NSURLRequest requestWithURL:[NSURL URLWithString:@"resume://nothing"]]; };
-  method_setImplementation(class_getInstanceMethod(self, @selector(downloadTaskWithResumeData:)),
-      imp_implementationWithBlock(^(NSURLSession *me, NSData *data) { return [me downloadTaskWithRequest:nowhere()]; }));
-  method_setImplementation(class_getInstanceMethod(self, @selector(downloadTaskWithResumeData:completionHandler:)),
-      imp_implementationWithBlock(^(NSURLSession *me, NSData *data, GSNSURLSessionDownloadCompletionHandler done) { return [me downloadTaskWithRequest:nowhere() completionHandler:done]; }));
-}
 @end
 
 static NSError *Unreadable(NSString *why) {
@@ -283,6 +275,20 @@ S(standaloneQuarterSymbols) S(shortStandaloneQuarterSymbols)
 - (NSString *)PMSymbol { return Symbols(self, _cmd); }
 @end
 @implementation NSURLCache (AppleNames)
+// GNUstep stops the app when these are set. What was kept stays within its own limit for memory; nothing is kept on disk.
+static char memoryRoom, diskRoom;
+static NSUInteger (*firstMemoryRoom)(id, SEL), (*firstDiskRoom)(id, SEL);
+static NSUInteger MemoryRoom(id self, SEL name) { NSNumber *set = objc_getAssociatedObject(self, &memoryRoom); return set ? set.unsignedIntegerValue : firstMemoryRoom(self, name); }
+static NSUInteger DiskRoom(id self, SEL name) { NSNumber *set = objc_getAssociatedObject(self, &diskRoom); return set ? set.unsignedIntegerValue : firstDiskRoom(self, name); }
++ (void)load {
+  firstMemoryRoom = (void *)method_setImplementation(class_getInstanceMethod(self, @selector(memoryCapacity)), (IMP)MemoryRoom);
+  firstDiskRoom = (void *)method_setImplementation(class_getInstanceMethod(self, @selector(diskCapacity)), (IMP)DiskRoom);
+}
+- (void)setMemoryCapacity:(NSUInteger)size {
+  objc_setAssociatedObject(self, &memoryRoom, @(size), OBJC_ASSOCIATION_RETAIN);
+  if (self.currentMemoryUsage > size) [self removeAllCachedResponses];
+}
+- (void)setDiskCapacity:(NSUInteger)size { objc_setAssociatedObject(self, &diskRoom, @(size), OBJC_ASSOCIATION_RETAIN); }
 - (void)getCachedResponseForDataTask:(NSURLSessionDataTask *)task completionHandler:(void (^)(NSCachedURLResponse *))done { done([self cachedResponseForDataTask:task]); }
 @end
 @interface NSURLSessionTask (AppleNames)
@@ -290,9 +296,6 @@ S(standaloneQuarterSymbols) S(shortStandaloneQuarterSymbols)
 @implementation NSURLSessionTask (AppleNames)
 - (void)setCountOfBytesClientExpectsToSend:(int64_t)count { _countOfBytesClientExpectsToSend = count; }
 - (void)setCountOfBytesClientExpectsToReceive:(int64_t)count { _countOfBytesClientExpectsToReceive = count; }
-@end
-@implementation NSURLSessionDownloadTask (AppleNames)
-- (void)cancelByProducingResumeData:(void (^)(NSData *))done { [self cancel]; done(nil); }
 @end
 
 @implementation NSObject (AppleDebugDescription)
@@ -542,10 +545,6 @@ static void SIMReadGroup(NSUserDefaults *suite, NSString *name) {
   return self;
 }
 @end
-void _saveDefaults(void) {
-  NSDictionary<NSString *, NSUserDefaults *> *suites; @synchronized (NSUserDefaults.class) { suites = [SIMSuites copy]; }
-  [NSUserDefaults.standardUserDefaults synchronize]; for (NSString *name in suites) { SIMReadGroup(suites[name], name); [suites[name] synchronize]; }
-}
 __attribute__((constructor)) static void SIMSuiteDefaults(void) {
   Class c = NSUserDefaults.class; SEL get = @selector(persistentDomainForName:), set = @selector(setPersistentDomain:forName:), clear = @selector(removePersistentDomainForName:);
   method_exchangeImplementations(class_getInstanceMethod(c, @selector(initWithSuiteName:)), class_getInstanceMethod(c, @selector(initSIMSuite:)));
@@ -693,3 +692,29 @@ static int SIMVersionHere(void) {
   return major * 100 + minor <= 1800 || major * 100 + minor <= SIMVersionHere();
 }
 @end
+// Apps no longer call synchronize, and GNUstep only writes every 30 seconds. So what changed is saved here a moment later, and before the app ends.
+static NSMutableSet<NSUserDefaults *> *SIMChangedDefaults;
+static _Thread_local BOOL SIMSavesDefaults;
+/// Saves everything, and reads what other programs saved for the suites that are in use. FoundationAdditions has both names for stock Swift.
+void _saveDefaults(void) {
+  NSMutableSet *all; NSDictionary<NSString *, NSUserDefaults *> *suites;
+  @synchronized (SIMChangedDefaults) { all = [SIMChangedDefaults mutableCopy]; [SIMChangedDefaults removeAllObjects]; }
+  @synchronized (NSUserDefaults.class) { suites = [SIMSuites copy]; }
+  BOOL was = SIMSavesDefaults; SIMSavesDefaults = YES;
+  [NSUserDefaults.standardUserDefaults synchronize]; [all removeObject:NSUserDefaults.standardUserDefaults];
+  for (NSString *name in suites) { SIMReadGroup(suites[name], name); [suites[name] synchronize]; [all removeObject:suites[name]]; }
+  for (NSUserDefaults *each in all) [each synchronize];
+  SIMSavesDefaults = was;
+}
+void sim_save_defaults(void) { _saveDefaults(); }
+__attribute__((constructor)) static void SIMSaveChangedDefaults(void) {
+  SIMChangedDefaults = [NSMutableSet new];
+  dispatch_queue_t queue = dispatch_queue_create("sim.defaults", DISPATCH_QUEUE_SERIAL);
+  [NSNotificationCenter.defaultCenter addObserverForName:NSUserDefaultsDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *n) {
+    if (SIMSavesDefaults || ![n.object isKindOfClass:NSUserDefaults.class]) return;
+    BOOL first;
+    @synchronized (SIMChangedDefaults) { first = !SIMChangedDefaults.count; [SIMChangedDefaults addObject:n.object]; }
+    if (first) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 10), queue, ^{ sim_save_defaults(); });
+  }];
+  atexit(sim_save_defaults);
+}

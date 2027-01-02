@@ -35,6 +35,7 @@ extension NSProcessInfo {
   }
   public var isiOSAppOnMac: Bool { false }
   public var isMacCatalystApp: Bool { false }
+  public var isiOSAppOnVision: Bool { false }
   /// Nothing sleeps here, so an activity only has to be an object.
   public func beginActivity(options: ActivityOptions = [], reason: String) -> any NSObjectProtocol { NSObject() }
   public func performActivity(options: ActivityOptions = [], reason: String, using block: () -> Void) { block() }
@@ -219,6 +220,12 @@ extension Scanner {
   @discardableResult
   public func scanHexInt64(_ result: UnsafeMutablePointer<UInt64>?) -> Bool {
     guard let number = scanUInt64(representation: .hexadecimal) else { return false }
+    result?.pointee = number; return true
+  }
+  @available(*, deprecated, renamed: "scanUInt64(representation:)")
+  @discardableResult
+  public func scanUnsignedLongLong(_ result: UnsafeMutablePointer<UInt64>?) -> Bool {
+    guard let number = scanUInt64() else { return false }
     result?.pointee = number; return true
   }
 }

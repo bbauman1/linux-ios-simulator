@@ -8,10 +8,20 @@ func model() -> NSManagedObjectModel {
   i.properties = [a("n", .integer64AttributeType), a("name", .stringAttributeType), up]; l.properties = [a("title", .stringAttributeType), down]
   let m = NSManagedObjectModel(); m.entities = [i, l]; return m
 }
+extension NSManagedObject {
+  static func made(in context: NSManagedObjectContext) -> Self { self._made(context: context) }  // as simbuild writes it
+  convenience init(named name: String, in context: NSManagedObjectContext) { self.init(context: context); setValue(name, forKey: "name") }
+}
 func check(_ ok: Bool, _ w: String) { print(ok ? "ok  " : "FAIL", w) }
 let c = NSPersistentContainer(name: "T", managedObjectModel: model()); let dir = FileManager.default.temporaryDirectory.appendingPathComponent("cd-\(getpid())")
 try! FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true); c.persistentStoreDescriptions = [NSPersistentStoreDescription(url: dir.appendingPathComponent("t.sqlite"))]
 c.loadPersistentStores { _, e in if let e { print("FAIL store", e) } }; c.viewContext.automaticallyMergesChangesFromParent = true
+do {
+  // Objects of a class that is only known while the app runs
+  let type: NSManagedObject.Type = List.self, item = Item.made(in: c.viewContext), list = type._made(context: c.viewContext), named = Item(named: "x", in: c.viewContext)
+  check(item.isInserted && item.entity.name == "Item" && list is List && list.entity.name == "List" && named.name == "x", "objects of an unknown class")
+  c.viewContext.rollback()
+}
 nonisolated(unsafe) var errors = [String](); let l = NSLock(); let g = DispatchGroup()
 let t0 = Date()
 for i in 0..<150 { g.enter(); c.performBackgroundTask { x in defer { g.leave() }

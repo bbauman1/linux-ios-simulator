@@ -1,6 +1,8 @@
 // Checks the values that pass between SwiftUI and UIKit. Run with scripts/test.sh.
 import SwiftUI
 import UIKit
+import CoreImage
+import ImageIO
 import FoundationNetworking
 import CoreText
 
@@ -35,6 +37,11 @@ final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UI
         var container = AttributeContainer(); container.uiKit.foregroundColor = .red
         check("a dictionary from attributes", Dictionary(container)[.foregroundColor] as? UIColor == .red)
         check("attributes from a dictionary", AttributeContainer([.paragraphStyle: centred, .foregroundColor: UIColor.red]).paragraphStyle?.alignment == .center)
+        func jpeg(_ quality: Double) -> Int {
+            let noise = CIFilter(name: "CIRandomGenerator")!.outputImage!.cropped(to: CGRect(x: 0, y: 0, width: 64, height: 64))
+            return CIContext().jpegRepresentation(of: noise, colorSpace: CGColorSpaceCreateDeviceRGB(), options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: quality])?.count ?? 0
+        }
+        check("Image I/O's quality as a key of Core Image", jpeg(0.1) > 0 && jpeg(0.1) < jpeg(0.9) / 2)
         check("plain color", rgb(Color(UIColor(red: 1, green: 0, blue: 0.2, alpha: 0.6)), .light) == [255, 0, 51, 153])
         check("clear is UIKit's", rgb(Color(.clear), .light)[3] == 0 && rgb(Color(CGColor(red: 1, green: 0, blue: 0, alpha: 1)), .light) == [255, 0, 0, 255])
         check("dynamic color, light", rgb(Color(.systemGray6), .light) == [242, 242, 247, 255])

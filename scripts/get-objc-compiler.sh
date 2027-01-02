@@ -155,7 +155,7 @@ more = sim + '/objc/frameworks'
 extra = os.path.isdir(headers) and os.path.isdir(more)
 stand_ins = [l for l in ('FirebaseAnalytics', 'FirebaseCrashlytics', 'GoogleCast') if os.path.exists(s + f'/overlay/lib/lib{l}.so')]
 # Written in Swift, for code in Objective-C too. Swift code links them by importing them.
-shared = [l for l in ('swiftMetal', 'swiftMetalPerformanceShaders', 'swift_Metal_UIKit', 'swiftMetalKit', 'swiftModelIO', 'swiftAudioToolbox', 'swiftAccelerate', 'swiftSimDarwin') if os.path.exists(s + f'/overlay/lib/lib{l}.so')]
+shared = [l for l in ('swiftIOSurface', 'swiftMetal', 'swiftCoreVideo', 'swiftCoreImage', 'swiftSpriteKit', 'swiftSceneKit', 'swiftMetalPerformanceShaders', 'swift_Metal_UIKit', 'swiftMetalKit', 'swiftModelIO', 'swiftAudioToolbox', 'swiftAccelerate', 'swiftSimDarwin', 'swiftGameKit', 'swiftCoreMotion', 'swift_StoreKit_UIKit') if os.path.exists(s + f'/overlay/lib/lib{l}.so')]
 stock = json.load(open(sim + '/toolchain.json'))
 defines = ['-DGNUSTEP', '-DGNUSTEP_BASE_LIBRARY=1', '-DGNUSTEP_RUNTIME=1', '-D_NONFRAGILE_ABI=1', '-D_NATIVE_OBJC_EXCEPTIONS', '-fobjc-runtime=gnustep-2.0', '-fblocks']
 # M_PI and usleep are there on iOS whatever the project's C standard is. Here -std=c99 would hide them.
@@ -170,15 +170,17 @@ frontend = s + '/usr/bin/swift-frontend'
 # @ObservableState makes them. Stock Swift builds the same code, and the program is right.
 versions = subprocess.run(['grep', '-qF', 'simulate-ios-version', frontend]).returncode == 0  # compiler-1 and compiler-2 lack the option
 out = {k: stock[k] for k in ('hostSwift', 'hostSwiftc', 'metalCompiler', 'compiledLibrarySupport') if k in stock} | {
-    'linuxPackages': ['swift-atomics', 'swift-log', 'swift-nio', 'swift-numerics', 'swift-system'],
+    'linuxPackages': ['console-kit', 'swift-atomics', 'swift-log', 'swift-nio', 'swift-numerics', 'swift-system'],
     'swiftc': s + '/bin/swiftc', 'sourceRewriter': [sim + '/modules/uikit/simrewrite', '--only-casts'], 'objcInterop': True, 'implicitImports': ['_CombineNames', 'Security'], 'nativePlatformConditions': True, 'simulatesIOSVersion': versions,
     'swiftFlags': ['-D', 'TAPSIM', '-D', 'SIM_OBJC_RUNTIME', '-Xfrontend', '-enable-objc-interop', '-Xfrontend', '-disable-ast-verifier', '-Xfrontend', '-sil-verify-none', '-Xfrontend', '-disable-round-trip-debug-types', '-Xfrontend', '-simulate-ios',
                    '-Xfrontend', '-enable-cross-import-overlays', '-plugin-path', sim + '/modules/uikit/plugins',  # macros that are newer than the compiler's package
                    *(w for d in [*defines, '-Wno-nullability-completeness', '-Wno-ambiguous-macro', *platform, '-D__nonnull(x)='] for w in ('-Xcc', d))],
-    'clangFlags': ['-DF_FULLFSYNC=51', '-fblocks'],  # For plain C and C++. fcntl refuses it, and callers fall back to fsync.
+    # For plain C and C++. fcntl refuses F_FULLFSYNC, and callers fall back to fsync. Apple's headers declare strdup and the like also with -std=c11.
+    'clangFlags': ['-DF_FULLFSYNC=51', '-D_DEFAULT_SOURCE', '-fblocks'],
     # What an Objective-C exception's type starts with, by its name on Apple's systems. Crash reporters compare with it.
     # -fno-cxx-modules: C++20 alone makes the compiler say that it has modules, and then the headers that Swift writes ask for some.
-    'objcFlags': [*defines, '-Xclang', '-fno-cxx-modules', '-Dobjc_ehtype_vtable=_ZTVN7gnustep7libobjc22__objc_class_type_infoE', '-fexceptions', '-fobjc-exceptions', '-fconstant-string-class=NSConstantString',
+    'objcFlags': [*defines, '-Xclang', '-fno-cxx-modules', '-Dobjc_ehtype_vtable=_ZTVN7gnustep7libobjc22__objc_class_type_infoE', '-fexceptions', '-fobjc-exceptions', '-Wno-c++11-narrowing',  # pthread_t is a pointer on Apple's systems and a number here, so a 0 for it can be narrowed
+                  '-fconstant-string-class=NSConstantString',
                   *(['-include', headers + '/SIMFoundation.h'] if extra else [])],
     'moduleSearchPaths': [s + '/overlay/include', s + '/overlay/essentials'], 'headerSearchPaths': [s + '/overlay/include', s + '/overlay/essentials', s + '/overlay/stand-ins/include', *([headers] if extra else [])],
     'librarySearchPaths': libraries, 'runtimeLibraryPaths': [s + '/usr/lib/swift/linux', *libraries],
