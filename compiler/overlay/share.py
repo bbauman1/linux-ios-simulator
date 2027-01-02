@@ -159,11 +159,11 @@ class Shared:
             for d in new: d.public = False
 
     def lifted(s, text, nested):
-        """text, in which enumerations and classes inside classes stand on their own, as Objective-C has them. nested: {Class.Name: its name there}"""
+        """text, in which enumerations, structures and classes inside classes stand on their own, as Objective-C has them. nested: {Class.Name: its name there}"""
         for d in declarations(text) if nested else ():
             for m in d.members if d.kind in ('class', 'extension') else ():
-                n = re.search(r'\b(?:enum|class) (\w+)', m.code) if m.kind in ('enum', 'class') else None; name = n and nested.get(f'{d.name}.{n[1]}')
-                if name: text = text.replace(m.text, f'\n  public typealias {n[1]} = {name}\n', 1) + '\n' + re.sub(rf'\b(enum|class) {n[1]}\b', rf'\1 {name}', m.code.strip(), count=1) + '\n'
+                n = re.search(r'\b(?:enum|class|struct) (\w+)', m.code) if m.kind in ('enum', 'class', 'struct') else None; name = n and nested.get(f'{d.name}.{n[1]}')
+                if name: text = text.replace(m.text, f'\n  public typealias {n[1]} = {name}\n', 1) + '\n' + re.sub(rf'\b(enum|class|struct) {n[1]}\b', rf'\1 {name}', m.code.strip(), count=1) + '\n'
         return text
 
     # MARK: Numbers and structures, for the header
