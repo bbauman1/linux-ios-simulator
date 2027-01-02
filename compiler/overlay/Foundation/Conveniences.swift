@@ -58,6 +58,7 @@ extension Timer {
   }
 }
 
+extension NumberFormatter.Behavior { public static var `default`: Self { Self(rawValue: 0)! } }
 extension DateFormatter {
   @objc(setLocalizedDateFormatFromTemplate:) public func setLocalizedDateFormatFromTemplate(_ template: String) {
     dateFormat = DateFormatter.dateFormat(fromTemplate: template, options: 0, locale: locale) ?? template
