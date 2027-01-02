@@ -154,6 +154,38 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         #expect(arguments.contains("Inner.framework/Inner") == imports)
     }
 
+    /// Firefox has a framework without code. It holds packages, which the app and its other frameworks use from there.
+    @Test func linksAFrameworkThatOnlyHoldsPackages() throws {
+        let output = FileManager.default.temporaryDirectory.appendingPathComponent("holder-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: output) }
+        try FileManager.default.createDirectory(atPath: output, withIntermediateDirectories: true)
+        try "int a;".write(toFile: output + "/Words.m", atomically: true, encoding: .utf8)
+        let load = LoadOptions(context: SettingsContext(configuration: "Debug"), locations: BuildLocations(root: output))
+        func project() throws -> BuildGraph { try Workspace.load(folder.appendingPathComponent("Fixtures/HelloObjC").path, options: load) }
+        let graph = try project()
+        let app = try #require(graph.targets["HelloObjC/HelloObjC"])
+        for (name, kind) in [("Words", ProductKind.packageModule), ("Holder", .framework)] {
+            let settings = try #require(try project().targets[app.id]).settings
+            for (key, value) in ["TARGET_NAME": name, "PRODUCT_NAME": name, "PRODUCT_MODULE_NAME": name, "EXECUTABLE_NAME": name, "EXECUTABLE_PATH": "\(name).framework/\(name)", "WRAPPER_NAME": "\(name).framework"] { settings.set(key, value) }
+            let target = BuildTarget(id: "HelloObjC/\(name)", name: name, kind: kind, container: app.container, settings: settings)
+            if kind != .framework { target.sources = [SourceFile(path: output + "/Words.m")] }
+            graph.add(target)
+        }
+        graph.targets["HelloObjC/Holder"]?.addDependency("HelloObjC/Words", link: true)
+        for name in ["Holder", "Words"] { app.addDependency("HelloObjC/" + name, link: true) }
+        app.systemFrameworks.append("libxml2.2")
+        let plan = try Planner(graph: graph, load: load, options: PlanOptions(tool: "simbuild")).plan(targets: [app.id])
+        func list(_ target: String, _ name: String) throws -> String {
+            let link = try #require(plan.tasks.first { $0.description == "Link " + target }).command
+            return try String(contentsOfFile: String(try #require(link.first { $0.hasSuffix(name) }).dropFirst()), encoding: .utf8)
+        }
+        let held = Set(try list("Holder", "link-objects.rsp").split(separator: "\n").map(String.init)), own = Set(try list("HelloObjC", "link-objects.rsp").split(separator: "\n").map(String.init))
+        #expect(!held.isEmpty && !own.isEmpty && held.isDisjoint(with: own), "\(held) \(own)")
+        let arguments = try list("HelloObjC", "link-arguments.rsp")
+        // The Mac's name of a library has its version in it.
+        #expect(arguments.contains("Holder.framework/Holder") && arguments.contains("\"-lxml2\""))
+    }
+
     /// Xcode finds any header of the project by its name, and knows that a framework's header is the one it was copied from.
     @Test func findsHeadersAsXcodeDoes() throws {
         let output = FileManager.default.temporaryDirectory.appendingPathComponent("headers-\(UUID().uuidString)").path

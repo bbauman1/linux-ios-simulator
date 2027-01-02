@@ -535,7 +535,9 @@ public final class Planner {
             }
         case .aggregate, .bundle: break
         default:
-            if output.objects.isEmpty {
+            // A framework can be there only to hold packages, so that the app and its other frameworks share them.
+            let holdsPackages = target.kind == .framework && linkClosure(of: key).statics.contains { outputs[$0]?.objects.isEmpty == false }
+            if output.objects.isEmpty, !holdsPackages {
                 // A sticker pack, or an app that only wraps something else.
                 if target.kind == .application { diagnostics.warn("\(target.id) has no code") }
             } else {
@@ -562,7 +564,7 @@ public final class Planner {
             completion += try planScripts(target, layout, beforeSources: false, after: completion)
             plan.products.append(BuiltProduct(
                 target: target.id, kind: target.kind, path: layout.wrapper ?? layout.binary,
-                executable: output.objects.isEmpty ? nil : layout.binary,
+                executable: output.objects.isEmpty && output.library == nil ? nil : layout.binary,
                 infoPlist: layout.wrapper?.appending(path: "Info.plist"),
                 bundleIdentifier: settings.string("PRODUCT_BUNDLE_IDENTIFIER"), moduleName: target.moduleName))
             if target.kind == .appExtension, InfoPlistSpec(target: target).isForWidgets || extensionHost(target) != nil { plan.products[plan.products.count - 1].showsItself = true }
@@ -1247,7 +1249,8 @@ public final class Planner {
         let builtIn: Set<String> = ["-lc++", "-lobjc", "-lSystem", "-lc", "-lresolv", "-liconv", "-lstdc++"]
         // These are linked as dependencies.
         let built = Set(target.dependencies.compactMap { graph.targets[$0.id] }.flatMap { $0.kind == .binary ? [$0.name + ".a", "lib\($0.name).a"] : [$0.settings.string("FULL_PRODUCT_NAME")] })
-        return result.filter { flag in
+        // A Mac's libraries have their version in front of the ending: libxml2.2.tbd. Here the plain name leads to the newest.
+        return result.map { built.contains("lib\($0.dropFirst(2)).a") ? $0 : $0.replacing(#/(\.[0-9]+)+$/#, with: "") }.filter { flag in
             // Swift's own parts, such as libswiftCoreGraphics, come with the modules
             !builtIn.contains(flag) && !flag.hasPrefix("-lswift") && !built.contains("lib\(flag.dropFirst(2)).a") && !built.contains("lib\(flag.dropFirst(2)).dylib")
         }
