@@ -80,7 +80,9 @@
    "title": "Scrolling to a row goes to the app's row",
    "body": "`ScrollViewReader`'s `scrollTo` could go to the wrong row of a list, or not move at all. In a list of 2,000 rows with their numbers as ids, rows 75 to 100 went to rows 0 to 25.\n\nCause: where SwiftUI goes through an app's views itself, for example to put a list's row around each of them, it uses numbers of its own as ids. Those were noted as places to scroll to as well, so an app's row with the same number as id was found at the wrong place. They aren't noted any more.\n\nTest: `scrollToGoesToEachRow` goes to many rows of a list, from the top each time. It fails without the fix.",
    "since": 1798905719.528171,
-   "hurry": false
+   "hurry": false,
+   "ok": "11f5278776d185691cd85fbc60ea13f5e3ee2e03",
+   "on": "59670a41eeb661e4980c01b0f20c1081681a6dcd"
   },
   {
    "pr": 1000462,
@@ -159,23 +161,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798906964.3511791,
-  "beat": 1798906964.3511791
+  "since": 1798906971.350983,
+  "beat": 1798906971.350983
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "eae10dee",
-   "kind": "check",
-   "prs": [
-    1000461
-   ],
-   "shas": [
-    "11f5278776d185691cd85fbc60ea13f5e3ee2e03"
-   ],
-   "since": 1798905729.1450377,
-   "beat": 1798906937.0690777
-  },
   {
    "by": "f7df4328",
    "kind": "check",
