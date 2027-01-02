@@ -237,7 +237,6 @@ extension UIApplication {
         try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, any Error>) in setAlternateIconName(name) { if let e = $0 { c.resume(throwing: e) } else { c.resume() } } }
     }
 }
-public typealias UIActionHandler = (UIAction) -> Void
 extension UIDocumentBrowserAction { public typealias Availability = UIDocumentBrowserActionAvailability }
 extension UIDocumentBrowserViewController {
     public typealias ImportMode = UIDocumentBrowserImportMode
