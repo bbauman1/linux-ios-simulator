@@ -223,11 +223,11 @@ static NSMutableSet *Learned(void) { static NSMutableSet *s; static dispatch_onc
 
 #pragma mark Pencil and large content
 @implementation UIPencilHoverPose
+- (CGFloat)azimuthAngleInView:(UIView *)view { return 0; }
+- (CGVector)azimuthUnitVectorInView:(UIView *)view { return CGVectorMake(1, 0); }
 @end
-@implementation UIPencilInteractionTap
-@end
-@implementation UIPencilInteractionSqueeze
-@end
+@implementation UIPencilInteractionTap @end
+@implementation UIPencilInteractionSqueeze @end
 @implementation UIPencilInteraction
 @synthesize view = _view;
 + (UIPencilPreferredAction)preferredTapAction { return UIPencilPreferredActionSwitchEraser; }
