@@ -127,6 +127,14 @@
    "title": "Grays on materials keep the color below, large titles beside buttons, prominent tabs, sharper 3D charts",
    "body": "Liquid Glass and materials, fitted to new captures of iOS 27.2 and 18.0 (test app 14: grays-on-materials, texts-on-materials, light-tints, inline-large, prominent-tab).\n\n- Gray shapes, text and symbols on materials (`.secondary`, `.tertiary`, `.primary.opacity(x)`, ...) keep the color below them. Within 5 levels of 255 over white, black, red, blue and yellow; they were up to 45 off. The same on iOS 18 and 27.\n- Prominent buttons in bars have black labels on light tints. Pastel and gray tints on glass are closer, and turned-off buttons too.\n- `.toolbarTitleDisplayMode(.inlineLarge)`: the large title stands beside the buttons and becomes small and centered when the page scrolls.\n- `Tab(role: .prominent)` has a round button of its own beside the bar.\n- The status bar also looks at the page right of its icons.\n- 3D charts stay sharp while they are turned. Gradients, gray texts on glass and texts with dates draw faster, so long lists scroll with 60 pictures a second.\n\nTests: renderer, SwiftUI, UIKit and Charts suites pass.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
    "since": 1798891164.2195861
+  },
+  {
+   "pr": 1000410,
+   "branch": "swiftui/merge",
+   "sha": "f5d7623dad4c28617013cb1881a0e8a231eddf0d",
+   "title": "SwiftUI: colors set with appearance(), lines of UIKit fonts, dark sheets",
+   "body": "SwiftUI, found by comparing the picture tests of open source packages and new captures of iOS.\n\n- Tab bars, navigation bars, segmented pickers and page dots take the colors that an app sets with `UITabBar.appearance()` and the like, also when it sets them later. UIKit's appearance proxy always has a `standardAppearance`, and no longer crashes Swift code that reads it.\n- Text in `Font(uiFont)` keeps the line distance of the text style that the font was made for. `UIFontDescriptor` tells that style.\n- A sheet in dark mode is raised dark gray, also if its content has no background of its own.\n- The background of a bar or view ends at the keyboard. Only views with `ignoresSafeArea()` go on behind it. New reference pictures: `keyboard-fills`.\n- Xcode projects: `#if os (iOS)` with a space, and files that use `Font(CTFont)` without importing UIKit.\n\nTested with new unit tests and the SwiftUI test apps.",
+   "since": 1798891422.0023117
   }
  ],
  "refused": {
@@ -154,8 +162,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798891409.0348847,
-  "beat": 1798891409.034885
+  "since": 1798891424.610267,
+  "beat": 1798891424.6102672
  },
  "limit": 8,
  "runs": [
@@ -475,7 +483,7 @@
   1000391,
   1000395
  ],
- "last": 1000409,
+ "last": 1000410,
  "pulls": {
   "1000077": 563,
   "1000083": 565,
