@@ -420,4 +420,13 @@ CF_EXPORT CFStringRef CFURLCreateStringByReplacingPercentEscapesUsingEncoding(CF
 static inline __attribute__((overloadable)) CF_RETURNS_RETAINED CGGradientRef CGGradientCreateWithColors(CGColorSpaceRef space, CFArrayRef colors, const CGFloat *locations) {
   return CGGradientCreateWithColors(space, (__bridge NSArray *)colors, locations);
 }
+#ifndef __swift__  // Swift has its own
+typedef CF_ENUM(CFIndex, CFNumberFormatterStyle) {
+  kCFNumberFormatterNoStyle = 0, kCFNumberFormatterDecimalStyle = 1, kCFNumberFormatterCurrencyStyle = 2, kCFNumberFormatterPercentStyle = 3, kCFNumberFormatterScientificStyle = 4,
+  kCFNumberFormatterSpellOutStyle = 5, kCFNumberFormatterOrdinalStyle = 6, kCFNumberFormatterCurrencyISOCodeStyle = 8, kCFNumberFormatterCurrencyPluralStyle = 9, kCFNumberFormatterCurrencyAccountingStyle = 10
+};
+typedef CF_ENUM(CFIndex, CFDateFormatterStyle) {
+  kCFDateFormatterNoStyle = 0, kCFDateFormatterShortStyle = 1, kCFDateFormatterMediumStyle = 2, kCFDateFormatterLongStyle = 3, kCFDateFormatterFullStyle = 4
+};
+#endif
 #endif
