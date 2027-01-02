@@ -12,7 +12,7 @@ final class SafeAreaInsetNode<Content: View, Bar: View>: Node {
     override var children: [Node] { [content, bar].compactMap { $0 } }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        let views: (any View, any View) = apart { let view = view as! SafeAreaInsetView<Content, Bar>; return (view.content, view.bar) }
+        let views: (any View, any View) = apart { look(view, as: SafeAreaInsetView<Content, Bar>.self) { ($0.pointee.content, $0.pointee.bar) } }
         content = reconcile(content, views.0, env)
         bar = reconcile(bar, views.1, env)
     }
@@ -83,7 +83,7 @@ final class SideInsetNode<Content: View, Bar: View>: Node {
     override var children: [Node] { [content, bar].compactMap { $0 } }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        let views: (any View, any View) = apart { let view = view as! SideInsetView<Content, Bar>; return (view.content, view.bar) }
+        let views: (any View, any View) = apart { look(view, as: SideInsetView<Content, Bar>.self) { ($0.pointee.content, $0.pointee.bar) } }
         content = reconcile(content, views.0, env)
         bar = reconcile(bar, views.1, env)
     }

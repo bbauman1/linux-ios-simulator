@@ -173,7 +173,26 @@ public struct Path: Hashable, Sendable, LosslessStringConvertible {
     }
     public var boundingRect: CGRect {
         var box: (left: CGFloat, top: CGFloat, right: CGFloat, bottom: CGFloat) = (.infinity, .infinity, -.infinity, -.infinity)
-        visitPoints(steps: 12) { p, _ in box = (min(box.left, p.x), min(box.top, p.y), max(box.right, p.x), max(box.bottom, p.y)) }
+        func add(_ p: CGPoint) { box = (min(box.left, p.x), min(box.top, p.y), max(box.right, p.x), max(box.bottom, p.y)) }
+        func isInside(_ p: CGPoint) -> Bool { p.x >= box.left && p.x <= box.right && p.y >= box.top && p.y <= box.bottom }
+        // A curve stays between its ends and its control points. So if those lie inside already, as in most paths, its points needn't be worked out.
+        var goesOut = false
+        for element in elements {
+            switch element {
+            case .move(let p), .line(let p), .quadCurve(let p, _), .curve(let p, _, _): add(p)
+            case .closeSubpath: break
+            }
+        }
+        if case .move? = elements.first {
+            for element in elements where !goesOut {
+                switch element {
+                case .quadCurve(_, let c): goesOut = !isInside(c)
+                case .curve(_, let a, let b): goesOut = !isInside(a) || !isInside(b)
+                default: break
+                }
+            }
+        } else { goesOut = true }  // starts at 0, 0
+        if goesOut { visitPoints(steps: 12) { p, _ in add(p) } }
         return box.left > box.right ? .null : CGRect(x: box.left, y: box.top, width: box.right - box.left, height: box.bottom - box.top)
     }
     public func contains(_ p: CGPoint, eoFill: Bool = false) -> Bool {

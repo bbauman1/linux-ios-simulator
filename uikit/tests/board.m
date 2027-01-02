@@ -35,6 +35,17 @@ static NSMutableArray *gLog;
 - (IBAction)unwindHome:(UIStoryboardSegue *)s { [gLog addObject:s.identifier]; }
 - (void)prepareForSegue:(UIStoryboardSegue *)s sender:(id)x { [gLog addObject:s.identifier]; }
 @end
+@interface OwnBar : UINavigationBar
+@end
+@implementation OwnBar
+@end
+// An action that every controller has, as IBAnimatable and many apps write it.
+@interface UIViewController (Back)
+- (IBAction)goBack:(UIStoryboardSegue *)s;
+@end
+@implementation UIViewController (Back)
+- (IBAction)goBack:(UIStoryboardSegue *)s { [gLog addObject:[NSString stringWithFormat:@"to %@", self.title]]; }
+@end
 @interface RowCell : UITableViewCell
 @property(nonatomic, weak) IBOutlet UILabel *rowLabel;
 @end
@@ -96,8 +107,16 @@ int main(int argc, char **argv) {
     SIMHostSwipe(CGPointMake(200, 700), CGPointMake(200, 200), 0.3);
     SIMHostAdvance(2);
     CHECK(!SIMHostFindElement(@"Row 0"));
-    [n popViewControllerAnimated:NO];
-    SIMHostAdvance(0.1);
+    // Every controller has the action, the navigation controller too. The page before is the one that gets it.
+    n.viewControllers[0].title = @"Home"; n.title = @"Bars";
+    [n.topViewController performSegueWithIdentifier:@"up" sender:nil];
+    SIMHostAdvance(1);
+    CHECK([gLog.lastObject isEqual:@"to Home"] && n.viewControllers.count == 1);
+    // At the root of a presented navigation controller, it goes back to the page that presented it.
+    UINavigationController *own = [[UINavigationController alloc] initWithRootViewController:[[UIStoryboard storyboardWithName:@"Main" bundle:nil] instantiateViewControllerWithIdentifier:@"List"]];
+    own.title = @"Own"; [n presentViewController:own animated:NO completion:nil]; SIMHostAdvance(0.5);
+    [own.topViewController performSegueWithIdentifier:@"up" sender:nil]; SIMHostAdvance(1);
+    CHECK([gLog.lastObject isEqual:@"to Home"] && !n.presentedViewController);
 
     Tap(@"Add");
     CHECK([n.presentedViewController isKindOfClass:[SheetController class]]);
@@ -107,6 +126,7 @@ int main(int argc, char **argv) {
     CHECK([gLog.lastObject isEqual:@"back"] && !n.presentedViewController);
     // The same where the page that takes the unwind is two levels down, in a navigation controller inside a tab bar.
     [gLog removeAllObjects];
+    CHECK([n.navigationBar isKindOfClass:[OwnBar class]] && n.navigationBar.window && n.navigationBar.items.count == 1);
     UITabBarController *tabs = [UITabBarController new];
     w.rootViewController = tabs;
     tabs.viewControllers = @[ n ];
@@ -121,6 +141,7 @@ int main(int argc, char **argv) {
     BadgeViewController *b = [BadgeViewController new];
     [b loadViewIfNeeded];
     CHECK([b.badge.text isEqual:@"Badge"] && b.view.bounds.size.width == 120);
+    CHECK(b.badge.userInteractionEnabled);  // unless the file says no
     UIVisualEffectView *blur = (UIVisualEffectView *)b.view.subviews.lastObject;
     CHECK([blur isKindOfClass:[UIVisualEffectView class]] && [blur.effect isEqual:[UIBlurEffect effectWithStyle:UIBlurEffectStyleLight]] && blur.frame.origin.x == 60);
     // A page from a storyboard in a framework, whose own view says that constraints place it, fills the container that holds it.

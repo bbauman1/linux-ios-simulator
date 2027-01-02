@@ -1,6 +1,6 @@
 #!/bin/bash
 # Checks that the shared Swift code still builds with the compiler for Objective-C apps. Setup and the test apps use stock Swift, so
-# they don't show it. Compiles Foundation, Core Graphics, UIKit, Core Data, SwiftUI, Charts and what goes into them, without optimizing,
+# they don't show it. Compiles Foundation, Core Graphics, UIKit, Core Data, SwiftUI, Charts, AVFoundation, WidgetKit, Photos and what goes into them, without optimizing,
 # in a folder of its own.
 #   scripts/check-objc-compiler.sh [.sim folder]
 # Passes with a note while there is no compiler to check with. TAPSIM_OBJC_COMPILER=<sim-swift-x86_64.tar.xz> uses a file.
@@ -22,7 +22,8 @@ ICU_INCLUDE=${ICU_INCLUDE:-$sim/swift/usr/lib/swift}  # its headers come with st
 # The files that these builds read
 inputs=(compiler/overlay xcode-build/runtime/os frameworks/modules frameworks/Sources/{CLocalized,CoreFoundation,Darwin,MachO,UniformTypeIdentifiers,FoundationAdditions}
   uikit/include symbols/include uikit-bridge/{include,scripts,Sources/UIKit,Sources/SimObjC,Sources/SwiftUIHosting} swiftui/Sources rendering/include
-  frameworks/Sources/{CPDF,CoreGraphics,CoreImage,CoreLocation,CoreText,CoreVideo,Compression,IOSurface,ImageIO,Metal,Symbols,UserNotifications,_MapData,simd,CoreData,SQLiteFile,CoreTransferable,Charts,Spatial,_CoreData_Combine,_CoreData_SwiftUI})
+  frameworks/Sources/{CPDF,CoreGraphics,CoreImage,CoreLocation,CoreText,CoreVideo,Compression,IOSurface,ImageIO,Metal,Symbols,UserNotifications,_MapData,simd,CoreData,SQLiteFile,CoreTransferable,Charts,Spatial,_CoreData_Combine,_CoreData_SwiftUI}
+  frameworks/Sources/{AVFoundation,AVKit,ActivityKit,AppIntents,AudioToolbox,Contacts,CoreSpotlight,Intents,Photos,WidgetKit,_PhotosCore,notify,CoreAudioTypes,CoreMIDI,CoreMedia,SimSound})
 now=$( (cd "$root" && find "${inputs[@]}" -type f -print0 | sort -z | xargs -0 sha256sum; cat "$S/.archive") | sha256sum)
 if [ "$(cat "$out/passed" 2> /dev/null)" = "$now" ]; then echo "Builds with the compiler for Objective-C (unchanged since the last check)"; exit 0; fi
 
@@ -44,6 +45,8 @@ both() {
   local ok=0; uikit || ok=1
   wait $data || { [ $ok = 1 ] && part="UIKit and Core Data" || part="Core Data"; cat "$out/log-coredata" >> "$out/log"; ok=1; }
   [ $ok = 1 ] || [ ! -e "$out/uikit/libUIKit.so" ] || { part="SwiftUI or Charts"; OPT=-Onone "$root/compiler/overlay/build-swiftui.sh" "$out/overlay" >> "$out/log" 2>&1 || ok=1; }
+  # Of the other frameworks only those that many apps use, and what they need. All of them take several minutes.
+  [ $ok = 1 ] || [ ! -e "$out/uikit/libUIKit.so" ] || { part="AVFoundation, WidgetKit, Photos or a framework that they need"; OPT=-Onone "$root/compiler/overlay/build-frameworks.py" "$out/overlay" +AVKit +Photos +WidgetKit +ActivityKit >> "$out/log" 2>&1 || ok=1; }
   return $ok
 }
 if "$root/compiler/overlay/build.sh" "$out/overlay" > "$out/log" 2>&1 && both; then
