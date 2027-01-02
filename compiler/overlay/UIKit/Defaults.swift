@@ -17,9 +17,6 @@ extension UIImage {
   public func pngData() -> Data? { UIImagePNGRepresentation(self) }
   public func jpegData(compressionQuality: CGFloat) -> Data? { UIImageJPEGRepresentation(self, compressionQuality) }
   public func heicData() -> Data? { UIImageHEICRepresentation(self) }
-  // Images are decoded when they are made.
-  public func byPreparingForDisplay() async -> UIImage? { self }
-  public func byPreparingThumbnail(ofSize size: CGSize) async -> UIImage? { preparingThumbnail(of: size) }
 }
 extension UISheetPresentationController {
   public static var automaticDimension: CGFloat { UISheetPresentationControllerAutomaticDimension }
