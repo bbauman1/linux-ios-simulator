@@ -100,6 +100,7 @@ open class NSMetadataQuery: NSObject, @unchecked Sendable {
 }
 
 // MARK: iCloud's part of a file's values
+#if !SIM_OBJC_RUNTIME
 public struct URLUbiquitousItemDownloadingStatus: RawRepresentable, Hashable, Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
@@ -111,3 +112,4 @@ extension URLResourceValues {
   public var ubiquitousItemDownloadingStatus: URLUbiquitousItemDownloadingStatus? { nil }
   public var ubiquitousItemIsShared: Bool? { nil }
 }
+#endif

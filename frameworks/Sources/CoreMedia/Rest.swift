@@ -87,12 +87,6 @@ extension CMSampleBuffer { public struct NotificationKey: @unchecked Sendable {
   public static var status: CMSampleBuffer.NotificationKey { var it = NotificationKey(); it._which = "status"; return it }
   init() {}
 } }
-extension CMSampleBuffer { public protocol Content {
-} }
-extension CMSampleBuffer { public protocol ContentWithFormatDescription {
-} }
-extension CMSampleBuffer { public protocol MultiSampleContent {
-} }
 extension CMSampleBuffer { public struct HEVCTemporalInfo: @unchecked Sendable {
   public var constraintIndicatorFlags: Data? = nil
   public var levelIndex: Int = 0
@@ -132,29 +126,12 @@ extension CMSampleBuffer { public struct SampleProperties: @unchecked Sendable {
   public init(size: Int? = nil, timing: CMSampleTimingInfo, attachments: CMSampleBuffer.SampleAttachments) { self.size = size; self.timing = timing; self.attachments = attachments }
   init() {}
 } }
-extension CMSampleBuffer { public struct SamplePropertiesCollection: @unchecked Sendable {
-  public var attachments: [CMSampleBuffer.SampleAttachments]? = nil
-  public var count: Int = 0
-  public var endIndex: Int = 0
-  public var sizes: CMSampleBuffer.SizePerSample? = nil
-  public var startIndex: Int = 0
-  public var timings: CMSampleBuffer.TimingPerSample? = nil
-  public init() {  }
-  public init(_ a: some Collection<CMSampleBuffer.SampleProperties>) {  }
-  public init(sampleCount: Int, sizes: CMSampleBuffer.SizePerSample? = nil, timings: CMSampleBuffer.TimingPerSample? = nil, attachments: [CMSampleBuffer.SampleAttachments]? = nil) { self.sizes = sizes; self.timings = timings; self.attachments = attachments }
-} }
 extension CMSampleBuffer { public enum ContentType: Sendable {
   case dataBuffer
   case markerOnly
   case pixelBuffer
   case sampleReference
   case taggedBuffers
-} }
-extension CMSampleBuffer { public enum DynamicContent: Sendable {
-  case dataBuffer(CMReadOnlyDataBlockBuffer)
-  case markerOnly
-  case sampleReference(CMSampleDataReference)
-  case taggedBuffers([CMTaggedDynamicBuffer])
 } }
 extension CMSampleBuffer { public enum SizePerSample: Sendable {
   case distinct([Int])
@@ -163,7 +140,6 @@ extension CMSampleBuffer { public enum SizePerSample: Sendable {
 extension CMSampleBuffer { public enum TimingPerSample: Sendable {
   case distinct([CMSampleTimingInfo])
   case sequential(startingAt: CMSampleTimingInfo)
-  public static func sequential(presentationTimeOfFirstSample: CMTime, uniformDuration: CMTime, decodeTimeOfFirstSample: CMTime) -> CMSampleBuffer.TimingPerSample { _missing("sequential") }
 } }
 extension CMBlockBufferCustomBlockSource {
   public init(version: UInt32, AllocateBlock: ((UnsafeMutableRawPointer?, Int) -> UnsafeMutableRawPointer?)? = nil, FreeBlock: ((UnsafeMutableRawPointer?, UnsafeMutableRawPointer, Int) -> Void)? = nil, refCon: UnsafeMutableRawPointer? = nil) { self.version = version; self.AllocateBlock = AllocateBlock; self.FreeBlock = FreeBlock; self.refCon = refCon }
@@ -563,134 +539,21 @@ extension CMAttachmentBearerAttachments { public enum Mode: Sendable {
   case shouldNotPropagate
 } }
 public struct CMTaggedBuffer: @unchecked Sendable {
-  public var tags: [CMTag] = []
-  private var _buffer: CMTaggedBuffer.Buffer?; public var buffer: CMTaggedBuffer.Buffer { get { _buffer ?? _missing() } set { _buffer = newValue } }
+  public let tags: [CMTag], buffer: CMTaggedBuffer.Buffer
   public init(tags: [CMTag], buffer: CMTaggedBuffer.Buffer) { self.tags = tags; self.buffer = buffer }
-  public init(tags: [CMTag], sampleBuffer: CMSampleBuffer) { self.tags = tags }
-  public init(tags: [CMTag], pixelBuffer: CVPixelBuffer) { self.tags = tags }
-  init() {}
+  public init(tags: [CMTag], sampleBuffer: CMSampleBuffer) { self.init(tags: tags, buffer: .sampleBuffer(sampleBuffer)) }
+  public init(tags: [CMTag], pixelBuffer: CVPixelBuffer) { self.init(tags: tags, buffer: .pixelBuffer(pixelBuffer)) }
 }
 extension CMTaggedBuffer { public enum Buffer: Sendable {
   case pixelBuffer(CVPixelBuffer)
   case sampleBuffer(CMSampleBuffer)
 } }
-public struct CMMutableDataBlockBuffer: @unchecked Sendable {
-  public var count: Int = 0
-  public var endIndex: Int = 0
-  public var isContiguous: Bool = false
-  public var isEmpty: Bool = false
-  public var startIndex: Int = 0
-  public init(copying: UnsafePointer<AudioBufferList>, blockSource: CMMutableDataBlockBuffer.BlockSource? = nil) {  }
-  public init(count: Int, blockSource: CMMutableDataBlockBuffer.BlockSource? = nil) { self.count = count }
-  public init(subBlockCapacity: Int, blockSource: CMMutableDataBlockBuffer.BlockSource? = nil) {  }
-  public init(unsafeBlockBuffer: CMBlockBuffer) {  }
-  init() {}
-  public func append(referenceOf: CMMutableDataBlockBuffer, range: Range<Int>? = nil, optimizeDepth: Bool) { _idle() }
-  public func copyBytes(to: UnsafeMutableRawBufferPointer) { _idle() }
-  public func copyBytes<R>(to: UnsafeMutableRawBufferPointer, from: R) { _idle() }
-  public func extend(by: Int) { _idle() }
-  public func isRangeContiguous(_ a: Range<Int>) -> Bool { _idle(); return false }
-  public func replaceAll(repeating: UInt8) { _idle() }
-  public func replaceAll(with: UnsafeRawBufferPointer) { _idle() }
-  public func replaceAll(with: some DataProtocol) { _idle() }
-  public func replaceSubrange(_ a: Range<Int>, repeating: UInt8) { _idle() }
-  public func replaceSubrange(_ a: Range<Int>, with: some DataProtocol) { _idle() }
-  public func replaceSubrange(_ a: Range<Int>, with: UnsafeRawBufferPointer) { _idle() }
-  @discardableResult public func withContiguousMutableStorageIfAvailable<R>(in a: Range<Int>? = nil, _ b: (UnsafeMutableRawBufferPointer) throws -> R) rethrows -> R? { _idle(); return nil }
-  @discardableResult public func withContiguousStorageIfAvailable<R>(in a: Range<Int>? = nil, _ b: (UnsafeRawBufferPointer) throws -> R) rethrows -> R? { _idle(); return nil }
-  @discardableResult public func withUnsafeBlockBuffer<R>(_ a: (CMBlockBuffer) throws -> R) rethrows -> R { _missing("withUnsafeBlockBuffer") }
-  @discardableResult public func withUnsafeBlockRegions<R>(_ a: ([CMReadOnlyDataBlockBuffer.BlockRegion]) throws -> R) rethrows -> R { _missing("withUnsafeBlockRegions") }
-  @discardableResult public func withUnsafeMutableBlockRegions<R>(_ a: ([CMMutableDataBlockBuffer.BlockRegion]) throws -> R) rethrows -> R { _missing("withUnsafeMutableBlockRegions") }
-}
-extension CMMutableDataBlockBuffer { open class MemoryPool: NSObject, @unchecked Sendable {
-  public convenience init(ageOutDuration: TimeInterval) { self.init() }
-  open func flush() { _idle() }
-  open func makeBlockBuffer(copying: UnsafePointer<AudioBufferList>) -> CMMutableDataBlockBuffer { _idle(); return CMMutableDataBlockBuffer() }
-  open func makeBlockBuffer(count: Int) -> CMMutableDataBlockBuffer { _idle(); return CMMutableDataBlockBuffer() }
-} }
-extension CMMutableDataBlockBuffer { public struct BlockRegion: @unchecked Sendable {
-  public var count: Int = 0
-  public var endIndex: Int = 0
-  public var startIndex: Int = 0
-  init() {}
-  @discardableResult public func withUnsafeBytes<ResultType>(_ a: (UnsafeRawBufferPointer) throws -> ResultType) rethrows -> ResultType { _missing("withUnsafeBytes") }
-  @discardableResult public func withUnsafeMutableBytes<ResultType>(_ a: (UnsafeMutableRawBufferPointer) throws -> ResultType) rethrows -> ResultType { _missing("withUnsafeMutableBytes") }
-} }
-extension CMMutableDataBlockBuffer { public struct BlockSource: @unchecked Sendable {
-  private var _allocate: ((Int) -> UnsafeMutableRawBufferPointer)?; public var allocate: (Int) -> UnsafeMutableRawBufferPointer { get { _allocate ?? _missing() } set { _allocate = newValue } }
-  private var _deallocate: ((UnsafeMutableRawBufferPointer) -> Void)?; public var deallocate: (UnsafeMutableRawBufferPointer) -> Void { get { _deallocate ?? _missing() } set { _deallocate = newValue } }
-  public init(allocate: @escaping (Int) -> UnsafeMutableRawBufferPointer, deallocate: @escaping (UnsafeMutableRawBufferPointer) -> Void) { self.allocate = allocate; self.deallocate = deallocate }
-  init() {}
-} }
-public struct CMReadOnlyDataBlockBuffer: @unchecked Sendable {
-  public var isContiguous: Bool = false
-  public var count: Int = 0
-  public var isEmpty: Bool = false
-  public var regions: [CMReadOnlyDataBlockBuffer.BlockRegion] = []
-  public var endIndex: Int = 0
-  private var _indices: Range<Int>?; public var indices: Range<Int> { get { _indices ?? _missing() } set { _indices = newValue } }
-  public var startIndex: Int = 0
-  public init(_ a: CMMutableDataBlockBuffer) {  }
-  public init(_ a: DispatchData) {  }
-  public init(_ a: Data) {  }
-  public init(subBlockCapacity: Int) {  }
-  public init(unsafeBlockBuffer: CMBlockBuffer) {  }
-  init() {}
-  public func append(referenceOf: CMReadOnlyDataBlockBuffer, optimizeDepth: Bool) { _idle() }
-  public func append(referenceOf: CMMutableDataBlockBuffer, optimizeDepth: Bool) { _idle() }
-  @discardableResult public func withContiguousStorageIfAvailable<R>(_ a: (UnsafeRawBufferPointer) throws -> R) rethrows -> R? { _idle(); return nil }
-  @discardableResult public func withUnsafeBlockBuffer<R>(_ a: (CMBlockBuffer) throws -> R) rethrows -> R { _missing("withUnsafeBlockBuffer") }
-  @discardableResult public func withContiguousStorageIfAvailable<R>(_ a: (UnsafeBufferPointer<UInt8>) throws -> R) rethrows -> R? { _idle(); return nil }
-}
-extension CMReadOnlyDataBlockBuffer { public struct BlockRegion: @unchecked Sendable {
-  public var count: Int = 0
-  public var endIndex: Int = 0
-  public var startIndex: Int = 0
-  init() {}
-  @discardableResult public func withContiguousStorageIfAvailable<R>(_ a: (UnsafeBufferPointer<UInt8>) throws -> R) rethrows -> R? { _idle(); return nil }
-  @discardableResult public func withUnsafeBytes<ResultType>(_ a: (UnsafeRawBufferPointer) throws -> ResultType) rethrows -> ResultType { _missing("withUnsafeBytes") }
-} }
-public struct CMReadySampleBuffer: @unchecked Sendable {
-  public var audioStreamPacketDescriptions: [AudioStreamPacketDescription]? = nil
-  private var _content: CMSampleDataReference?; public var content: CMSampleDataReference { get { _content ?? CMSampleDataReference() } set { _content = newValue } }
-  public var contentType: CMSampleBuffer.ContentType = .dataBuffer
-  public var decodeTimeStamp: CMTime = .invalid
-  public var duration: CMTime = .invalid
-  public var markerTimeStamp: CMTime = .invalid
-  public var outputDecodeTimeStamp: CMTime = .invalid
-  public var outputDuration: CMTime = .invalid
-  public var outputPresentationTimeStamp: CMTime = .invalid
-  public var outputSampleTimings: CMSampleBuffer.TimingPerSample? = nil
-  public var presentationTimeStamp: CMTime = .invalid
-  private var _sampleAttachments: CMSampleBuffer.SampleAttachments?; public var sampleAttachments: CMSampleBuffer.SampleAttachments { get { _sampleAttachments ?? CMSampleBuffer.SampleAttachments() } set { _sampleAttachments = newValue } }
-  public var sampleCount: Int = 0
-  private var _sampleProperties: CMSampleBuffer.SamplePropertiesCollection?; public var sampleProperties: CMSampleBuffer.SamplePropertiesCollection { get { _sampleProperties ?? CMSampleBuffer.SamplePropertiesCollection() } set { _sampleProperties = newValue } }
-  public var totalSampleSize: Int = 0
-  public init(markerAt: CMTime, duration: CMTime) { self.duration = duration }
-  public init(unsafeBuffer: CMSampleBuffer) {  }
-  public init(unsafeMarkerOnlySampleBuffer: CMSampleBuffer) {  }
-  public init(unsafeSampleDataReferenceBuffer: CMSampleBuffer) {  }
-  public init(unsafeWithDataBuffer: CMSampleBuffer) {  }
-  public init(unsafeWithPixelBuffer: CMSampleBuffer) {  }
-  public init(unsafeWithTaggedBuffers: CMSampleBuffer) {  }
-  init() {}
-  public func copyPCMData(fromRange: Range<Int>, into: UnsafeMutablePointer<AudioBufferList>) throws { throw _unavailable() }
-  @discardableResult public func withUnsafeSampleBuffer<R>(_ a: (CMSampleBuffer) throws -> R) rethrows -> R { _missing("withUnsafeSampleBuffer") }
-}
 public struct CMSampleDataReference: @unchecked Sendable {
   public var byteOffset: Int = 0
   public var containerLocation: URL = URL(fileURLWithPath: "/")
   public init(containerLocation: URL, byteOffset: Int) { self.containerLocation = containerLocation; self.byteOffset = byteOffset }
   init() {}
 }
-public struct CMTaggedDynamicBuffer: @unchecked Sendable {
-  public var tags: [CMTag] = []
-  public init(unsafeBuffer: CMTaggedBuffer) {  }
-  init() {}
-  @discardableResult public func withUnsafeTaggedBuffer<R>(_ a: (CMTaggedBuffer) throws -> R) rethrows -> R { _missing("withUnsafeTaggedBuffer") }
-}
-extension CMTaggedDynamicBuffer { public enum Content: Sendable {
-} }
 extension CMClock { public struct Error: Swift.Error, @unchecked Sendable {
   public static var allocationFailed: NSError { _status(kCMClockError_AllocationFailed) }
   public static var invalidParameter: NSError { _status(kCMClockError_InvalidParameter) }

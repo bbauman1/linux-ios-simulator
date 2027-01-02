@@ -21,7 +21,7 @@ ICU_INCLUDE=${ICU_INCLUDE:-$sim/swift/usr/lib/swift}  # its headers come with st
 
 # The files that these builds read
 inputs=(compiler/overlay xcode-build/runtime/os frameworks/modules frameworks/Sources/{CLocalized,CoreFoundation,Darwin,MachO,UniformTypeIdentifiers,FoundationAdditions}
-  uikit/include uikit-bridge/{include,scripts,Sources/UIKit,Sources/SimObjC} swiftui/Sources rendering/include
+  uikit/include symbols/include uikit-bridge/{include,scripts,Sources/UIKit,Sources/SimObjC,Sources/SwiftUIHosting} swiftui/Sources rendering/include
   frameworks/Sources/{CPDF,CoreGraphics,CoreImage,CoreLocation,CoreText,CoreVideo,Compression,IOSurface,ImageIO,Metal,Symbols,UserNotifications,_MapData,simd,CoreData,SQLiteFile,CoreTransferable,Charts,Spatial,_CoreData_Combine,_CoreData_SwiftUI})
 now=$( (cd "$root" && find "${inputs[@]}" -type f -print0 | sort -z | xargs -0 sha256sum; cat "$S/.archive") | sha256sum)
 if [ "$(cat "$out/passed" 2> /dev/null)" = "$now" ]; then echo "Builds with the compiler for Objective-C (unchanged since the last check)"; exit 0; fi
