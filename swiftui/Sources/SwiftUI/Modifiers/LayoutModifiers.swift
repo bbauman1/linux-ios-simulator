@@ -329,13 +329,15 @@ final class TouchAreaItem: BarRoomItem {
 }
 /// Leaves in its node how far bars and cutouts reach over the view, for one that takes care of that itself, such as a UIKit view.
 final class CoveredEdgesItem: UnaryItem {
+    private let hidden: Edge.Set
+    override init(_ base: LayoutItem, id: Int, env: EnvironmentValues) { hidden = env.hiddenEdgeEffects; super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         let place = rect.offsetBy(dx: context.origin.x, dy: context.origin.y), free = context.barArea
         // A keyboard is no part of UIKit's safe area.
         let bottom = max(free.maxY, context.withoutKeyboard?.maxY ?? free.maxY)
         var node = RenderNode(id: id, frame: rect)
         node.coveredEdges = EdgeInsets(top: max(0, free.minY - place.minY), leading: max(0, free.minX - place.minX), bottom: max(0, place.maxY - bottom), trailing: max(0, place.maxX - free.maxX))
-        let top = env.hiddenEdgeEffects.contains(.top) ? nil : context.fadeTop, end = env.hiddenEdgeEffects.contains(.bottom) ? nil : context.fadeBottom
+        let top = hidden.contains(.top) ? nil : context.fadeTop, end = hidden.contains(.bottom) ? nil : context.fadeBottom
         if top != nil || end != nil { node.veiledEdges = EdgeInsets(top: max(0, (top ?? 0) - place.minY), leading: 0, bottom: max(0, place.maxY - (end ?? place.maxY)), trailing: 0) }
         node.children = base.render(in: node.bounds, p, context.moved(by: rect.origin))
         return [node]

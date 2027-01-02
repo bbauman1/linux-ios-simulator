@@ -4549,6 +4549,36 @@ static void TestSegmentsInBar(void) {
   CHECK(wide.bounds.size.height == 48 && wide.bounds.size.width == 240);
   w.hidden = YES;
 }
+// SwiftUI's bars veil a scroll view inside a UIKit view, and the navigation bar leaves that to them.
+@protocol VeiledBars - (void)simVeilBars:(NSValue *)bars; @end
+static void TestVeilsOfSwiftUIBars(void) {
+  UIViewController *vc = [UIViewController new];
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:vc];
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 402, 874)];
+  w.rootViewController = n;
+  [w makeKeyAndVisible];
+  UIView *holder = [[UIView alloc] initWithFrame:vc.view.bounds], *between = [[UIView alloc] initWithFrame:vc.view.bounds];
+  UIScrollView *s = [[UIScrollView alloc] initWithFrame:vc.view.bounds];
+  s.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+  s.contentInset = UIEdgeInsetsMake(160, 0, 100, 0);
+  [vc.view addSubview:holder]; [holder addSubview:between]; [between addSubview:s];
+  [vc setContentScrollView:s];
+  [(id<VeiledBars>)holder simVeilBars:[NSValue valueWithUIEdgeInsets:UIEdgeInsetsMake(160, 0, 100, 0)]];
+  s.contentSize = CGSizeMake(402, 2000);
+  s.contentOffset = CGPointMake(0, -160);
+  [w layoutIfNeeded];
+  NSArray<UIView *> *(^veils)(void) = ^{ return [holder.subviews filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(UIView *v, NSDictionary *b) { return v != between && !v.hidden; }]]; };
+  // At the top nothing lies under the bar there, but under the one at the bottom.
+  CHECK(veils().count == 1 && CGRectEqualToRect(veils().firstObject.frame, CGRectMake(0, 774, 402, 100)));
+  s.contentOffset = CGPointMake(0, 0);
+  CHECK(veils().count == 2 && ![[n.navigationBar valueForKey:@"simShowsBackground"] boolValue]);
+  s.contentOffset = CGPointMake(0, 2000 - 774);
+  CHECK(veils().count == 1 && CGRectEqualToRect(veils().firstObject.frame, CGRectMake(0, 0, 402, 160)));
+  [(id<VeiledBars>)holder simVeilBars:[NSValue valueWithUIEdgeInsets:UIEdgeInsetsZero]];
+  s.contentOffset = CGPointMake(0, 20);
+  CHECK(veils().count == 0 && [[n.navigationBar valueForKey:@"simShowsBackground"] boolValue]);
+  w.hidden = YES;
+}
 static void TestOwnViewsOnGlass(void) {
   UIViewController *vc = [UIViewController new];
   vc.title = @"Title";
@@ -12693,7 +12723,7 @@ int main(int argc, char **argv) {
     TestDrawnUnseen(); TestBundles(dir); TestPlainColumns();
     TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestMovingAnimatedLayers(); TestStackInBar(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
-    if (SIMSystemVersion() > 26) { TestOwnViewsOnGlass(); TestSegmentsInBar(); TestFirstBarLook(); }
+    if (SIMSystemVersion() > 26) { TestOwnViewsOnGlass(); TestSegmentsInBar(); TestVeilsOfSwiftUIBars(); TestFirstBarLook(); }
     TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestMenuDrop(); TestNewToolbar(dir); TestSubtitles(dir); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage();
     TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestLinks();
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);

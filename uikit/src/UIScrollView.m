@@ -101,6 +101,7 @@ static const char kVeils;
   UIEdgeInsets _appliedInset;  // the inset the offset was last fitted to
 }
 - (void)simVeil {
+  _simVeiledTop = NO;
   if (!gVeiling) return;
   UIView *holder = self.superview;
   SIMBarVeils *all = nil;
