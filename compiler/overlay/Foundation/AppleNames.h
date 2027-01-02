@@ -33,6 +33,10 @@
 #define NS_DEPRECATED_IOS(...)
 #define NS_EXTENSION_UNAVAILABLE_IOS(...)
 #endif
+enum {  // newer than GNUstep's
+  NSURLErrorBackgroundSessionRequiresSharedContainer = -995, NSURLErrorBackgroundSessionInUseByAnotherProcess = -996, NSURLErrorBackgroundSessionWasDisconnected = -997,
+  NSURLErrorAppTransportSecurityRequiresSecureConnection = -1022, NSURLErrorFileOutsideSafeArea = -1104,
+};
 
 #ifndef FOUNDATION_EXTERN
 #define FOUNDATION_EXTERN FOUNDATION_EXPORT

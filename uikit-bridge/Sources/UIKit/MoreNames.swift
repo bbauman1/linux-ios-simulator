@@ -259,7 +259,7 @@ extension UICornerConfiguration {
         .corners(topLeftRadius: topLeftRadius, topRightRadius: radius, bottomLeftRadius: bottomLeftRadius, bottomRightRadius: radius)
     }
     // Apple's radius takes a number too.
-    public static func uniformCorners(radius: CGFloat) -> UICornerConfiguration { uniformCorners(radius: .fixed(radius)) }
+    @_disfavoredOverload public static func uniformCorners(radius: CGFloat) -> UICornerConfiguration { uniformCorners(radius: .fixed(radius)) }
     public static func uniformEdges(topRadius: CGFloat, bottomRadius: CGFloat) -> UICornerConfiguration { uniformEdges(topRadius: .fixed(topRadius), bottomRadius: .fixed(bottomRadius)) }
     public static func uniformEdges(leftRadius: CGFloat, rightRadius: CGFloat) -> UICornerConfiguration { uniformEdges(leftRadius: .fixed(leftRadius), rightRadius: .fixed(rightRadius)) }
 }

@@ -96,8 +96,13 @@ final class StandInTests: XCTestCase {
               final public var id: Kit.Deal
               convenience public init(text: Swift.String)
             }
+            extension Kit.Note {
+              final public func sent(to name: Swift.String) -> Kit.Event
+              final public func failure() -> Foundation.NSError
+            }
             """, module: "Kit", hasHeaders: true, superclasses: superclasses, demands: demands)
-        for part in ["public required init() { _standIn(\"Deal\") }", "init(_noValues: Swift.Void) { _standIn(\"Note\") }", "extension Kit.Deal : Kit.Relaxed"] {
+        for part in ["public required init() { _standIn(\"Deal\") }", "init(_noValues: Swift.Void) { _standIn(\"Note\") }", "extension Kit.Deal : Kit.Relaxed",
+                     "-> Kit.Event { _empty(Kit.Event.self) }", "{ Foundation.NSError(domain: \"Kit\", code: 0) }"] {
             XCTAssertTrue(text.contains(part), "\(part) is not in\n\(text)")
         }
         XCTAssertFalse(text.contains("Kit.Writable"))
