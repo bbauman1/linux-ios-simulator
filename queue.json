@@ -1,6 +1,14 @@
 {
  "waiting": [
   {
+   "pr": 1000470,
+   "branch": "uikit/core",
+   "sha": "7c87df81098ca637ff98d72e27e987f295ad7b4b",
+   "title": "Bars over SwiftUI pages, version checks in Objective-C, and fixes from 40 more UIKit libraries",
+   "body": "More UIKit library examples open unedited, and pages that mix UIKit and SwiftUI scroll as on iOS.\n\n- **SwiftUI inside UIKit**: bars turn solid once a SwiftUI page scrolls under them, and a swipe that starts on a UIKit view inside a SwiftUI scroll view scrolls it.\n- **Storyboards** find Swift classes by the name given in `@objc(Name)`, and so does `NSClassFromString`.\n- **Buttons** with a configuration grow taller when their title wraps. Not yet compared with Apple's simulator.\n- **Tables**: titles of grouped sections start where the rows' text does, and tables up to 320 points wide have margins of 16.\n- **Bars**: `barStyle = .black` works for toolbars and tab bars, and a navigation bar has its size while the first page loads.\n- **Smaller**: the center of a scroll view no longer moves with its content, `NSTextTab` options, and the older `CGPath(__byStroking:)` and `CGPath(__byDashing:)`.\n\nExamples that open now: GuillotineMenu, SwipeableTabBarController, QRCodeReader, Toast-Swift, reel-search, FSPagerView, DynamicButton and MKRingProgressView.\n\nTested with UIKit's Objective-C checks, all Swift tests of the bridge, and pictures of the examples.\n\n## Since then\n\nFound with JazzHands, XLForm, IQDropDownTextField, SDCycleScrollView, folding-cell, Hero, CollectionKit, PopupDialog, ChatLayout and ImageSlideshow, which run unedited apart from where their Podfiles get packages.\n\n- **Auto Layout** puts a view's center in the middle of its solved rectangle whatever its anchor point is, as measured on iOS 18.0 and 27.2.\n- **Pickers** ask for their rows when they are shown, and keep a row that was chosen before it existed.\n- **Storyboards** connect outlets that are instance variables without a property, as in old Objective-C apps.\n- **Scroll views** hear when a view around them moves out of the safe area.\n- **Buttons** whose configured title wraps have Apple's line distance, subtitle size and alignment.\n- **Collection views**: an app's own layout hears that items came and went without having to start over, and cells tell their sizes again after it did start over. It starts over after the view has its new bounds.\n- **Labels** of two lines give a last word company, as measured on iOS 18.0 and 27.2, with `lineBreakStrategy` to turn that off.\n- **Numbers** give their bytes with `getValue`, which the keyboard code of some apps uses.\n- **Core Graphics**: a copy of a fixed path is the same path, which JazzHands relies on.\n- **Objective-C**: trust and certificate objects, run loop ports that stay, queues as plain pointers, more C and C++ headers, and smaller names.\n- **Swift**: a protocol of an app can ask for UIColor's initializers, and an app can add `@objc` members to layout anchors. Apps with the Objective-C compiler get the lists of languages, regions and currencies.\n\n## And the newest part\n\nFound with Floaty, CHTCollectionViewWaterfallLayout, BSImagePicker, SlackTextViewController, NotificationBanner, Gallery, TTTAttributedLabel, NYTPhotoViewer and others.\n\n- **Version checks** in Objective-C, `@available(iOS 27, *)`, follow the iOS version that the app runs with. They were always true before, so apps with the look of iOS 18 took the newest way.\n- **Accessibility tree**: elements that apps make for what they draw themselves, as in charts and labels with links, are in the tree.\n- **Status bar**: no window of an app covers it, as since iOS 13.\n- **Static frameworks**: their classes' bundle is the app, so pods find their pictures.\n- **Languages**: Base.lproj counts as the development language. `stringByApplyingTransform`.\n- **New names of iOS 27**: the two-page container `UIArrangementViewController`, reserved regions, windowing behaviors, roll and azimuth of hovering pencils. Only their names and plain behavior, compared with Apple's documentation and not with its simulator.\n- **Weak outlets** without a property are no longer freed too early, and swapping a method that a class added itself leaves its superclass alone.\n- **Private keys** of UIKit read as nil with a line in the log, instead of ending the app.\n- **Smaller**: `AVRoutePickerView`, dates and addresses as `NSTextCheckingResult`, line spacing below zero, files read without asking for their encoding.\n\nTested with UIKit's Objective-C checks, the Swift tests of the bridge, the framework tests for Objective-C, and pictures of the examples. Two UIKit checks that failed on main (pixels of deep pictures, files in a bundle's folders) are mended too.\n\n## And the last part\n\nFound with Chatto, Toaster, NYTPhotoViewer, RMPZoomTransitionAnimator, JSQDataSourcesKit and others.\n\n- **Grids**: cells start the segues of their storyboard, and a flow layout that is asked before its first pass arranges itself. Size changes that a view makes during its own layout come to rest.\n- **`appearance()`** reaches an app's own view classes: UIKit's properties and the class's own `@objc dynamic` ones.\n- **Sliced pictures** of an asset catalog keep only their edges and one pixel of the middle, so bubbles that an app tiles again have no seams.\n- **Older code**: names of Swift 4 such as `UIScrollViewDecelerationRateFast` and `UIAccessibilityTraitButton`, `drawText(in:)` in text fields, `AVAudioPlayer()`, `NSPointerArray`, and nib objects that hand over another object.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
+   "since": 1798907178.686762
+  },
+  {
    "pr": 1000458,
    "branch": "viewer/hold-merges",
    "sha": "11627f8caa642a07a92fee78dd3ab8ce63a850e1",
@@ -155,8 +163,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798907158.5786357,
-  "beat": 1798907158.578636
+  "since": 1798907181.558922,
+  "beat": 1798907181.5589223
  },
  "limit": 8,
  "runs": [
@@ -462,7 +470,7 @@
   1000455,
   1000456
  ],
- "last": 1000469,
+ "last": 1000470,
  "pulls": {
   "1000124": 596,
   "1000120": 598,
@@ -681,7 +689,6 @@
   "xcode-build/old-xibs",
   "xcode-build/next",
   "sound/objc-media",
-  "uikit/core",
   "uikit-bridge/entity-search",
   "metal/sprite-shaders",
   "apps/seventh"
