@@ -161,6 +161,8 @@ import Foundation
     var zoomSources: [MatchKey: (place: CGRect, radius: CGFloat)] = [:]
     var releasing: (interaction: Interaction, end: Double)?
     var lastTap: (node: Int, time: Double, count: Int)?
+    /// A tap that waits for whether another one follows.
+    var waitingTap: (until: Double, action: () -> Void)?
     /// Whether something changed that the next `render()` will show.
     public var needsUpdate: Bool { isUpdateRequested }
     /// How often each view type's body ran. For tests.
@@ -491,7 +493,10 @@ import Foundation
     // MARK: Input
 
     func interactions(at point: CGPoint) -> [(interaction: Interaction, unit: CGPoint)] {
-        let hits = update().hitTest(point) ?? []
+        var hits = update().hitTest(point) ?? []
+        if let outer = hits.lastIndex(where: \.interaction.mutesInside) {
+            hits = hits[..<outer].filter { $0.interaction.onScroll != nil || $0.interaction.text != nil || $0.interaction.onSlide != nil } + hits[outer...]
+        }
         return hits.contains { $0.interaction.isHighPriority } ? hits.filter(\.interaction.isHighPriority) + hits.filter { !$0.interaction.isHighPriority } : hits
     }
     /// Sends a tap. Returns false when nothing at the point responds.
@@ -504,7 +509,11 @@ import Foundation
             touchBegan(at: point, time: now); touchEnded(at: point, time: now + 0.05)
             return true
         }
-        for (interaction, unit) in hits {
+        for (index, (interaction, unit)) in hits.enumerated() {
+            if interaction.isEnabled, interaction.onTap != nil, interaction.tapCount > 1 {
+                if let single = interaction.fewerTaps.first(where: { $0.count == 1 }) { single.action(); update(); return true }
+                if hits[(index + 1)...].contains(where: { $0.interaction.onTap != nil && $0.interaction.tapCount == 1 }) { continue }
+            }
             // A drag that starts at once also hears a finger that only touches.
             if interaction.isEnabled, interaction.onTap == nil, interaction.drag?.minimumDistance == 0 {
                 let now = ProcessInfo.processInfo.systemUptime

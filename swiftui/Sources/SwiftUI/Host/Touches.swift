@@ -258,6 +258,7 @@ extension ViewHost {
         beginInput()
         defer { endInput() }
         if let touch, case .scrolling(let id) = touch.phase { showScrollBars(id, at: time) } else if let coasting { showScrollBars(coasting.node, at: time) } else if scrollBars.advance(to: time) { layoutAgain() }
+        if let waiting = waitingTap, time >= waiting.until { waitingTap = nil; waiting.action() }
         if let (interaction, end) = releasing, time >= end { releasing = nil; interaction.onPress?(false) }
         advanceTouch(to: time)
         forOtherTouches { advanceTouch(to: time) }
@@ -311,7 +312,7 @@ extension ViewHost {
         }
     }
     /// Whether `advance` has something to do as time passes, even when no more input comes.
-    public var isAdvancing: Bool { coasting != nil || scrollBars.isShown && touch == nil || dragSession != nil || releasing != nil || pendingLongPress || isPlayingValues }
+    public var isAdvancing: Bool { coasting != nil || waitingTap != nil || scrollBars.isShown && touch == nil || dragSession != nil || releasing != nil || pendingLongPress || isPlayingValues }
     private var pendingLongPress: Bool { ([touch].compactMap { $0 } + fingers.otherTouches).contains(where: isWaiting) }
     private func isWaiting(_ touch: TouchTracker) -> Bool {
         if touch.sides.contains(where: \.waitsForPress) { return true }
@@ -425,14 +426,26 @@ extension ViewHost {
         withAnimation(.smooth) { interaction(id)?.onStretch?(.zero) }
     }
     private func tap(_ touch: TouchTracker, _ time: Double) {
+        // A single tap waits while a view further in could still get its second one.
+        var waits = false
+        func act(_ interaction: Interaction, _ id: Int, waits: Bool, _ action: @escaping () -> Void) {
+            let place = node(where: { $0.id == id }).map { (touch.location, touch.location - $0.origin) }
+            let run = { interaction.tapPlace = place; action(); interaction.tapPlace = nil }
+            if waits { waitingTap = (time + 0.35, run) } else { run() }
+        }
         for (interaction, id) in touch.targets {
             guard interaction.onTap != nil || interaction.text != nil || interaction.onSlide != nil else { continue }
             if interaction.tapCount > 1 {
                 let count = lastTap.map { $0.node == id && time - $0.time < 0.35 ? $0.count + 1 : 1 } ?? 1
                 lastTap = (id, time, count)
                 // Until there are enough taps, a view further out can react to a single one.
-                if count < interaction.tapCount { continue }
-                lastTap = nil
+                if count < interaction.tapCount {
+                    guard interaction.isEnabled else { continue }
+                    if let fewer = interaction.fewerTaps.first(where: { $0.count == count }) { return act(interaction, id, waits: fewer.waits, fewer.action) }
+                    waits = true
+                    continue
+                }
+                (lastTap, waitingTap) = (nil, nil)
             }
             guard interaction.isEnabled else { return }
             // Letting go well outside the view is not a tap.
@@ -443,9 +456,7 @@ extension ViewHost {
                 editing.tap(text, at: CGPoint(x: touch.location.x - place.x, y: touch.location.y - place.y), count: count)
             }
             if interaction.onSlide != nil { slide(id, touch.location) }
-            if let origin = node(where: { $0.id == id })?.origin { interaction.tapPlace = (touch.location, touch.location - origin) }
-            interaction.onTap?()
-            interaction.tapPlace = nil
+            if let onTap = interaction.onTap { act(interaction, id, waits: waits && interaction.text == nil && interaction.onSlide == nil, onTap) }
             if interaction.isSwipeButton { openRow = nil }
             return
         }

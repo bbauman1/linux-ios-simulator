@@ -381,6 +381,10 @@ struct DrawingStep {
     /// Where the finger is while `onTap` runs, in the window and in the view. Nil when something else than a finger set it off.
     var tapPlace: (window: CGPoint, view: CGPoint)?
     public var tapCount = 1
+    /// What fewer taps than `tapCount` do. Some wait until no further tap comes.
+    var fewerTaps: [(count: Int, waits: Bool, action: () -> Void)] = []
+    /// Whether the gestures of the views inside are turned off.
+    var mutesInside = false
     /// Where the named coordinate spaces around the view start, in the window.
     var spaces: [AnyHashable: CGPoint] = [:]
     /// The start of a space in the window, when the view itself starts at `origin`.
