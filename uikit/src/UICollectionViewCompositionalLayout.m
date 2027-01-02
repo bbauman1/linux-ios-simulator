@@ -7,6 +7,7 @@ static NSCollectionLayoutDimension *MakeDimension(Dim k, CGFloat v) { NSCollecti
 + (instancetype)fractionalHeightDimension:(CGFloat)f { return MakeDimension(DimHeight, f); }
 + (instancetype)absoluteDimension:(CGFloat)p { return MakeDimension(DimPoints, p); }
 + (instancetype)estimatedDimension:(CGFloat)p { return MakeDimension(DimEstimated, p); }
++ (instancetype)uniformAcrossSiblingsWithEstimate:(CGFloat)p { NSCollectionLayoutDimension *d = MakeDimension(DimEstimated, p); d->_isUniformAcrossSiblings = YES; return d; }
 - (BOOL)isFractionalWidth { return _kind == DimWidth; }
 - (BOOL)isFractionalHeight { return _kind == DimHeight; }
 - (BOOL)isAbsolute { return _kind == DimPoints; }
@@ -386,6 +387,16 @@ static void Shift(SIMCompositionalSection *s, NSUInteger item, NSUInteger other,
     CGSize took = [self add:sub at:v ? CGPointMake(q.x, q.y + at) : CGPointMake(q.x + at, q.y) in:in force:each down:v index:n count:count to:s section:si];
     at += (v ? took.height : took.width) + gap;
     cross = MAX(cross, v ? took.width : took.height);
+  }
+  // Those that are to be as large as their siblings, across the direction of the group
+  CGFloat most = 0;
+  for (int pass = 0; pass < 2; pass++) for (NSUInteger m = 0; m < marks.count; m++) {
+    NSCollectionLayoutItem *sub = subs[m % subs.count];
+    if (!(v ? sub.layoutSize.widthDimension : sub.layoutSize.heightDimension).isUniformAcrossSiblings || [sub isKindOfClass:[NSCollectionLayoutGroup class]]) continue;
+    UICollectionViewLayoutAttributes *a = s->_items[(NSUInteger)marks[m].CGPointValue.x];
+    CGRect f = a.frame;
+    if (!pass) most = MAX(most, v ? f.size.width : f.size.height);
+    else { if (v) f.size.width = most; else f.size.height = most; a.frame = f; }
   }
   CGFloat used = MAX(0, at - gap);
   if (!open && used < room) {

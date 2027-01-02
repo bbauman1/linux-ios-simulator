@@ -12808,6 +12808,36 @@ static void TestPadWindows(void) {
   w.hidden = YES;
 }
 
+// Each cell of a row asks for its own height, and all get the tallest.
+static void TestUniformRows(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  NSCollectionLayoutSize *(^size)(CGFloat, NSCollectionLayoutDimension *) = ^(CGFloat part, NSCollectionLayoutDimension *h) { return [NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:part] heightDimension:h]; };
+  NSCollectionLayoutItem *half = [NSCollectionLayoutItem itemWithLayoutSize:size(0.5, [NSCollectionLayoutDimension uniformAcrossSiblingsWithEstimate:10])];
+  NSCollectionLayoutGroup *row = [NSCollectionLayoutGroup horizontalGroupWithLayoutSize:size(1, [NSCollectionLayoutDimension estimatedDimension:10]) subitems:@[ half ]];
+  UICollectionViewController *c = [[UICollectionViewController alloc] initWithCollectionViewLayout:[[UICollectionViewCompositionalLayout alloc] initWithSection:[NSCollectionLayoutSection sectionWithGroup:row]]];
+  UICollectionViewCellRegistration *cells = [UICollectionViewCellRegistration registrationWithCellClass:UICollectionViewCell.class configurationHandler:^(UICollectionViewCell *cell, NSIndexPath *p, NSNumber *height) {
+    UIView *in = [UIView new], *on = cell.contentView;
+    in.translatesAutoresizingMaskIntoConstraints = NO;
+    [on addSubview:in];
+    NSLayoutConstraint *tall = [in.heightAnchor constraintGreaterThanOrEqualToConstant:height.doubleValue];
+    [NSLayoutConstraint activateConstraints:@[ tall, [in.topAnchor constraintEqualToAnchor:on.topAnchor], [in.bottomAnchor constraintEqualToAnchor:on.bottomAnchor], [in.leadingAnchor constraintEqualToAnchor:on.leadingAnchor], [in.trailingAnchor constraintEqualToAnchor:on.trailingAnchor] ]];
+  }];
+  UICollectionViewDiffableDataSource *source = [[UICollectionViewDiffableDataSource alloc] initWithCollectionView:c.collectionView cellProvider:^(UICollectionView *v, NSIndexPath *p, id x) { return [v dequeueConfiguredReusableCellWithRegistration:cells forIndexPath:p item:x]; }];
+  NSDiffableDataSourceSnapshot *some = [NSDiffableDataSourceSnapshot new];
+  [some appendSectionsWithIdentifiers:@[ @0 ]];
+  [some appendItemsWithIdentifiers:@[ @40, @90, @30, @20 ]];
+  [source applySnapshot:some animatingDifferences:NO];
+  w.rootViewController = c;
+  [w makeKeyAndVisible];
+  SIMHostAdvance(0.3);
+  CGFloat want[] = {90, 90, 30, 30}, top[] = {0, 0, 90, 90};
+  for (int i = 0; i < 4; i++) {
+    CGRect f = [c.collectionView cellForItemAtIndexPath:[NSIndexPath indexPathForItem:i inSection:0]].frame;
+    CHECK(f.size.height == want[i] && f.origin.y == top[i], "%d: %g at %g", i, f.size.height, f.origin.y);
+  }
+  w.hidden = YES;
+}
+
 static void TestTurning(NSString *dir) {
   SIMDevice up = SIMDeviceIPhone17, side = {874, 402, 3, {20, 62, 20, 62}};
   UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
@@ -13134,7 +13164,7 @@ int main(int argc, char **argv) {
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
       TestNextPageWhileOneLeaves();
-    TestCollectionMembers(dir);
+    TestCollectionMembers(dir); TestUniformRows();
     TestNamesAgain(dir);
     TestRightToLeft(dir);
     TestTextDragging(dir); TestSmallServices(); TestSolidBars();

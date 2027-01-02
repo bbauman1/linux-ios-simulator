@@ -25,7 +25,8 @@ typedef NS_ENUM(NSInteger, NSRectAlignment) {
 + (instancetype)fractionalHeightDimension:(CGFloat)fraction;
 + (instancetype)absoluteDimension:(CGFloat)points;
 + (instancetype)estimatedDimension:(CGFloat)points;
-@property(nonatomic, readonly) BOOL isFractionalWidth, isFractionalHeight, isAbsolute, isEstimated;
++ (instancetype)uniformAcrossSiblingsWithEstimate:(CGFloat)points;  // each asks for its own size, and all in a group get the largest
+@property(nonatomic, readonly) BOOL isFractionalWidth, isFractionalHeight, isAbsolute, isEstimated, isUniformAcrossSiblings;
 @property(nonatomic, readonly) CGFloat dimension;
 @end
 @interface NSCollectionLayoutSize : NSObject <NSCopying>
