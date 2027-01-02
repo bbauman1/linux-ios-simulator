@@ -56,6 +56,11 @@ public struct ImportReport: Codable {
     static func imports(_ module: String, _ text: String) -> Bool {
         text.contains(module) && text.split(separator: "\n").contains { swiftImport($0) == module || clangImport($0) == module }
     }
+    /// Whether a file uses the Security framework, which Foundation brings along on Apple's systems.
+    static func usesSecurity(_ text: String) -> Bool {
+        text.hasWord(["Sec", "kSec", "errSec", "SSL", "kSSL", "errSSL", "CMS", "tls"]) { $0.map { (UInt8(ascii: "A")...UInt8(ascii: "Z")).contains($0) } ?? false }
+            || text.hasWord(["sec_", "tls_", "SEC_"]) { _ in true } || text.hasWord(["URLCredential", "serverTrust"]) { $0.map { !String.isWord($0) } ?? true }
+    }
     /// Whether a file imports a module on iOS, without first asking if it exists or if this is another system.
     /// conditions: the target's own, such as DEBUG. Without them, code behind such a condition doesn't count.
     static func requires(_ module: String, _ text: String, conditions: Set<String>? = nil) -> Bool {
