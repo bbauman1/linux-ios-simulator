@@ -150,6 +150,14 @@
    "title": "SwiftUI: grids and lists with Apple's widths, Markdown for more text types",
    "body": "SwiftUI layout as measured on iOS 18.0 and 27.2, and Foundation texts that open source packages use.\n\n- Grid: cells choose their widths one after the other, the ones that can stretch least first, and each is offered an equal share of what is left. Tables of text get the same column widths as on iOS.\n- Label: beside a title of several lines the icon stays at the first line. In a list it is in the middle.\n- List on iOS 18: narrow lists have margins of 16 points instead of 20.\n- Markdown for `NSAttributedString`, HTML blocks in Markdown, and `AttributedString` can be written and read (`Codable`).\n- `Group(subviews:)` and `ForEach(subviews:)` pass on preferences, texts that end in pictures are not cut off, glyph names of CFF fonts, and font weights show their value to `Mirror`.\n- `DateComponentsFormatter` keeps seven days as \"7 days\".",
    "since": 1798886552.3714054
+  },
+  {
+   "pr": 1000392,
+   "branch": "mixed-apps/languages",
+   "sha": "783e13d95b9e1407fb2cd067f58e10239da60815",
+   "title": "Language and time zones in a download, and Wikipedia builds again",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\n\nTwo repairs for apps with Objective-C, found while opening Wikipedia, NetNewsWire and DuckDuckGo with the newest compiler package.\n\n- **Language and time zones in a download.** GNUstep Base looks for its tables in the folder that it was built for, which doesn't exist on other machines. The phone's language was then \"English\" instead of \"en\", and short names of time zones were missing. Wikipedia showed an empty home page and ended when search opened. UIKit now tells GNUstep where its library is as it loads.\n- **Wikipedia builds again.** tapsim leaves out module maps of packages that an app doesn't use. It now keeps those that the project's own headers or Swift code import (\"module 'CocoaLumberjack' not found\").\n\nChecked: uikit's tests (1254 checks, with a new one that runs the program with a GNUstep folder that doesn't exist), a new test for the module maps, and Wikipedia built from scratch with the published package: home page, search and an article work.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
+   "since": 1798886952.6680136
   }
  ],
  "refused": {
@@ -176,8 +184,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798886927.1951883,
-  "beat": 1798886927.1951885
+  "since": 1798886954.498037,
+  "beat": 1798886954.4980373
  },
  "limit": 8,
  "runs": [
@@ -519,7 +527,7 @@
   1000374,
   1000385
  ],
- "last": 1000391,
+ "last": 1000392,
  "pulls": {
   "1000055": 551,
   "1000044": 552,
