@@ -7,7 +7,9 @@
    "title": "Sheets appear under an app's own edit mode",
    "body": "Some apps put their own binding, made with `Binding(get:set:)`, into the environment's `editMode`. A sheet opened above such a view never appeared: every copy of that binding looked like a new value, so the view tree never settled.\n\nA binding made from two functions, or with `.constant`, now has an identity of its own that its copies share. Found with the open source app Milestones, whose Add sheet stayed invisible.\n\nTests: two new ones in `AppGapTests` (a sheet under an app's own edit mode, copies of a binding match), and all 737 SwiftUI tests pass.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
    "since": 1798871389.5287101,
-   "hurry": false
+   "hurry": false,
+   "ok": "0b0d079a978250ff252adb1754c3a8a2013c5774",
+   "on": "8493900ccfcac0aaa01f46451fb83798bc3422b1"
   },
   {
    "pr": 1000334,
@@ -157,23 +159,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798876084.6924958,
-  "beat": 1798876084.6924958
+  "since": 1798876097.607953,
+  "beat": 1798876097.6079533
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "0d5a7a33",
-   "kind": "check",
-   "prs": [
-    1000327
-   ],
-   "shas": [
-    "0b0d079a978250ff252adb1754c3a8a2013c5774"
-   ],
-   "since": 1798875026.9824522,
-   "beat": 1798876000.4746757
-  },
   {
    "by": "e2f60b56",
    "kind": "check",
