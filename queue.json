@@ -121,14 +121,6 @@
    "on": "24bf48b33bcaaac6f4ce01fd2768a6594b548e65"
   },
   {
-   "pr": 1000305,
-   "branch": "viewer/widgets",
-   "sha": "fe77ddf666de8a76a2168fa907c7aec7765a9fec",
-   "title": "tapsim widgets: an app's widgets and Live Activities beside the running app",
-   "body": "`tapsim widgets <app folder>` shows an app's widgets, controls and Live Activities in a session of its own, beside the running app. It finds the widget extension by itself and gives it the app's data.\n\nUntil now they could be opened with `--target <name>`, but in a data folder of their own, so they never saw what the app had saved. They also didn't hear from it: notifications of the Darwin center stayed inside one program.\n\n- Darwin notifications now reach other programs with the same home folder, through a socket in it. So `WidgetCenter.reloadAllTimelines()` and changes to a Live Activity show up in the widgets at once.\n- The app's defaults are on disk before its widgets look, and the widgets read them again.\n- Text in the Dynamic Island is white by default, as on iOS. It was black on black.\n- `frameworks/README.md` and `tapsim help` describe the command.\n\nTested with a small step counter: its widget and Live Activity follow each tap in the app, and the activity goes away when the app ends it. New tests cover the notifications between programs and how the extension is found.",
-   "since": 1798864448.016849
-  },
-  {
    "pr": 1000308,
    "branch": "apps/untried-swiftui-7",
    "sha": "ee85376110bb8c63492c50d506046c8c9d68f81d",
