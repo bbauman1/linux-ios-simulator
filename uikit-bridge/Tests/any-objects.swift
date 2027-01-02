@@ -73,6 +73,7 @@ final class Sizer: NSObject, UICollectionViewDelegateFlowLayout {
         let grid = UICollectionView(frame: .zero, collectionViewLayout: UICollectionViewFlowLayout()), sizer = Sizer(); grid.delegate = sizer
         let delegate: UICollectionViewDelegateFlowLayout = grid.delegate as! UICollectionViewDelegateFlowLayout
         check(delegate.collectionView!(grid, layout: grid.collectionViewLayout, sizeForItemAt: IndexPath(item: 5, section: 0)) == CGSize(width: 7, height: 5), "optional method")
+        check([105, 106].allSatisfy { n in UIBarButtonItem.SystemItem(rawValue: n).map { UIBarButtonItem(barButtonSystemItem: $0, target: nil, action: nil).image != nil } == true }, "arrows")
         print(bad == 0 ? "all passed" : "\(bad) failed")
         exit(bad == 0 ? 0 : 1)
     }

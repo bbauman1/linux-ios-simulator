@@ -127,6 +127,9 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
             @(UIBarButtonSystemItemPause) : @[ @"Pause", @"pause.fill" ], @(UIBarButtonSystemItemRewind) : @[ @"Rewind", @"backward.fill" ],
             @(UIBarButtonSystemItemFastForward) : @[ @"Fast forward", @"forward.fill" ], @(UIBarButtonSystemItemUndo) : @[ @"Undo", @"arrow.uturn.backward" ],
             @(UIBarButtonSystemItemRedo) : @[ @"Redo", @"arrow.uturn.forward" ], @(UIBarButtonSystemItemClose) : @[ @"Close", @"xmark" ],
+            @(UIBarButtonSystemItemSimBack) : @[ @"Back", @"chevron.left" ], @(UIBarButtonSystemItemSimForward) : @[ @"Forward", @"chevron.right" ],
+            @(UIBarButtonSystemItemSimUp) : @[ @"Up", @"chevron.up" ], @(UIBarButtonSystemItemSimDown) : @[ @"Down", @"chevron.down" ],
+            @(UIBarButtonSystemItemSimLeft) : @[ @"Previous", @"chevron.left" ], @(UIBarButtonSystemItemSimRight) : @[ @"Next", @"chevron.right" ],
             @(UIBarButtonSystemItemDone) : @[ @"Done" ], @(UIBarButtonSystemItemCancel) : @[ @"Cancel" ],
             @(UIBarButtonSystemItemEdit) : @[ @"Edit" ], @(UIBarButtonSystemItemSave) : @[ @"Save" ]};
   });
