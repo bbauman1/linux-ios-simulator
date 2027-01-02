@@ -98,7 +98,7 @@ def coreaudiotypes(): modules('CoreAudioCTypes', 'CoreMIDITypes'); return []
 # compiler/overlay/objc/NAME.h has what such a header can't: structures, sets of choices and delegates, for Swift too. NAME.swift is compiled along.
 OBJC = {'DeviceCheck', 'MapKit', 'SafariServices', 'StoreKit', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit'}
 # Of these, Objective-C gets everything that it can express, under the names in objc/NAME.names. share.py says how. objc/NAME.more.h has what comes after the classes.
-SHARED = {'IOSurface': [], 'Metal': ['IOSurface'], 'CoreVideo': ['Metal', 'IOSurface'], 'ModelIO': [], 'MetalPerformanceShaders': ['Metal'], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
+SHARED = {'IOSurface': [], 'Metal': ['IOSurface'], 'CoreVideo': ['Metal', 'IOSurface'], 'CoreImage': ['CoreVideo', 'Metal', 'IOSurface'], 'ModelIO': [], 'MetalPerformanceShaders': ['Metal'], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
 def shared(n, files=None):
     read = lambda p: open(p).read() if os.path.exists(p) else ''
     return share.Shared({f: refs.prepare(n, re.sub(r'^#if !canImport\(\w+\)\n(?:(?!#(?:else|if|endif)).*\n)*#endif\n', '', open(f).read(), flags=re.M)) for f in files or swift_files(folder(n))}, read(f'{here}/objc/{n}.names'), read(own(n)), [shared(o) for o in SHARED[n]], n == 'Metal')
@@ -108,7 +108,7 @@ OBJC |= set(SHARED)
 IN_C = {'CoreText', 'ImageIO', 'MobileCoreServices'}
 # Classes that Objective-C code makes subclasses of. Those lack Swift's table of methods, so each method is found by its Objective-C name
 # or can't be overridden.
-SUBCLASSED = {'WebKit': 'WKWebView', 'MetalKit': 'MTKView', '_Metal_UIKit': 'CAMetalLayer'}
+SUBCLASSED = {'CoreImage': 'CIFilter', 'WebKit': 'WKWebView', 'MetalKit': 'MTKView', '_Metal_UIKit': 'CAMetalLayer'}
 NOT_IN_OBJC = re.compile(r'\basync\b|Result<|: FullscreenState|_ javaScript: String, in frame|WKFindConfiguration|completionHandler: \(@MainActor @Sendable \(Result')
 def own(n): return f'{here}/objc/{n}.h'
 def constants(n, files):
@@ -141,9 +141,10 @@ def header(n, files):
         module(f'{n}.h'); return ['-import-underlying-module'] if has else [], lambda: None
     if has: shutil.copy(types, f'{d}/{n}Types.h'); module(f'{n}Types.h'); flags += ['-import-underlying-module']
     head, body = constants(n, files)
+    if n in SHARED: body += s.constants
     if n in refs.CLASSES:
         texts = [open(f).read() for f in files]; named = s.plain | dict.fromkeys(re.findall(r'NS_ENUM\(\w+, (\w+)\)', '\n'.join(s.header)))
-        head, body = refs.constants(texts); swift, c, left = refs.functions(n, [refs.prepare(n, open(f).read()) for f in swift_files(folder(n))], named); head += ['#pragma clang arc_cf_code_audited begin', *c, '#pragma clang arc_cf_code_audited end']; s.left += left
+        head, body = refs.constants(texts); body += s.constants; swift, c, left = refs.functions(n, [refs.prepare(n, open(f).read()) for f in swift_files(folder(n))], named); head += ['#pragma clang arc_cf_code_audited begin', *c, '#pragma clang arc_cf_code_audited end']; s.left += left
         with open(f'{tmp}/{n}/{n}ForC.swift', 'w') as f: f.write('import Foundation\n' + ('import Metal\n' if n == 'CoreVideo' else '') + '\n'.join(swift) + '\n')
         flags += [f'{tmp}/{n}/{n}ForC.swift']
     if body:

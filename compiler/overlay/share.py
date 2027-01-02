@@ -96,7 +96,7 @@ def declarations(text): return [Declaration(p) for p in split(text, '\n') if p.s
 
 NUMBERS = {'Int': 'NSInteger', 'UInt': 'NSUInteger', 'Bool': 'BOOL', 'Float': 'float', 'Double': 'double', 'Int8': 'int8_t', 'UInt8': 'uint8_t', 'Int16': 'int16_t', 'UInt16': 'uint16_t',
            'Int32': 'int32_t', 'UInt32': 'uint32_t', 'Int64': 'int64_t', 'UInt64': 'uint64_t', 'CGFloat': 'CGFloat'}
-VALUES = {'NSRange', 'CGSize', 'CGPoint', 'CGRect', 'TimeInterval', 'CFTimeInterval', 'Void'}
+VALUES = {'NSRange', 'CGAffineTransform', 'CGImagePropertyOrientation', 'CGVector', 'CGSize', 'CGPoint', 'CGRect', 'TimeInterval', 'CFTimeInterval', 'Void'}
 OBJECTS = {'String', 'Data', 'URL', 'Error', 'Any', 'AnyObject', 'NSObject', 'NSNumber', 'NSError', 'Date', 'Bundle', 'NSObjectProtocol', 'DispatchQueue', 'IOSurfaceRef', 'NSZone', 'CGImage', 'CGColorSpace', 'UIView', 'UIImage', 'CALayer', 'RunLoop', 'RunLoop.Mode', 'NSCoder', 'AnyHashable', 'AnyClass', 'CGContext', 'CGColor', 'NSValue'}
 POINTERS = {'UnsafeRawPointer', 'UnsafeMutableRawPointer', 'OpaquePointer'}
 
@@ -121,7 +121,7 @@ class Shared:
             if d.name.endswith(('DataSource', 'Delegate')) and any(e.kind == 'extension' and e.name == d.name and {m.key for m in e.members} & {m.key for m in d.members if m.kind} for e in s.all): d.public = False
         for d in s.classes.values():
             if d.name.startswith('_'): d.public = False
-        s.plain = {k: v for o in others for k, v in o.plain.items()}; s.header = []; s.numbers(); s.words = {k: k for o in others for k in o.words} | {m: m for m in re.findall(r'typedef NSString \*(\w+) NS_TYPED', given)}
+        s.plain = {k: v for o in others for k, v in o.plain.items()}; s.header = []; s.numbers(); s.words = {k: k for o in others for k in o.words} | {m: m for m in re.findall(r'typedef NSString \*(\w+) NS_TYPED', given)}; s.constants = []; s.keys = set(); s.typed()
         while True:   # A structure can hold others.
             new = [d for d in s.all if d.kind == 'struct' and d.public and d.name not in s.plain and s.structure(d)]
             if not new: break
@@ -150,6 +150,20 @@ class Shared:
                     if all(values): lines += [f'  {s.named(d.name, v[1])} NS_SWIFT_NAME({v[1]}) = {v[2] or (v[3] and ' | '.join(s.named(d.name, o.strip(' .')) for o in v[3].split(','))) or 0},' for v in values]
                     else: rest.append(m)
                 s.plain[d.name] = rest; s.header.append(f'typedef NS_OPTIONS({NUMBERS[s.aliases.get(raw, raw)]}, {d.name}) {{\n' + '\n'.join(lines) + '\n};')
+    def typed(s):
+        """Keys and kinds that are texts or numbers of their own type, with a name for each one. s.constants: where they are defined."""
+        for d in s.all:
+            raw = next((m.type for m in d.members if m.name == 'rawValue'), None) if d.kind == 'struct' and d.public and 'RawRepresentable' in d.parents else None
+            if raw not in ('String', 'Int32'): continue
+            rest, out = [], []; c = 'NSString *' if raw == 'String' else 'int32_t '
+            for m in d.members:
+                if m.name == 'rawValue' or m.kind == 'init' and m.key == 'init(rawValue:)': continue
+                values = [re.fullmatch(rf'\s*`?(\w+)`?(?:: Self)? = (?:Self|\.init|{d.name})\(rawValue: ("[^"\\]*"|-?\d+)\)\s*', v) for v in split(m.code.split(' let ', 1)[1], ',')] if 'static' in m.modifiers and m.kind == 'let' else [None]
+                if all(values): out += [(s.named(d.name, v[1]), v[1], v[2]) for v in values]
+                elif m.kind: rest.append(m)
+            s.keys.add(d.name); s.plain[d.name] = rest; s.header += [f'typedef {c}{d.name} NS_TYPED_EXTENSIBLE_ENUM;'] + [f'extern {d.name} {"_Nonnull " if raw == "String" else ""}const {n} NS_SWIFT_NAME({d.name}.{k});' for n, k, _ in out]
+            s.constants += [f'{c}const {n} = {"@" if raw == "String" else ""}{v};' for n, _, v in out]
+            if raw == 'String': s.words[d.name] = d.name
     def named(s, type, case): return s.names.get(type, {}).get(case) or type + case[0].upper() + case[1:]
     def structure(s, d):
         if set(d.parents) - {'Sendable', 'Hashable', 'Equatable'}: return False
@@ -268,7 +282,7 @@ class Shared:
         return {f: '\n'.join(s.changed(d) for d in l) + '\n' for f, l in s.files.items()}
     def changed(s, d):
         if d.kind in ('enum', 'struct') and d.name in s.plain:
-            conform = [p for p in d.parents[d.kind == 'enum':] if p not in ('Sendable', 'OptionSet')]; rest = s.plain[d.name]
+            conform = [p for p in d.parents[d.kind == 'enum':] if p not in ('Sendable', 'OptionSet') and not (d.name in s.keys and p in ('RawRepresentable', 'Hashable', 'Equatable'))]; rest = s.plain[d.name]
             return d.lead + (f'extension {d.name}{": " + ", ".join(conform) if conform else ""} {{\n' + '\n'.join(m.text.strip('\n') for m in rest) + '\n}' if rest or conform else '')
         if d.kind == 'protocol' and d.public: return s.protocol(d)
         if d.kind == 'class': return s.kind(d)
