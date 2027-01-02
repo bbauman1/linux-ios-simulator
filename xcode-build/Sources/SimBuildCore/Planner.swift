@@ -317,7 +317,12 @@ public final class Planner {
             diagnostics.warn("\(source.path.pathExtension) files are not compiled yet", path: source.path)
         }
 
-        let resourceBundle = key.host || (target.resources.isEmpty && models.isEmpty && shaders.isEmpty) ? nil
+        // A manifest may name folders that its author never added, and then there is no bundle to copy into the app.
+        let hasResources = target.resources.contains { resource in
+            let path = target.settings.expand(resource.path)
+            return Files.exists(path) || claimedOutputs.contains(path)
+        }
+        let resourceBundle = key.host || (!hasResources && models.isEmpty && shaders.isEmpty) ? nil
             : target.package.map { "\($0.name)_\(target.name)" }
         if let resourceBundle, !swift.isEmpty {
             swift.append(try write(Templates.bundleAccessor(resourceBundle),
@@ -461,7 +466,7 @@ public final class Planner {
         var swiftHeader: String?
         if !swift.isEmpty {
             // The compiler for iOS leaves out by itself what ended with the app's lowest version.
-            let namesBindable = !toolchain.nativePlatformConditions && (Double(target.settings.string("IPHONEOS_DEPLOYMENT_TARGET").split(separator: ".").first ?? "") ?? 0) >= 17
+            let namesBindable = !toolchain.simulatesIOSVersion && (Double(target.settings.string("IPHONEOS_DEPLOYMENT_TARGET").split(separator: ".").first ?? "") ?? 0) >= 17
                 && dependencyKeys.contains { graph.targets[$0.id]?.moduleName == "Perception" }
             let result = try planSwift(target, layout, host: key.host, extraModules: output.extraModules, namesBindable: namesBindable, sources: swift, inputs: interface,
                                        clangFlags: clangFlags, macros: macros, hasClang: !clang.isEmpty, hasModule: headers.hasModule)
@@ -917,7 +922,7 @@ public final class Planner {
             let checksMembers = arguments.contains { $0.hasPrefix("MemberImportVisibility") }
             if simulated, !toolchain.nativePlatformConditions || rewrites || hasCamera || sources.contains(where: {
                 let text = readText($0) ?? ""
-                return ToolSteps.adaptForInterop(text, hasDarwin: extraModules.contains("Darwin")) != nil
+                return ToolSteps.adaptForInterop(text, hasDarwin: extraModules.contains("Darwin"), namesBindable: namesBindable) != nil
                     || ToolSteps.rewriteSubmoduleImports(text) != nil || ToolSteps.holdTimers(text) != nil || ToolSteps.writeKeyPaths(text) != nil
                     || hasUIKit && ToolSteps.importUIKit(text, checksMembers: checksMembers) != nil
             }) {

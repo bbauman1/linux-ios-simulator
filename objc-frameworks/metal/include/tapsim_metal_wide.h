@@ -243,14 +243,14 @@ TM_IN f8 vsqrt(f8 a) {
   return lanes(a, [](float x) { return __builtin_sqrtf(x); });
 #endif
 }
-TM_IN f8 vexp(f8 a) {
-  a = vmin(vmax(a, -87.3f), 88.7f);
+TM_IN f8 vexp(f8 given) {
+  const f8 a = vmin(vmax(given, -87.3f), 88.7f);
   const f8 n = __builtin_elementwise_roundeven(a * 1.44269504f);
   const f8 r = __builtin_convertvector(__builtin_convertvector(a, d8) - __builtin_convertvector(n, d8) * 0.6931471805599453, f8);
   const f8 p = 1 + r + r * r * (5.0000001201e-1f + r * (1.6666665459e-1f + r * (4.1665795894e-2f + r * (8.3334519073e-3f + r * (1.3981999507e-3f + r * 1.9875691500e-4f)))));
   // In two steps, as 2 to the 128th is no float
   const i8 e = __builtin_convertvector(n, i8), half = e >> 1;
-  return p * (f8)((half + 127) << 23) * (f8)((e - half + 127) << 23);
+  return pick((i8)(given == given), p * (f8)((half + 127) << 23) * (f8)((e - half + 127) << 23), given);
 }
 // For numbers above 0
 TM_IN f8 vlog(f8 a) {
@@ -262,10 +262,74 @@ TM_IN f8 vlog(f8 a) {
   const f8 p = x * z * (3.3333331174e-1f + x * (-2.4999993993e-1f + x * (2.0000714765e-1f + x * (-1.6668057665e-1f + x * (1.4249322787e-1f + x * (-1.2420140846e-1f + x * (1.1676998740e-1f + x * (-1.1514610310e-1f + x * 7.0376836292e-2f))))))));
   return x + (p - z * 0.5f) + n * 0.693147181f;
 }
-__attribute__((noinline)) static f8 odd_log(f8 a) { return lanes(a, [](float x) { return __builtin_logf(x); }); }
 __attribute__((noinline)) static f8 odd_pow(f8 a, f8 b) { return lanes(a, b, [](float x, float y) { return __builtin_powf(x, y); }); }
-TM_IN f8 vlogany(f8 a) { return __builtin_expect(any_of(a <= 0), 0) ? odd_log(a) : vlog(a); }
-TM_IN f8 vpow(f8 a, f8 b) { return __builtin_expect(any_of(a <= 0), 0) ? odd_pow(a, b) : vexp(b * vlog(a)); }
+TM_IN f8 vlogany(f8 a) {
+  const f8 none = pick((i8)(a == 0), (f8)0.f - __builtin_inff(), (f8)0.f + __builtin_nanf(""));
+  return pick((i8)(a > 0), pick((i8)(a == __builtin_inff()), a, vlog(a)), none);
+}
+TM_IN f8 vpow(f8 a, f8 b) {
+  if (__builtin_expect(any_of(a < 0), 0)) return odd_pow(a, b);
+  const f8 of_nothing = pick((i8)(b > 0), (f8)0.f, pick((i8)(b == 0), (f8)1.f, (f8)0.f + __builtin_inff()));
+  return pick((i8)(a == 0), of_nothing, pick((i8)(a == a), vexp(b * vlog(a)), a));
+}
+TM_IN f8 with_sign(f8 a, f8 sign) { return (f8)((i8)a | ((i8)sign & (int)0x80000000)); }
+TM_IN f8 vtan(f8 a) { return vsin(a) / vcos(a); }
+// From 0 to 1
+TM_IN f8 atan_to_one(f8 a) {
+  const i8 far = (i8)(a > 0.414213562f);
+  const f8 x = pick(far, (a - 1) / (a + 1), a), z = x * x;
+  return pick(far, (f8)0.785398163f, (f8)0.f) + (x + x * z * (-3.33329491539e-1f + z * (1.99777106478e-1f + z * (-1.38776856032e-1f + z * 8.05374449538e-2f))));
+}
+TM_IN f8 vatan(f8 a) {
+  const f8 x = vabs(a);
+  const i8 steep = (i8)(x > 1);
+  const f8 r = atan_to_one(pick(steep, 1 / x, x));
+  return with_sign(pick(steep, 1.57079633f - r, r), a);
+}
+__attribute__((noinline)) static f8 odd_atan2(f8 a, f8 b) { return lanes(a, b, [](float x, float y) { return __builtin_atan2f(x, y); }); }
+TM_IN f8 vatan2(f8 a, f8 b) {
+  const f8 y = vabs(a), x = vabs(b);
+  const i8 steep = (i8)(y > x);
+  const f8 low = pick(steep, x, y), high = pick(steep, y, x);
+  if (__builtin_expect(any_of(~(i8)(x < __builtin_inff()) | ~(i8)(y < __builtin_inff())), 0)) return odd_atan2(a, b);
+  f8 r = atan_to_one(pick((i8)(high == 0), (f8)0.f, low / high));
+  r = pick(steep, 1.57079633f - r, r);
+  return with_sign(pick((i8)b >> 31, 3.14159265f - r, r), a);
+}
+// From 0 to a half, and its square
+TM_IN f8 asin_to_half(f8 x, f8 z) {
+  return x + x * z * (1.6666752422e-1f + z * (7.4953002686e-2f + z * (4.5470025998e-2f + z * (2.4181311049e-2f + z * 4.2163199048e-2f))));
+}
+TM_IN f8 vasin(f8 a) {
+  const f8 x = vabs(a);
+  const i8 far = (i8)(x > 0.5f);
+  const f8 z = pick(far, 0.5f * (1 - x), x * x), r = asin_to_half(pick(far, vsqrt(z), x), z);
+  return with_sign(pick(far, 1.57079633f - 2 * r, r), a);
+}
+TM_IN f8 vacos(f8 a) {
+  const f8 x = vabs(a);
+  const i8 far = (i8)(x > 0.5f), below = (i8)(a < 0);
+  const f8 z = pick(far, 0.5f * (1 - x), x * x), r = asin_to_half(pick(far, vsqrt(z), x), z);
+  return pick(far, pick(below, 3.14159265f - 2 * r, 2 * r), 1.57079633f - pick(below, -r, r));
+}
+TM_IN f8 vsinh(f8 a) {
+  const f8 x = vabs(a), z = x * x, e = vexp(x), near = x + x * z * (1.66667160211e-1f + z * (8.33028376239e-3f + z * 2.03721912945e-4f));
+  return pick((i8)(a == a), with_sign(pick((i8)(x > 1), 0.5f * e - 0.5f / e, near), a), a);
+}
+TM_IN f8 vcosh(f8 a) { const f8 e = vexp(vabs(a)); return pick((i8)(a == a), 0.5f * e + 0.5f / e, a); }
+TM_IN f8 vtanh(f8 a) {
+  const f8 x = vabs(a), z = x * x;
+  const f8 near = x + x * z * (-3.33332819422e-1f + z * (1.33314422036e-1f + z * (-5.37397155531e-2f + z * (2.06390887954e-2f + z * -5.70498872745e-3f))));
+  return pick((i8)(a == a), with_sign(pick((i8)(x > 0.625f), 1 - 2 / (1 + vexp(2 * x)), near), a), a);
+}
+__attribute__((noinline)) static f8 odd_fmod(f8 a, f8 b) { return lanes(a, b, [](float x, float y) { return __builtin_fmodf(x, y); }); }
+// Exact: a whole number below 2 to the 22nd times b fits a double. Where the division rounded up to a whole number, one b too much went.
+TM_IN f8 vfmod(f8 a, f8 b) {
+  const f8 x = vabs(a), y = vabs(b), n = __builtin_elementwise_trunc(x / y);
+  if (__builtin_expect(any_of(~(i8)(n < 4194304.f) | (i8)(y == __builtin_inff())), 0)) return odd_fmod(a, b);
+  const f8 r = __builtin_convertvector(__builtin_convertvector(x, d8) - __builtin_convertvector(n, d8) * __builtin_convertvector(y, d8), f8);
+  return with_sign(vabs(pick((i8)(r < 0), r + y, r)), a);
+}
 
 #define TM_EACH(NAME, EXPR) \
   template <class A, TM_WHEN(of<A>::any)> TM_IN typename sized<F, of<A>::N>::T NAME(const A &a_) { typename sized<F, of<A>::N>::T o; for (int i = 0; i < of<A>::N; i++) { const f8 a = at<F>(a_, i).v; put(o, i, F(EXPR)); } return o; }
@@ -275,18 +339,17 @@ TM_IN f8 vpow(f8 a, f8 b) { return __builtin_expect(any_of(a <= 0), 0) ? odd_pow
 #define TM_EACH3(NAME, EXPR) \
   template <class A, class C, class D, TM_WHEN(of<A>::any && of<C>::any && of<D>::any)> TM_IN typename sized<F, both<A, C, D>::N>::T NAME(const A &a_, const C &b_, const D &c_) { \
     typename sized<F, both<A, C, D>::N>::T o; for (int i = 0; i < both<A, C, D>::N; i++) { const f8 a = at<F>(a_, i).v, b = at<F>(b_, i).v, c = at<F>(c_, i).v; put(o, i, F(EXPR)); } return o; }
-#define TM_SLOW(NAME, BUILTIN) TM_EACH(NAME, lanes(a, [](float x) { return BUILTIN(x); }))
 TM_EACH(sin, vsin(a)) TM_EACH(cos, vcos(a)) TM_EACH(exp, vexp(a)) TM_EACH(exp2, vexp(a * 0.693147181f)) TM_EACH(exp10, vexp(a * 2.302585093f))
 TM_EACH(log, vlogany(a)) TM_EACH(log2, vlogany(a) * 1.44269504f) TM_EACH(log10, vlogany(a) * 0.434294482f)
-TM_SLOW(tan, __builtin_tanf) TM_SLOW(asin, __builtin_asinf) TM_SLOW(acos, __builtin_acosf) TM_SLOW(atan, __builtin_atanf)
-TM_SLOW(sinh, __builtin_sinhf) TM_SLOW(cosh, __builtin_coshf) TM_SLOW(tanh, __builtin_tanhf)
+TM_EACH(tan, vtan(a)) TM_EACH(asin, vasin(a)) TM_EACH(acos, vacos(a)) TM_EACH(atan, vatan(a))
+TM_EACH(sinh, vsinh(a)) TM_EACH(cosh, vcosh(a)) TM_EACH(tanh, vtanh(a))
 TM_EACH(sqrt, vsqrt(a)) TM_EACH(rsqrt, 1 / vsqrt(a)) TM_EACH(floor, vfloor(a)) TM_EACH(ceil, __builtin_elementwise_ceil(a)) TM_EACH(trunc, __builtin_elementwise_trunc(a))
 TM_EACH(rint, __builtin_elementwise_roundeven(a)) TM_EACH(round, __builtin_elementwise_trunc(a + pick((i8)(a < 0), (f8)-0.5f, (f8)0.5f)))
 TM_EACH(fabs, vabs(a)) TM_EACH(fract, vmin(a - vfloor(a), 0x1.fffffep-1f)) TM_EACH(saturate, vmin(vmax(a, 0), 1))
 TM_EACH(sign, pick((i8)(a > 0), (f8)1.f, pick((i8)(a < 0), (f8)-1.f, (f8)0.f)))
 TM_EACH(degrees, a * (180 / M_PI_F)) TM_EACH(radians, a * (M_PI_F / 180))
 TM_EACH2(pow, vpow(a, b)) TM_EACH2(powr, vpow(a, b)) TM_EACH2(fmin, vmin(a, b)) TM_EACH2(fmax, vmax(a, b)) TM_EACH2(step, pick((i8)(b < a), (f8)0.f, (f8)1.f))
-TM_EACH2(atan2, lanes(a, b, [](float x, float y) { return __builtin_atan2f(x, y); })) TM_EACH2(fmod, lanes(a, b, [](float x, float y) { return __builtin_fmodf(x, y); }))
+TM_EACH2(atan2, vatan2(a, b)) TM_EACH2(fmod, vfmod(a, b))
 TM_EACH2(copysign, (f8)(((i8)a & 0x7fffffff) | ((i8)b & (int)0x80000000)))
 TM_EACH3(mix, a + (b - a) * c) TM_EACH3(fma, a * b + c)
 TM_IN f8 vsmooth(f8 t) { t = vmin(vmax(t, 0), 1); return t * t * (3 - 2 * t); }

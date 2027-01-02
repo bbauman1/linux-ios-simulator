@@ -20,6 +20,15 @@
       { "record": "steps" }, { "tap": "play" }, { "wait": 4.5 }, { "stopRecord": true },
       { "shot": "steps-end" }, { "copyFile": "steps.trace.json" }
     ] },
+    { "args": ["-page", "phases", "-lane", "short", "-trace", "YES"], "steps": [{ "tap": "play" }, { "wait": 6.5 }, { "copyFile": "phases-short.trace.json" }] },
+    { "args": ["-page", "phases", "-lane", "ease", "-trace", "YES"], "steps": [{ "tap": "play" }, { "wait": 6.5 }, { "copyFile": "phases-ease.trace.json" }] },
+    { "args": ["-page", "phases", "-lane", "long", "-trace", "YES"], "steps": [{ "tap": "play" }, { "wait": 6.5 }, { "copyFile": "phases-long.trace.json" }] },
+    { "args": ["-page", "phases", "-lane", "linear", "-trace", "YES"], "steps": [{ "tap": "play" }, { "wait": 6.5 }, { "copyFile": "phases-linear.trace.json" }] },
+    { "args": ["-page", "phases", "-lane", "default", "-trace", "YES"], "steps": [{ "tap": "play" }, { "wait": 6.5 }, { "copyFile": "phases-default.trace.json" }] },
+    { "args": ["-page", "phases", "-lane", "bouncy", "-trace", "YES"], "steps": [{ "tap": "play" }, { "wait": 6.5 }, { "copyFile": "phases-bouncy.trace.json" }] },
+    { "args": ["-page", "phases", "-lane", "none", "-trace", "YES"], "steps": [{ "tap": "play" }, { "wait": 6.5 }, { "copyFile": "phases-none.trace.json" }] },
+    { "args": ["-page", "phases", "-lane", "endless", "-trace", "YES"], "steps": [{ "tap": "play" }, { "wait": 6.5 }, { "copyFile": "phases-endless.trace.json" }] },
+    { "args": ["-page", "phases", "-lane", "beside", "-trace", "YES"], "steps": [{ "tap": "play" }, { "wait": 6.5 }, { "copyFile": "phases-beside.trace.json" }] },
     { "args": ["-page", "matched"], "steps": [
       { "shot": "matched-start" },
       { "record": "matched" },

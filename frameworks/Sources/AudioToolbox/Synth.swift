@@ -5,7 +5,7 @@ import Foundation
   private struct Channel { var program = 0, msb = 0, lsb = 0, bend = 8192, range = 2.0, volume = 100, loud = 127, side = 64, wheel = 0, pressure = 0, pedal = false, chosen = 0x3FFF, zones: [Zone]? }
   private struct Voice {
     var key: Int, channel: Int, loud: Float, zone: Zone? = nil, place = 0.0, time = 0.0, released: Double? = nil, held = false, age = 0
-    var low = (0.0, 0.0), last: Float = 0, started = false, over = false, level = 0.0, left: Float = 0, right: Float = 0
+    var low = (0.0, 0.0), last: Float = 0, started = false, cut = false, over = false, level = 0.0, left: Float = 0, right: Float = 0
   }
   private struct Event { let at: Int, status, one, two: UInt8 }
   private let lock = NSLock(); private var voices = [Voice](), channels = Array(repeating: Channel(), count: 16), all: [Zone]?, bank: SoundBank?, waiting = [Event](), notes = 0
@@ -73,10 +73,12 @@ import Foundation
   }
   private func start(_ key: Int, _ velocity: Int, _ n: Int) {
     notes += 1; func loud(_ v: Int) -> Float { Float(v * v) / 16129 }
+    // A key that is struck again while it is down starts anew.
+    for i in voices.indices where voices[i].channel == n && voices[i].key == key && voices[i].released == nil { voices[i].cut = true }
     guard let zones = zones(n) else { return add(Voice(key: key, channel: n, loud: Float(velocity) / 127, age: notes)) }
     for zone in zones where zone.keys.contains(key) && zone.velocities.contains(velocity) {
-      if zone.exclusive > 0 { for i in voices.indices where voices[i].channel == n && voices[i].zone?.exclusive == zone.exclusive && voices[i].age != notes { voices[i].over = true } }
-      var new = Voice(key: key, channel: n, loud: zone.plain ? Float(velocity) / 127 : loud(zone.fixedVelocity ?? velocity), zone: zone, age: notes); new.place = Double(zone.start); add(new)
+      if zone.exclusive > 0 { for i in voices.indices where voices[i].channel == n && voices[i].zone?.exclusive == zone.exclusive && voices[i].age != notes { voices[i].cut = true } }
+      var new = Voice(key: key, channel: n, loud: loud(zone.fixedVelocity ?? velocity), zone: zone, age: notes); new.place = Double(zone.start); add(new)
     }
   }
   private func add(_ new: Voice) {
@@ -93,10 +95,12 @@ import Foundation
     var done = 0; for one in events { make(out, done, one.at, rate); done = one.at; take(one.status, Int(one.one & 127), Int(one.two & 127)) }; make(out, done, frames, rate)
   }
   private func make(_ out: [UnsafeMutablePointer<Float>], _ from: Int, _ to: Int, _ rate: Double) {
-    guard to > from, !voices.isEmpty else { return }; let gain = pow(10, max(-90, min(12, gain)) / 20), a = gain * min(1, 1 - pan), b = gain * min(1, 1 + pan)
+    guard to > from, !voices.isEmpty else { return }; 
+    // Apple's sampler is 4.29 decibels quieter than its recordings. What moves a sound to a side adds up, and both sides have the same power together.
+    let gain = pow(10, (max(-90, min(12, gain)) - 4.29) / 20)
     for i in voices.indices {
       let one = channels[voices[i].channel], up = (Double(one.bend) - 8192) / 8192 * one.range * 100 + Double(cents), loud = Float(one.volume * one.volume * one.loud * one.loud) / (100 * 100 * 127 * 127), side = Float(max(one.side, 1) - 64) / 63
-      let left = a * loud * min(1, 1 - side), right = b * loud * min(1, 1 + side); let wheel = Double(max(one.wheel, one.pressure)) / 127 * 50
+      let angle = (max(-1, min(1, side + pan + (voices[i].zone?.side ?? 0))) + 1) * .pi / 4, left = gain * loud * cosf(angle), right = gain * loud * sinf(angle); let wheel = Double(max(one.wheel, one.pressure)) / 127 * 50
       if let zone = voices[i].zone { play(&voices[i], zone, out, from, to, rate, up, left, right, wheel) } else { strike(&voices[i], out, from, to, rate, up, left, right) }
     }
     voices.removeAll(where: \.over)
@@ -110,7 +114,7 @@ import Foundation
       sum *= v.loud * Float(min(1, t * 400)) * (v.released.map { expf(-Float(t - $0) * 25) } ?? 1)
       if out.count == 1 { out[0][from + i] += sum * (left + right) / 2 } else { out[0][from + i] += sum * left; out[1][from + i] += sum * right }
     }
-    v.time += Double(to - from) / rate; if begin * 1.2 * max(0.5, hertz / 440) > 12 || v.released.map({ v.time - $0 > 0.4 }) ?? false { v.over = true }
+    v.time += Double(to - from) / rate; if begin * 1.2 * max(0.5, hertz / 440) > 12 || v.released.map({ v.time - $0 > 0.4 }) ?? false { v.over = true }; if v.cut { v.over = true }
   }
   /// The level of an envelope, from 0 to 1. Going down is even in decibels if `falls`, or else straight.
   private static func level(_ e: Envelope, _ time: Double, _ key: Int, falls: Bool) -> Double {
@@ -142,7 +146,7 @@ import Foundation
       // A low-pass filter of the second order
       var b0 = 1.0, b1 = 0.0, b2 = 0.0, a1 = 0.0, a2 = 0.0
       if filters { let w = 2 * .pi * min(hertz(cents: max(1500, min(13500, cut))), rate * 0.45) / rate, alpha = sin(w) / (2 * pow(10, (zone.peak - 3.01) / 20)), c = cos(w), a0 = 1 + alpha; b1 = (1 - c) / a0; b0 = b1 / 2; b2 = b0; a1 = -2 * c / a0; a2 = (1 - alpha) / a0 }
-      let gainLeft = zone.left * v.loud * left, gainRight = zone.right * v.loud * right; if !v.started { v.started = true; v.left = gainLeft; v.right = gainRight }
+      let now = v.cut ? 0 : zone.loud * v.loud, gainLeft = now * left, gainRight = now * right; if !v.started { v.started = true; v.left = gainLeft; v.right = gainRight }
       let l0 = v.left, r0 = v.right; v.left = gainLeft; v.right = gainRight; var place = v.place, low = v.low
       for i in 0..<many {
         if loops { if place >= Double(zone.loopEnd) { place -= span * ((place - Double(zone.loopEnd)) / span + 1).rounded(.down) } } else if place >= Double(count) { v.over = true; break }
@@ -157,7 +161,7 @@ import Foundation
         if out.count == 1 { out[0][at + i] += y * (l + r1) / 2 } else { out[0][at + i] += y * l; out[1][at + i] += y * r1 }
         place += step
       }
-      v.place = place; v.low = low; v.time = t; at += many
+      v.place = place; v.low = low; v.time = t; at += many; if v.cut { v.over = true }
     }
   }
 }
