@@ -104,7 +104,8 @@
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc91BxMwV22xHcQV7cGBuLyd3)_\n\nFound with open source sound apps. The internet radio ShoutKit now builds unedited, plays a stream, shows the song's name and pauses from the lock screen. Most of the rest was needed by the music players OnePlay and NeoMusic, which don't build yet.\n\n- **Packages for newer Swift tools** that name each other by a path are read now. Before, only the first of them was.\n- **Swift 6.4's `any Store?`** compiles: simbuild writes it as `(any Store)?` for the compiler that we have.\n- **The NowPlaying framework of iOS 27 works.** A `MediaSession` follows the app's observable model and fills the lock screen, and `tapsim now_playing command=next` presses its buttons. It only had its names before.\n- **Libraries that exist only compiled for Apple:** ffmpeg's are replaced by Linux's when both have the same major version, and the headers of a package's frameworks find each other (vorbis asks for ogg's).\n- **Build scripts** may use `sed -i ''`, as on a Mac. Setup installs rsync, which scripts use too.\n- Objective-C apps get `CMBlockBufferCreateWithBufferReference`. Small gaps in Foundation and Network with the compiler for Objective-C: `strcmp` with bytes, sendable `URLSessionTaskMetrics`, and a file wrapper's contents as optionals.\n- Siri's short-lived entities may have a schema, headphone motion takes a handler, and audio sessions accept two more wishes instead of failing.\n\nChecked: NowPlayingTests (26 checks), ManifestTests and StandInTests.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rjhoAcgCgt1VJWYyw",
    "since": 1798882113.1801572,
    "ok": "0188cb244ce21c5c03f88d3788bf32f5662078e8",
-   "on": "2502cb996c9a0f5e95962b77b37a1b7fb6131f56"
+   "on": "2502cb996c9a0f5e95962b77b37a1b7fb6131f56",
+   "pull": 771
   },
   {
    "pr": 1000379,
@@ -509,7 +510,6 @@
  ],
  "last": 1000384,
  "pulls": {
-  "1000048": 544,
   "1000050": 545,
   "1000051": 546,
   "1000052": 547,
@@ -708,7 +708,8 @@
   "1000372": 766,
   "1000367": 767,
   "1000370": 769,
-  "1000377": 770
+  "1000377": 770,
+  "1000376": 771
  },
  "clashed": [
   "mapkit/shared-names",
