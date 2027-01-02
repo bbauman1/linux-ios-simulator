@@ -13,7 +13,7 @@ public struct Text: Equatable, Sendable {
     }
     enum Modifier: Equatable, Sendable {
         case font(Font?), weight(Font.Weight?), italic(Bool), color(AnyTextStyle), underline(LineStyle?), strikethrough(LineStyle?)
-        case kerning(CGFloat), baselineOffset(CGFloat), monospacedDigit, design(Font.Design), spoken(Text), link(URL), background(Color), attribute(TextAttributes), scale(Text.Scale)
+        case kerning(CGFloat), baselineOffset(CGFloat), monospacedDigit, design(Font.Design), width(Font.Width), spoken(Text), link(URL), background(Color), attribute(TextAttributes), scale(Text.Scale)
     }
     struct AnyTextStyle: Equatable, Sendable {
         let style: AnyShapeStyle?
@@ -110,7 +110,7 @@ public struct Text: Equatable, Sendable {
     private func run(_ string: String, _ env: EnvironmentValues, _ modifiers: [Modifier]) -> [ResolvedText.Run] {
         var font = env.font ?? .body
         var paint = ForegroundStyle().paint(in: env)
-        var weight = env.fontWeight, design = env.fontDesign, isSmall = false
+        var weight = env.fontWeight, design = env.fontDesign, width = env.fontWidth, isSmall = false
         var run = ResolvedText.Run(string: "", font: font.resolve(in: env), paint: paint)
         for modifier in modifiers {
             switch modifier {
@@ -118,6 +118,7 @@ public struct Text: Equatable, Sendable {
             case .weight(let value): weight = value
             case .italic(let value): font.isItalic = value
             case .design(let value): design = value
+            case .width(let value): width = value
             case .monospacedDigit: font.monospacedDigits = true
             case .color(let value):
                 guard let style = value.style else { break }
@@ -140,6 +141,7 @@ public struct Text: Equatable, Sendable {
         }
         if let weight { font.weight = weight }
         if let design { font.design = design }
+        if let width { font.width = width }
         switch env.textCase {
         case .uppercase: run.string = string.uppercased(with: env.locale)
         case .lowercase: run.string = string.lowercased(with: env.locale)

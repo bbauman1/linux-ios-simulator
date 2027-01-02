@@ -45,6 +45,9 @@ const std::map<std::string, std::vector<const char *>> &aliases() {
     static const std::map<std::string, std::vector<const char *>> t = {
         {"system", {"inter", "noto sans", "dejavu sans"}},
         {"system-rounded", {"tapsim rounded", "inter", "dejavu sans"}},
+        {"system-compressed", {"tapsim compressed", "inter", "dejavu sans"}},
+        {"system-condensed", {"tapsim condensed", "inter", "dejavu sans"}},
+        {"system-expanded", {"tapsim expanded", "inter", "dejavu sans"}},
         {"system-serif", {"noto serif", "liberation serif", "dejavu serif"}},
         {"system-mono", {"jetbrains mono", "dejavu sans mono", "liberation mono"}},
         {"helvetica neue", {"liberation sans", "inter"}},
@@ -486,6 +489,16 @@ void system_spacing(SkSpan<const Spacing> table, int weights, double size, doubl
     *digit = out[1] * size;
 }
 
+// The compressed, condensed and expanded fonts have the letter widths of 17 points (scripts/make-width-fonts.py). Small text is
+// spaced wider and large text tighter, by the same part of its size in every width. Measured at 12, 17 and 34 points.
+double width_spacing(double size) {
+    static const double at[][2] = {{11, .030}, {12, .0258}, {13, .0193}, {15, .010}, {17, 0}, {20, -.004}, {28, -.017}, {34, -.0225}};
+    if (size <= at[0][0]) return at[0][1] * size;
+    for (size_t i = 1; i < std::size(at); i++)
+        if (size <= at[i][0]) return (at[i - 1][1] + (at[i][1] - at[i - 1][1]) * (size - at[i - 1][0]) / (at[i][0] - at[i - 1][0])) * size;
+    return std::end(at)[-1][1] * size;
+}
+
 // Equal-width digits.
 struct EqualDigits { double size; double em[4]; };
 const EqualDigits kEqualDigits[] = {
@@ -526,6 +539,7 @@ SrFont *make(int face, const std::string &family, double size, double weight, bo
         if (family != "system-mono" && m.fCapHeight > 0) f->draw_scale = kCap * size / m.fCapHeight;
         if (plain) system_spacing(kSpacing, 4, size, weight, &f->tracking, &f->digit_tracking);
         if (rounded) system_spacing(kRoundedSpacing, 5, size, weight, &f->tracking, &f->digit_tracking);
+        if (family == "system-compressed" || family == "system-condensed" || family == "system-expanded") f->tracking = f->digit_tracking = width_spacing(size);
         o.ascent = kAscent * size;
         o.descent = kDescent * size;
         o.cap_height = kCap * size;

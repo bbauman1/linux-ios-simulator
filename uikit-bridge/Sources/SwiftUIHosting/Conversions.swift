@@ -49,7 +49,8 @@ extension Font {
             self = Font.custom(font.familyName, fixedSize: size).weight(weight)
         } else {
             func has(_ design: UIFontDescriptor.SystemDesign) -> Bool { d.withDesign(design).map { UIFont(descriptor: $0, size: size).familyName == font.familyName } ?? false }
-            self = Font.system(size: size, weight: weight, design: has(.default) ? .default : has(.monospaced) ? .monospaced : has(.serif) ? .serif : .rounded)
+            let traits = d.symbolicTraits, width: Font.Width = traits.contains(.traitCondensed) ? (font.familyName == UIFont.systemFont(ofSize: size, weight: .regular, width: .compressed).familyName ? .compressed : .condensed) : traits.contains(.traitExpanded) ? .expanded : .standard
+            if width != .standard { self = Font.system(size: size, weight: weight).width(width) } else { self = Font.system(size: size, weight: weight, design: has(.default) ? .default : has(.monospaced) ? .monospaced : has(.serif) ? .serif : .rounded) }
         }
         if d.symbolicTraits.contains(.traitItalic) { self = italic() }
         // A font made for a text style keeps that style's line distance here, also at another size.
@@ -69,7 +70,7 @@ extension Font.Resolved {
             result = own
             if isBold, let bold = own.fontDescriptor.withSymbolicTraits(own.fontDescriptor.symbolicTraits.union(.traitBold)) { result = UIFont(descriptor: bold, size: font.size) }
         } else {
-            result = font.monospacedDigits ? .monospacedDigitSystemFont(ofSize: font.size, weight: weight) : .systemFont(ofSize: font.size, weight: weight)
+            result = font.width != 0 && font.design == .default ? .systemFont(ofSize: font.size, weight: weight, width: UIFont.Width(font.width)) : font.monospacedDigits ? .monospacedDigitSystemFont(ofSize: font.size, weight: weight) : .systemFont(ofSize: font.size, weight: weight)
             let design: UIFontDescriptor.SystemDesign = switch font.design { case .default: .default; case .serif: .serif; case .rounded: .rounded; case .monospaced: .monospaced }
             if design != .default, let other = result.fontDescriptor.withDesign(design) { result = UIFont(descriptor: other, size: font.size) }
         }

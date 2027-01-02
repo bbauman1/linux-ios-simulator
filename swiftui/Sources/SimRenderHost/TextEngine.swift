@@ -20,7 +20,8 @@ final class RenderTextEngine: TextEngine {
         case (nil, .serif): family = "system-serif"
         case (nil, .rounded): family = "system-rounded"
         case (nil, .monospaced): family = "system-mono"
-        case (nil, .default): family = "system"
+        // The three other widths that we have fonts for. What lies between goes to the closest.
+        case (nil, .default): family = font.width <= -0.25 ? "system-compressed" : font.width <= -0.1 ? "system-condensed" : font.width >= 0.1 ? "system-expanded" : "system"
         }
         // A custom font goes by its PostScript name or by its family's.
         var named = font.family == nil ? nil : sr_font_create_postscript(family, Double(font.size))

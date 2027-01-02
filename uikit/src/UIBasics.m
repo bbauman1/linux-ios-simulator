@@ -54,6 +54,12 @@ static UIFontWeight PublicWeight(double w) {
   static const double to[] = {-0.8, -0.6, -0.4, 0, 0.23, 0.3, 0.4, 0.56, 0.62};
   return to[(int)MIN(MAX(lround(w / 100) - 1, 0), 8)];
 }
+// The closest of the widths that there are fonts for.
+static const char *WidthFamily(double x) { return x <= -0.25 ? "system-compressed" : x <= -0.1 ? "system-condensed" : x >= 0.1 ? "system-expanded" : "system"; }
+static double FamilyWidth(NSString *f) {
+  return [f isEqual:@"system-compressed"] ? -0.3 : [f isEqual:@"system-condensed"] ? -0.2 : [f isEqual:@"system-expanded"] ? 0.2 : 0;
+}
+static BOOL HasWidths(NSString *f) { return [f isEqual:@"system"] || FamilyWidth(f) != 0; }
 @interface UIFont ()
 + (UIFont *)family:(const char *)f size:(CGFloat)s weight:(UIFontWeight)w italic:(bool)i;
 @end
@@ -70,13 +76,17 @@ static UIFontDescriptor *Descriptor(NSString *family, CGFloat size, double weigh
 - (id)copyWithZone:(NSZone *)z { return self; }
 - (UIFontDescriptorSymbolicTraits)symbolicTraits {
   return (_italic ? UIFontDescriptorTraitItalic : 0) | (_weight >= 600 ? UIFontDescriptorTraitBold : 0) |
-         ([_family isEqual:@"system-mono"] ? UIFontDescriptorTraitMonoSpace : 0);
+         ([_family isEqual:@"system-mono"] ? UIFontDescriptorTraitMonoSpace : 0) |
+         (FamilyWidth(_family) < 0 ? UIFontDescriptorTraitCondensed : FamilyWidth(_family) > 0 ? UIFontDescriptorTraitExpanded : 0);
 }
 - (UIFontDescriptor *)fontDescriptorWithSymbolicTraits:(UIFontDescriptorSymbolicTraits)t {
   double w = t & UIFontDescriptorTraitBold ? MAX(_weight, 600) : _weight >= 600 ? 400 : _weight;
   UIFontDescriptorSymbolicTraits kind = t & UIFontDescriptorClassMask;
   BOOL serif = kind >= UIFontDescriptorClassOldStyleSerifs && kind <= UIFontDescriptorClassFreeformSerifs && [_family hasPrefix:@"system"];
-  return [self simCopy:Descriptor(serif ? @"system-serif" : _family, _pointSize, w, (t & UIFontDescriptorTraitItalic) != 0)];
+  NSString *family = _family;
+  if (HasWidths(family) && ((t ^ self.symbolicTraits) & (UIFontDescriptorTraitCondensed | UIFontDescriptorTraitExpanded)))
+    family = @(WidthFamily(t & UIFontDescriptorTraitCondensed ? -0.2 : t & UIFontDescriptorTraitExpanded ? 0.2 : 0));
+  return [self simCopy:Descriptor(serif ? @"system-serif" : family, _pointSize, w, (t & UIFontDescriptorTraitItalic) != 0)];
 }
 - (UIFontDescriptor *)fontDescriptorWithDesign:(UIFontDescriptorSystemDesign)d {
   if (![_family hasPrefix:@"system"]) return nil;
@@ -119,6 +129,8 @@ static UIFontDescriptor *Descriptor(NSString *family, CGFloat size, double weigh
     d->_italic = (symbolic.unsignedIntValue & UIFontDescriptorTraitItalic) != 0;
   }
   if (weight && !d->_name) d->_weight = RendererWeight(weight.doubleValue);
+  NSNumber *width = traits[UIFontWidthTrait];
+  if (width && HasWidths(d->_family)) d->_family = @(WidthFamily(width.doubleValue));
   if (slant) d->_italic = slant.doubleValue > 0;
   [more removeObjectsForKeys:@[ UIFontDescriptorSizeAttribute, UIFontDescriptorNameAttribute, UIFontDescriptorFamilyAttribute, UIFontDescriptorTraitsAttribute ]];
   d->_more = more.count ? more : nil;
@@ -130,7 +142,7 @@ static UIFontDescriptor *Descriptor(NSString *family, CGFloat size, double weigh
   NSMutableDictionary *a = [NSMutableDictionary dictionaryWithDictionary:_more ?: @{}];
   [a addEntriesFromDictionary:@{
     UIFontDescriptorSizeAttribute : @(_pointSize), UIFontDescriptorFamilyAttribute : self.simFont.familyName,
-    UIFontDescriptorTraitsAttribute : @{UIFontWeightTrait : @(PublicWeight(_weight)), UIFontSymbolicTrait : @(self.symbolicTraits)},
+    UIFontDescriptorTraitsAttribute : @{UIFontWeightTrait : @(PublicWeight(_weight)), UIFontWidthTrait : @(FamilyWidth(_family)), UIFontSymbolicTrait : @(self.symbolicTraits)},
   }];
   if (_name) a[UIFontDescriptorNameAttribute] = _name;
   return a;
@@ -211,7 +223,7 @@ const UIFontWidth UIFontWidthCompressed = -0.3, UIFontWidthCondensed = -0.2, UIF
 }
 + (UIFont *)systemFontOfSize:(CGFloat)s { return [self family:"system" size:s weight:0 italic:false]; }
 + (UIFont *)systemFontOfSize:(CGFloat)s weight:(UIFontWeight)w { return [self family:"system" size:s weight:w italic:false]; }
-+ (UIFont *)systemFontOfSize:(CGFloat)s weight:(UIFontWeight)w width:(UIFontWidth)x { return [self systemFontOfSize:s weight:w]; }
++ (UIFont *)systemFontOfSize:(CGFloat)s weight:(UIFontWeight)w width:(UIFontWidth)x { return [self family:WidthFamily(x) size:s weight:w italic:false]; }
 + (UIFont *)boldSystemFontOfSize:(CGFloat)s { return [self family:"system" size:s weight:UIFontWeightSemibold italic:false]; }
 + (UIFont *)italicSystemFontOfSize:(CGFloat)s { return [self family:"system" size:s weight:0 italic:true]; }
 + (UIFont *)monospacedSystemFontOfSize:(CGFloat)s weight:(UIFontWeight)w { return [self family:"system-mono" size:s weight:w italic:false]; }

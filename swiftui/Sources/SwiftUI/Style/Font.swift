@@ -34,6 +34,8 @@ public struct Font: Hashable, Sendable {
     var base: Base
     var design = Design.default
     var weight: Weight?
+    /// Only the system font's default design has other widths than the standard one.
+    var width: Width?
     var isItalic = false
     var monospacedDigits = false
     var capitals: SmallCaps?
@@ -56,7 +58,7 @@ public struct Font: Hashable, Sendable {
     /// Sizes from the Human Interface Guidelines for visionOS, not measured on an iPhone.
     public static let extraLargeTitle = system(size: 36, weight: .bold), extraLargeTitle2 = system(size: 28, weight: .bold)
 
-    private func with(_ change: (inout Font) -> Void) -> Font { var copy = self; change(&copy); return copy }
+    func with(_ change: (inout Font) -> Void) -> Font { var copy = self; change(&copy); return copy }
     public func weight(_ weight: Weight) -> Font { with { $0.weight = weight } }
     public func bold() -> Font { weight(.bold) }
     /// Without it, the font has its usual weight, and headlines lose their emphasis too.
@@ -85,6 +87,7 @@ public struct Font: Hashable, Sendable {
         var font = outer ?? .body
         if design != .default { font.design = design }
         if let weight { font.weight = weight }
+        if let width { font.width = width }
         if let capitals { font.capitals = capitals }
         if spacing != .standard { font.spacing = spacing }
         font.isItalic = font.isItalic || isItalic
@@ -128,6 +131,7 @@ public struct Font: Hashable, Sendable {
         if factor != 1 { font.size *= factor; font.leading *= factor }
         font.isItalic = isItalic
         font.design = design
+        if let width { font.width = width.value }
         font.monospacedDigits = monospacedDigits
         return font
     }
@@ -150,8 +154,7 @@ extension Font {
         public var isLowercaseSmallCaps: Bool { capitals == .all || capitals == .lowercase }
         public var isUppercaseSmallCaps: Bool { capitals == .all || capitals == .uppercase }
         public var isSmallCaps: Bool { capitals == .all }
-        /// Always the standard one, because our fonts have no other widths.
-        public var width: Width { .standard }
+        public var width: Width { Width(font.width) }
     }
 
     public func resolve(in context: Context) -> Resolved {
@@ -170,6 +173,8 @@ extension EnvironmentValues {
     public var size: CGFloat
     public var weight: Double = 400
     public var isItalic = false
+    /// As in `Font.Width`: 0 is the standard width.
+    public var width: CGFloat = 0
     public var design = Font.Design.default
     public var monospacedDigits = false
     /// Extra space between lines.

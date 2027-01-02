@@ -93,7 +93,7 @@ A package with built files has to carry the license texts. [`licenses/`](license
 | `Combine` | `opencombine.txt` |
 | The changed `libFoundationEssentials` | `swift-toolchain.txt` |
 | Noto Sans CJK font | `noto-cjk-OFL-1.1.txt` |
-| Tapsim Rounded fonts (changed Inter) | `inter-OFL-1.1.txt` |
+| Tapsim Rounded, Compressed, Condensed and Expanded fonts (changed Inter) | `inter-OFL-1.1.txt` |
 | `libobjc`, `libgnustep-base`, `libdispatch` | `libobjc2.txt`, `gnustep-base-LGPL-2.1.txt`, `libdispatch-and-swift-argument-parser.txt` |
 | CryptoKit, CommonCrypto, Security | `swift-crypto.txt`, `swift-crypto-NOTICE.txt`, `boringssl.txt`, `xkcp.txt` |
 | `xcodegen` | `xcodegen.txt` |
