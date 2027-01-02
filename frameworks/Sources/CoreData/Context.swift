@@ -170,6 +170,9 @@ open class NSManagedObjectContext: NSObject, @unchecked Sendable {
     for object in updated.values.sorted(by: { ($0.objectID.key ?? 0) < ($1.objectID.key ?? 0) }) + inserted.values.sorted(by: { $0.serial < $1.serial }) where !seen.contains(object.objectID) {
       if subentities ? object.entity.isKindOf(entity: entity) : object.entity.name == entity.name { found.append(object) }
     }
+    #if SIM_OBJC_RUNTIME
+    let predicate = predicate?._withObjects(of: self)
+    #endif
     if let predicate { found = found.filter { predicate.evaluate(with: $0) } }
     return found
   }
