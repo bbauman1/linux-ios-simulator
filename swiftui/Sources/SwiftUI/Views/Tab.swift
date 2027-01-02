@@ -183,9 +183,11 @@ struct RowBadgeLabel: View, @MainActor Equatable {
     /// For something that needs to be done, from `badgeProminence(.increased)`.
     var isRed = false
     @Environment(\.usesGlass) private var usesGlass
+    /// On iOS 27 such a row has the tint, and everything on it is white.
+    @Environment(\.isOnChosenRow) private var isOnChosenRow
     static func == (a: Self, b: Self) -> Bool { a.label == b.label && a.isRed == b.isRed }
     var body: some View {
-        label.foregroundStyle(isRed ? Color.white : Color.secondary).lineLimit(1)
+        label.foregroundStyle(isRed || isOnChosenRow && usesGlass ? Color.white : Color.secondary).lineLimit(1)
             .padding(.horizontal, isRed ? 6 : 0).frame(minWidth: isRed ? 24 : nil, minHeight: isRed ? 24 : nil).background { if isRed { Capsule().fill(.red) } }
             // On iOS 18 it doesn't make a row higher.
             .padding(.vertical, isRed && !usesGlass ? -1 : 0).layoutPriority(1)

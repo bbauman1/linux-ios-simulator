@@ -825,7 +825,7 @@ private struct ListRow: View {
             }
             // What is too wide doesn't make the list wider, and sticks out on both sides.
             ScopedAnimationView(content: SelectionMenuRow(row: row, tag: isEditing ? nil : row.traits.tag, chosen: selection?.chosen), scope: .transform { [outer] _ in outer.value }).geometryGroup().frame(maxWidth: .infinity, alignment: .leading).frame(minWidth: 0, maxWidth: .infinity)
-            if let badge = row.traits.list.badge, !row.traits.list.showsBadge { badge }
+            if let badge = row.traits.list.badge, !row.traits.list.showsBadge { badge.environment(\.isOnChosenRow, isChosen && look.isBare && !look.isMiddle && !isFirstOfThree) }
             if isEditing, row.traits.rowDrop?.move != nil {
                 Image(systemName: "line.3.horizontal").font(.system(size: 20)).foregroundStyle(Color.tertiary)
                     // As large for fingers and in the accessibility tree as on iOS, without taking that room from the row.

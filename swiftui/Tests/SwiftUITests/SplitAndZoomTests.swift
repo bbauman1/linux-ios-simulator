@@ -53,6 +53,25 @@ import Testing
         host.tap(host.control(label: "Show Sidebar"))
         #expect(host.labels.contains("Work") && host.labels.contains("Home chosen"))
     }
+    private struct Counted: View {
+        @State var folder: String? = "Work"
+        var body: some View {
+            NavigationSplitView {
+                List(selection: $folder) { Text("Work").badge(3).tag("Work"); Text("Home").badge(4).tag("Home") }
+            } detail: { Text("Detail") }
+        }
+    }
+    /// On iOS 27 the chosen row has the tint, and its count is white like its name.
+    @Test func theCountOfTheChosenRowIsWhite() {
+        var wide = EnvironmentValues()
+        (wide.systemVersion, wide.isWideWindow, wide.horizontalSizeClass) = (27, true, .regular)
+        let h = ViewHost(size: CGSize(width: 1210, height: 834), safeAreaInsets: EdgeInsets(top: 24, leading: 0, bottom: 20, trailing: 0), environment: wide, rootView: Counted())
+        func isWhite(_ count: String, _ node: RenderNode) -> Bool {
+            if case .text(let text) = node.content, text.string == count, case .color(let color)? = text.runs.first?.paint { return color.red == 1 && color.green == 1 && color.opacity == 1 }
+            return node.children.contains { isWhite(count, $0) }
+        }
+        #expect(isWhite("3", h.render()) && !isWhite("4", h.render()))
+    }
     private struct Links: View {
         @State var folder: String? = "Work"
         var body: some View {
