@@ -127,6 +127,8 @@ open class NSItemProvider: NSObject, NSCopying, @unchecked Sendable {
   private var forms: [Form] = []
   private let lock = NSLock()
   open var suggestedName: String?
+  /// Something small that only the app that started the drag can read before the drop
+  open var teamData: Data?
 
   public override init() { super.init() }
   public convenience init(item: Any?, typeIdentifier: String?) {
@@ -145,7 +147,7 @@ open class NSItemProvider: NSObject, NSCopying, @unchecked Sendable {
       add("public.file-url") { $0(url, nil); return nil }
     } else { add("public.url") { $0(url, nil); return nil } }
   }
-  open func copy(with zone: NSZone? = nil) -> Any { let copy = NSItemProvider(); copy.forms = lock.withLock { forms }; copy.suggestedName = suggestedName; return copy }
+  open func copy(with zone: NSZone? = nil) -> Any { let copy = NSItemProvider(); copy.forms = lock.withLock { forms }; copy.suggestedName = suggestedName; copy.teamData = teamData; return copy }
 
   private func add(_ type: String, _ load: @escaping @Sendable (@escaping @Sendable (Any?, Error?) -> Void) -> Progress?) {
     lock.withLock { forms.removeAll { $0.type == type }; forms.append(Form(type: type, load: load)) }

@@ -26,6 +26,11 @@ final class Thing { let name: String; init(_ name: String) { self.name = name };
     js.setObject(["twice": { (x: Double) -> Double in x * 2 } as (Double) -> Double] as [String: Any], forKeyedSubscript: "kit" as NSString); same(js.evaluateScript("kit.twice(4)").toInt32(), 8, "a function inside a dictionary")
     js.setObject({ (then: JSValue) in then.call(withArguments: ["back"]) }, forKeyedSubscript: "later" as NSString); same(js.evaluateScript("let got; later(x => { got = x }); got").toString(), "back", "calls back")
 
+    // The C interface's promise, settled from outside
+    var settle: JSValueRef!, refuse: JSValueRef!; let promise: JSValue! = JSValue(jsValueRef: JSObjectMakeDeferredPromise(js.jsGlobalContextRef, &settle, &refuse, nil), in: js)
+    js.setObject(promise, forKeyedSubscript: "promise" as NSString); js.evaluateScript("let kept; promise.then(x => { kept = x })"); JSValue(jsValueRef: settle, in: js).call(withArguments: ["done"])
+    same(js.evaluateScript("kept").toString(), "done", "a promise settled from outside"); check(JSValue().isUndefined, "a value of no script")
+
     // Errors
     check(js.exception == nil, "none yet"); check(js.evaluateScript("nothing.here").isUndefined, "undefined"); check(js.exception.toString().hasPrefix("ReferenceError"), "kept"); js.exception = nil
     var heard: [String] = []; js.exceptionHandler = { _, error in heard.append(error!.toString()) }; js.evaluateScript("throw new TypeError('bad')"); js.evaluateScript("let ="); same(heard.first, "TypeError: bad", "heard"); check(heard.last?.hasPrefix("SyntaxError") == true, "syntax"); check(js.exception == nil, "the handler has it")

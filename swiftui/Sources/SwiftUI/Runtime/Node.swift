@@ -50,6 +50,7 @@ class Node {
             case .transform(let change): changes.append(change)
             case .inherited: break
             }
+            if let own = current.host.ownAnimation(of: current) { animation = own; break }
             node = current.parent
         }
         // From the outside in, as when it is drawn.
@@ -57,6 +58,12 @@ class Node {
         return animation
     }
 
+    /// Also true for the node itself.
+    final func isInside(_ other: Node) -> Bool {
+        var node: Node? = self
+        while let current = node, current.depth >= other.depth { if current === other { return true }; node = current.parent }
+        return false
+    }
     /// Whether what is inside can be exchanged as a whole. See Host/LifecycleOrder.swift.
     var isExchangeable: Bool { false }
     /// Whether it is one view to what is around it, whatever is inside.
@@ -110,6 +117,7 @@ class Node {
         itemCache = items
         return items
     }
+    final var knownItems: [LayoutItem]? { itemCache }
     /// Drops the items built from this node, here and in every ancestor. An update that starts at
     /// the parent does not need this, because `update` clears each node on its way down.
     final func invalidateLayout() {
@@ -197,7 +205,10 @@ func makeNode(for view: any View, _ context: NodeContext) -> Node {
         func primitive<P: PrimitiveView>(_: P.Type) -> Node { (view as! P).makeNode(context) }
         return primitive(type)
     }
-    func composite<V: View>(_ view: V) -> Node { CompositeNode<V>(context) }
+    func composite<V: View>(_ view: V) -> Node {
+        if context.host.isNew(V.self), !context.host.isOurs(V.self) { Warming.prepare(V.self) }
+        return CompositeNode<V>(context)
+    }
     return composite(view)
 }
 

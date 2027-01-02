@@ -153,6 +153,34 @@ final class StandInTests: XCTestCase {
         for gone in ["rawValue", "deinit", "== (a:", "import Kit"] { XCTAssertFalse(text.contains(gone), gone) }
     }
 
+    /// Properties with wrappers, setters that name their value, and initializers that UIKit asks for
+    func testViewsAndWrappedProperties() {
+        let text = SwiftInterface.sources(from: """
+            import UIKit
+            public class Base : UIKit.UIView {
+              @objc override dynamic public init(frame: CoreFoundation.CGRect)
+            }
+            public class Child : Kit.Base {
+              public init(level: Swift.Int)
+              @objc required dynamic public init?(coder aDecoder: Foundation.NSCoder)
+              @objc @Kit.Flag public var isOn: Swift.Bool {
+                @objc get
+                @objc set(newValue)
+              }
+            }
+            public class Plain : ObjectiveC.NSObject {
+              public init(level: Swift.Int)
+            }
+            @propertyWrapper public struct Flag {
+              public var wrappedValue: Swift.Bool
+              public init()
+            }
+            """, module: "Kit", hasHeaders: false)
+        XCTAssertEqual(text.components(separatedBy: "public required init?(coder: Foundation.NSCoder) { return nil }").count, 2, text)
+        XCTAssertFalse(text.contains("@Kit.Flag"), text)
+        XCTAssertTrue(text.contains("@objc set(newValue) {}"), text)
+    }
+
     /// Headers about Mach's threads are left out, and the classes in the others answer with nothing.
     func testSourceThatNeedsAppleKernel() throws {
         let folder = NSTemporaryDirectory().appending(path: "stand-in-\(UUID().uuidString)"); defer { try? FileManager.default.removeItem(atPath: folder) }

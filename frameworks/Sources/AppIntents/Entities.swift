@@ -50,6 +50,10 @@ extension AppEntity { public typealias Property = EntityProperty }
 public protocol TransientAppEntity: _IntentValue, Sendable, DisplayRepresentable { init() }
 extension TransientAppEntity { public typealias Property = EntityProperty }
 /// An entity that Spotlight finds. Its properties fill in the attributes that their `indexingKey` names.
+extension CSSearchableItem {
+  /// Siri, which would look at it, isn't there.
+  public func associateAppEntity(_ appEntity: some IndexedEntity, priority: Int = 0) {}
+}
 public protocol IndexedEntity: AppEntity { var attributeSet: CSSearchableItemAttributeSet { get }; var hideInSpotlight: Bool { get } }
 extension IndexedEntity {
   public var hideInSpotlight: Bool { false }
