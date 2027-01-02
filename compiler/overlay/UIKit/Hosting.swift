@@ -11,14 +11,15 @@ public protocol _SIMAccessibilityRole: UIView {
   /// More fields for UI tests, as JSON
   var _testDetails: String? { get }
 }
+@MainActor private var taught: Set<ObjectIdentifier> = []
 @MainActor public func _simUseRole(_ v: any _SIMAccessibilityRole) {
+  // Once for each class. UIView has these methods too, so asking for them would say nothing.
+  guard taught.insert(ObjectIdentifier(type(of: v))).inserted else { return }
   func add(_ name: String, _ value: @escaping @MainActor (any _SIMAccessibilityRole) -> String?) {
     let get: @convention(block) (AnyObject) -> NSString? = { o in
       MainActor.assumeIsolated { (o as? any _SIMAccessibilityRole).flatMap(value).map { $0 as NSString } }
     }
-    // It does nothing if the class has the method already.
-    let selector = Selector(name)
-    if class_getInstanceMethod(type(of: v), selector) == nil { _ = class_addMethod(type(of: v), selector, imp_implementationWithBlock(get), "@@:") }
+    _ = class_addMethod(type(of: v), Selector(name), imp_implementationWithBlock(get), "@@:")
   }
   add("simAccessibilityRole") { $0._role }
   add("simActivation") { $0._activation.map { "{\($0.x), \($0.y)}" } }

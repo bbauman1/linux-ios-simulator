@@ -75,7 +75,7 @@ func picture(_ done: @escaping (UIImage?) -> Void) {
   same((map.view(for: other) as? BalloonView)?.glyphText, "B", "a delegate without the method gives way")
   same(StyledView(annotation: stop, reuseIdentifier: nil, style: 3).style, 3, "an initializer of its own")
   MKMarkerAnnotationView.appearance().markerTintColor = .purple; defer { MKMarkerAnnotationView.appearance().markerTintColor = nil }
-  let plain = MKMapView(frame: map.frame), own = MKPointAnnotation(coordinate: stop.coordinate); plain.addAnnotation(own)
+  let plain = MKMapView(frame: map.frame), own = MKPointAnnotation(coordinate: stop.coordinate); plain.region = map.region; plain.addAnnotation(own); plain.layoutIfNeeded()
   same((plain.view(for: own) as? MKMarkerAnnotationView)?.markerTintColor, .purple, "a marker takes the app's appearance")
   let fresh = map.fresh(PriceView.self); check(fresh.label.superview === fresh && fresh.reuseIdentifier == "fresh", "made from a class that was handed over")
   let all: [MKAnnotation] = [stop, other]; same(all.subtracted([stop]).count, 1, "any annotations"); same([stop].subtracted([stop]).count, 0, "one kind of them")
