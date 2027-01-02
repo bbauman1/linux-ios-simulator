@@ -841,7 +841,7 @@ public final class Planner {
                 // SwiftUI brings UIKit along, and Swift finds members through the imports of a module's other files. So files without
                 // either import can use these. A file with Core Text alone gives its functions UIKit's fonts.
                 if simulatorModules.contains(where: { $0.contains("/UIKit.swiftmodule") }) {
-                    let some = { (name: String) in sources.contains { notes.isTrue("imports " + name, about: $0) { ImportReport.imports(name, $0) } } }
+                    let some = { [notes] (name: String) in sources.contains { notes.isTrue("imports " + name, about: $0) { ImportReport.imports(name, $0) } } }
                     let alone = sources.contains { notes.isTrue("uses UIKit without an import", about: $0) {
                         $0.contains(#/\bui(Color|Image):|NSAttributedString\.DocumentType|\#Preview[^{]*\{[^{}]*\breturn\b/#) && !ImportReport.imports("UIKit", $0) } }
                     let fonts = sources.contains { notes.isTrue("has Core Text without UIKit", about: $0) { ImportReport.imports("CoreText", $0) && !ImportReport.imports("UIKit", $0) } }
