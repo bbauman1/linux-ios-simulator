@@ -521,6 +521,8 @@ struct TextInputField: View, PrimitiveView {
     let prompt: Text, text: Binding<String>, isSecure: Bool, isMultiline: Bool
     /// How the text looks, for editors of attributed text.
     var styled: AttributedString?
+    /// Told where the text is while somebody looks for words in it.
+    var places: FindPlaces?
     /// An editor takes taps in all of its height.
     var minHeight: CGFloat?
     func makeNode(_ context: NodeContext) -> Node { TextInputNode(context) }
@@ -633,6 +635,7 @@ final class TextInputNode: EvaluatingNode {
         // iOS 27 has a color of its own for the cursor, unless the app chose a tint.
         let isTinted = env.tintColor != Color.blue.resolve(in: env), caret = env.usesGlass && !isTinted ? Color.Resolved(red: 66 / 255, green: 107 / 255, blue: 242 / 255) : tint
         input.geometry.isPrompt = isEmpty
+        if let places = field.places { (places.geometry, places.host) = (input.geometry, host) }
         interaction.onLongPress = { [input] in if let input { host.editing.longPress(input) } }
         let field = field, prompt = field.prompt.resolve(in: env).string, value = field.text.wrappedValue
         // iOS 27.2 draws the handles and the marked text darker than the tint. Measured for the system's blue; scaled for other tints.
@@ -705,6 +708,12 @@ public struct TextEditor: View {
     @Environment(\.hidesScrollBackground) private var isBare
     @Environment(\.textRules) private var rules
     var selection: Binding<TextSelection?>?, styled: AttributedString?, attributed: Binding<AttributedString>?
+    @Environment(\.findNavigator) private var finder
+    @Environment(\.isFindDisabled) private var isFindDisabled
+    @Environment(\.isReplaceDisabled) private var isReplaceDisabled
+    @State private var words = ""
+    @State private var found = 0
+    @State private var places = FindPlaces()
     public init(text: Binding<String>) { _text = text }
     public init(text: Binding<AttributedString>, selection: Binding<AttributedTextSelection>? = nil) {
         let memory = StyledEditing(text: text, selection: selection)
@@ -713,9 +722,16 @@ public struct TextEditor: View {
     }
     public init(text: Binding<String>, selection: Binding<TextSelection?>) { _text = text; self.selection = selection }
     public var body: some View {
-        GeometryReader { proxy in ScrollView { TextInputField(prompt: Text(verbatim: ""), text: Binding(get: { [text] in _ = text; return _text.wrappedValue }, set: { _text.wrappedValue = $0; keepRules() }), isSecure: false, isMultiline: true, styled: styled, minHeight: max(0, proxy.size.height - 16)).padding(EdgeInsets(top: 8, leading: 5, bottom: 8, trailing: 5)) } }
+        let isFinding = finder?.wrappedValue == true && !isFindDisabled, matches = isFinding ? FindPlaces.matches(words, in: text) : [], current = min(found, max(matches.count - 1, 0))
+        let styled = matches.isEmpty ? styled : FindPlaces.marked(styled ?? AttributedString(text), matches, current: current)
+        GeometryReader { proxy in ScrollView { TextInputField(prompt: Text(verbatim: ""), text: Binding(get: { [text] in _ = text; return _text.wrappedValue }, set: { _text.wrappedValue = $0; keepRules() }), isSecure: false, isMultiline: true, styled: styled, places: isFinding ? places : nil, minHeight: max(0, proxy.size.height - 16)).padding(EdgeInsets(top: 8, leading: 5, bottom: 8, trailing: 5)) } }
             .background(isBare ? Color.clear : Color.systemBackground)
             .environment(\.fieldSelection, selection)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if isFinding { FindBar(text: Binding(get: { _text.wrappedValue }, set: { _text.wrappedValue = $0; keepRules() }), words: $words, current: $found, count: matches.count, allowsReplacing: !isReplaceDisabled) { finder?.wrappedValue = false }.environment(\.findNavigator, nil).environment(\.fieldSelection, nil) }
+            }
+            .onChange(of: words) { found = 0 }
+            .onChange(of: matches.indices.contains(current) ? matches[current] : nil) { if let match = $1 { places.show(match) } }
     }
     /// What was typed gets only the attributes that the rules around allow.
     private func keepRules() {
@@ -804,6 +820,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
     public init(selection: Binding<SelectionValue>, label: Label, @ViewBuilder content: () -> Content) { (_selection, self.content, self.label) = (selection, content(), label) }
     private func matches(_ child: ChildView) -> Bool { !isMixed && child.traits.isTagged(selection) }
     @ViewBuilder private func current(_ children: [ChildView]) -> some View { if let currentLabel { currentLabel } else { ForEach(children.filter(matches)) { $0 } } }
+    @Environment(\.paletteEffect) private var paletteEffect
     private func choose(_ child: ChildView) {
         if let value = child.traits.choice(as: SelectionValue.self) { selection = value }
     }
@@ -814,7 +831,24 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
         return ChildrenReader(content.environment(\.font, font).environment(\.fontWeight, nil).environment(\.segmentFont, font).lineLimit(1)) { segments(Array($0)) }
     }
     public var body: some View {
-        if isInMenu, style == .palette { MenuColumns(content: options) } else if isInMenu, style == .menu { Menu { options } label: { label } } else if isInMenu { options } else { control }
+        if isInMenu, style == .palette { MenuColumns(content: paletteOptions) } else if isInMenu, style == .menu { Menu { options } label: { label } } else if isInMenu { options } else { control }
+    }
+    /// The choices side by side in a menu. The symbol of the chosen one has the tint, or another form.
+    private var paletteOptions: some View {
+        let selection = selection, effect = paletteEffect.kind
+        return ChildrenReader(content) { children in
+            ForEach(children) { child in
+                let isChosen = !isMixed && child.traits.isTagged(selection)
+                Button { choose(child) } label: {
+                    switch effect {
+                    case .automatic where isChosen: child.foregroundStyle(.tint)
+                    case .variant(let variant) where isChosen: child.symbolVariant(variant).foregroundStyle(.tint)
+                    default: child
+                    }
+                }
+                .accessibilityAddTraits(isChosen ? .isSelected : [])
+            }
+        }
     }
     /// The choices as menu rows.
     fileprivate var options: some View {

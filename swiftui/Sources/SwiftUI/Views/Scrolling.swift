@@ -214,6 +214,7 @@ final class ScrollItem: UnaryItem {
         let isStill = !env.isScrollEnabled || (!axes.contains(.vertical) || env.verticalScrollBounceBehavior == .basedOnSize && limit.y == 0) && (!axes.contains(.horizontal) || env.horizontalScrollBounceBehavior == .basedOnSize && limit.x == 0)
         let placement = env.scrollPlacement, observer = env.scrollObserver, memory = memory
         interaction.settlesOnTargets = behavior != nil
+        interaction.locksAxis = axes == [.horizontal, .vertical] && env.locksScrollAxis
         memory.observer = observer
         if observer != nil { interaction.onScrollPhase = { memory.enter($0) } }
         if !isStill { interaction.onRefresh = refresh }

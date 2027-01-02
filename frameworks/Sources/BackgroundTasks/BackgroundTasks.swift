@@ -43,7 +43,7 @@ open class BGContinuedProcessingTask: BGTask, ProgressReporting, @unchecked Send
   open func updateTitle(_ title: String, subtitle: String) { self.title = title; self.subtitle = subtitle }
 }
 
-/// Tasks only run when somebody asks: post `SimulatorBackgroundTaskLaunch` to the default notification center with "identifier".
+/// Tasks only run when somebody asks: `simview background_task <identifier>`, or post `SimulatorBackgroundTaskLaunch` to the default notification center with "identifier".
 /// `SimulatorBackgroundTaskExpire` calls the expiration handler of a running one.
 open class BGTaskScheduler: NSObject, @unchecked Sendable {
   public static let shared = BGTaskScheduler()
@@ -94,7 +94,8 @@ open class BGTaskScheduler: NSObject, @unchecked Sendable {
   @preconcurrency open func getPendingTaskRequests(completionHandler: @escaping @Sendable ([BGTaskRequest]) -> Void) { let all = lock.withLock { requests }; DispatchQueue.global().async { completionHandler(all) } }
   open func pendingTaskRequests() async -> [BGTaskRequest] { lock.withLock { requests } }
 
-  private func launch(_ identifier: String) {
+  /// Returns whether the app has registered a handler for it.
+  @discardableResult fileprivate func launch(_ identifier: String) -> Bool {
     let ready = lock.withLock { () -> (DispatchQueue?, (BGTask) -> Void, BGTask)? in
       guard let (queue, handler) = handlers[identifier] else { return nil }
       let request = requests.firstIndex { $0.identifier == identifier }.map { requests.remove(at: $0) }
@@ -104,10 +105,19 @@ open class BGTaskScheduler: NSObject, @unchecked Sendable {
       running[identifier] = task
       return (queue, handler, task)
     }
-    guard let (queue, handler, task) = ready else { return }
+    guard let (queue, handler, task) = ready else { return false }
     nonisolated(unsafe) let run = handler
     (queue ?? .global()).async { run(task) }
+    return true
   }
+  /// For a scene's `backgroundTask`, which takes the request without a handler.
+  fileprivate func take(_ identifier: String) { lock.withLock { requests.removeAll { $0.identifier == identifier } } }
 }
 /// For `catch BGTaskScheduler.Error.notPermitted`
 extension BGTaskScheduler.Error.Code { public static func ~= (code: Self, error: any Swift.Error) -> Bool { (error as? BGTaskScheduler.Error)?.code == code } }
+/// The screen looks this up by name. `isTaken` says that a scene has already started the task.
+@_cdecl("tapsim_background_task") public func _startBackgroundTask(_ identifier: UnsafePointer<CChar>, _ isTaken: Bool) -> Bool {
+  let name = String(cString: identifier)
+  if isTaken { BGTaskScheduler.shared.take(name); return true }
+  return BGTaskScheduler.shared.launch(name)
+}

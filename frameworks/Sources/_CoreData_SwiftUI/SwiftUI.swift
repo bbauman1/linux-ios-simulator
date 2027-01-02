@@ -132,6 +132,7 @@ public struct SectionedFetchRequest<SectionIdentifier: Hashable, Result: NSFetch
   private init(_ wish: Wish<Result>, _ path: KeyPath<Result, SectionIdentifier>, _ animation: Animation?) { self.wish = wish; self.animation = animation; _path = State(initialValue: .init(path)) }
   public init(entity: NSEntityDescription, sectionIdentifier: KeyPath<Result, SectionIdentifier>, sortDescriptors: [NSSortDescriptor], predicate: NSPredicate? = nil, animation: Animation? = nil) { self.init(Wish(entity: entity, predicate: predicate, sort: sortDescriptors), sectionIdentifier, animation) }
   public init(fetchRequest: NSFetchRequest<Result>, sectionIdentifier: KeyPath<Result, SectionIdentifier>, animation: Animation? = nil) { self.init(Wish(request: fetchRequest, predicate: fetchRequest.predicate, sort: fetchRequest.sortDescriptors ?? []), sectionIdentifier, animation) }
+  public init(fetchRequest: NSFetchRequest<Result>, sectionIdentifier: KeyPath<Result, SectionIdentifier>, transaction: Transaction) { self.init(fetchRequest: fetchRequest, sectionIdentifier: sectionIdentifier, animation: transaction.animation) }
 }
 extension SectionedFetchRequest where Result: NSManagedObject {
   @_disfavoredOverload public init(sectionIdentifier: KeyPath<Result, SectionIdentifier>, sortDescriptors: [NSSortDescriptor], predicate: NSPredicate? = nil, animation: Animation? = nil) { self.init(Wish(predicate: predicate, sort: sortDescriptors), sectionIdentifier, animation) }

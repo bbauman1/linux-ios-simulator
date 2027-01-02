@@ -226,7 +226,7 @@ struct SheetView: View {
         let shape = SheetShape(radius: settings.cornerRadius ?? (usesGlass ? 38 : 10), bottomRadius: usesGlass ? 54 / scale * min(4 * float, 1) : 0, extra: usesGlass ? safe : 200)
         return ZStack(alignment: .bottom) {
             // The first sheet of full height turns the screen behind it into a card that is dimmed already.
-            Color.black.opacity(settings.letsTouchesThrough(heights, rest) ? 0 : dimming).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { _ = settings.leaves(item.dismiss) }
+            Color.black.opacity(settings.letsTouchesThrough(heights, rest) ? 0 : dimming).contentShape(Rectangle()).ignoresSafeArea().onTapGesture { _ = settings.leaves(item.dismiss) }
                 .allowsHitTesting(!settings.letsTouchesThrough(heights, rest)).animation(.present, value: resting)
             Page(content: item.content).environment(\.sheetFloat, settings.background == nil ? glass : 0).environment(\.isInPartialSheet, !isFull || usesGlass).frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard()
                 .background { if let background = settings.background { LatestBackgroundView(latest: background).ignoresSafeArea() } else { Color.systemBackground.opacity(1 - glass).animation(.sheetTurnsSolid, value: glass).ignoresSafeArea() } }
@@ -330,7 +330,7 @@ struct PopoverView: View {
         let style = background?.style.get()
         ZStack {
             if isWide || staysBubble, let anchor = item.anchor {
-                Color.clear.ignoresSafeArea().contentShape(Rectangle()).onTapGesture(perform: item.dismiss).accessibilityElement().accessibilityLabel("dismiss popup")
+                Color.clear.contentShape(Rectangle()).ignoresSafeArea().onTapGesture(perform: item.dismiss).accessibilityElement().accessibilityLabel("dismiss popup")
                 Page(content: item.content).transformEnvironment(\.self) { if isWide { ($0.isWideWindow, $0.horizontalSizeClass) = (true, .compact) } }.background { if let background, style == nil { LatestBackgroundView(latest: background) } }.modifyItems { BubbleItem($0, id: $1, env: $2, anchor: anchor, style: style) }.onAppear { setFull(false) }
             } else {
                 SheetView(item: item, setFull: setFull)

@@ -33,7 +33,10 @@ extension View {
     nonisolated public func accessibilityRepresentation<V: View>(@ViewBuilder representation: () -> V) -> some View {
         accessibilityHidden(true).overlay { representation().effect { $0.opacity = 0; $0.standsForAnother = true } }
     }
-    nonisolated public func accessibilityChildren<V: View>(@ViewBuilder children: () -> V) -> some View { self }
+    /// Reads out other views as what is inside of this one. They aren't drawn.
+    nonisolated public func accessibilityChildren<V: View>(@ViewBuilder children: () -> V) -> some View {
+        accessibilityHidden(true).overlay { children().effect { $0.opacity = 0; $0.standsForAnother = true } }.accessibilityElement(children: .contain)
+    }
     nonisolated public func accessibilityShowsLargeContentViewer() -> some View { self }
     nonisolated public func accessibilityShowsLargeContentViewer<V: View>(@ViewBuilder _ content: () -> V) -> some View { self }
     /// Where a tap on the element lands.
