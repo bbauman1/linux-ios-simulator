@@ -1,4 +1,4 @@
-// The types of #colorLiteral and #imageLiteral
+// The types of #colorLiteral and #imageLiteral, and corners with a number for their radius
 import Foundation
 public typealias _ColorLiteralType = UIColor
 public typealias _ImageLiteralType = UIImage
@@ -10,4 +10,8 @@ extension UIColor: @retroactive _ExpressibleByColorLiteral {
 extension UIImage: @retroactive _ExpressibleByImageLiteral {
   private convenience init!(literal name: String) { self.init(named: name) }
   public required convenience init(imageLiteralResourceName name: String) { self.init(literal: name) }
+}
+extension UICornerRadius: @retroactive ExpressibleByFloatLiteral, @retroactive ExpressibleByIntegerLiteral {
+  @nonobjc public required convenience init(floatLiteral value: Double) { self.init(fixedRadius: value) }
+  @nonobjc public required convenience init(integerLiteral value: Int) { self.init(fixedRadius: CGFloat(value)) }
 }

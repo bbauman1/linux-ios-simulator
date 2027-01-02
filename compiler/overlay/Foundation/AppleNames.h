@@ -125,7 +125,7 @@ typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
 - (void)cancelByProducingResumeData:(void (^)(NSData *_Nullable resumeData))completionHandler __attribute__((swift_name("cancel(byProducingResumeData:)")));
 @end
 
-/// The times of one request. Nothing measures them yet: a task's metrics are empty.
+/// The times of one request. Only its start and end are measured.
 __attribute__((swift_name("URLSessionTaskTransactionMetrics"))) GS_EXPORT_CLASS
 @interface NSURLSessionTaskTransactionMetrics : NSObject
 @property(copy, readonly) NSURLRequest *request;
@@ -142,6 +142,7 @@ __attribute__((swift_name("URLSessionTaskTransactionMetrics"))) GS_EXPORT_CLASS
 __attribute__((swift_name("URLSessionTaskMetrics"))) GS_EXPORT_CLASS
 @interface NSURLSessionTaskMetrics : NSObject
 @property(copy, readonly) NSArray<NSURLSessionTaskTransactionMetrics *> *transactionMetrics;
+@property(copy, readonly) NSDateInterval *taskInterval;
 @property(readonly) NSUInteger redirectCount;
 @end
 

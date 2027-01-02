@@ -53,6 +53,10 @@ UIKIT_EXTERN const CGFloat UISplitViewControllerAutomaticDimension;
 @property(nonatomic) BOOL presentsWithGesture, showsSecondaryOnlyButton;
 @property(nonatomic) CGFloat preferredPrimaryColumnWidthFraction, preferredPrimaryColumnWidth, minimumPrimaryColumnWidth, maximumPrimaryColumnWidth;
 @property(nonatomic) CGFloat preferredSupplementaryColumnWidth, minimumSupplementaryColumnWidth, maximumSupplementaryColumnWidth;
+/// Kept, but the column on the right isn't shown yet.
+@property(nonatomic) CGFloat preferredInspectorColumnWidth, minimumInspectorColumnWidth, maximumInspectorColumnWidth;
+/// What the columns got. A column that is hidden has the width that it would have, and without columns it is 0.
+@property(nonatomic, readonly) CGFloat primaryColumnWidth, supplementaryColumnWidth;
 - (void)setViewController:(nullable UIViewController *)vc forColumn:(UISplitViewControllerColumn)column;
 - (nullable __kindof UIViewController *)viewControllerForColumn:(UISplitViewControllerColumn)column;
 - (void)showColumn:(UISplitViewControllerColumn)column;

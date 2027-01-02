@@ -23,7 +23,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
     _align = NSTextAlignmentCenter;
     self.showsVerticalScrollIndicator = NO;
     self.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
-    self.decelerationRate = 0.99;
+    self.decelerationRate = UIScrollViewDecelerationRateNormal;  // measured on iOS 18.0 and 27.2
     self.alwaysBounceVertical = YES;
     self.delegate = self;
     [self addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(simTap:)]];
@@ -155,6 +155,9 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 - (SIMPickerStyle)simStyleForComponent:(NSInteger)c { return (SIMPickerStyle){NSTextAlignmentCenter, 0}; }
 - (CGFloat)simFaintnessOfRow:(NSInteger)r component:(NSInteger)c { return 0.36; }
 - (CGFloat)simBandInset { return 9; }
+- (void)simPutOnGlass {
+  _band.backgroundColor = [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return t.userInterfaceStyle == UIUserInterfaceStyleDark ? [UIColor colorWithWhite:1 alpha:0.085] : [UIColor colorWithWhite:0 alpha:0.08]; }];
+}
 - (UIView *)simViewForRow:(NSInteger)r component:(NSInteger)c old:(UIView *)old {
   id<UIPickerViewDelegate> d = _delegate;
   if ([d respondsToSelector:@selector(pickerView:viewForRow:forComponent:reusingView:)]) return [d pickerView:self viewForRow:r forComponent:c reusingView:old];

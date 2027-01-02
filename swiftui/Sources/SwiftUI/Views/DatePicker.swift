@@ -59,7 +59,7 @@ public struct DatePicker<Label: View>: View {
             }
             // Both hang from the whole control.
             .floating(isPresented: $showsDate, width: 320, gap: -12, glassRadius: 28.5) { CalendarPicker(selection: limited, range: range, dates: dates, isPopup: true) }
-            .floating(isPresented: $showsTime, width: 232, gap: -12, glassRadius: 28.5) { DateWheels(selection: limited, components: .hourAndMinute, dates: dates, height: 172).padding(EdgeInsets(top: 16, leading: 7, bottom: 16, trailing: 7)) }, isRoomy: true)
+            .floating(isPresented: $showsTime, width: 232, gap: -12, glassRadius: 28.5) { DateWheels(selection: limited, components: .hourAndMinute, dates: dates, height: 172, isOnGlass: true).padding(EdgeInsets(top: 16, leading: 7, bottom: 16, trailing: 7)) }, isRoomy: true)
         case .graphical:
             VStack(spacing: 0) {
                 // On iOS 27 the calendar keeps a distance from the leading side only.
@@ -70,7 +70,7 @@ public struct DatePicker<Label: View>: View {
                         Text(verbatim: "Time")
                         Spacer()
                         field(dates.string(selection, time: .short), $showsTime, name: components.contains(.date) ? nil : "Time Picker")
-                            .floating(isPresented: $showsTime, width: 232, gap: -12, glassRadius: 28.5) { DateWheels(selection: limited, components: .hourAndMinute, dates: dates, height: 172).padding(EdgeInsets(top: 16, leading: 7, bottom: 16, trailing: 7)) }
+                            .floating(isPresented: $showsTime, width: 232, gap: -12, glassRadius: 28.5) { DateWheels(selection: limited, components: .hourAndMinute, dates: dates, height: 172, isOnGlass: true).padding(EdgeInsets(top: 16, leading: 7, bottom: 16, trailing: 7)) }
                     }
                     .padding(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                 }
@@ -415,20 +415,20 @@ private struct WheelCoast: CustomAnimation {
 }
 /// The gray bar behind the selected rows. On iOS 27 it is a capsule in front of them.
 private struct WheelBand: ViewModifier {
-    let inset: CGFloat
+    let inset: CGFloat, isOnGlass: Bool
     @Environment(\.usesGlass) private var usesGlass
     func body(content: Content) -> some View {
         content.background { if !usesGlass { RoundedRectangle(cornerRadius: 8).fill(Color.tertiaryFill.opacity(0.8)).frame(height: 34).padding(.horizontal, inset) } }
-            .overlay { if usesGlass { Capsule(style: .circular).fill(Color.quaternaryFill).frame(height: 34).padding(.horizontal, inset).allowsHitTesting(false).accessibilityHidden(true) } }
+            .overlay { if usesGlass { Capsule(style: .circular).fill(isOnGlass ? Color.adaptive(0x000000, 0xFFFFFF, 0.08, 0.085) : Color.quaternaryFill).frame(height: 34).padding(.horizontal, inset).allowsHitTesting(false).accessibilityHidden(true) } }
     }
 }
-extension View { func wheelBand(inset: CGFloat = 0) -> some View { modifier(WheelBand(inset: inset)) } }
+extension View { func wheelBand(inset: CGFloat = 0, isOnGlass: Bool = false) -> some View { modifier(WheelBand(inset: inset, isOnGlass: isOnGlass)) } }
 
 struct DateWheels: View {
     @Binding var selection: Date
     let components: DatePickerComponents, dates: DateFormats
     var hidesDay = false
-    var height: CGFloat = 216
+    var height: CGFloat = 216, isOnGlass = false
     var limits: ClosedRange<Date> = .distantPast ... .distantFuture
     private func isAllowed(_ year: Int, _ month: Int) -> Bool {
         let calendar = dates.calendar, start = dates.startOfMonth(dates.changing(selection, year: year, month: month, day: 1))
@@ -470,6 +470,6 @@ struct DateWheels: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity).frame(height: height).wheelBand(inset: hidesDay ? 0 : 9).wheelPicker()
+        .frame(maxWidth: .infinity).frame(height: height).wheelBand(inset: hidesDay ? 0 : 9, isOnGlass: isOnGlass).wheelPicker()
     }
 }

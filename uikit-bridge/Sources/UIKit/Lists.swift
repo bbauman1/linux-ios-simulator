@@ -642,6 +642,8 @@ open class UITableViewDiffableDataSource<SectionIdentifierType: Hashable, ItemId
 public struct CAFrameRateRange: Hashable, Sendable {
     public var minimum, maximum, preferred: Float
     public init(minimum: Float, maximum: Float, preferred: Float? = nil) { self.minimum = minimum; self.maximum = maximum; self.preferred = preferred ?? 0 }
+    /// The name that Swift gives the field of the C structure
+    public init(minimum: Float, maximum: Float, __preferred: Float) { self.init(minimum: minimum, maximum: maximum, preferred: __preferred) }
     init(_ c: SOF3) { minimum = c.a; maximum = c.b; preferred = c.c }
     public static let `default` = CAFrameRateRange(minimum: 0, maximum: 0)
 }

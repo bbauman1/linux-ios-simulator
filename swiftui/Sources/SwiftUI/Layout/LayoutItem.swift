@@ -113,6 +113,9 @@ struct RenderContext {
     var viewport: ScrollViewport?
     /// Belongs to the screen around this.
     var zoom: ZoomBox?
+    /// The glass container around this, and how far `.offset` has moved what is being drawn since then.
+    var glassMemory: GlassMemory?
+    var glassOffset = CGSize.zero
     /// Receives the frames of the next layout container's children, in window coordinates.
     var reportChild: ((CGRect) -> Void)?
     /// Where a section of the lazy container around this ends, in window coordinates. Also known when its rows are far away.
