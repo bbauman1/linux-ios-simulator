@@ -99,7 +99,7 @@ build Foundation -D SIM_OBJC_RUNTIME -enable-bare-slash-regex "${own[@]}" "$out"
 touch "$out/include/Foundation.swiftmodule"  # also when only its headers changed, so that simbuild builds apps again
 cp -r "$here/../../frameworks/modules/UniformTypeIdentifiers" "$out/include/"
 cp "$here/objc/UniformTypeIdentifiers.h" "$out/include/UniformTypeIdentifiers/"; sed -i 's/^module .*{$/&\n  header "UniformTypeIdentifiers.h"\n  export */' "$out/include/UniformTypeIdentifiers/module.modulemap"
-printf '%s\n' '@_exported import UniformTypeIdentifiers' '@_exported import CoreFoundation' 'import Foundation' \
+printf '%s\n' '@_exported import UniformTypeIdentifiers' '@_exported import CoreFoundation' '@_exported import Foundation' \
   '@_exported import struct Foundation.UTType' '@_exported import struct Foundation.UTTagClass' > "$out/tmp/UniformTypes.swift"
 build UniformTypeIdentifiers -import-underlying-module "$out/tmp/UniformTypes.swift"
 printf '#!/bin/bash\nmapfile -t F < %q\nexec %q "${F[@]}" "$@"\n' "$out/flags" "$SWIFTC" > "$out/swiftc-os"; chmod +x "$out/swiftc-os"
