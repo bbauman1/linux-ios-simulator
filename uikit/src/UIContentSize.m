@@ -53,7 +53,7 @@ void SIMHostSetContentSizeCategory(UIContentSizeCategory c) {
                                                   userInfo:@{UIContentSizeCategoryNewValueKey : c}];
 }
 
-// Point size and leading, from the Human Interface Guidelines.
+// Point size and leading, from the Human Interface Guidelines. Measured otherwise: 36 for title 1 at XL, 51 for the headline at AX4, 29 for caption 2 at AX2.
 typedef struct { uint8_t size, line; } Size;
 static const Size kSizes[12][11] = {
     // Large title, titles 1 to 3, headline, body, callout, subheadline, footnote, captions 1 and 2
@@ -65,9 +65,9 @@ static const Size kSizes[12][11] = {
     {{38, 46}, {32, 39}, {26, 32}, {24, 30}, {21, 26}, {21, 26}, {20, 25}, {19, 24}, {17, 22}, {16, 21}, {15, 20}},  // XXL
     {{40, 48}, {34, 41}, {28, 34}, {26, 32}, {23, 29}, {23, 29}, {22, 28}, {21, 28}, {19, 24}, {18, 23}, {17, 22}},  // XXXL
     {{44, 52}, {38, 46}, {34, 41}, {31, 38}, {28, 34}, {28, 34}, {26, 32}, {25, 31}, {23, 29}, {22, 29}, {20, 25}},  // AX1
-    {{48, 57}, {43, 51}, {39, 47}, {37, 44}, {33, 40}, {33, 40}, {32, 39}, {30, 37}, {27, 33}, {26, 32}, {24, 30}},  // AX2
+    {{48, 57}, {43, 51}, {39, 47}, {37, 44}, {33, 40}, {33, 40}, {32, 39}, {30, 37}, {27, 33}, {26, 32}, {24, 29}},  // AX2
     {{52, 61}, {48, 57}, {44, 52}, {43, 51}, {40, 48}, {40, 48}, {38, 46}, {36, 43}, {33, 40}, {32, 39}, {29, 35}},  // AX3
-    {{56, 66}, {53, 62}, {50, 59}, {49, 58}, {47, 56}, {47, 56}, {44, 52}, {42, 50}, {38, 46}, {37, 44}, {34, 41}},  // AX4
+    {{56, 66}, {53, 62}, {50, 59}, {49, 58}, {47, 51}, {47, 56}, {44, 52}, {42, 50}, {38, 46}, {37, 44}, {34, 41}},  // AX4
     {{60, 70}, {58, 68}, {56, 66}, {55, 65}, {53, 62}, {53, 62}, {51, 60}, {49, 58}, {44, 52}, {43, 51}, {40, 48}},  // AX5
 };
 static Size SizeFor(NSString *style, NSInteger category) {
