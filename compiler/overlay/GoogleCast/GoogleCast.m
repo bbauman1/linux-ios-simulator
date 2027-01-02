@@ -163,8 +163,8 @@ static GCKCastContext *shared;
 + (void)setSharedInstanceWithOptions:(GCKCastOptions *)options {
   if (shared) return;
   NSLog(@"Google Cast is a stand-in in tapsim. It finds no devices.");
-  shared = [GCKCastContext new];
-  shared->_sessionManager = [GCKSessionManager new];
+  shared = [[(id)self alloc] init];
+  shared->_sessionManager = [[(id)GCKSessionManager.class alloc] init];
   shared->_discoveryManager = [GCKDiscoveryManager new];
 }
 + (GCKCastContext *)sharedInstance {
