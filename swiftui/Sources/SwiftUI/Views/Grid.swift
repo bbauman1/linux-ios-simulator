@@ -104,9 +104,10 @@ public struct GridLayout: Layout {
             }
         }
         order = order.enumerated().sorted { $0.element.stretch == $1.element.stretch ? $0.offset < $1.offset : $0.element.stretch < $1.element.stretch }.map(\.element)
-        func columns(_ cell: Cell) -> Range<Int> { cell.info.unsized.contains(.horizontal) ? 0..<0 : cell.info.row == nil ? 0..<count : cell.column..<min(cell.column + cell.info.span, count) }
         var inColumn = [Int](repeating: 0, count: count), inRow = [Int](repeating: 0, count: solution.rows.count)
-        for (cell, row, _) in order { inRow[row] += 1; for column in columns(cell) { inColumn[column] += 1 } }
+        for (cell, row, _) in order { inRow[row] += 1; if isSingle(cell) { inColumn[cell.column] += 1 } }
+        // With cells over some of the columns, no column counts as closed.
+        let neverCloses = cells.contains { $0.info.row != nil && $0.info.span > 1 && $0.info.span < count && !$0.info.unsized.contains(.horizontal) }
         var left = CGSize(width: max((p.width ?? 0) - gaps, 0), height: max((p.height ?? 0) - solution.gaps.reduce(0, +), 0))
         var waiting = (columns: count, rows: solution.rows.count), next = 0
         while next < order.count {
@@ -120,9 +121,9 @@ public struct GridLayout: Layout {
                 if !cell.info.unsized.contains(.vertical) { solution.heights[row] = max(solution.heights[row], size.height) }
             }
             for (cell, row, _) in together {
-                for column in columns(cell) {
-                    inColumn[column] -= 1
-                    if inColumn[column] == 0 { waiting.columns -= 1; if left.width.isFinite { left.width = max(left.width - solution.widths[column], 0) } }
+                if isSingle(cell), !neverCloses {
+                    inColumn[cell.column] -= 1
+                    if inColumn[cell.column] == 0 { waiting.columns -= 1; if left.width.isFinite { left.width = max(left.width - solution.widths[cell.column], 0) } }
                 }
                 inRow[row] -= 1
                 if inRow[row] == 0 { waiting.rows -= 1; if left.height.isFinite { left.height = max(left.height - solution.heights[row], 0) } }

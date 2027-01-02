@@ -30,4 +30,18 @@ import Testing
         let offers = Offers(), h = host(301, 90, two(offers).fixedSize(horizontal: false, vertical: true)); h.update()
         #expect(Array(after(offers).prefix(4)) == ["a 150.0 nil", "b 150.0 nil", "c 150.0 nil", "d 220.0 nil"])
     }
+    /// Measured with the page "grid-spans".
+    @Test func cellsOverAllColumnsDontHoldTheOthersBack() {
+        func box(_ name: String) -> some View { Color.red.accessibilityElement().accessibilityLabel(name) }
+        let h = host(300, 50, Grid(horizontalSpacing: 4, verticalSpacing: 4) {
+            GridRow { box("1"); box("2").frame(width: 50, height: 20) }
+            GridRow { box("3").gridCellColumns(2) }
+        })
+        #expect(h.element(label: "1")?.frame == [0, 0, 246, 23]); #expect(h.element(label: "3")?.frame == [0, 27, 300, 23])
+    }
+    /// Measured with the page "list-widths" on iOS 18.0. On iOS 27.2 the margins stay the same.
+    @Test(arguments: [(320.0, 16.0, 32.0), (360, 20, 36), (374, 20, 40)]) func narrowListsHaveSmallerMargins(_ width: Double, _ card: Double, _ text: Double) throws {
+        let h = host(CGFloat(width), 200, List { Text("Row").listRowBackground(Color.red.accessibilityElement().accessibilityLabel("card")) }); h.update(); h.update()
+        #expect(h.element(label: "card")?.frame[0] == card); #expect(h.element(label: "Row")?.frame[0] == text)
+    }
 }
