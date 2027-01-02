@@ -142,6 +142,7 @@ public enum ToolSteps {
             // Swiftly puts itself in place of every tool, and refuses to be started by a tool that it started. Its swiftc says where the real one is.
             if real.lastPathComponent == "swiftly" { places = [try resourceFolder(of: compiler).deletingLastPathComponent.deletingLastPathComponent.appending(path: "bin")] }
         }
+        for object in objects(in: command) where object.contains(".mm") { keepPrivateGroups(in: object) }
         let command = command + librariesForObjectiveC(command)
         if let tool = places.map({ $0.appending(path: "swift-autolink-extract") }).first(where: FileManager.default.isExecutableFile(atPath:)) {
             setenv(autolinkVariable, tool, 1)
@@ -152,8 +153,37 @@ public enum ToolSteps {
 
     /// Flags for frameworks that only Objective-C files import. Clang notes their libraries in the objects in a way that Linux's linker passes over.
     static func librariesForObjectiveC(_ command: [String]) -> [String] {
-        let words = command.flatMap { $0.hasPrefix("@") ? splitWords(readText(String($0.dropFirst())) ?? "") : [$0] }
-        return Set(words.filter { $0.hasSuffix(".o") }.flatMap { linkedLibraries(of: $0) }.filter { $0.hasPrefix("swift") }).sorted().map { "-l" + $0 }
+        Set(objects(in: command).flatMap { linkedLibraries(of: $0) }.filter { $0.hasPrefix("swift") }).sorted().map { "-l" + $0 }
+    }
+
+    private static func objects(in command: [String]) -> [String] {
+        command.flatMap { $0.hasPrefix("@") ? splitWords(readText(String($0.dropFirst())) ?? "") : [$0] }.filter { $0.hasSuffix(".o") }
+    }
+
+    /// The linker keeps one of several groups of the same name, as templates need. Clang also puts the private functions in such groups that copy
+    /// and destroy what a block holds, if that is a C++ value of a type that only its file knows, such as a lambda. Then two files have different
+    /// functions of the same name, and the linker stops with "relocation refers to a discarded section". Here those groups are marked as not shared.
+    static func keepPrivateGroups(in object: String) {
+        guard let file = try? Data(contentsOf: URL(fileURLWithPath: object), options: .alwaysMapped), file.count > 64, file.starts(with: [0x7f, 0x45, 0x4c, 0x46, 2, 1]) else { return }
+        var marks: [Int] = []
+        file.withUnsafeBytes { bytes in
+            func read<T: FixedWidthInteger>(_ at: Int, _: T.Type) -> Int { at >= 0 && at <= bytes.count - MemoryLayout<T>.size ? Int(truncatingIfNeeded: bytes.loadUnaligned(fromByteOffset: at, as: T.self)) : 0 }
+            let table = read(40, UInt64.self)
+            func section(_ index: Int) -> Int { table + index * 64 }
+            for index in 0..<read(60, UInt16.self) where read(section(index) + 4, UInt32.self) == 17 {  // SHT_GROUP
+                // Its link is the table of symbols, and its info the symbol that it is named after.
+                let group = read(section(index) + 24, UInt64.self), symbols = read(section(read(section(index) + 40, UInt32.self)) + 24, UInt64.self)
+                let symbol = symbols + 24 * read(section(index) + 44, UInt32.self), isLocal = symbol + 24 <= bytes.count && read(symbol + 4, UInt8.self) >> 4 == 0
+                if isLocal, read(group, UInt32.self) == 1 { marks.append(group) }
+            }
+        }
+        guard !marks.isEmpty, let handle = FileHandle(forWritingAtPath: object) else { return }
+        defer { try? handle.close() }
+        var before = stat()
+        let isKnown = fstat(handle.fileDescriptor, &before) == 0
+        for mark in marks { try? handle.seek(toOffset: UInt64(mark)); try? handle.write(contentsOf: Data(count: 4)) }
+        // Ninja compiles a file again if its object is newer than it remembers.
+        if isKnown { _ = futimens(handle.fileDescriptor, [before.st_atim, before.st_mtim]) }
     }
 
     /// The older Swift driver in the compiler for Objective-C always starts its own tool. But it tells which two programs it would run, the

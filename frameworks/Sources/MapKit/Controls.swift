@@ -68,7 +68,7 @@ private final class Watcher {
   deinit { NotificationCenter.default.removeObserver(token) }
 }
 
-/*@objc(MKUserTrackingButton)*/ @preconcurrency @MainActor open class MKUserTrackingButton: UIButton, @unchecked Sendable {
+/*@objc(MKUserTrackingButton)*/ /*@objcMembers*/ @preconcurrency @MainActor open class MKUserTrackingButton: UIButton, @unchecked Sendable {
   open weak var mapView: MKMapView? { didSet { setUp() } }
   private var isReady = false
   public convenience init(mapView: MKMapView?) { self.init(type: .system); frame.size = CGSize(width: 44, height: 44); self.mapView = mapView; setUp() }
@@ -87,13 +87,13 @@ private final class Watcher {
   }
   open override var intrinsicContentSize: CGSize { CGSize(width: 44, height: 44) }
 }
-/*@objc(MKUserTrackingBarButtonItem)*/ @preconcurrency @MainActor open class MKUserTrackingBarButtonItem: UIBarButtonItem, @unchecked Sendable {
+/*@objc(MKUserTrackingBarButtonItem)*/ /*@objcMembers*/ @preconcurrency @MainActor open class MKUserTrackingBarButtonItem: UIBarButtonItem, @unchecked Sendable {
   open weak var mapView: MKMapView?
   public convenience init(mapView: MKMapView?) { self.init(customView: MKUserTrackingButton(mapView: mapView)); self.mapView = mapView }
 }
 
 /// Shows where north is once the map is turned, and turns it back.
-/*@objc(MKCompassButton)*/ @preconcurrency @MainActor open class MKCompassButton: UIView, @unchecked Sendable {
+/*@objc(MKCompassButton)*/ /*@objcMembers*/ @preconcurrency @MainActor open class MKCompassButton: UIView, @unchecked Sendable {
   open weak var mapView: MKMapView? { didSet { watcher = Watcher(mapView) { [weak self] in self?.update() }; update() } }
   open var compassVisibility = MKFeatureVisibility.adaptive { didSet { update() } }
   private var watcher: Watcher?
@@ -145,10 +145,10 @@ final class MKCompassView: MKCompassButton {}
   let value = longest / unit, power = pow(10, log10(max(value, 1e-6)).rounded(.down)), round = name == "mi" && value < 1 ? [0.5, 0.25].first { $0 <= value } ?? 0.125 : [5.0, 2.5, 2, 1].map { $0 * power }.first { $0 <= value } ?? power
   return (round * unit / point, round.formatted(.number.precision(.fractionLength(0...3))) + " " + name)
 }
-/*@objc(MKScaleView)*/ @preconcurrency @MainActor open class MKScaleView: UIView, @unchecked Sendable {
+/*@objc(MKScaleView)*/ /*@objcMembers*/ @preconcurrency @MainActor open class MKScaleView: UIView, @unchecked Sendable {
   open weak var mapView: MKMapView? { didSet { watcher = Watcher(mapView) { [weak self] in self?.update() }; update() } }
   open var scaleVisibility = MKFeatureVisibility.adaptive { didSet { isHidden = scaleVisibility == .hidden } }
-  public enum Alignment: Int, Sendable { case leading, trailing }
+  /*@objc(MKScaleViewAlignment)*/ public enum Alignment: Int, Sendable { case leading, trailing }
   open var legendAlignment = Alignment.leading
   private var watcher: Watcher?, shown = 0.0
   public convenience init(mapView: MKMapView?) { self.init(frame: CGRect(x: 0, y: 0, width: 140, height: 20)); self.mapView = mapView; watcher = Watcher(mapView) { [weak self] in self?.update() } }
