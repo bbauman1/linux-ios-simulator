@@ -12,18 +12,6 @@
    "on": "958877fb79aaed4ec0376f60c6d0aa2076d147e5"
   },
   {
-   "pr": 1000272,
-   "branch": "apps/fourth",
-   "sha": "24d2f966e3c1a39ce6fafcb72e5538543e0f8bd2",
-   "title": "Untried apps: the gaps of about 70 more that now open",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95vVtcJjeHBU3dA7Jdg8QvL)_\n\nThe next gaps that open source apps showed when built and opened unedited.\n\nUIKit and the bridge\n- Pictures in tab bars, bar buttons and segmented controls take the color around them, unless they ask to keep their own\n- `isSubclass(of:)` of a class that is only known as `AnyClass`\n- Objects on the pasteboard: `setObjects`, and attributed strings as item providers\n- A compositional layout can't be made without a section\n- Steppers show pictures set with `setIncrementImage`, a refresh control can be made with a frame, presentation controllers have `overrideTraitCollection`\n- `UIButton.appearance().layer` gives a layer, where it ended Swift apps before\n- Keyboards take the light or dark look of their field\n- `accessibilityIdentifier` belongs to views, bar items, actions, menu items and images only, so a page can have its own property of this name\n- A window that the app's own scene delegate shows stays in front of SwiftUI's (SlideKit)\n- Presentation controllers are content containers, `UICollectionViewFlowLayout.automaticSize` works as the item size, `UIActionHandler` has its Swift name\n- Libraries that ask the screen for its camera area and the radius of its corners get the simulated device's (TopNotch)\n- Many classes of the frameworks are bound to the main actor without errors in Swift 5 apps\n- 177 more classes belong to the main actor, as Apple's do. Without that, apps in Swift 6 that subclass or hold them didn't compile\n- `perform` on objects that are known by a protocol only\n\nSwiftUI\n- Images in tabs take the tab's color\n- A navigation stack below other views keeps its backgrounds to itself. It covered the chart above it before\n- Roles of scenes, titles of links as localized resources, `Text.LineStyle(nsUnderlineStyle:)`, `Image(_internalSystemName:)`\n- A text with `Int.max` lines no longer ends the app\n- Text fields without autocorrection show no suggestions above the keys\n- `Shape.capsule(style:)`, `DatePicker.Components`, `Font.default`, `allowsTightening`, `autocorrectionDisabled` and `lineHeight` in the environment, line heights in attributed strings\n- Objects in focus: `FocusedValue(Type.self)`, `focusedValue(_:)` and `focusedSceneValue(_:)` for observable objects\n- Navigation links with a title and a selection or a switch, grid items that can be compared, settings of web pages for media and device access\n- `buttonStyle` can be called off the main actor, and toolbars have the placement `title`\n- A hosting controller gives its contents to libraries that draw them themselves (Lottie, Epoxy)\n\nRendering\n- Variable fonts give out all their named looks, such as the filled icons of an icon font, and not only their weights\n\nFoundation and other frameworks\n- Sets of Objective-C from array literals, all of `CFStringEncodings`, `Unmanaged.autorelease()`\n- Snippets of App Intents that show different views, sound buffers over the app's own memory (`bufferListNoCopy`)\n- `SOCK_STREAM` and its siblings are numbers, `memset_s`, `F_GETPATH`, `setUbiquitous`, `EKEvent()`\n- Live activities whose state isn't Sendable, and delegates of notifications with Sendable handlers\n- `MPNowPlayingSession(players:)`, unions of App Intents without a display name, choices of an intent that begin with a small letter\n\nPackages with Objective-C\n- `SWIFTPM_MODULE_BUNDLE`, for packages such as MJRefresh and SVProgressHUD\n- Headers of packages see Core Foundation's types (SDWebImage)\n- Swift Crypto takes CryptoKit here too, and packages can have a module named Runtime (CombineCocoa)\n- `Security/SecPolicy.h`, `CFUUIDGetTypeID` and Core Text's types in headers that Swift reads\n- Macros of App Intents and Core Data, `NSFoundationVersionNumber`, `NSValue.value(of:)`, fonts of Core Text as UIKit's, and an app's own `handle(_:)`\n\nBuilding\n- Packages that only tests use are left out when an app is built. Many need a Mac, and stopped the app\n- Objective-C files that only send messages choose the compiler for Objective-C\n- `mode_t` and `off_t` are clear in builds with Objective-C, and UIKit comes with the access level of the SwiftUI import beside it (SwiftUI Introspect)\n- `DispatchSerialQueue`, also as the executor of an actor\n- Lottie is built from its source where an app asks for the package with the ready library\n- Files made for intents and Core ML models may have the name of a file of the app\n- A data model that a package copies is compiled\n- Macros that use Foundation's members of strings get Foundation, which Swift Syntax brings along on a Mac\n\n- An app's own `Util.h` or `Net.h` no longer hides the C library's header of that name\n- Code that asks the system for its name with `sysctl` needs only Foundation, and `#Preview` with a UIKit view needs no import of UIKit\n- SwiftUI, charts, MapKit and CloudKit build with the compiler for Objective-C again\n\n- Options such as `UIInterfaceOrientationMask` are plain numbers in C++, as with Apple\n- Blocks given to the main run loop run before the first layout, so a list filled with `receive(on: RunLoop.main)` has its rows from the start\n- `#Preview` with a UIKit view, and UIKit's fonts in files with Core Text alone, in builds with Objective-C\n\n- Bitmap contexts with the alpha first (`kCGImageAlphaPremultipliedFirst` in big endian order) for Objective-C apps\n- Stream tasks of `URLSession` by name, which Alamofire 4 mentions; making one stops the app\n\nSource rewriter\n- `Self.description()` in an extension gives the name that a class chose for itself, as cells do for their nibs\n- Types in texts, such as `\"\\(type(of: x))\"`, are text, so a Logger takes them\n- `isEqual` in loops over objects of any class\n- Overrides of `description`, `isEqual` and `hash` in extensions, and touches that are only known as `AnyObject`\n- `isEqual` of objects that are only known as `AnyObject`\n- Private types inside an actor stay private\n\nIcons: 18 sports and exercises and 51 others, with measured sizes.\n\nChecked with the tests of each part and with the apps themselves.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r2GvZLYRi5JvbZWe6",
-   "since": 1798857859.81405,
-   "hurry": false,
-   "ok": "24d2f966e3c1a39ce6fafcb72e5538543e0f8bd2",
-   "on": "afe38cd937d7778496f6be14346a55b9314166b0",
-   "pull": 728
-  },
-  {
    "pr": 1000278,
    "branch": "rendering/engine",
    "sha": "69e76d8281f4a7402c39365f99bbfe46148439ec",
@@ -132,18 +120,6 @@
    "on": "afe38cd937d7778496f6be14346a55b9314166b0"
   },
   {
-   "pr": 1000319,
-   "branch": "scripts/stamp-once",
-   "sha": "bd4f0fbfa480db9cf0ffd1029eefa343bf3ce96c",
-   "title": "Compile the modules for Objective-C once, not again for the next app",
-   "body": "The first app with Objective-C compiles Foundation, UIKit, SwiftUI and the other frameworks for that compiler, which takes 10 to 25 minutes. Python left a cache file in `compiler/overlay` while doing so, and that counted as a change, so the next app compiled all of them a second time. Python's cache folders no longer count.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
-   "since": 1798866511.7825985,
-   "hurry": false,
-   "ok": "bd4f0fbfa480db9cf0ffd1029eefa343bf3ce96c",
-   "on": "958877fb79aaed4ec0376f60c6d0aa2076d147e5",
-   "pull": 727
-  },
-  {
    "pr": 1000320,
    "branch": "glass/layers",
    "sha": "172979c3e33d33bb497b82840d45b03ca98a3c48",
@@ -153,29 +129,6 @@
    "hurry": false,
    "ok": "172979c3e33d33bb497b82840d45b03ca98a3c48",
    "on": "afe38cd937d7778496f6be14346a55b9314166b0"
-  },
-  {
-   "pr": 1000321,
-   "branch": "swiftui/merge",
-   "sha": "22d40a50fadeb5a6ae64d261442e07cc4fe067bc",
-   "title": "Edited rows named as on iOS, and quicker moving shapes",
-   "body": "Small SwiftUI improvements for lists and moving pages.\n\n- The marks of a list in editing have the names, roles and sizes from Apple's accessibility tree (\"remove\" with the identifier minus.circle.fill, and \"Reorder\" as a button as high as the row). Handles can be grabbed along their whole height.\n- Shapes that stay the same keep their layout while a page moves: 600 moving circles take 8% less processor time a frame.\n\nChecked: all SwiftUI tests with and without the system frameworks, and 86 pictures of five test apps are unchanged.",
-   "since": 1798866893.155697,
-   "hurry": false,
-   "ok": "22d40a50fadeb5a6ae64d261442e07cc4fe067bc",
-   "on": "958877fb79aaed4ec0376f60c6d0aa2076d147e5",
-   "pull": 729
-  },
-  {
-   "pr": 1000323,
-   "branch": "uikit/core",
-   "sha": "552da0666191efd6794ebfb1dbaae1cad0414eb0",
-   "title": "Rows with pickers, timers with a target, and the older launch method",
-   "body": "Found by running open source example apps (Eureka, preview-transition and others) page by page.\n\n- **Rows of a table** whose cell has empty labels and an app's own views held by constraints now get the height that these views ask for. Pickers that open between rows were 44 points high.\n- **Timers with a target** wait for their interval before they fire the first time, and keep their `userInfo`. Two timers inside the network service and map modules fired at once for the same reason.\n- **Patterns** such as `if case let font as UIFont = value` build.\n- **`applicationDidFinishLaunching(_:)`** is called in apps that don't have the newer method.\n\nTests: new ones for the rows, the timers and the launch method. The map control's timer has no test of its own.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
-   "since": 1798867468.3010013,
-   "ok": "552da0666191efd6794ebfb1dbaae1cad0414eb0",
-   "on": "757d7d830762b7301272138d8b7569375ef2e91e",
-   "pull": 730
   }
  ],
  "refused": {
@@ -288,10 +241,6 @@
  ],
  "failed": [],
  "landed": [
-  1000137,
-  1000134,
-  1000125,
-  1000094,
   1000102,
   1000094,
   1000121,
@@ -487,7 +436,11 @@
   1000294,
   1000294,
   1000317,
-  1000291
+  1000291,
+  1000319,
+  1000272,
+  1000321,
+  1000323
  ],
  "last": 1000323,
  "pulls": {
