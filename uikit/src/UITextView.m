@@ -475,6 +475,12 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
     _upDownX = x;
   }
 }
+// On Apple, a tap in the text is a gesture of the text view's own. It wins over one of the views around it, unless the app lets both happen.
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g {
+  if (!_editable || g.view == self || ![self isDescendantOfView:g.view] || ![g isKindOfClass:[UITapGestureRecognizer class]]) return [super gestureRecognizerShouldBegin:g];
+  id<UIGestureRecognizerDelegate> d = g.delegate;
+  return [d respondsToSelector:@selector(gestureRecognizer:shouldRecognizeSimultaneouslyWithGestureRecognizer:)] && [d gestureRecognizer:g shouldRecognizeSimultaneouslyWithGestureRecognizer:self.panGestureRecognizer];
+}
 - (void)touchesEnded:(NSSet *)ts withEvent:(UIEvent *)e {
   UITouch *t = ts.anyObject;
   [super touchesEnded:ts withEvent:e];

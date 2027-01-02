@@ -446,6 +446,15 @@ static void TestControlsAndGestures(void) {
   p.enabled = NO;
   SIMHostTap(CGPointMake(150, 320));
   CHECK(p.downs == 2);
+  // Nor the taps in a text.
+  UITextView *text = [[UITextView alloc] initWithFrame:CGRectMake(100, 400, 200, 100)];
+  [root addSubview:text];
+  SIMHostTap(CGPointMake(150, 430));
+  CHECK(other.taps == 2 && text.isFirstResponder, "%d", other.taps);
+  text.editable = NO;
+  SIMHostAdvance(0.5);
+  SIMHostTap(CGPointMake(150, 430));
+  CHECK(other.taps == 3, "%d", other.taps);
 
   root = FreshRoot();
   Probe *q = [Probe new];

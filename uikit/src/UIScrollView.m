@@ -585,6 +585,8 @@ static const char kVeils;
   }];
 }
 - (void)setZoomScale:(CGFloat)s animated:(BOOL)animated {
+  // No news for the delegate, or one that sets the scale of several canvases alike, as they zoom, would never end.
+  if (!animated && MAX(_minimumZoomScale, MIN(_maximumZoomScale, s)) == self.zoomScale) return;
   CGRect b = self.bounds;
   UIView *v = [self simZoomView];
   id<UIScrollViewDelegate> d = self.simDelegate;
