@@ -48,6 +48,10 @@ extension Button where Label == SwiftUI.Label<Text, Image> {
 extension Toggle {
   @preconcurrency @MainActor public init(isOn: Bool, intent: some AppIntent, @ViewBuilder label: () -> Label) { self.init(isOn: Binding(get: { isOn }, set: { _ in run(intent) }), label: label) }
 }
+extension Toggle where Label == Text {
+  @preconcurrency @MainActor public init(_ titleKey: LocalizedStringKey, isOn: Bool, intent: some AppIntent) { self.init(isOn: isOn, intent: intent) { Text(titleKey) } }
+  @_disfavoredOverload @preconcurrency @MainActor public init(_ title: some StringProtocol, isOn: Bool, intent: some AppIntent) { self.init(isOn: isOn, intent: intent) { Text(title) } }
+}
 
 /// How to ask Siri for an intent. There is no Siri here, so the tip is only a picture of one.
 public struct SiriTipView<Intent: AppIntent>: View {
