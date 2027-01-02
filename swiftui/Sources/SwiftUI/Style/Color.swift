@@ -448,6 +448,7 @@ extension EnvironmentValues {
             if name.contains(".badge.minus") { return [.color(Color.red.resolve(in: self)), paint] }
             if name.contains(".badge.plus") { return [.color(Color.green.resolve(in: self)), paint] }
             if name == "checkmark.square.fill", !usesGlass { return [.color(Color.white.resolve(in: self)), .color(Color.blue.resolve(in: self))] }
+            if let weather = Self.weather(name) { return weather.map { .color($0.resolve(in: self)) } }
             guard let own = Self.symbolColors.first(where: { name == $0.key || name.hasPrefix($0.key + ".") })?.value, !hasBadge, !name.contains(".slash") else {
                 return isFilled ? [.color(Color.white.resolve(in: self)), paint] : []
             }
@@ -457,6 +458,16 @@ extension EnvironmentValues {
         }
     }
     func isMulticolor(_ mode: SymbolRenderingMode?) -> Bool { (mode ?? symbolRenderingMode) == .multicolor && !(foregroundStyle?.style is LeveledStyles && mode == nil) }
+    /// White clouds and moons, yellow suns and bolts, blue water, with the front first. From memory.
+    private static func weather(_ name: String) -> [Color]? {
+        let parts = name.split(separator: ".")
+        guard parts.last == "fill", parts.count > 1, !parts.contains("circle"), !parts.contains("slash") else { return nil }
+        let colors: [Substring: Color] = ["cloud": .white, "sun": .yellow, "moon": .white, "stars": .white, "bolt": .yellow, "rain": .cyan, "drizzle": .cyan, "heavyrain": .cyan, "snow": .white, "hail": .white, "sleet": .white, "fog": .gray, "smoke": .gray]
+        if parts[0] == "sun", parts.contains(where: { $0 == "max" || $0 == "min" }) { return [.yellow, .yellow] }
+        guard parts[0] == "cloud" || name == "moon.stars.fill" || name == "bolt.fill" else { return nil }
+        let all = parts.dropLast().compactMap { colors[$0] }
+        return all.count != parts.count - 1 ? nil : all.count == 1 ? [all[0], all[0]] : all
+    }
     /// The symbols with colors of their own. `star.circle.fill`, `xmark.circle.fill` and `plus.circle` are measured, the others from memory.
     private static let symbolColors: [String: Color] = [
         "star.fill": .yellow, "star.circle": .yellow, "xmark.circle": .red, "minus.circle": .red, "plus.circle": .green, "checkmark.circle": .green,
