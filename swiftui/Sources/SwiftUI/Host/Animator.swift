@@ -16,13 +16,22 @@ import Foundation
     /// How far a node is away: 0 in place, 1 gone.
     private struct Presence {
         var target = 0.0, parts: [TransitionPart] = [], motions: [Motion] = []
+        init(target: Double = 0, parts: [TransitionPart] = []) { (self.target, self.parts) = (target, parts) }
         /// How far a menu was from its way when another change interrupted it.
         var fall = 0.0
+        private var from = 0.0, start = 0.0
+        /// How far away a part is that has an animation of its own.
+        func value(_ time: Double, in animation: Animation) -> Double { target + (from - target) * (1 - animation.progress(at: time - start)) }
+        /// Makes the change last until the parts with their own animations have arrived too.
+        mutating func waitForParts() {
+            for case .timed(_, let animation) in parts { motions.append(Motion(delta: [0], animation: animation, start: start)) }
+        }
         func value(_ time: Double) -> Double { motions.reduce(target) { $0 + $1.delta[0] * $1.remaining(time) } }
         mutating func move(to new: Double, from old: Double, _ animation: Animation, _ time: Double) {
             fall = drop(time)
-            target = new
+            (target, from, start) = (new, old, time)
             motions = [Motion(delta: [old - new], animation: animation, start: time)]
+            waitForParts()
         }
         /// How many points a menu on glass hangs away from the straight way between its button and its place.
         func drop(_ time: Double) -> Double {
@@ -239,6 +248,7 @@ import Foundation
             var ghost = ghost
             ghost.presence.move(to: 1, from: ghost.presence.value(time), animation, time)
             ghost.presence.parts = transition.removal
+            ghost.presence.waitForParts()
             ghosts[parent, default: []].append(ghost)
         }
         for id in known where !ids.contains(id) { records[id] = nil; ghosts[id] = nil }
@@ -548,7 +558,7 @@ import Foundation
     private func move(_ node: RenderNode, _ presence: Presence, _ time: Double) -> RenderNode {
         var node = node
         let away = presence.value(time), window = tree?.frame.size ?? .zero, size = node.frame.size
-        func shift(_ edge: Edge, _ size: CGSize) {
+        func shift(_ edge: Edge, _ size: CGSize, _ away: Double) {
             switch edge {
             case .top: node.frame.origin.y -= size.height * away
             case .bottom: node.frame.origin.y += size.height * away
@@ -557,13 +567,16 @@ import Foundation
             }
         }
         for part in presence.parts {
+            var part = part, away = away
+            if case .timed(let own, let animation) = part { (part, away) = (own, presence.value(time, in: animation)) }
             switch part {
+            case .timed: break
             case .opacity: node.opacity *= min(max(1 - away, 0), 1)
             case .blur(let radius): node.blurRadius += max(radius * away, 0)
             case .scale(let x, let y, let anchor): node.transforms.append(.scale(x: max(1 + (x - 1) * away, 0), y: max(1 + (y - 1) * away, 0), anchor: anchor))
             case .offset(let offset): node.frame.origin.x += offset.width * away; node.frame.origin.y += offset.height * away
-            case .move(let edge): shift(edge, size)
-            case .window(let edge, let part): shift(edge, CGSize(width: window.width * part, height: window.height * part))
+            case .move(let edge): shift(edge, size, away)
+            case .window(let edge, let part): shift(edge, CGSize(width: window.width * part, height: window.height * part), away)
             case .unroll(let height, let radius):
                 Self.show(min(max(size.height + (height - size.height) * away, 1), size.height), of: &node, cornerRadius: radius)
                 if let shadow = node.children.indices.first { node.children[shadow].opacity *= min(max(1 - away, 0), 1) }

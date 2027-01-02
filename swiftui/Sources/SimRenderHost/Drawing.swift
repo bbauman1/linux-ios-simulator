@@ -179,6 +179,12 @@ final class KeptGlass {
             node.opacity *= opacity
             return nil
         }
+        // A card: a material behind other things, cut to a shape. The shape is what casts the shadow.
+        if !spread.shadows.isEmpty, let clip = node.clip, !node.clipsEvenOdd, node.mask == nil, node.transforms.isEmpty, node.compositing == nil, node.blendMode == nil, hasMaterial(node, filling: clip.boundingRect) {
+            for shadow in spread.shadows.reversed() { drawShadow(shadow, of: clip, opacity, context) }
+            node.opacity *= opacity
+            return nil
+        }
         // One thing needs no layer to fade.
         if spread.shadows.isEmpty, node.transforms.isEmpty, node.children.isEmpty, case .shape(let path, let paint, let drawing) = node.content {
             node.content = .shape(path, paint.opacity(opacity), drawing)
@@ -460,6 +466,14 @@ final class KeptGlass {
         if node.glassBlend != nil { return true }
         if case .glass = node.content { return true }
         return node.children.contains(where: hasMaterial)
+    }
+    /// Whether a material lies behind everything in this area, which is in the node's own coordinates.
+    private func hasMaterial(_ node: RenderNode, filling area: CGRect) -> Bool {
+        if case .shape(let path, .material, let drawing) = node.content, drawing.stroke == nil { return path.boundingRect.insetBy(dx: -0.5, dy: -0.5).contains(area) }
+        return node.children.contains { child in
+            child.opacity == 1 && child.transforms.isEmpty && child.mask == nil && child.clip.map { $0.boundingRect.insetBy(dx: -0.5, dy: -0.5).contains(area.offsetBy(dx: -child.frame.minX, dy: -child.frame.minY)) } != false
+                && hasMaterial(child, filling: area.offsetBy(dx: -child.frame.minX, dy: -child.frame.minY))
+        }
     }
     private static func isAffine(_ m: [Double]) -> Bool { m[2] == 0 && m[5] == 0 && m[8] == 1 }
     private func apply(_ transform: RenderTransform, _ node: RenderNode, _ context: OpaquePointer) {

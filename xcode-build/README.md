@@ -39,6 +39,11 @@ for libraries that the simulator's own libraries load, and `environment`. Variab
 
 A scheme gives the app its arguments, environment variables and `.storekit` file, as in Xcode. It is the one that `--scheme` names,
 or else the target's own, which has the same name. Variables that are already set win, and arguments after `--` come last.
+A scheme that `--scheme` names is also built in its own configuration, unless `--configuration` names another.
+`simbuild same-build` tells which target and configuration that is. `tapsim` uses it to give schemes that build the same thing
+one folder, so that the second one compiles nothing again and finds the app's data.
+In releases up to January 2027 each scheme had a folder of its own. `tapsim run` moves the app's data from there to the shared folder.
+If both have some, the data used last counts, and the other stays beside it as `Data.other-scheme`.
 
 The entitlements file of a target goes into the app as `archived-expanded-entitlements.xcent`, with its settings filled in. Nothing is
 checked against it: CloudKit and SwiftData look up the app's iCloud containers and app groups there.

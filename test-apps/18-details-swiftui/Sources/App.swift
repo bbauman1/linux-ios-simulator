@@ -51,6 +51,12 @@ import SwiftUI
             case "ignoring-tabs": TabView { IgnoringPage().tabItem { Label("One", systemImage: "star") } }.ignoresSafeArea()
             case "underlines": UnderlinesPage()
             case "segments": SegmentsPage()
+            case "list-below-large": ListBelowPage(isLarge: true, hasHeader: false)
+            case "list-below-large-header": ListBelowPage(isLarge: true, hasHeader: true)
+            case "list-below-small": ListBelowPage(isLarge: false, hasHeader: false)
+            case "list-below-small-header": ListBelowPage(isLarge: false, hasHeader: true)
+            case "list-below-bare": ListsInStackPage()
+            case "edit-refresh": EditRefreshPage()
             case "badges": BadgesPage()
             case "subtitle": SubtitlePage(mode: .large, isOwn: false)
             case "subtitle-inline": SubtitlePage(mode: .inline, isOwn: false)
@@ -1831,5 +1837,50 @@ struct Cards: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(LinearGradient(colors: [.red, .yellow, .green, .blue], startPoint: .topLeading, endPoint: .bottomTrailing))
+    }
+}
+/// How far below its top edge does a list start that is not directly under the bar?
+private struct ListBelowPage: View {
+    let isLarge: Bool, hasHeader: Bool
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading) {
+                Text("Above the list").padding(.horizontal).background(.yellow)
+                List {
+                    if hasHeader { Section("Header") { Text("Row 1"); Text("Row 2") } } else { Text("Row 1"); Text("Row 2") }
+                }
+            }
+            .navigationTitle("Below").navigationBarTitleDisplayMode(isLarge ? .large : .inline)
+        }
+    }
+}
+/// Lists without a bar, one of them empty.
+private struct ListsInStackPage: View {
+    var body: some View {
+        VStack(alignment: .leading) {
+            Text("Automatic").background(.yellow)
+            List { Text("Row 1") }
+            Text("With a header").background(.yellow)
+            List { Section("Header") { Text("Row 1") } }
+            Text("Plain").background(.yellow)
+            List { Text("Row 1") }.listStyle(.plain)
+            Text("Empty").background(.yellow)
+            List { ForEach(0..<0, id: \.self) { Text("Row \($0)") } }
+        }
+    }
+}
+/// For a clip: the list starts and ends editing, then it is pulled down.
+private struct EditRefreshPage: View {
+    @State private var rows = Array(1..<9)
+    @State private var refreshes = 0
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(rows, id: \.self) { Text("Row \($0)") }.onDelete { rows.remove(atOffsets: $0) }.onMove { rows.move(fromOffsets: $0, toOffset: $1) }
+                Text("Refreshed \(refreshes) times")
+            }
+            .refreshable { try? await Task.sleep(for: .seconds(1)); refreshes += 1 }
+            .navigationTitle("Rows").navigationBarTitleDisplayMode(.inline).toolbar { EditButton() }
+        }
     }
 }

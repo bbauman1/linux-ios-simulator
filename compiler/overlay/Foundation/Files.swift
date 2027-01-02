@@ -169,6 +169,18 @@ extension URL {
   public mutating func removeAllCachedResourceValues() {}
   public func checkResourceIsReachable() throws -> Bool { if access(path, F_OK) == 0 { return true }; throw failure(self) }
 }
+extension NSURL {
+  /// What `setResourceValues` can change. Files aren't encrypted or locked here, so those keys change nothing.
+  public func setResourceValue(_ value: Any?, forKey key: URLResourceKey) throws { try setResourceValues([key: value as Any]) }
+  public func setResourceValues(_ values: [URLResourceKey: Any]) throws {
+    var url = self as URL, new = URLResourceValues()
+    if let it = values[.isExcludedFromBackupKey] { new.isExcludedFromBackup = it as? Bool }
+    if let it = values[.contentModificationDateKey] as? Date { new.contentModificationDate = it }
+    if let it = values[.contentAccessDateKey] as? Date { new.contentAccessDate = it }
+    if let it = values[.nameKey] as? String { new.name = it }
+    try url.setResourceValues(new)
+  }
+}
 private func free_(_ p: UnsafeMutableRawPointer) { Glibc.free(p) }
 
 private func strings(_ a: [FileAttributeKey: Any]) -> [String: Any] {
