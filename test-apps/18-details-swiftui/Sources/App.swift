@@ -31,6 +31,8 @@ import SwiftUI
             case "styles": StylesPage()
             case "tables": TablesPage()
             case "wrap-short": WrapShortPage()
+            case "wrap-long": WrapLongPage()
+            case "wrap-kinds": WrapKindsPage()
             case "edges": EdgesPage()
             case "grids": GridsPage()
             case "spacing": SpacingPage()
@@ -448,6 +450,38 @@ struct WrapShortPage: View {
     }
     var body: some View {
         HStack(alignment: .top, spacing: 8) { column("nnnnnnnn nnnnnn", 126); column("nnnnn nnnnnnnn", 126); column("nnnnnnnnnn nnn", 126) }.frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Longer sentences: does the last word still take the one before it along, and does a comma matter?
+struct WrapLongPage: View {
+    private func column(_ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            ForEach(0..<18) { Text(text).frame(width: 116 + 3.5 * CGFloat($0), alignment: .leading).background(Color.yellow.opacity(0.4)) }
+        }
+        .font(.system(size: 11)).frame(width: 180, alignment: .leading)
+    }
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) { column("Find articles, sources, people, and categories."); column("Find the articles of most people and categories") }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+/// The same sentence with the things that libraries add to it.
+struct WrapKindsPage: View {
+    private let text = Text("Find articles, sources, people, and categories.")
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach([235, 250, 265, 280], id: \.self) { (width: CGFloat) in
+                VStack(alignment: .leading, spacing: 4) {
+                    text
+                    text.fixedSize(horizontal: false, vertical: true)
+                    text.lineSpacing(3)
+                    text.lineLimit(2).minimumScaleFactor(0.9)
+                }
+                .background(Color.yellow.opacity(0.4)).frame(width: width, alignment: .leading)
+            }
+        }
+        .font(.subheadline).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
