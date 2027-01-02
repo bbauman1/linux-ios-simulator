@@ -98,6 +98,10 @@ struct BarContent {
     var hasPinnedHeaders = false
     /// The title is at the leading end, and the secondary actions are in the middle, where there is room.
     var isEditor = false
+    /// `toolbarVerticalBehavior(.disabled)`.
+    var staysHorizontal = false
+    /// The buttons are in a bar at the side, and the title is at the start of this one.
+    var isBesideSideBar = false
     /// The content is a grouped list, whose background continues under the bar.
     var isGrouped = false
     /// Whether the content fades out under the bar, instead of being veiled by it.
@@ -141,6 +145,7 @@ struct BarKey: PreferenceKey {
         value.scopes = value.scopes ?? next.scopes
         value.hasPinnedHeaders = value.hasPinnedHeaders || next.hasPinnedHeaders
         value.isGrouped = value.isGrouped || next.isGrouped
+        value.staysHorizontal = value.staysHorizontal || next.staysHorizontal
         value.isEditor = value.isEditor || next.isEditor
         value.hasSoftEdge = value.hasSoftEdge ?? next.hasSoftEdge
         value.background = value.background ?? next.background
@@ -189,11 +194,13 @@ public struct ToolbarItemPlacement: Equatable, Sendable {
     var isSecondary = false
     /// Comes after the other buttons, wherever the app names it.
     var isLast = false
+    /// Right below the button that leaves a page, where the bar is at the side, and always there.
+    var isPinned = false
     /// Stays in the middle of the bar at the bottom.
     var isStatus = false
     /// Instead of the texts of the title, where it is small, and from iOS 26 on also of a large one and of the subtitle.
     public static let title = Self(side: .title), largeTitle = Self(side: .largeTitle), subtitle = Self(side: .subtitle), largeSubtitle = Self(side: .largeSubtitle)
-    public static let automatic = Self(side: .trailing), primaryAction = Self(side: .trailing), confirmationAction = Self(side: .trailing, isEmphasized: true), topBarTrailing = Self(side: .trailing), navigationBarTrailing = Self(side: .trailing), topBarPinnedTrailing = Self(side: .trailing)
+    public static let automatic = Self(side: .trailing), primaryAction = Self(side: .trailing), confirmationAction = Self(side: .trailing, isEmphasized: true), topBarTrailing = Self(side: .trailing), navigationBarTrailing = Self(side: .trailing), topBarPinnedTrailing = Self(side: .trailing, isPinned: true)
     public static let destructiveAction = Self(side: .trailing, isLast: true)
     public static let cancellationAction = Self(side: .leading), topBarLeading = Self(side: .leading), navigationBarLeading = Self(side: .leading), navigation = Self(side: .leading)
     /// Behind the button with three dots.
@@ -210,7 +217,7 @@ extension [ToolbarEntry] {
         return isWide ? others + [button] : [button] + others
     }
 }
-struct ToolbarEntry { var placement: ToolbarItemPlacement, content: AnyView; var isSpacer = false, isFlexible = false, isCustom = false, sharesGlass = true, layer = 0, place = "", tint: (AnyShapeStyle, Color.Resolved)? }
+struct ToolbarEntry { var placement: ToolbarItemPlacement, content: AnyView; var isSpacer = false, isFlexible = false, isCustom = false, sharesGlass = true, layer = 0, axis = ToolbarItemAxisBehavior.automatic, priority = ToolbarItemVisibilityPriority.automatic, /** Behind the button with three dots. */ overflow: AnyView?, place = "", tint: (AnyShapeStyle, Color.Resolved)? }
 extension ToolbarEntry {
     /// The content, with a note if it goes without the bar's glass.
     @MainActor var barContent: some View {
@@ -545,6 +552,8 @@ struct SearchRow: View {
     var isInline = false
     /// iOS 27: lists on later pages that ask for such a title start right below the bar.
     let hasNoListMargin = StateLocation(false)
+    /// Items that stay here although the bar is at the side.
+    let heldItems = StateLocation(HeldItems())
     var height: CGFloat { isInline ? 18 : hasSubtitle.current ? 58 + subtitleHeight.current : Self.titleHeight }
     /// Whether there is more content under a bar at the bottom.
     let bottom = TabBarEdge()
@@ -614,17 +623,28 @@ private struct NavigationBarHost: View {
     @Environment(\.hasSmallTitles) private var hasSmallTitles
     @Environment(\.isWideWindow) private var isWide
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.hasSideBar) private var hasSideBar
     var body: some View {
-        let content = bar.get(), offset = title.offset.get(), isSearching = title.isSearching.get() && content.search != nil && content.search?.keepsBar != true && !content.hasInlineSearch(isPad: isWide, sizeClass), isLarge = title.isLarge.get() && !hasSmallTitles && !isSearching && !(usesGlass && content.search?.placement.isAlwaysShown == true)
+        let content = bar.get()
+        if hasSideBar, !content.staysHorizontal { sideBar(content) } else { AnyView(row(content)) }
+    }
+    private func sideBar(_ content: BarContent) -> SideBarItems {
+        var leave: (@MainActor () -> Void)?
+        if previous != nil, !content.hidesBack { leave = back }
+        return SideBarItems(bar: content, title: title, back: leave, backTitle: backTitle, row: { (rest: BarContent) -> AnyView in AnyView(self.row(rest)) })
+    }
+    private var backTitle: Text? { previous?.get().title.flatMap { $0.isBlank ? nil : $0 } }
+    @ViewBuilder private func row(_ content: BarContent) -> some View {
+        let offset = title.offset.get(), isSearching = title.isSearching.get() && content.search != nil && content.search?.keepsBar != true && !content.hasInlineSearch(isPad: isWide, sizeClass), isLarge = title.isLarge.get() && !hasSmallTitles && !isSearching && !(usesGlass && content.search?.placement.isAlwaysShown == true)
         let fold = title.foldsSearch.get() && !title.isSearching.get() ? min(max(offset, 0), title.searchHeight) : 0, floats = content.search.map(floats) ?? false
-        if previous == nil, !isWide || splitColumn == nil && splitToggle == nil, content.hasNothing {
+        if previous == nil, !isWide || splitColumn == nil && splitToggle == nil, content.hasNothing, !content.isBesideSideBar {
             // Nothing to show.
         } else if !content.isHidden, !(floats && isSearching) {
             let isSoft = usesGlass && (content.hasSoftEdge ?? softEdges.contains(.top))
             // On an iPad a page shows sharp beside the row of tabs, and its scroll view fades only behind the status bar.
             let isUnderTabs = usesGlass && topTabsHeight > 0 && !hasTabsInSidebar && content.background == nil
             let isOverContent = content.backgroundVisibility == .visible || content.backgroundVisibility == .automatic && (offset > (isSearching ? 0 : max((title.stops.last ?? 0) - 1, 0)) || usesGlass && !isLarge && title.isCovered.get())
-            NavigationBar(bar: content.asShown, search: title, isSearching: isSearching, isFieldOpen: title.isSearching.get(), isRoot: previous == nil, isLarge: isLarge, collapsed: isLarge ? min(max(offset - fold, 0), title.isInline || title.hasSubtitle.get() && title.subtitleHeight.get() > 0 ? title.height : TitleCollapse.titleHeight) : 0, titleHeight: title.height, fold: fold, floats: floats, backTitle: previous?.get().title.flatMap { $0.isBlank ? nil : $0 }, back: back)
+            NavigationBar(bar: content.asShown, search: title, isSearching: isSearching, isFieldOpen: title.isSearching.get(), isRoot: previous == nil, isLarge: isLarge, collapsed: isLarge ? min(max(offset - fold, 0), title.isInline || title.hasSubtitle.get() && title.subtitleHeight.get() > 0 ? title.height : TitleCollapse.titleHeight) : 0, titleHeight: title.height, fold: fold, floats: floats, backTitle: backTitle, back: back)
                 .testContainer("navigationBar", identifier: content.title)
                 .background(isOverContent ? content.background ?? (usesGlass ? content.hasPinnedHeaders || isSoft || isUnderTabs ? AnyShapeStyle(Color.clear) : AnyShapeStyle(ScrollEdgeStyle(isGrouped: content.isGrouped)) : AnyShapeStyle(Material.bar)) : AnyShapeStyle(Color.clear))
                 .overlay(alignment: .bottom) { if isOverContent { if usesGlass { if !content.hasPinnedHeaders, !isSoft, !isUnderTabs { Color.primary.opacity(0.1).frame(height: 1 / 3).ignoresSafeArea(edges: .horizontal) } } else { Divider().ignoresSafeArea(edges: .horizontal) } } }
@@ -762,6 +782,7 @@ struct NavigationBar: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.roomBesideTabs) private var roomBesideTabs
     @Environment(\.tabsAreAway) private var tabsAreAway
+    @Environment(\.deviceFold) private var folding
     @State private var newTitle: String?
     @Environment(\.columnKind) private var columnKind
     @Environment(\.isLoneColumn) private var isLoneColumn
@@ -770,7 +791,7 @@ struct NavigationBar: View {
     /// The measures of an iPad's bar on iOS 18.
     @Environment(\.hasWindowButtons) private var hasWindowButtons
     private var isPad: Bool { isWide && !usesGlass }
-    private var margin: CGFloat { (isWide || hasWindowButtons) && usesGlass ? (column == .none ? 20 : 16) : !isPad ? 16 : column == .none ? 20 : 24 }
+    private var margin: CGFloat { bar.isBesideSideBar ? 20 : (isWide || hasWindowButtons) && usesGlass ? (column == .none ? 20 : 16) : !isPad ? 16 : column == .none ? 20 : 24 }
     private var isEditor: Bool { isWide && sizeClass == .regular && bar.isEditor }
     private var shownItems: [ToolbarEntry] { isEditor && !sharesRow ? entries.filter { !$0.placement.isSecondary } : entries.withOverflowMenu(isWide: (isWide || hasWindowButtons) && !isInSheet, usesGlass: usesGlass) }
     /// In a wide window the buttons that a view gets from the outside come before its own.
@@ -812,8 +833,9 @@ struct NavigationBar: View {
         .tint(Color.primary)
     }
     /// In a sidebar on iOS 27.2 the title is small, at the start, and the button that closes the column is at the end.
-    private var hasToggleAtEnd: Bool { hasLeadingTitle || usesGlass && isLoneColumn && isWide && isRoot }
-    private var hasLeadingTitle: Bool { usesGlass && columnKind == .sidebar && isWide && isRoot }
+    private var hasToggleAtEnd: Bool { hasLeadingTitle || usesGlass && columnKind == .sidebar && folding != nil && isRoot || usesGlass && isLoneColumn && isWide && isRoot }
+    /// On a folding iPhone it is in the middle.
+    private var hasLeadingTitle: Bool { folding == nil && usesGlass && columnKind == .sidebar && isWide && isRoot }
     private var titleView: some View { titleView(isTitle: false) }
     /// Whether the tabs of an iPad are in the middle of this bar. What would be there goes in a row below them, but the title of a
     /// first page doesn't show at all. Measured on iOS 18.0 and 27.2.
@@ -875,11 +897,11 @@ struct NavigationBar: View {
     }
     /// Measured with page `inline-large` of test app 14: as soon as the page scrolls, and on later pages, the title is small and in the
     /// middle. iOS 18 then has the usual large title on later pages.
-    private var hasInlineLarge: Bool { bar.hasInlineLargeTitle && isRoot && search.offset.get() < 8 }
+    private var hasInlineLarge: Bool { bar.hasInlineLargeTitle && (isRoot || bar.isBesideSideBar) && search.offset.get() < 8 }
     private var isInlineLarge: Bool { bar.hasInlineLargeTitle && isRoot && !usesGlass }
     /// At the start instead of in the middle, if the app asks for that. A search field in place of the title takes the room there is.
     private var placedTitle: some View { ZStack { titleView }.layoutValue(key: TitleAtStart.self, value: titleIsAtStart) }
-    private var titleIsAtStart: Bool { bar.titleAlignment == .leading && bar.mode != .large || hasInlineLarge }
+    private var titleIsAtStart: Bool { bar.isBesideSideBar || bar.titleAlignment == .leading && bar.mode != .large || hasInlineLarge }
     /// The buttons between two spacers share one piece of glass. A button with a glass style of its own does not take part.
     private func glassGroups(_ side: ToolbarItemPlacement.Side) -> some View {
         let groups = ordered(side).filter { !$0.placement.isEmphasized }.split(whereSeparator: \.isSpacer).map { Array($0.enumerated()) }
@@ -933,7 +955,7 @@ struct NavigationBar: View {
             } }
             // Titles and buttons stop growing here, measured on iOS 18.0 and 27.2.
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-            .padding(.horizontal, usesGlass && (isWide || hasWindowButtons) ? 10 : margin)
+            .padding(.horizontal, usesGlass && (isWide || hasWindowButtons) && !bar.isBesideSideBar ? 10 : margin)
             .frame(height: isInSheet && !usesGlass ? 56 : isPad ? 50 : 44)
             .frame(height: topTabsHeight > 0 && !usesGlass ? topTabsHeight : nil, alignment: .top)
             .padding(EdgeInsets(top: usesGlass && isInSheet ? (isWide || hasWindowButtons ? 10 : 16) : 0, leading: 0, bottom: usesGlass ? 10 : 0, trailing: 0))
@@ -1017,7 +1039,7 @@ private struct SearchSymbolLook: ViewModifier {
     @Environment(\.usesGlass) private var usesGlass
     func body(content: Content) -> some View { if usesGlass { content.barButtonGlass() } else { content } }
 }
-private struct BarButtonLook: ViewModifier {
+struct BarButtonLook: ViewModifier {
     @Environment(\.editMode) private var mode
     @Environment(\.usesGlass) private var usesGlass
     func body(content: Content) -> some View {
@@ -1414,12 +1436,15 @@ struct PresentationView: View {
     @Environment(\.isWideWindow) private var isWide
     @Environment(\.colorScheme) private var scheme
     @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.deviceFold) private var fold
+    /// On a folding iPhone the middle is that of the whole window, also with a bar at the side. A guess.
+    private var beside: Edge.Set { fold?.hasVerticalBar == true ? .horizontal : [] }
     var body: some View {
         let item = latest?.get().first { $0.id == opened.id } ?? opened
         switch item.kind {
         case .cover: Page(content: item.content).frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard().background(Color.systemBackground).transition(.parts(insertion: [.window(.bottom, 1)], removal: [.window(.bottom, 1)])).zoomsFromSource()
         case .sheet where isWide:
-            CardSheet(item: item, setFull: setFull)
+            CardSheet(item: item, setFull: setFull).ignoresSafeArea(.container, edges: beside)
         case .sheet:
             SheetView(item: item, depths: depths, isBehind: isBehind, isOver: isOver, setFull: setFull)
         case .popover:
@@ -1439,6 +1464,7 @@ struct PresentationView: View {
                     // Choices come from just below the screen: their own height and what is under them.
                     .transition(item.kind == .alert ? .parts(insertion: [.opacity, .scale(x: 1.2, y: 1.2, anchor: .center)], removal: [.opacity]) : .parts(insertion: [.move(.bottom), .window(.bottom, 0.04)], removal: [.move(.bottom), .window(.bottom, 0.04)]))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: item.kind == .alert ? .center : .bottom).avoidsKeyboard()
+                    .ignoresSafeArea(.container, edges: beside)
             }
         case .floating:
             ZStack {
@@ -1945,7 +1971,11 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
     /// The sidebar is beside the page in a window that is wider than high, and at first open there. Otherwise it lies over the page.
     @State private var opensSidebar: Bool?
     @State private var isSideways: Bool?
-    private var isWide: Bool { isWideWindow && sizeClass == .regular }
+    private var isWide: Bool { isWideWindow && sizeClass == .regular && fold == nil }
+    @Environment(\.deviceFold) private var fold
+    @Environment(\.hasSideBar) private var hasSideBar
+    @State private var staysHorizontal = false
+    private var hasSideTabs: Bool { hasSideBar && !staysHorizontal }
     private var showsSidebar: Bool { isWide && placement.isAdaptable && !isBarHidden && (opensSidebar ?? (placement.start == .sidebar || placement.start == .automatic && isSideways == true)) }
     public init(selection: Binding<SelectionValue>?, @TabContentBuilder<SelectionValue> content: () -> Content) { (self.selection, self.content) = (selection, content()) }
     public init(selection: Binding<SelectionValue>, @TabContentBuilder<SelectionValue> content: () -> Content) { (self.selection, self.content) = (selection, content()) }
@@ -1968,7 +1998,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
         }
     }
     /// A narrow bar has five places. If there are more tabs, a list behind the last one has the others.
-    private var overflow: TabOverflow? { sizeClass == .regular ? nil : TabOverflow(labels, keepsPinned: usesGlass) }
+    private var overflow: TabOverflow? { sizeClass == .regular && fold == nil ? nil : TabOverflow(labels, keepsPinned: usesGlass) }
     private func turn(_ new: Bool) { (isSideways, opensSidebar) = (new, nil) }
     private var setSidebar: (@MainActor (Bool) -> Void)? {
         guard placement.isAdaptable else { return nil }
@@ -1977,7 +2007,8 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
     /// What the pages know about the bar around them.
     private var tabPages: some View {
         let row: CGFloat = isWide && !isBarHidden ? TopTabsLook.of(usesGlass).rowHeight : 0
-        return content.transformPreference(TabItemKey.self) { [customization] in customization?.apply(to: &$0) }.holdsTabs().environment(\.topTabsHeight, row).environment(\.roomBesideTabs, row > 0 ? roomBesideTabs : nil).environment(\.tabsAreAway, row > 0 ? tabsAreAway : nil).environment(\.tabRow, row).environment(\.hasTabsInSidebar, showsSidebar).environment(\.tabPlacement, TabsPlacement())
+        let sideTabs = hasSideTabs && !isBarHidden ? SideTabs.height(min(labels.count, 5)) : 0
+        return content.environment(\.sideTabsHeight, sideTabs).transformPreference(TabItemKey.self) { [customization] in customization?.apply(to: &$0) }.holdsTabs().environment(\.topTabsHeight, row).environment(\.roomBesideTabs, row > 0 ? roomBesideTabs : nil).environment(\.tabsAreAway, row > 0 ? tabsAreAway : nil).environment(\.tabRow, row).environment(\.hasTabsInSidebar, showsSidebar).environment(\.tabPlacement, TabsPlacement())
             .environment(\.tabBarEdge, isWide ? nil : edge).environment(\.tabAccessory, nil).environment(\.tabBarMinimizeBehavior, .automatic).environment(\.tabSearchActivation, .automatic)
     }
     /// The tabs of a narrow bar, which one is current there, and what a tap does.
@@ -2016,7 +2047,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
                 // What lies behind the tabs is not seen, as each page is a screen of its own.
                 .background(Color.systemBackground)
                 if !isWide { pages.modifyItems { [edge] in ContentBottomItem($0, id: $1, env: $2, edge: edge) } }
-                if isWide { TopTabs(labels: labels, current: current, isHidden: isBarHidden, showsSidebar: showsSidebar, covers: isSideways != true, setSidebar: setSidebar, select: select, pages: pages).environment(\.roomBesideTabs, roomBesideTabs).environment(\.tabsAreAway, tabsAreAway) } else if isBarHidden {} else { let (labels, current, select) = inBar(current, select); if usesGlass { GlassTabBar(labels: labels, current: current, edge: edge, select: select, hasScheme: look.scheme != nil).testContainer("tabBar", label: Text(verbatim: "Tab Bar")).barScheme(look.scheme).zIndex(1) } else { HStack(spacing: 0) {
+                if isWide { TopTabs(labels: labels, current: current, isHidden: isBarHidden, showsSidebar: showsSidebar, covers: isSideways != true, setSidebar: setSidebar, select: select, pages: pages).environment(\.roomBesideTabs, roomBesideTabs).environment(\.tabsAreAway, tabsAreAway) } else if isBarHidden {} else { let (labels, current, select) = inBar(current, select); if hasSideTabs { SideTabs(labels: labels, current: current, select: select).testContainer("tabBar", label: Text(verbatim: "Tab Bar")).barScheme(look.scheme).zIndex(1) } else if usesGlass { GlassTabBar(labels: labels, current: current, edge: edge, select: select, hasScheme: look.scheme != nil).testContainer("tabBar", label: Text(verbatim: "Tab Bar")).barScheme(look.scheme).zIndex(1) } else { HStack(spacing: 0) {
                     ForEach(Array(labels.enumerated()), id: \.offset) { offset, item in
                         Button { select(offset) } label: {
                             TabLabel(content: item.label).foregroundStyle(offset == current ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.gray))
@@ -2037,6 +2068,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
         .ignoresSafeArea(.keyboard)
         .modifyItems { BarRoomItem($0, id: $1, env: $2) }
         .onPreferenceChange(TabBarHiddenKey.self) { isBarHidden = $0 }
+        .onPreferenceChange(StaysHorizontalKey.self) { staysHorizontal = $0 }
         .observePreference(TabBarLookKey.self) { look = $0 }
         .observePreference(TabItemKey.self) { labels = $0 }
         .onChange(of: selected) { more.setList(false) }
@@ -2132,7 +2164,7 @@ private struct FillsSymbolsKey: EnvironmentKey { static var defaultValue: Bool {
 extension EnvironmentValues { var fillsSymbols: Bool { get { self[FillsSymbolsKey.self] } set { self[FillsSymbolsKey.self] = newValue } } }
 extension EnvironmentValues {
     /// On a phone held sideways, titles are always small. Before iOS 26, tab bars are lower too, with labels beside the icons.
-    var hasSmallTitles: Bool { verticalSizeClass == .compact || usesGlass && (columnKind == .sidebar || isLoneColumn) }
+    var hasSmallTitles: Bool { verticalSizeClass == .compact || hasSideBar || usesGlass && (columnKind == .sidebar || isLoneColumn) }
     var hasLowBars: Bool { hasSmallTitles && !usesGlass }
 }
 extension EnvironmentValues { var isTabLabel: Bool { get { self[TabLabelKey.self] } set { self[TabLabelKey.self] = newValue } } }

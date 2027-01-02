@@ -539,6 +539,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     @Environment(\.listStyle) private var style
     @Environment(\.titleCollapse) private var title
     @Environment(\.hasSmallTitles) private var hasSmallTitles
+    @Environment(\.hasSideBar) private var hasSideBar
     @Environment(\.usesGlass) private var usesGlass
     public init(selection: Binding<SelectionValue?>?, @ViewBuilder content: () -> Content) { (self.content, self.selection) = (content(), selection.map { ListSelection(single: $0) }) }
     public init(selection: Binding<Set<SelectionValue>>?, @ViewBuilder content: () -> Content) { (self.content, self.selection) = (content(), selection.map { ListSelection(set: $0) }) }
@@ -646,7 +647,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
                 }
             }
             .preference(key: SectionIndexKey.self, value: groups.compactMap { group in group.indexLabel.map { SectionIndexEntry(group: group.id, label: $0) } })
-            .padding(EdgeInsets(top: isSidebar || (!hasBar || usesGlass && !isWide) && groups.first?.headers.isEmpty == false ? 0 : top, leading: isInset ? (margins.leading > 0 ? margins.leading : side) : isSidebar ? 16 : isMiddle ? 8 : 0, bottom: isPlain || endsLow ? 0 : 20, trailing: isInset ? (margins.trailing > 0 ? margins.trailing : side) : isSidebar ? 16 : isMiddle ? 8 : 0))
+            .padding(EdgeInsets(top: isSidebar || (!hasBar || usesGlass && !isWide) && groups.first?.headers.isEmpty == false ? 0 : top, leading: isInset ? (margins.leading > 0 ? margins.leading : side) : isSidebar ? 16 : isMiddle ? 8 : 0, bottom: isPlain || endsLow ? 0 : 20, trailing: isInset ? (margins.trailing > 0 ? margins.trailing : hasSideBar ? 0 : side) : isSidebar ? 16 : isMiddle ? 8 : 0))
             .padding(around)
             .modifier(RowPace(outer: outer))
         })
@@ -853,7 +854,7 @@ private struct ListRow: View {
             .padding(insets)
             .frame(minHeight: usesGlass && minimumHeight == 44 ? 52 : minimumHeight)
             .modifyItems { [fills = !usesGlass && traits.list.insets == nil && traits.list.insetEdges.isEmpty && !look.isBare] in fills ? RowRoomItem($0, id: $1, env: $2, reach: insets.top + insets.bottom - 8) : $0 }
-            .background { traits.list.background ?? AnyView(look.isBare ? Color.clear : isPlain ? Color.systemBackground : isOnPanel ? Color.primary.opacity(0.065) : Color.groupedCell) }
+            .background { traits.list.background ?? AnyView(look.isBare ? Color.clear : isChosen && selection != nil ? Color.selectedRow : isPlain ? Color.systemBackground : isOnPanel ? Color.primary.opacity(0.065) : Color.groupedCell) }
             .background { if isChosen { if look.isBare { chosenBox } else { Color.selectedRow } } }
             .movedAside(aside)
             .modifyItems { [aside, place] in

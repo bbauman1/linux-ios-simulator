@@ -883,6 +883,19 @@ extern BOOL SIMAskToTurnTo(UIInterfaceOrientationMask m);
 /// Whether the app has a wide window on an iPad. In a narrow one it looks as it does on an iPhone.
 extern BOOL SIMIsPad(void);
 extern BOOL SIMOnPad(void);
+/// How far a folding iPhone is open, in degrees from 0 to 180. Negative on other devices.
+extern CGFloat SIMHinge(void);
+/// Whether it shows the display inside.
+extern BOOL SIMIsOpen(void);
+/// Whether the bars are at the trailing side, as on a folding iPhone except where it is open and held upright.
+extern BOOL SIMHasVerticalBar(void);
+// Its parts, from the pictures of a catalog app by others (iPhone-Duo-by-Examples). Nothing is measured on Apple's simulator yet. swiftui's SideBar.swift does the same.
+static const CGFloat kSideSize = 48, kSideStep = 52, kSideGap = 12, kSideBottom = 24, kSideMiddle = 48.3 /* from the screen's edge */, kSideArea = 84, kSideTabStep = 50, kSideTabPill = 58;
+/// What a tab bar at the side takes there, with the gap above it. Zero without one around the view.
+extern CGFloat SIMSideTabsHeight(UIView *v);
+static inline CGFloat SIMSideTop(void) { return SIMIsOpen() ? 120 : 170; }
+extern void SIMHingeMoved(void);
+extern void SIMHingeFrame(void);
 // A value of the app's Info.plist, where a key that ends in ~iphone or ~ipad goes first.
 extern id SIMInfo(NSString *key);
 extern BOOL SIMTurnsAllWays(void);  // all four orientations are in Info.plist

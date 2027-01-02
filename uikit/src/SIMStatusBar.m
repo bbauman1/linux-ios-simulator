@@ -10,7 +10,14 @@ static NSString *AppName(void) {
 @interface _UIStatusBarLayer : CALayer { @public int _look; }  // a SimBarLook
 @end
 @implementation _UIStatusBarLayer
-- (void)drawInContext:(CGContextRef)c { sim_status_bar_draw(SIMContext(c), self.bounds.size.width, SIMWholeSafeArea().top, SIMSystemVersion(), _look | (SIMTurnsAllWays() ? SIM_BAR_WINDOWS : 0), AppName().UTF8String); }
+- (void)drawInContext:(CGContextRef)c {
+  if (SIMHasVerticalBar()) {
+    CGSize s = SIMWholeScreen();
+    sr_context_translate(SIMContext(c), self.bounds.size.width - s.width, 0);
+    sim_status_side_draw(SIMContext(c), s.width, s.height, !SIMIsOpen(), _look == SIM_BAR_LIGHT);
+    return;
+  }
+  sim_status_bar_draw(SIMContext(c), self.bounds.size.width, SIMWholeSafeArea().top, SIMSystemVersion(), _look | (SIMTurnsAllWays() ? SIM_BAR_WINDOWS : 0), AppName().UTF8String); }
 @end
 
 @interface _UIHomeIndicatorLayer : CALayer { @public BOOL _light; }
@@ -194,8 +201,13 @@ void SIMUpdateStatusBar(CALayer *screen) {
     gHome.contentsScale = UIScreen.mainScreen.scale;
   }
   CGRect place = CGRectMake(0, 0, SIMWholeScreen().width, MAX(SIMWholeSafeArea().top, 20));
+  if (SIMHasVerticalBar()) {
+    SrRect r = sim_status_side_place(SIMWholeScreen().width, SIMWholeScreen().height, !SIMIsOpen());
+    place = CGRectMake(r.origin.x, 0, r.size.width, r.size.height);
+  }
   if (gBar.superlayer != screen) [screen addSublayer:gBar];
-  if (!CGSizeEqualToSize(gBar.bounds.size, place.size)) { gBar.bounds = place; [gBar setNeedsDisplay]; }
+  if (!CGSizeEqualToSize(gBar.bounds.size, place.size)) { gBar.bounds = (CGRect){CGPointZero, place.size}; [gBar setNeedsDisplay]; }
+  if (gBar.position.x != place.origin.x) gBar.position = place.origin;
   if (gHome.superlayer != screen) [screen addSublayer:gHome];
   CGFloat high = SIMOnPad() && SIMSystemVersion() >= 26 ? 40 : 14;  // An iPad's handle in the corner is taller.
   gHome.zPosition = high > 14 ? 9999 : 15000;  // the handle goes below the keyboard
@@ -212,7 +224,7 @@ void SIMUpdateStatusBar(CALayer *screen) {
     } else if (!PagesDecide()) { gStyle = gAppStyle; gHidden = gAppHidden; }
   }
   // A phone on its side shows no status bar.
-  BOOL side = !SIMOnPad() && SIMWholeScreen().width > SIMWholeScreen().height;
+  BOOL side = !SIMOnPad() && !SIMHasVerticalBar() && SIMWholeScreen().width > SIMWholeScreen().height;
   PlaceWindowButtons(screen);
   side = side || SIMHasWindowButtons();
   SetAway(gHidden || side, side);
@@ -228,7 +240,9 @@ BOOL SIMStatusBarFollows(const void *pixels, int64_t row) {
   double scale = UIScreen.mainScreen.scale;
   if (!gBar.hidden && gStyle == UIStatusBarStyleDefault && !SIMInSmallWindow()) {
     static BOOL looked;
-    int look = sim_status_bar_wants_light(pixels, row, scale, size.width, MAX(SIMWholeSafeArea().top, 20), SIMSystemVersion(), looked ? gBar->_look : UIScreen.mainScreen.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark ? -2 : -1);
+    BOOL dark = UIScreen.mainScreen.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
+    int look = SIMHasVerticalBar() ? sim_status_side_wants_light(pixels, row, scale, size.width, size.height, !SIMIsOpen(), looked ? gBar->_look == SIM_BAR_LIGHT : dark) ? SIM_BAR_LIGHT : SIM_BAR_DARK
+                                   : sim_status_bar_wants_light(pixels, row, scale, size.width, MAX(SIMWholeSafeArea().top, 20), SIMSystemVersion(), looked ? gBar->_look : UIScreen.mainScreen.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark ? -2 : -1);
     looked = YES;
     if (look != gBar->_look) { Show(look); changed = YES; }
   }

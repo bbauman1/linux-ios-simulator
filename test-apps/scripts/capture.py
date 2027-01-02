@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the test apps, run each flow.json in Apple's iOS Simulator, and save reference output.
 
-Usage: scripts/capture.py [--device ios27|ios18|ipad27|ipad18] [--app SUBSTRING] [--no-build] [--shot NAME]... [--light] [--rtl | --landscape]
+Usage: scripts/capture.py [--device ios27|ios18|ipad27|ipad18] [--app SUBSTRING] [--no-build] [--shot NAME]... [--light] [--rtl | --landscape | --duo [--portrait]]
 
 With --light, dark appearance is left out.
 
@@ -13,6 +13,10 @@ The output goes to <app>/reference/<device>-rtl. Fixed positions are mirrored to
 With --landscape, the apps with a flow-landscape.json run that flow on a simulator that is already turned on its side, in
 light appearance and without clips. They are built apart, with a setting that lets them turn. Output: <device>-landscape.
 
+With --duo, the apps with a flow-duo.json run it on a folding iPhone, which has to lie on its side, or upright with
+--portrait. Its "hinge" steps need the command that the environment variable HINGE names: it is called with -d, the
+simulator's id, --wait and the angle, and with "screenshot" and a path for a picture of the display in use.
+
 The iPads run only the apps whose flow asks for them under "devices". With --device ipad18, an app without such a list runs too.
 
 Each "shot" writes <app>/reference/<device>/<shot>-<light|dark>.png and a matching .json with the
@@ -20,7 +24,7 @@ accessibility tree: role, label, identifier, value, frame [x, y, w, h] in points
 <app>/reference/<device>/device.json records the device, iOS build, Xcode build and fixed settings.
 """
 from concurrent.futures import ThreadPoolExecutor
-import argparse, hashlib, json, pathlib, signal, subprocess, sys, time
+import argparse, hashlib, json, os, pathlib, signal, subprocess, sys, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DEVICES = {
@@ -28,6 +32,7 @@ DEVICES = {
     "ios18": ("SimRef iPhone 16 iOS 18.0", "iphone16-ios18.0"),
     "ipad27": ("SimRef iPad Pro 11 iOS 27.2", "ipadpro11-ios27.2"),
     "ipad18": ("SimRef iPad Pro 11 iOS 18.0", "ipadpro11-ios18.0"),
+    "duo": ("SimRef iPhone Duo iOS 27.1", "iphoneduo-ios27.1"),
 }
 PHONES = ["ios27", "ios18"]
 
@@ -64,7 +69,7 @@ class StepFailed(Exception): pass
 RTL_ARGS = ["-AppleTextDirection", "YES", "-NSForceRightToLeftWritingDirection", "YES"]
 
 class Runner:
-    def __init__(self, udid, rtl=False, still=False, is27=False): self.udid, self.clip, self.rtl, self.still, self.is27 = udid, None, rtl, still, is27
+    def __init__(self, udid, rtl=False, still=False, is27=False, folds=False): self.udid, self.clip, self.rtl, self.still, self.is27, self.folds = udid, None, rtl, still, is27, folds
     def sim(self, *a, check=True): return run("xcrun", "simctl", *a, check=check)
     def axe(self, *a): return run("axe", *a, "--udid", self.udid)
 
@@ -83,7 +88,8 @@ class Runner:
     def shot(self, path):
         tmp, last, same = path.with_suffix(".tmp.png"), None, 0
         for _ in range(20):  # wait until three frames in a row are identical
-            self.sim("io", self.udid, "screenshot", "--type=png", "--mask=ignored", tmp)
+            if self.folds: run(os.environ["HINGE"], "-d", self.udid, "screenshot", tmp)
+            else: self.sim("io", self.udid, "screenshot", "--type=png", "--mask=ignored", tmp)
             digest = hashlib.sha256(tmp.read_bytes()).hexdigest()
             same = same + 1 if digest == last else 0
             if same == 2: break
@@ -168,6 +174,7 @@ class Runner:
             self.sim("terminate", self.udid, self.bundle)
             self.launch(self.bundle, self.args)
         elif kind == "wait": time.sleep(value)
+        elif kind == "hinge": run(os.environ["HINGE"], "-d", self.udid, "--wait", value)
         elif kind == "shot":
             self.shot(out / f"{value}-{mode}.png"); print(f"  {out.name} {out.parent.parent.name} {value}-{mode}", flush=True)
             return
@@ -186,13 +193,16 @@ def main():
     turned.add_argument("--landscape", action="store_true")
     turned.add_argument("--ipad", action="store_true")
     turned.add_argument("--phone", action="store_true", help="flow-phone.json: pages of the iPad apps on the iPhones")
+    turned.add_argument("--duo", action="store_true", help="flow-duo.json on a folding iPhone")
+    ap.add_argument("--portrait", action="store_true")
     args = ap.parse_args()
-    variant = "-rtl" if args.rtl else "-landscape" if args.landscape else ""
-    flow_name = "flow-landscape.json" if args.landscape else "flow-ipad.json" if args.ipad else "flow-phone.json" if args.phone else "flow.json"
+    if args.duo and "HINGE" not in os.environ: sys.exit("HINGE has to name a command that folds the simulator")
+    variant = "-portrait" if args.portrait else "-rtl" if args.rtl else "-landscape" if args.landscape else ""
+    flow_name = "flow-landscape.json" if args.landscape else "flow-ipad.json" if args.ipad else "flow-phone.json" if args.phone else "flow-duo.json" if args.duo else "flow.json"
     builds = ROOT / "build" / "landscape" if args.landscape else ROOT / "build"
     turns = ["INFOPLIST_KEY_UISupportedInterfaceOrientations=UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft "
              "UIInterfaceOrientationLandscapeRight"] if args.landscape else []
-    usual = ["ipad18", "ipad27"] if args.ipad else PHONES
+    usual = ["ipad18", "ipad27"] if args.ipad else ["duo"] if args.duo else PHONES
     apps = [p.parent for p in sorted(ROOT.glob(f"*/{flow_name}")) if args.app in p.parent.name]
     if not args.no_build:
         def build(app):
@@ -206,13 +216,13 @@ def main():
     keys = args.device or [k for k in DEVICES if k in wanted]
     if len(keys) > 1:  # one process per simulator
         procs = [subprocess.Popen([sys.executable, __file__, "--no-build", "--app", args.app, "--device", k,
-                                   *(a for s in args.shot for a in ("--shot", s)), *([f"-{variant}"] if variant else []), *(["--ipad"] if args.ipad else []), *(["--phone"] if args.phone else []), *(["--light"] if args.light else [])]) for k in keys]
+                                   *(a for s in args.shot for a in ("--shot", s)), *([f"-{variant}"] if variant else []), *(["--ipad"] if args.ipad else []), *(["--phone"] if args.phone else []), *(["--duo"] if args.duo else []), *(["--light"] if args.light else [])]) for k in keys]
         sys.exit(max(p.wait() for p in procs))
     failures = []
     for key in keys:
         name, folder = DEVICES[key]
         dev, rt = find_device(name)
-        r = Runner(dev["udid"], args.rtl, bool(variant), "27" in key)
+        r = Runner(dev["udid"], args.rtl, bool(variant), "27" in key, key == "duo")
         folder += variant
         if dev["state"] != "Booted": r.sim("boot", r.udid)
         r.sim("bootstatus", r.udid, "-b")
@@ -239,6 +249,7 @@ def main():
                 for scenario in scenarios:
                     r.sim("uninstall", r.udid, bundle, check=False)  # fresh state every time
                     r.sim("install", r.udid, product)
+                    if args.duo: run(os.environ["HINGE"], "-d", r.udid, "--wait", 180)
                     r.launch(bundle, scenario.get("args", []))
                     if args.landscape and r.width < r.size[1]: sys.exit("The app is upright. Turn the simulator on its side first.")
                     try:

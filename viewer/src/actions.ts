@@ -696,6 +696,15 @@ export const actions: Record<string, Action> = {
     },
   }),
 
+  fold: action({
+    description: "Open or close a folding iPhone (iphone-duo). Closed it shows the display outside, and from 10 degrees on the one inside",
+    input: { angle: z.number().min(0).max(180).describe("Degrees. 0 is closed, 120 half open like a book, 180 flat"), settle_timeout: settleTimeout },
+    run: async (sim, input) => {
+      await sim.fold(input.angle);
+      return afterwards(sim, input.settle_timeout);
+    },
+  }),
+
   background: action({
     description: "Leave the app, as with the home gesture. It keeps running, and the screen keeps its last picture until foreground, or until a tap on a notification opens the app",
     input: { settle_timeout: settleTimeout },

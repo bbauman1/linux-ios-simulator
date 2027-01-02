@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { explain } from "./crash.ts";
-import { type Device, isPad, turned, windowed } from "./devices.ts";
+import { type Device, folded, isOpen, isPad, turned, windowed } from "./devices.ts";
 import { type Change, Framebuffer, type Rect } from "./framebuffer.ts";
 import { encodeMessage, type LinkMessage, readMessages } from "./link.ts";
 import { SharedPictures } from "./shared.ts";
@@ -74,13 +74,16 @@ export class Simulator extends EventEmitter<Events> {
   #sound: SoundInput | null = null;
   #viewers = 0;
 
-  readonly #upright: Device;
+  #upright: Device;
+  /** A folding iPhone as it is closed. */
+  readonly #closed: Device;
 
   /** With an empty command the app is started by someone else, such as a debugger. */
   constructor(command: string[], device: Device, dark = false, environment: Record<string, string> = {}) {
     super();
     this.#command = command;
-    this.#upright = device;
+    this.#closed = device;
+    this.#upright = device.hinge === undefined ? device : folded(device, device.hinge);
     this.#environment = environment;
     this.#directory = mkdtempSync(join(tmpdir(), "simview-"));
     this.socketPath = join(this.#directory, "app.sock");
@@ -328,6 +331,16 @@ export class Simulator extends EventEmitter<Events> {
     await this.request("turn", { ...geometry(device), byApp }, REQUEST_TIMEOUT, () => this.#update({ device }));
   }
 
+  /** Opens or closes a folding iPhone. 0 is closed, 180 is flat. The display inside comes up on its side, the one outside upright. */
+  async fold(hinge: number): Promise<void> {
+    const was = this.state.device.hinge;
+    if (was === undefined) throw new Error("Only a folding iPhone has a hinge. Start the app with --device iphone-duo");
+    const upright = folded(this.#closed, hinge), { width, height } = this.state.device;
+    const sideways = isOpen(was) === isOpen(hinge) ? width > height : isOpen(hinge);
+    const device = sideways ? turned(upright) : upright;
+    await this.request("turn", { ...geometry(device), byApp: true }, REQUEST_TIMEOUT, () => { this.#upright = upright; this.#update({ device }); });
+  }
+
   /** Gives the app a narrower window on an iPad, or the whole screen again without a width. Turning the device does that too. */
   async resizeWindow(width?: number): Promise<void> {
     if (!isPad(this.#upright)) throw new Error("Only an iPad has windows of other sizes. Start the app with --device ipad-pro-11");
@@ -520,7 +533,7 @@ export class Simulator extends EventEmitter<Events> {
       if (message.protocol !== PROTOCOL_VERSION) {
         throw new Error(`the app uses link protocol ${message.protocol}, this server uses ${PROTOCOL_VERSION}`);
       }
-      const sideways = this.startsSideways || (isPad(this.#upright) ? message.landscapePad : message.landscapePhone);
+      const sideways = this.startsSideways || isOpen(this.#upright.hinge) || (isPad(this.#upright) ? message.landscapePad : message.landscapePhone);
       const device = sideways === true ? turned(this.#upright) : this.#upright;
       this.#update({ app: { name: String(message.name), bundleId: String(message.bundleId) }, device });
       socket.write(encodeMessage({ type: "configure", ...geometry(device), dark: this.state.dark }));
@@ -550,8 +563,8 @@ export class Simulator extends EventEmitter<Events> {
 }
 
 /** What an app is told about the device's screen. */
-function geometry({ width, height, scale, safeTop, safeBottom, safeLeft = 0, safeRight = 0, screen }: Device) {
-  return { ...(screen && { screenWidth: screen.width, screenHeight: screen.height }), width, height, scale, safeTop, safeBottom, safeLeft, safeRight };
+function geometry({ width, height, scale, safeTop, safeBottom, safeLeft = 0, safeRight = 0, screen, hinge }: Device) {
+  return { ...(hinge !== undefined && { hinge }), ...(screen && { screenWidth: screen.width, screenHeight: screen.height }), width, height, scale, safeTop, safeBottom, safeLeft, safeRight };
 }
 
 export class TimeoutError extends Error {}

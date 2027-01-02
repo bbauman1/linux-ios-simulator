@@ -48,7 +48,8 @@ Options:
   --dark             Start in dark mode
   --landscape        With play: start with the device on its side
   --rtl              With play: run the app from right to left, with the script mirrored
-  --ios <version>    Whose look to use: 18 (default), or 27 with Liquid Glass
+  --hinge <degrees>  How far iphone-duo is open: 0 is closed, 120 half open, 180 flat (default). "fold" changes it later
+  --ios <version>    Whose look to use: 18 (default), or 27 with Liquid Glass (default for iphone-duo)
   --port <n>         Port for the API and viewer (default: any free one)
   --host <address>   Address to listen on (default: 127.0.0.1)
 
@@ -109,7 +110,7 @@ const saves: Record<string, string> = { screenshot: "screenshot.png", stop_recor
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
   const split = argv.indexOf("--");
-  const { values: options, positionals } = parseArgs({
+  const { values: typed, positionals } = parseArgs({
     args: split < 0 ? argv : argv.slice(0, split),
     allowPositionals: true,
     options: {
@@ -118,7 +119,8 @@ async function main(): Promise<void> {
       dark: { type: "boolean", default: false },
       rtl: { type: "boolean", default: false },
       landscape: { type: "boolean", default: false },
-      ios: { type: "string", default: "18" },
+      ios: { type: "string" },
+      hinge: { type: "string" },
       port: { type: "string", default: "0" },
       id: { type: "string" }, // which app this is, for commands that change from run to run
       out: { type: "string" },
@@ -127,6 +129,7 @@ async function main(): Promise<void> {
       help: { type: "boolean", short: "h", default: false },
     },
   });
+  const options = { ...typed, ios: typed.ios ?? (typed.device === "iphone-duo" ? "27" : "18") };
   if (options.ios !== "18" && options.ios !== "27") throw new Error(`Unknown iOS version ${options.ios}. Choose 18 or 27`);
   const look = { SIM_IOS: options.ios };
   const app = split < 0 ? [] : argv.slice(split + 1);
@@ -159,7 +162,9 @@ async function main(): Promise<void> {
   const chosenDevice = () => {
     const device = devices[Object.hasOwn(devices, options.device) ? options.device : ""];
     if (!device) throw new Error(`Unknown device ${options.device}. Choose from ${Object.keys(devices).join(", ")}`);
-    return forLook(device, options.ios);
+    if (options.hinge !== undefined && (device.hinge === undefined || !(Number(options.hinge) >= 0 && Number(options.hinge) <= 180)))
+      throw new Error(device.hinge === undefined ? `Only iphone-duo has a hinge` : `--hinge is an angle from 0 (closed) to 180 (flat)`);
+    return forLook(options.hinge === undefined ? device : { ...device, hinge: Number(options.hinge) }, options.ios);
   };
 
   const start = async (command = app) => {

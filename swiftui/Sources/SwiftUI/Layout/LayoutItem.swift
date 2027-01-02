@@ -49,6 +49,8 @@ struct RareTraits {
     var container = ContainerValues()
     /// In a bar, it does not share the glass of its neighbours.
     var drawsOwnGlass = false
+    /// Which of a toolbar's items this is, for the bar at the side.
+    var barEntry: Int?
     /// The glass that a button wants from the bar that it is in.
     var barGlass: Glass?
     /// A bar item without any glass, neither the bar's nor its own.

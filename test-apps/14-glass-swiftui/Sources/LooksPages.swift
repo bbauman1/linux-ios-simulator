@@ -753,3 +753,25 @@ struct ProminentTabPage: View {
         }
     }
 }
+
+/// How a color's own gradient goes from top to bottom: grays, pale and strong colors, light and dark ones, and the
+/// system's.
+struct GradientsPage: View {
+    private var colors: [Color] {
+        let grays = [0, 0.2, 0.4, 0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1].map { Color(white: $0) }
+        let strong = [0.0, 1 / 6.0, 1 / 3.0, 0.5, 2 / 3.0, 5 / 6.0].map { Color(hue: $0, saturation: 1, brightness: 0.8) }
+        let pale = [0.0, 1 / 3.0, 2 / 3.0].flatMap { hue in [0.4, 0.9].map { Color(hue: hue, saturation: 0.45, brightness: $0) } }
+        return grays + strong + pale + [.blue, .orange, .teal, .indigo, .yellow, .primary, .blue.opacity(0.5), .secondary]
+    }
+
+    var body: some View {
+        Grid(horizontalSpacing: 0, verticalSpacing: 0) {
+            ForEach(0..<5) { row in
+                GridRow {
+                    ForEach(0..<6) { column in Rectangle().fill(colors[row * 6 + column].gradient) }
+                }
+            }
+        }
+        .ignoresSafeArea()
+    }
+}

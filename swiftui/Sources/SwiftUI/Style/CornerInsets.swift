@@ -30,15 +30,17 @@ extension GeometryProxy {
         return RectangleCornerInsets(topLeading: inset(radii.topLeading), topTrailing: inset(radii.topTrailing), bottomLeading: inset(radii.bottomLeading), bottomTrailing: inset(radii.bottomTrailing))
     }
     /// The margins that the system uses in a container. Edges that aren't asked for are zero.
-    public func contentMargins(for guide: ContentMarginGuide, edges: Edge.Set = .all) -> EdgeInsets { guide.insets(edges) }
+    public func contentMargins(for guide: ContentMarginGuide, edges: Edge.Set = .all) -> EdgeInsets { guide.insets(edges, fold) }
 }
 /// Margins of the system, to line up an app's own content with its lists and titles.
 public struct ContentMarginGuide: Hashable, Sendable {
     let margin: CGFloat
     /// The margin of a page on a phone, which has none at the upper and lower edge.
     public static var container: ContentMarginGuide { .init(margin: 16) }
-    func insets(_ edges: Edge.Set) -> EdgeInsets {
-        EdgeInsets(top: 0, leading: edges.contains(.leading) ? margin : 0, bottom: 0, trailing: edges.contains(.trailing) ? margin : 0)
+    /// Beside the bar at the side of a folding iPhone there is none (from the pictures of iPhone-Duo-by-Examples, where the inner display has 20 at the start).
+    func insets(_ edges: Edge.Set, _ fold: DeviceFold?) -> EdgeInsets {
+        let margin = fold?.isOpen == true ? 20 : margin
+        return EdgeInsets(top: 0, leading: edges.contains(.leading) ? margin : 0, bottom: 0, trailing: edges.contains(.trailing) && fold?.hasVerticalBar != true ? margin : 0)
     }
 }
 extension View {
@@ -46,8 +48,13 @@ extension View {
     nonisolated public func containerCornerOffset(_ edges: Edge.Set, sizeToFit: Bool = false) -> some View { self }
     /// Room at the edges as wide as the system's margins.
     nonisolated public func contentMargins(for guide: ContentMarginGuide, edges: Edge.Set = .all, alignment: Alignment? = nil) -> some View {
-        frame(maxWidth: alignment == nil ? nil : .infinity, maxHeight: alignment == nil ? nil : .infinity, alignment: alignment ?? .center).padding(guide.insets(edges))
+        frame(maxWidth: alignment == nil ? nil : .infinity, maxHeight: alignment == nil ? nil : .infinity, alignment: alignment ?? .center).modifier(GuidePadding(guide: guide, edges: edges))
     }
+}
+private struct GuidePadding: ViewModifier {
+    let guide: ContentMarginGuide, edges: Edge.Set
+    @Environment(\.deviceFold) private var fold
+    func body(content: Content) -> some View { content.padding(guide.insets(edges, fold)) }
 }
 
 @MainActor protocol PlacedStyle { nonisolated func place(_ paint: Paint, in bounds: CGRect) -> Paint }

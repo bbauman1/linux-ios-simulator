@@ -227,9 +227,10 @@ NS_SWIFT_NAME(UIPencilInteraction.Squeeze) @interface UIPencilInteractionSqueeze
 @property(nonatomic, readonly, strong) UIGestureRecognizer *gestureRecognizerForExclusionRelationship;
 @end
 UIKIT_EXTERN NSNotificationName const UILargeContentViewerInteractionEnabledStatusDidChangeNotification NS_SWIFT_NAME(UILargeContentViewerInteraction.enabledStatusDidChangeNotification);
-/// The hinge of a folding iPhone. The devices here have none, so an interaction keeps quiet.
+/// The hinge of a folding iPhone. On other devices an interaction keeps quiet.
 typedef NS_ENUM(NSInteger, UIHingeStatus) { UIHingeStatusUnknown, UIHingeStatusClosed, UIHingeStatusPartiallyOpen, UIHingeStatusFullyOpen } NS_SWIFT_NAME(UIHinge.Status);
 @interface UIHinge : NSObject <NSCopying>
+/// In radians: 0 is closed.
 @property(nonatomic, readonly) CGFloat angle;
 @property(nonatomic, readonly) UIHingeStatus status;
 @end

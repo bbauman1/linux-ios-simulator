@@ -80,7 +80,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         for (name, phase) in [(UIApplication.didBecomeActiveNotification, ScenePhase.active), (UIApplication.willResignActiveNotification, .inactive), (UIApplication.didEnterBackgroundNotification, .background), (UIApplication.willEnterForegroundNotification, .inactive)] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in MainActor.assumeIsolated { self?.enter(phase) } }
         }
-        for name in [UIAccessibility.reduceMotionStatusDidChangeNotification, UIAccessibility.reduceTransparencyStatusDidChangeNotification, UIAccessibility.darkerSystemColorsStatusDidChangeNotification,
+        for name in [Notification.Name("UISimHingeMoved"), UIAccessibility.reduceMotionStatusDidChangeNotification, UIAccessibility.reduceTransparencyStatusDidChangeNotification, UIAccessibility.darkerSystemColorsStatusDidChangeNotification,
                      UIAccessibility.differentiateWithoutColorDidChangeNotification, UIAccessibility.buttonShapesEnabledStatusDidChangeNotification,
                      UIAccessibility.voiceOverStatusDidChangeNotification, UIAccessibility.boldTextStatusDidChangeNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in MainActor.assumeIsolated { self?.readTraits() } }
@@ -227,6 +227,8 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         needsRender = true
     }
     private func fill(_ values: inout EnvironmentValues) {
+        let hinge = hingeAngle()
+        values.deviceFold = hinge < 0 ? nil : DeviceFold(angle: hinge, screen: UIScreen.main.bounds.size)
         values.scenePhase = switch UIApplication.shared.applicationState { case .active: .active; case .background: .background; default: .inactive }
         values.colorScheme = isDark ? .dark : .light
         values.isOverOtherPage = isOverOtherPage
@@ -522,6 +524,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     }
 }
 
+@_silgen_name("SIMHinge") private func hingeAngle() -> CGFloat
 @_silgen_name("SIMAddLinkTaker") private func addLinkTaker(_ taker: @convention(c) (UnsafePointer<CChar>, Bool) -> Bool)
 /// Links from outside go to `onOpenURL`, and those that a view opens leave through UIKit, which knows the app's own.
 @MainActor private let takesLinks: Void = {

@@ -303,6 +303,8 @@ public struct GeometryProxy: Equatable {
     /// The window's own bottom inset where the view reaches it, even inside `ignoresSafeArea`.
     var windowBottomInset: CGFloat = 0
     var around = AreaAround()
+    /// For a folding iPhone's reserved regions, whose frames are mirrored like the views.
+    var fold: DeviceFold?, isRightToLeft = false
     @_disfavoredOverload
     public func frame(in space: CoordinateSpace) -> CGRect {
         switch space {
@@ -391,7 +393,9 @@ final class GeometryItem: LayoutItem {
     override func findDrawnIDs(_ ids: inout [Int]) -> Bool { false }
     override func computeSize(_ p: ProposedViewSize) -> CGSize { p.replacingUnspecifiedDimensions() }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        let items = content(context.proxy(for: rect))
+        var proxy = context.proxy(for: rect)
+        (proxy.fold, proxy.isRightToLeft) = (env.deviceFold, env.layoutDirection == .rightToLeft)
+        let items = content(proxy)
         // Children go to the top leading corner, one over the other.
         return items.flatMap { item -> [RenderNode] in
             let offer = ProposedViewSize(rect.size), size = item.size(offer)

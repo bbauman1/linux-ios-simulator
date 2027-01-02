@@ -235,6 +235,65 @@ static inline void sim_status_bar_draw(SrContext *c, double width, double safe_t
     sr_context_restore(c);
 }
 
+/// A folding iPhone with its bars at the side has the time and the signals one below the other at the top of that bar, 84 points wide: a ring for the
+/// battery with the Wi-Fi sign in it and four dots for the signal. Fitted to pictures of a catalog app by others (iPhone-Duo-by-Examples), not measured
+/// on Apple's simulator yet. Outside (`closed`) it stands lower, below the camera in the corner.
+static inline double sim__side_foot(double width, double height, bool closed) { return closed && height > width ? 98.67 : 46; }
+static inline SrRect sim_status_side_place(double width, double height, bool closed) { return sr_rect(width - 84, 0, 84, sim__side_foot(width, height, closed) + 56); }
+static inline SrPath *sim__arc(double x, double y, double radius, double from, double to, double thick) {
+    SrPath *p = sr_path_create();
+    for (int i = 0; i <= 32; i++) {
+        double a = from + (to - from) * i / 32, px = x + radius * sin(a), py = y - radius * cos(a);
+        if (i) sr_path_line(p, px, py); else sr_path_move(p, px, py);
+    }
+    SrPath *line = sr_path_copy_stroked(p, thick, SR_CAP_ROUND, SR_JOIN_ROUND, 10);
+    sr_release(p);
+    return line;
+}
+static inline void sim_status_side_draw(SrContext *c, double width, double height, bool closed, bool light) {
+    const double foot = sim__side_foot(width, height, closed), x = width - 48.33, y = foot + 31.8, v = light ? 1 : 0;
+    const SrColor ink = sr_rgba(v, v, v, 1);
+    sr_context_save(c);
+    SrFont *font = sr_font_create(NULL, 17, 600, false);
+    SrTextAttributes a = sr_text_attributes_default();
+    a.font = font; a.color = ink;
+    SrText *t = sr_text_create();
+    sr_text_append(t, "9:41", 4, &a);
+    SrParagraphStyle style = sr_paragraph_style_default();
+    SrTextLayout *l = sr_text_layout_create(t, &style);
+    SrTextLine line;
+    if (sr_text_layout_line(l, 0, &line)) sr_context_draw_text(c, l, sr_point(x - sr_text_layout_size(l).width / 2, foot - line.baseline));
+    sr_release(l); sr_release(t); sr_release(font);
+    sr_context_set_fill_color(c, sr_rgba(52 / 255.0, 199 / 255.0, 89 / 255.0, 1));
+    for (int i = -1; i <= 1; i += 2) sim__fill(c, sim__arc(x, y, 18.9, i * 0.3, i * 2.08, 3.3));
+    // The bolt of a battery that is charging, in the gap of the ring.
+    const double bolt[6][2] = {{0.9, -5}, {-2.9, 0.7}, {-0.3, 0.7}, {-0.9, 5}, {2.9, -0.7}, {0.3, -0.7}};
+    SrPath *mark = sr_path_create();
+    for (int i = 0; i < 6; i++) if (i) sr_path_line(mark, x + bolt[i][0], y - 18.2 + bolt[i][1]); else sr_path_move(mark, x + bolt[i][0], y - 18.2 + bolt[i][1]);
+    sr_path_close(mark);
+    sr_context_set_fill_color(c, sr_rgba(v, v, v, 0.5));
+    sim__fill(c, sim__rounded(mark, 0.4));
+    sr_context_set_fill_color(c, ink);
+    const double floor = y + 6.5;
+    for (int i = 0; i < 2; i++) sim__fill(c, sim__rounded(sim__fan(x, floor + 0.63, (i ? 7.55 : 12.1) - 0.05, (i ? 7.55 : 12.1) + 0.05, i ? 0.66 : 0.69), 2.55));
+    sim__fill(c, sim__rounded(sim__fan(x, floor - 0.12, 0, 2.95, 0.79), 1));
+    for (int i = -3; i <= 3; i += 2) {
+        double turn = i * 0.183, r = 19;
+        sim__fill(c, sim__box(x + r * sin(turn) - 2, y + r * cos(turn) - 2, 4, 4, 2));
+    }
+    sr_context_restore(c);
+}
+/// Its colour goes by the page beside the time and the ring, with the limits of `sim_status_bar_wants_light`. How Apple's decides isn't measured.
+static inline bool sim_status_side_wants_light(const void *pixels, int64_t bytes_per_row, double scale, double width, double height, bool closed, bool was_light) {
+    const double foot = sim__side_foot(width, height, closed);
+    double sum = 0;
+    for (int i = 0; i < 2; i++) for (int k = 0; k < 4; k++) {
+        const uint8_t *p = (const uint8_t *)pixels + (int64_t)((foot - 8 + 16 * k) * scale) * bytes_per_row + (int64_t)((width - (i ? 76 : 18)) * scale) * 4;
+        sum += (p[0] + 2 * p[1] + p[2]) / 1020.0;
+    }
+    return sum / 8 < 0.375 || (sum / 8 <= 0.63 && was_light);
+}
+
 /// iOS 27.2: in place of the status bar, a window that is narrower than the iPad's screen has three dots on a piece of glass, before
 /// the buttons of its first bar. Measured in a window 504 points wide.
 static inline SrRect sim_window_buttons_place(void) { return sr_rect(20.5, 42.625, 42, 22.75); }

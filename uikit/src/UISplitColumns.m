@@ -93,6 +93,11 @@ BOOL SIMInFloatingColumn(UIView *v) {
   }
   return self;
 }
+- (void)didMoveToWindow {
+  [super didMoveToWindow];
+  [NSNotificationCenter.defaultCenter removeObserver:self name:@"UISimHingeMoved" object:nil];
+  if (self.window) [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(setNeedsLayout) name:@"UISimHingeMoved" object:nil];
+}
 - (UIViewController *)simIn:(int)c { return _shown[@(c)]; }
 - (void)put:(UIViewController *)vc in:(int)c {
   UIViewController *old = _shown[@(c)];
@@ -190,8 +195,11 @@ static CGFloat Width(CGFloat wanted, CGFloat low, CGFloat high, CGFloat plain) {
   return w;
 }
 static CGFloat Wanted(CGFloat width, CGFloat fraction, CGFloat all) { return width == UISplitViewControllerAutomaticDimension && fraction != UISplitViewControllerAutomaticDimension ? fraction * all : width; }
+/// The fold of a half open iPhone, which two columns go around, as in SwiftUI.
+- (CGRect)simFold { return Glass() && !self.three && self.sideways ? [self reservedRegionsWithKind:UIViewReservedRegionKindDivision].firstObject.frame : CGRectZero; }
 - (CGFloat)widthOf:(int)c {
   if (!_shown[@(c)]) return 0;
+  if (c == 0) { CGRect fold = self.simFold; if (fold.size.width > 0) return self.simRTL ? self.bounds.size.width - CGRectGetMaxX(fold) : fold.origin.x; }
   UISplitViewController *o = _owner;
   CGFloat f = o.preferredPrimaryColumnWidthFraction, all = self.bounds.size.width;
   if (c == 3) return MIN(all, Width(Wanted(o.preferredInspectorColumnWidth, o.preferredInspectorColumnWidthFraction, all), o.minimumInspectorColumnWidth, o.maximumInspectorColumnWidth, kGlassInspector));
@@ -203,7 +211,7 @@ static CGFloat Wanted(CGFloat width, CGFloat fraction, CGFloat all) { return wid
   CGFloat W = self.bounds.size.width, H = self.bounds.size.height, a = [self widthOf:0], b = [self widthOf:1];
   BOOL first = [self shows:0], second = [self shows:1], covers = first && self.simCovers;
   CGFloat right = _inspects ? [self widthOf:3] : 0, d = [self widthOf:3];
-  CGFloat beside = first && !covers ? a : 0, start = second ? beside + b + 1 : 0;
+  CGFloat beside = first && !covers ? a + self.simFold.size.width : 0, start = second ? beside + b + 1 : 0;
   CGRect r[3] = {CGRectMake(first ? 0 : -a, 0, a, H), CGRectMake(second ? 0 : -b, 0, beside + b, H), CGRectMake(start, 0, MAX(W - start, 0), H)};
   // Measured on iOS 27.2: under the tabs of a tab bar controller, all bars are lower while the sidebar is open.
   CGFloat lower = first && [_owner.parentViewController isKindOfClass:[UITabBarController class]] && ((UITabBarController *)_owner.parentViewController).simTopShows ? 10 : 0;
