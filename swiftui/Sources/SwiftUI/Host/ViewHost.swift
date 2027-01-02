@@ -58,6 +58,9 @@ import Foundation
     private var isRendering = false
     private var afterLayout: [() -> Void] = []
     private var events: [LifecycleEvent] = []
+    /// What publishers sent while something else was going on, see `receive`.
+    private var received: [(isMounting: Bool, action: () -> Void)] = []
+    private var inputDepth = 0
     private var preferenceObservers: [ObjectIdentifier: WeakObserver] = [:]
     private struct WeakObserver { weak var node: Node?; let isEarly: Bool, check: () -> Void }
     private var pendingAnimation: Animation?
@@ -287,6 +290,26 @@ import Foundation
         events.append(LifecycleEvent(node: node, id: node.id, kind: kind, action: action))
         requestUpdate()
     }
+    /// Runs the action of an `onReceive`. What an action of the app sends arrives once that action has ended, and what comes as a view is
+    /// made waits for `onPreferenceChange` (measured with the page `changes` of test-apps/29-used-swiftui).
+    func receive(isMounting: Bool, _ action: @escaping () -> Void) {
+        guard isMounting || isRendering || inputDepth > 0 else { return action() }
+        let transaction = Transaction.current
+        received.append((isMounting, { withTransaction(transaction, action) }))
+        requestUpdate()
+    }
+    private func runReceived(ofNewViews: Bool) {
+        guard received.contains(where: { ofNewViews || !$0.isMounting }) else { return }
+        (isActing, mergesPlainChanges) = (true, true)
+        defer { (isActing, mergesPlainChanges) = (false, false) }
+        while let index = received.firstIndex(where: { ofNewViews || !$0.isMounting }) { received.remove(at: index).action() }
+    }
+    /// Around everything that can call an action of the app.
+    func beginInput() { inputDepth += 1 }
+    func endInput() {
+        inputDepth -= 1
+        if inputDepth == 0, !received.isEmpty { update() }
+    }
     /// Early ones are looked at before `onAppear` and the like, whose animations then don't take in what follows from them.
     func observePreferences(_ node: Node, isEarly: Bool, _ check: @escaping () -> Void) {
         preferenceObservers[ObjectIdentifier(node)] = WeakObserver(node: node, isEarly: isEarly, check: check)
@@ -346,17 +369,19 @@ import Foundation
         // Appearing views, onChange and preferences can change state again. The limit stops
         // views that never settle.
         for _ in 0..<32 {
+            runReceived(ofNewViews: false)
             updateDirtyNodes()
             if needsLayout { layout() }
             (isActing, mergesPlainChanges) = (true, true)
             for observer in preferenceObservers.values where observer.isEarly && observer.node?.isMounted == true { observer.check() }
             (isActing, mergesPlainChanges) = (false, false)
             if !dirty.isEmpty { continue }
+            if !received.isEmpty { runReceived(ofNewViews: true); continue }
             runAfterLayout()
             (isActing, mergesPlainChanges) = (true, true)
             for observer in preferenceObservers.values where observer.node?.isMounted == true { observer.check() }
             (isActing, mergesPlainChanges) = (false, false)
-            if dirty.isEmpty, !needsLayout, afterLayout.isEmpty, events.isEmpty { return tree }
+            if dirty.isEmpty, !needsLayout, afterLayout.isEmpty, events.isEmpty, received.isEmpty { return tree }
         }
         let changing = dirty.prefix(4).map { String(describing: Swift.type(of: $0.view ?? EmptyView())).prefix(160) }.joined(separator: "; ")
         print("SwiftUI: the view tree did not settle after 32 updates in one frame." + (changing.isEmpty ? "" : " Still changing: \(changing)"))
@@ -446,6 +471,8 @@ import Foundation
             interaction.onPress?(true)
             if let slide = interaction.onSlide { slide(min(max(unit.x, 0), 1)) }
             update()
+            beginInput()
+            defer { endInput() }
             interaction.onPress?(false)
             interaction.onTap?()
             if interaction.isSwipeButton { openRow = nil }
@@ -458,6 +485,8 @@ import Foundation
     }
     @discardableResult public func longPress(at point: CGPoint) -> Bool {
         guard let action = interactions(at: point).lazy.compactMap({ $0.interaction.isEnabled ? $0.interaction.onLongPress : nil }).first else { return tap(at: point) }  // a button held down acts when the finger lifts
+        beginInput()
+        defer { endInput() }
         action()
         update()
         return true
@@ -503,6 +532,8 @@ import Foundation
     /// then `keyboardShortcut`, and then what the key does in a text field.
     @discardableResult public func pressKey(_ name: String) -> Bool {
         guard let press = KeyPress(name) else { return false }
+        beginInput()
+        defer { endInput() }
         if perform(press, editing.input?.keyHandlers() ?? keyFocus?.handlers ?? []) { update(); return true }
         let isPlain = press.modifiers.isSubset(of: .shift)
         // Plain keys belong to the text field, except those that it has no use for.
@@ -599,6 +630,8 @@ import Foundation
     /// Does one of the element's `actions`, as an assistive app would.
     @discardableResult public func perform(_ action: String, on element: AccessibilityElement?) -> Bool {
         guard let action = element?.actions.first(where: { $0.name == action }) else { return false }
+        beginInput()
+        defer { endInput() }
         action.perform()
         update()
         return true

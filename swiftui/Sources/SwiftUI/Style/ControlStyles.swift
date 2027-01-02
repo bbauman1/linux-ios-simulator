@@ -513,8 +513,8 @@ struct PagedTabs: View {
         }
         .overlay(alignment: .bottom) {
             if dots == .always || dots == .automatic && children.count > 1 {
-                HStack(spacing: 9) { ForEach(0..<children.count, id: \.self) { Circle().fill(Color.white.opacity($0 == current ? 1 : 0.3)).frame(width: 8, height: 8) } }
-                    .padding(.horizontal, 12).frame(height: 26)
+                HStack(spacing: background == .always ? 9.7 : 9) { ForEach(0..<children.count, id: \.self) { Circle().fill($0 == current ? Color.white : background == .always ? Color(white: 0.67) : .white.opacity(0.3)).frame(width: 8, height: 8) } }
+                    .padding(.horizontal, background == .always ? 14.5 : 12).frame(height: 26)
                     .background(background == .always ? AnyShapeStyle(Material.regular) : AnyShapeStyle(Color.clear), in: Capsule())
                     .padding(.bottom, 12)
                     .accessible { $0.element = .ignoreChildren; $0.role = "pageIndicator"; $0.value = "page \(current + 1) of \(children.count)" }

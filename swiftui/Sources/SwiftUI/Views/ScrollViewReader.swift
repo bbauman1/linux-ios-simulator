@@ -2,21 +2,23 @@ import Foundation
 
 /// The visible part of a scroll view, as it was last laid out, in window coordinates.
 @MainActor final class ScrollViewport {
-    let visible: CGRect, position: CGPoint, limit: CGPoint, axes: Axis.Set, isRightToLeft: Bool, move: (CGPoint) -> Void
-    init(visible: CGRect, position: CGPoint, limit: CGPoint, axes: Axis.Set, isRightToLeft: Bool = false, move: @escaping (CGPoint) -> Void) {
+    let visible: CGRect, /* How much higher it gets once a large title is gone. */ titleRoom: CGFloat, position: CGPoint, limit: CGPoint, axes: Axis.Set, isRightToLeft: Bool, move: (CGPoint) -> Void
+    init(visible: CGRect, titleRoom: CGFloat = 0, position: CGPoint, limit: CGPoint, axes: Axis.Set, isRightToLeft: Bool = false, move: @escaping (CGPoint) -> Void) {
+        self.titleRoom = titleRoom
         (self.visible, self.position, self.limit, self.axes, self.isRightToLeft, self.move) = (visible, position, limit, axes, isRightToLeft, move)
     }
     /// Scrolls until a place is where the anchor asks for, or without one, only as far as it takes to see it.
     func show(_ rect: CGRect, at anchor: UnitPoint?) {
-        func offset(_ low: CGFloat, _ length: CGFloat, _ start: CGFloat, _ room: CGFloat, _ now: CGFloat, _ limit: CGFloat, _ anchor: CGFloat?) -> CGFloat {
+        func offset(_ low: CGFloat, _ length: CGFloat, _ start: CGFloat, _ room: CGFloat, _ now: CGFloat, _ limit: CGFloat, _ anchor: CGFloat?, more: CGFloat = 0) -> CGFloat {
             var change: CGFloat = 0
-            if let anchor { change = low + length * anchor - start - room * anchor }
-            else if low < start || length > room { change = low - start }
+            // Scrolling takes a large title away, so the place is found in the area above it too.
+            if let anchor { change = low + length * anchor - (start - more) - (room + more) * anchor }
+            else if low < start || length > room { change = low - start + more }
             else if low + length > start + room { change = low + length - start - room }
             return min(max(now + change, 0), limit)
         }
         var new = position
-        if axes.contains(.vertical) { new.y = offset(rect.minY, rect.height, visible.minY, visible.height, position.y, limit.y, anchor?.y) }
+        if axes.contains(.vertical) { new.y = offset(rect.minY, rect.height, visible.minY, visible.height, position.y, limit.y, anchor?.y, more: titleRoom) }
         if axes.contains(.horizontal) {
             // The position counts from the right edge there.
             new.x = isRightToLeft ? offset(-rect.maxX, rect.width, -visible.maxX, visible.width, position.x, limit.x, anchor.map { 1 - $0.x })
@@ -38,8 +40,15 @@ import Foundation
     private var containers: [ObjectIdentifier: (AnyHashable, _ building: Bool) -> Place?] = [:]
     weak var host: ViewHost?, outer: ScrollPlaces?
     nonisolated init() {}
-    func record(_ key: AnyHashable, _ rect: CGRect, _ context: RenderContext) {
+    /// The headers of sections made in a ForEach, by the section's id. A row with the same id comes first.
+    private var headers: [AnyHashable: Place] = [:]
+    func record(_ key: AnyHashable, _ rect: CGRect, _ context: RenderContext, isHeader: Bool = false) {
         host = context.host
+        if isHeader {
+            headers[key] = (rect, context.viewport)
+            outer?.record(key, rect, context, isHeader: true)
+            return
+        }
         // Of several views with the same id the outermost counts: a page, not a mark in a page's chart. Then the first.
         if layouts[key] != context.host.layoutCount || Self.depth < depths[key] ?? 0 {
             places[key] = (rect, context.viewport)
@@ -58,7 +67,7 @@ import Foundation
     private func place(of id: AnyHashable) -> Place? {
         if let place = places[id], layouts[id] == host?.layoutCount { return place }
         for find in containers.values { if let place = find(id, false) { return place } }
-        if let place = places[id] { return place }
+        if let place = places[id] ?? headers[id] { return place }
         for find in containers.values { if let place = find(id, true) { return place } }
         return nil
     }
@@ -80,7 +89,7 @@ final class ScrollPlaceItem: UnaryItem {
     let places: ScrollPlaces, key: AnyHashable
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, places: ScrollPlaces, key: AnyHashable) { (self.places, self.key) = (places, key); super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        places.record(key, rect.offsetBy(dx: context.origin.x, dy: context.origin.y), context)
+        places.record(key, context.row ?? rect.offsetBy(dx: context.origin.x, dy: context.origin.y), context, isHeader: section?.role == .header)
         ScrollPlaces.depth += 1
         defer { ScrollPlaces.depth -= 1 }
         return super.render(in: rect, p, context)
@@ -103,7 +112,7 @@ public struct ScrollViewReader<Content: View>: View {
     public var body: some View { content(ScrollViewProxy(places: places)).environment(\.scrollPlaces, places) }
 }
 
-/// What happens to the keyboard when the user scrolls. All but `never` close it at once.
+/// What happens to the keyboard when the user scrolls. `interactively` waits until the finger reaches it. So does `automatic`, outside of lists.
 public struct ScrollDismissesKeyboardMode: Hashable, Sendable {
     let name: String
     public static let automatic = Self(name: "automatic"), immediately = Self(name: "immediately"), interactively = Self(name: "interactively"), never = Self(name: "never")
