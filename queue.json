@@ -106,7 +106,9 @@
    "title": "Core Graphics reads the inside of PDF files, and more for apps with Objective-C",
    "body": "What a reader app for books and audio with Objective-C packages needed:\n\n- Core Graphics: a PDF's catalog, info, identifier, outline and page dictionaries, with all the functions that read dictionaries, arrays, strings and streams (Flate with predictors, ASCII85, ASCIIHex and RunLength). PDFium doesn't show these, so they are read from the plain copy that it writes. They were empty before.\n- `CGDataProvider` from an app's own functions, sequential and direct.\n- Apps with Objective-C: how many bytes a session task expects can be set, `cancel()` of a download isn't taken for the async one, and `off_t` has one meaning.\n\nTested with the new PDFObjectsTests (42 checks) on both compilers.\n\nAlso more of what Objective-C packages and apps that use them ask for:\n\n- Differences of collections as objects, which Core Data's delegate gets; run loop timers with a block; the written path and query of an address; CFNetwork and the memory left together with Foundation; string encodings as whole numbers; mutable character sets by name\n- Pencil taps and squeezes, a volume view whose slider can be placed, properties of transient entities for Siri, DNS constants as whole numbers\n- `return (1, x)` for an optional pair of numbers, where `x` is a CGFloat: Swift before 6.4 refuses it, so the rewriter writes it in one step less",
    "since": 1798866050.7268772,
-   "hurry": false
+   "hurry": false,
+   "ok": "7cceeb4be66a5dba3fbe957ec7753aa06d2f2e9e",
+   "on": "a8703ecc23bdd8d8eada9a1c56c4048a294d1c99"
   },
   {
    "pr": 1000318,
@@ -163,23 +165,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798869438.965994,
-  "beat": 1798869438.965994
+  "since": 1798869470.2964022,
+  "beat": 1798869470.2964022
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "165119f4",
-   "kind": "check",
-   "prs": [
-    1000316
-   ],
-   "shas": [
-    "7cceeb4be66a5dba3fbe957ec7753aa06d2f2e9e"
-   ],
-   "since": 1798868264.5331898,
-   "beat": 1798869438.965992
-  },
   {
    "by": "be44f7b8",
    "kind": "train",
