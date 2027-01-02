@@ -68,8 +68,7 @@ public struct StandIn {
         let folder = root.appending(path: "Headers"), map = readText(root.appending(path: "Modules/module.modulemap"))
         // The header that Swift writes is for Objective-C code and is written again.
         let own = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).filter { $0.hasSuffix(".h") && $0 != "\(module)-Swift.h" }.sorted()
-        // Some say nothing about their headers, which are then only for C. A framework in Swift alone has no others than Swift's.
-        if !own.isEmpty, own != ["\(module)-umbrella.h"], let map = map ?? (interface == nil ? "" : nil) {
+        if !own.isEmpty, own != ["\(module)-umbrella.h"], let map {
             headers = folder; headerPlace = "include/\(module)"
             // Headers for other systems, which the framework leaves out. FFmpeg has some for Windows.
             let without = own.filter { map.contains("exclude header \"\($0)\"") }

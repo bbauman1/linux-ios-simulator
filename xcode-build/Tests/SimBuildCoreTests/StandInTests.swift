@@ -412,7 +412,7 @@ final class StandInTests: XCTestCase {
             let library = try XCTUnwrap(StandIn(xcframework: folder.appending(path: "\(name).xcframework")))
             try library.write(to: folder.appending(path: name))
             XCTAssert(Files.exists(folder.appending(path: "\(name)/include/\(name)/first.h")))
-            XCTAssert(try XCTUnwrap(library.files["include/module.modulemap"]).contains(map == nil ? "umbrella \"plain\"" : "umbrella header \"led/first.h\""))
+            XCTAssert(try XCTUnwrap(library.files["include/module.modulemap"]).contains(map == nil ? "module plain {\n}" : "umbrella header \"led/first.h\""))
         }
         let maps = ["a", "b", "c"].map { folder.appending(path: $0 + ".modulemap") }
         for (path, text) in zip(maps, ["module One {}", "module One {}", "module Two {}"]) { try Files.writeIfChanged(text, to: path) }
