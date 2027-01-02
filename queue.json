@@ -100,7 +100,9 @@
    "sha": "b9e6af85e844e9a284cd8709ca843d000d02471d",
    "title": "Metal passes only clear and average the rows that something is drawn in",
    "body": "Metal scenes with four samples a pixel spent much of their time on rows where nothing is drawn: the whole picture was cleared, and the whole picture was averaged at the end.\n\n- A render pass now clears each row when something is first drawn there. Rows that stay empty are filled once, in the finished picture, and the samples themselves only if the app keeps them.\n- The same for depth. What a later pass loads is as before.\n- This works for Metal in Objective-C and in Swift.\n\nA lit, textured ball over a full iPhone screen, four samples, CPU time over four cores: 146 to 114 ms with 4,096 triangles, 387 to 327 ms with 160,000. The pixels are identical.\n\nNew tests draw three passes that build on each other, with one sample and with four, and compare every pixel.",
-   "since": 1798849545.6659634
+   "since": 1798849545.6659634,
+   "ok": "b9e6af85e844e9a284cd8709ca843d000d02471d",
+   "on": "79150685dbb517a24c55b1df6b11b078ee2b4e56"
   },
   {
    "pr": 1000246,
@@ -150,8 +152,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798850437.557158,
-  "beat": 1798850437.557158
+  "since": 1798850441.38825,
+  "beat": 1798850441.3882504
  },
  "limit": 8,
  "runs": [
@@ -196,18 +198,6 @@
    ],
    "since": 1798849544.9991395,
    "beat": 1798850424.0734622
-  },
-  {
-   "by": "b4218192",
-   "kind": "check",
-   "prs": [
-    1000245
-   ],
-   "shas": [
-    "b9e6af85e844e9a284cd8709ca843d000d02471d"
-   ],
-   "since": 1798849557.091542,
-   "beat": 1798850431.9087632
   },
   {
    "by": "b89179af",
