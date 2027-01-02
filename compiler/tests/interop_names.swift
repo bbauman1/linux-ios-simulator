@@ -192,4 +192,8 @@ check(days.timeZone.identifier == "Asia/Tokyo", "a formatter's time zone needs n
 let sixteen = [UInt8](0..<16), id: NSUUID = sixteen.withUnsafeBytes { NSUUID(uuidBytes: $0.bindMemory(to: UInt8.self).baseAddress) }
 check(id.uuidString == "00010203-0405-0607-0809-0A0B0C0D0E0F" && NSURL(string: "https://example.com/a")?.absoluteString?.count == 21, "bytes of a UUID, text of an address")
 check(NSURLErrorAppTransportSecurityRequiresSecureConnection == -1022 && URLError(.timedOut).networkUnavailableReason == nil && Bundle._simOwn(#dsohandle) == .main, "network errors and a bundle")
+var walked: [String] = []; for case let s as String in NSArray(array: ["a", "b"]).objectEnumerator() { walked.append(s) }
+check(walked == ["a", "b"] && Measurement(value: 1.5, unit: UnitDuration.seconds).converted(to: .milliseconds).value == 1500, "walking an enumerator, milliseconds")
+let eight = Date(timeIntervalSince1970: 0)..<Date(timeIntervalSince1970: 500), spanStyle = Date._ComponentsFormatStyle(style: .narrow, locale: Locale(identifier: "en_US"), fields: [.minute])
+check(spanStyle.format(eight) == "8m" && Date._ComponentsFormatStyle(style: .wide, locale: Locale(identifier: "en_US"), fields: [.minute, .second]).format(eight) == "8 minutes, 20 seconds", "a span: \(spanStyle.format(eight))")
 print(failed == 0 ? "all good" : "\(failed) failed"); exit(failed == 0 ? 0 : 1)

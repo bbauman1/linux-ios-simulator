@@ -92,7 +92,7 @@ for f in AppleNames AppleFiles UserActivity Plurals; do
   clang -w -O2 -fPIC -fobjc-arc -fobjc-exceptions -include dispatch/dispatch.h -fconstant-string-class=NSConstantString "${C[@]}" -I "$out/include" -I "$out/essentials" -c "$here/Foundation/$f.m" -o "$out/$f.o"
 done
 build Foundation -D SIM_OBJC_RUNTIME -enable-bare-slash-regex "${own[@]}" "$out"/tmp/types/*.swift \
-  "$here/../../frameworks/Sources/FoundationAdditions"/{Localization,Markdown,ICU,Inflection}.swift -Xcc "-fmodule-map-file=$L/module.modulemap" -l_FoundationICU "$out/AppleNames.o" "$out/AppleFiles.o" "$out/UserActivity.o" "$out/Plurals.o" "$out/localized.o" "$out/lock.o" "$out/main-loop.o" "$out/forwarding.o" "$out/transform.o" "$out/breaks.o" \
+  "$here/../../frameworks/Sources/FoundationAdditions"/{ComponentsStyle,Localization,Markdown,ICU,Inflection}.swift -Xcc "-fmodule-map-file=$L/module.modulemap" -l_FoundationICU "$out/AppleNames.o" "$out/AppleFiles.o" "$out/UserActivity.o" "$out/Plurals.o" "$out/localized.o" "$out/lock.o" "$out/main-loop.o" "$out/forwarding.o" "$out/transform.o" "$out/breaks.o" \
   -Xlinker '--defsym=._OBJC_CLASS_NSSecureUnarchiveFromDataTransformer=OBJC_CLASS_$_NSSecureUnarchiveFromDataTransformer' # how clang calls it
 touch "$out/include/Foundation.swiftmodule"  # also when only its headers changed, so that simbuild builds apps again
 cp -r "$here/../../frameworks/modules/UniformTypeIdentifiers" "$out/include/"

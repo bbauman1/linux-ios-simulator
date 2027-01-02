@@ -134,7 +134,8 @@ extension IntentResult {
   public static func result<V>(value: V) -> Self where Self == IntentResultContainer<V, Never, Never, Never> { Self(_value: value) }
   public static func result<V>(value: V, dialog: IntentDialog) -> Self where Self == IntentResultContainer<V, Never, Never, IntentDialog> { Self(_value: value, dialog: dialog) }
   public static func result<V, O: AppIntent>(value: V, opensIntent: O) -> Self where Self == IntentResultContainer<V, O, Never, Never> { Self(_value: value, opensIntent: opensIntent) }
-  public static func result<V, O: AppIntent>(value: V, opensIntent: O, dialog: IntentDialog) -> Self where Self == IntentResultContainer<V, O, Never, IntentDialog> { Self(_value: value, dialog: dialog, opensIntent: opensIntent) }
+  /// Of the same type as without an intent: OneBusAway returns either from one function.
+  public static func result<V>(value: V, opensIntent: some AppIntent, dialog: IntentDialog) -> Self where Self == IntentResultContainer<V, Never, Never, IntentDialog> { Self(_value: value, dialog: dialog, opensIntent: opensIntent) }
   public static func result<V, O: AppIntent, S: AppIntent>(value: V, opensIntent: O, dialog: IntentDialog? = nil, snippetIntent: S) -> Self where Self == IntentResultContainer<V, O, S, IntentDialog> { Self(_value: value, dialog: dialog, opensIntent: opensIntent, snippet: snippetIntent) }
   public static func result<V, S: AppIntent>(value: V, dialog: IntentDialog? = nil, snippetIntent: S) -> Self where Self == IntentResultContainer<V, Never, S, IntentDialog> { Self(_value: value, dialog: dialog, snippet: snippetIntent) }
   public static func result<V, B: AppIntent>(value: V, actionButtonIntent: B, activityIdentifier: String? = nil, dialog: IntentDialog? = nil) -> Self where Self == IntentResultContainer<V, B, Never, IntentDialog> { Self(_value: value, dialog: dialog, action: actionButtonIntent, activity: activityIdentifier) }

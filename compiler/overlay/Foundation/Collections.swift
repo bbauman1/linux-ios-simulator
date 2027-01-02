@@ -7,6 +7,9 @@ public struct NSFastEnumerationIterator: IteratorProtocol {
   let source: NSEnumerator?
   public mutating func next() -> Any? { source?.nextObject() }
 }
+extension NSEnumerator: @retroactive Sequence {
+  public func makeIterator() -> NSFastEnumerationIterator { .init(source: self) }
+}
 extension NSArray: @retroactive Sequence {
   public func makeIterator() -> NSFastEnumerationIterator { .init(source: objectEnumerator()) }
 }

@@ -487,7 +487,9 @@ public enum ToolSteps {
         let linux = hasDarwin && text.contains("canImport(Darwin)") ? text.replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) } : text
         let combine = publishCombine(linux) ?? linux
         let bundles = nameBundle(combine, hasOwn: hasOwnBundle) ?? combine
-        let result = rewriteVersionChecks(bundles, keepOpaque: true) ?? bundles
+        // Foundation for Linux has an empty type of this name: see ComponentsStyle.swift in frameworks/.
+        let spans = bundles.replacing(#/\bDate\.ComponentsFormatStyle\b/#, with: "Date._ComponentsFormatStyle")
+        let result = rewriteVersionChecks(spans, keepOpaque: true) ?? spans
         return result == text ? nil : result
     }
 

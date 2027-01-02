@@ -272,7 +272,7 @@ FIXES = {
                       (r'^- \(nullable id\) initWithName: \(NSString\*\)name\s+reason: \(NSString\*\)reason\s+userInfo:', '- (instancetype) initWithName: (NSExceptionName)name reason: (nullable NSString *)reason userInfo:')],
     'NSValue.h': [(r'nonnull\) void\* pointerValue;', 'nullable) void *pointerValue;')],
     'NSNumberFormatter.h': [RESETS, (r'\(NSString \*\)(?= stringFromNumber:)', '(nullable NSString *)')],
-    'NSDateComponentsFormatter.h': [(r'\(NSString \*\)(?= stringFrom)', '(nullable NSString *)')],
+    'NSDateComponentsFormatter.h': [(r'readonly, nonatomic, nullable\) NSCalendar \* calendar;', 'readwrite, nonatomic, strong, nullable, setter=setCalender:) NSCalendar * calendar;'), (r'^- \(void\) setCalender: .*$', ''), (r'\(NSString \*\)(?= stringFrom)', '(nullable NSString *)')],
     'NSDateIntervalFormatter.h': [RESETS, (r'\(NSString \*\)(?=stringFromDateInterval)', '(nullable NSString *)')],
     'NSPointerFunctions.h': [(r'^enum \{', 'typedef NS_OPTIONS(NSUInteger, NSPointerFunctionsOptions) {'), (r'^typedef\s+NSUInteger NSPointerFunctionsOptions;', '')],
     'NSUbiquitousKeyValueStore.h': [(r'^- \(void\) synchronize;', '- (void) synchronize __attribute__((swift_private));'), (r'(?<=setObject: \()id(?=\))', 'nullable id'),
