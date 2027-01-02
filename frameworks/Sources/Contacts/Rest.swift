@@ -22,7 +22,7 @@ extension CNSocialProfile {
   public static func localizedString(forKey: String) -> String { _idle(); return "" }
   public static func localizedString(forService: String) -> String { _idle(); return "" }
 }
-open class CNContactProperty: NSObject, @unchecked Sendable {
+/*@objc(CNContactProperty)*/ /*@objcMembers*/ open class CNContactProperty: NSObject, @unchecked Sendable {
   private var _contact: CNContact?; open var contact: CNContact { get { if let it = _contact { return it }; let it: CNContact = CNContact(); _contact = it; return it } set { _contact = newValue } }
   open var key: String = ""
   open var value: Any? = nil

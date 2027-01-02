@@ -1,0 +1,4 @@
+module Network [system] {
+  header "Network.h"
+  export *
+}

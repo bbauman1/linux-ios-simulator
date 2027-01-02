@@ -22,6 +22,30 @@ private func lines(_ contact: CNContact, _ keys: [String]?) -> [Line] {
 }
 private func fullName(_ contact: CNContact) -> String { CNContactFormatter.string(from: contact, style: .fullName) ?? "No Name" }
 
+#if SIM_OBJC_RUNTIME
+@objc(CNContactViewControllerDelegate) @preconcurrency @MainActor public protocol CNContactViewControllerDelegate: NSObjectProtocol {
+  @objc(contactViewController:shouldPerformDefaultActionForContactProperty:) optional func contactViewController(_ viewController: CNContactViewController, shouldPerformDefaultActionFor property: CNContactProperty) -> Bool
+  @objc(contactViewController:didCompleteWithContact:) optional func contactViewController(_ viewController: CNContactViewController, didCompleteWith contact: CNContact?)
+}
+@MainActor private func asks(_ page: CNContactViewController, _ property: CNContactProperty) { _ = page.delegate?.contactViewController?(page, shouldPerformDefaultActionFor: property) }
+@MainActor private func ended(_ page: CNContactViewController, _ contact: CNContact?) { page.delegate?.contactViewController?(page, didCompleteWith: contact) }
+@objc(CNContactPickerDelegate) @preconcurrency @MainActor public protocol CNContactPickerDelegate: NSObjectProtocol {
+  @objc optional func contactPickerDidCancel(_ picker: CNContactPickerViewController)
+  @objc(contactPicker:didSelectContact:) optional func contactPicker(_ picker: CNContactPickerViewController, didSelect contact: CNContact)
+  @objc(contactPicker:didSelectContactProperty:) optional func contactPicker(_ picker: CNContactPickerViewController, didSelect contactProperty: CNContactProperty)
+  @objc(contactPicker:didSelectContacts:) optional func contactPicker(_ picker: CNContactPickerViewController, didSelect contacts: [CNContact])
+  @objc(contactPicker:didSelectContactProperties:) optional func contactPicker(_ picker: CNContactPickerViewController, didSelectContactProperties contactProperties: [CNContactProperty])
+}
+@MainActor private func cancel(_ picker: CNContactPickerViewController) { picker.delegate?.contactPickerDidCancel?(picker) }
+/// Whether the delegate has a method for it
+@MainActor private func took(_ picker: CNContactPickerViewController, _ one: CNContact) -> Bool {
+  guard let d = picker.delegate else { return true }
+  return d.contactPicker?(picker, didSelect: one) != nil || d.contactPicker?(picker, didSelect: [one]) != nil
+}
+@MainActor private func took(_ picker: CNContactPickerViewController, _ one: CNContactProperty) {
+  if let d = picker.delegate, d.contactPicker?(picker, didSelect: one) == nil { d.contactPicker?(picker, didSelectContactProperties: [one]) }
+}
+#else
 public protocol CNContactViewControllerDelegate: NSObjectProtocol {
   func contactViewController(_ viewController: CNContactViewController, shouldPerformDefaultActionFor property: CNContactProperty) -> Bool
   func contactViewController(_ viewController: CNContactViewController, didCompleteWith contact: CNContact?)
@@ -30,8 +54,39 @@ extension CNContactViewControllerDelegate {
   public func contactViewController(_ viewController: CNContactViewController, shouldPerformDefaultActionFor property: CNContactProperty) -> Bool { true }
   public func contactViewController(_ viewController: CNContactViewController, didCompleteWith contact: CNContact?) {}
 }
+@MainActor private func asks(_ page: CNContactViewController, _ property: CNContactProperty) { _ = page.delegate?.contactViewController(page, shouldPerformDefaultActionFor: property) }
+@MainActor private func ended(_ page: CNContactViewController, _ contact: CNContact?) { page.delegate?.contactViewController(page, didCompleteWith: contact) }
+public protocol CNContactPickerDelegate: NSObjectProtocol {
+  func contactPickerDidCancel(_ picker: CNContactPickerViewController)
+  func contactPicker(_ picker: CNContactPickerViewController, didSelect contact: CNContact)
+  func contactPicker(_ picker: CNContactPickerViewController, didSelect contactProperty: CNContactProperty)
+  func contactPicker(_ picker: CNContactPickerViewController, didSelect contacts: [CNContact])
+  func contactPicker(_ picker: CNContactPickerViewController, didSelectContactProperties contactProperties: [CNContactProperty])
+}
+// A delegate that leaves one out gets these, which is how the picker learns of it.
+@MainActor private var left = false
+private func leftOut() { MainActor.assumeIsolated { left = true } }
+extension CNContactPickerDelegate {
+  public func contactPickerDidCancel(_ picker: CNContactPickerViewController) {}
+  public func contactPicker(_ picker: CNContactPickerViewController, didSelect contact: CNContact) { leftOut() }
+  public func contactPicker(_ picker: CNContactPickerViewController, didSelect contactProperty: CNContactProperty) { leftOut() }
+  public func contactPicker(_ picker: CNContactPickerViewController, didSelect contacts: [CNContact]) { leftOut() }
+  public func contactPicker(_ picker: CNContactPickerViewController, didSelectContactProperties contactProperties: [CNContactProperty]) {}
+}
+@MainActor private func cancel(_ picker: CNContactPickerViewController) { picker.delegate?.contactPickerDidCancel(picker) }
+@MainActor private func took(_ picker: CNContactPickerViewController, _ one: CNContact) -> Bool {
+  guard let d = picker.delegate else { return true }
+  left = false; d.contactPicker(picker, didSelect: one)
+  if left { left = false; d.contactPicker(picker, didSelect: [one]) }
+  return !left
+}
+@MainActor private func took(_ picker: CNContactPickerViewController, _ one: CNContactProperty) {
+  left = false; picker.delegate?.contactPicker(picker, didSelect: one)
+  if left { picker.delegate?.contactPicker(picker, didSelectContactProperties: [one]) }
+}
+#endif
 /// A contact's card, or a form for a new one.
-@preconcurrency @MainActor open class CNContactViewController: UIViewController, UITableViewDataSource, UITableViewDelegate {
+/*@objc(CNContactViewController)*/ /*@objcMembers*/ @preconcurrency @MainActor open class CNContactViewController: UIViewController, UITableViewDataSource, UITableViewDelegate {
   open class func descriptorForRequiredKeys() -> any CNKeyDescriptor { Keys() }
   private final class Keys: NSObject, CNKeyDescriptor {}
   public let contact: CNContact
@@ -39,6 +94,7 @@ extension CNContactViewControllerDelegate {
   open var displayedPropertyKeys: [Any]?, allowsEditing = true, allowsActions = true, shouldShowLinkedContacts = false, contactStore: CNContactStore?, parentContainer: CNContainer?, alternateName: String?, message: String?
   private let isNew: Bool, table = UITableView(frame: .zero, style: .insetGrouped)
   private var rows: [Line] = []
+  fileprivate var choose: ((CNContactProperty) -> Void)?  // in the picker, one of these is what the app wants
   private static let fields = ["First name", "Last name", "Company", "Phone", "Email"]
   private var texts = [String](repeating: "", count: 5)
 
@@ -83,10 +139,10 @@ extension CNContactViewControllerDelegate {
     guard !isNew, allowsActions else { return }
     let property = rows[indexPath.row].property
     // Phone and Mail are not here, so there is nothing else to do.
-    _ = delegate?.contactViewController(self, shouldPerformDefaultActionFor: property)
+    if let choose { choose(property) } else { asks(self, property) }
   }
   @objc private func edited(_ field: UITextField) { texts[field.tag] = field.text ?? "" }
-  @objc private func cancelled() { delegate?.contactViewController(self, didCompleteWith: nil) }
+  @objc private func cancelled() { ended(self, nil) }
   @objc private func finished() {
     let new = contact.mutableCopy() as? CNMutableContact ?? CNMutableContact()
     new.givenName = texts[0]; new.familyName = texts[1]; new.organizationName = texts[2]
@@ -97,24 +153,12 @@ extension CNContactViewControllerDelegate {
     new.phoneNumbers = put(new.phoneNumbers, texts[3].isEmpty ? nil : CNPhoneNumber(stringValue: texts[3]), CNLabelPhoneNumberMobile)
     new.emailAddresses = put(new.emailAddresses, texts[4].isEmpty ? nil : texts[4] as NSString, CNLabelHome)
     let request = CNSaveRequest(); request.add(new, toContainerWithIdentifier: parentContainer?.identifier); try? (contactStore ?? CNContactStore()).execute(request)
-    delegate?.contactViewController(self, didCompleteWith: new)
+    ended(self, new)
   }
 }
 
-public protocol CNContactPickerDelegate: NSObjectProtocol {
-  func contactPickerDidCancel(_ picker: CNContactPickerViewController)
-  func contactPicker(_ picker: CNContactPickerViewController, didSelect contact: CNContact)
-  func contactPicker(_ picker: CNContactPickerViewController, didSelect contactProperty: CNContactProperty)
-  func contactPicker(_ picker: CNContactPickerViewController, didSelect contacts: [CNContact])
-}
-extension CNContactPickerDelegate {
-  public func contactPickerDidCancel(_ picker: CNContactPickerViewController) {}
-  public func contactPicker(_ picker: CNContactPickerViewController, didSelect contact: CNContact) {}
-  public func contactPicker(_ picker: CNContactPickerViewController, didSelect contactProperty: CNContactProperty) {}
-  public func contactPicker(_ picker: CNContactPickerViewController, didSelect contacts: [CNContact]) {}
-}
 /// Everyone in the address book. It needs no permission, because the person chooses.
-@preconcurrency @MainActor open class CNContactPickerViewController: UIViewController, UITableViewDataSource, UITableViewDelegate {
+/*@objc(CNContactPickerViewController)*/ /*@objcMembers*/ @preconcurrency @MainActor open class CNContactPickerViewController: UIViewController, UITableViewDataSource, UITableViewDelegate, UINavigationBarDelegate {
   open weak var delegate: (any CNContactPickerDelegate)?
   open var displayedPropertyKeys: [String]?, predicateForEnablingContact: NSPredicate?, predicateForSelectionOfContact: NSPredicate?, predicateForSelectionOfProperty: NSPredicate?
   private let table = UITableView(frame: .zero, style: .plain), bar = UINavigationBar()
@@ -122,12 +166,12 @@ extension CNContactPickerDelegate {
   open override func viewDidLoad() {
     super.viewDidLoad(); view.backgroundColor = .systemBackground
     people = CNContactStore.everyone().sorted { fullName($0).localizedCaseInsensitiveCompare(fullName($1)) == .orderedAscending }
-    let item = UINavigationItem(title: "Contacts"); item.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .cancel, target: self, action: #selector(cancelled)); bar.items = [item]
+    let item = UINavigationItem(title: "Contacts"); item.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .cancel, target: self, action: #selector(cancelled)); bar.items = [item]; bar.delegate = self
     table.dataSource = self; table.delegate = self; view.addSubview(table); view.addSubview(bar)
   }
   open override func viewDidLayoutSubviews() {
     super.viewDidLayoutSubviews(); let top = view.safeAreaInsets.top
-    bar.frame = CGRect(x: 0, y: top, width: view.bounds.width, height: 44); table.frame = CGRect(x: 0, y: top + 44, width: view.bounds.width, height: view.bounds.height - top - 44)
+    bar.frame = CGRect(x: 0, y: top, width: view.bounds.width, height: 44); table.frame = CGRect(x: 0, y: top + 44, width: view.bounds.width, height: view.bounds.height - top - 44); page?.view.frame = table.frame
   }
   private func enabled(_ contact: CNContact) -> Bool { predicateForEnablingContact?.evaluate(with: contact) ?? true }
   open func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { people.count }
@@ -138,8 +182,18 @@ extension CNContactPickerDelegate {
   open func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
     let one = people[indexPath.row]; tableView.deselectRow(at: indexPath, animated: false)
     guard enabled(one) else { return }
-    leave { [self] in delegate?.contactPicker(self, didSelect: one) }
+    if predicateForSelectionOfContact?.evaluate(with: one) ?? true, took(self, one) { return leave() }
+    // The app asked for a part, such as an email address: the contact's page shows those to choose from.
+    let page = CNContactViewController(for: one); page.displayedPropertyKeys = displayedPropertyKeys; page.title = fullName(one)
+    page.choose = { [weak self] part in
+      guard let self, predicateForSelectionOfProperty?.evaluate(with: part) ?? true else { return }
+      took(self, part); leave()
+    }
+    addChild(page); page.view.frame = table.frame; view.insertSubview(page.view, belowSubview: bar); page.didMove(toParent: self)
+    let item = UINavigationItem(title: ""); item.rightBarButtonItem = bar.items?.first?.rightBarButtonItem; bar.pushItem(item, animated: true); self.page = page
   }
-  @objc private func cancelled() { leave { [self] in delegate?.contactPickerDidCancel(self) } }
-  private func leave(_ then: @escaping () -> Void) { then(); presentingViewController?.dismiss(animated: true) }
+  private var page: CNContactViewController?
+  public func navigationBar(_ navigationBar: UINavigationBar, didPop item: UINavigationItem) { page?.willMove(toParent: nil); page?.view.removeFromSuperview(); page?.removeFromParent(); page = nil }
+  @objc private func cancelled() { cancel(self); leave() }
+  private func leave() { presentingViewController?.dismiss(animated: true) }
 }

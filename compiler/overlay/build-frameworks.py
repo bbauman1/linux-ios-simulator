@@ -117,7 +117,7 @@ def audiotoolbox():   # C's functions, and a header for them under each of the n
 # Modules that Objective-C code imports too. The compiler writes a header with their classes, whose Swift side says what
 # is in it: /*@objc(name:)*/ becomes the attribute here, which stock Swift on Linux doesn't take.
 # compiler/overlay/objc/NAME.h has what such a header can't: structures, sets of choices and delegates, for Swift too. NAME.swift is compiled along.
-OBJC = {'AuthenticationServices', 'Contacts', 'DeviceCheck', 'LocalAuthentication', 'MapKit', 'SafariServices', 'StoreKit', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WatchConnectivity', 'WebKit'}
+OBJC = {'AuthenticationServices', 'Contacts', 'ContactsUI', 'DeviceCheck', 'LocalAuthentication', 'MapKit', 'SafariServices', 'StoreKit', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WatchConnectivity', 'WebKit'}
 # Of these, Objective-C gets everything that it can express, under the names in objc/NAME.names. share.py says how. objc/NAME.more.h has what comes after the classes.
 SHARED = {'_StoreKit_UIKit': [], 'GameKit': [], 'CoreMotion': [], 'SceneKit': ['SpriteKit', 'CoreImage', 'CoreVideo', 'ModelIO', 'Metal', 'IOSurface'], 'SpriteKit': ['Metal', 'IOSurface'], 'IOSurface': [], 'Metal': ['IOSurface'], 'CoreVideo': ['Metal', 'IOSurface'], 'CoreImage': ['CoreVideo', 'Metal', 'IOSurface'], 'ModelIO': [], 'MetalPerformanceShaders': ['Metal'], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
 # The same for whole families: these classes with all of their children. share.py's opened() prepares them.
@@ -175,8 +175,14 @@ def constants(n, files):
     return head, body
 def objc_flags(): return ['-O2', '-fPIC', '-fobjc-runtime=gnustep-2.0', '-fblocks', '-fexceptions', '-fobjc-exceptions', '-w', '-DGNUSTEP', '-DGNUSTEP_BASE_LIBRARY=1', '-D_NATIVE_OBJC_EXCEPTIONS', '-isystem', E.get('GNUSTEP_PREFIX', '/opt/openswift/gnustep') + '/include']
 def header(n, files):
-    if n not in OBJC | IN_C: return [], lambda: None
-    d = f'{inc}/{n}'; os.makedirs(d, exist_ok=True); types = own(n); more = f'{here}/objc/{n}.more.h'
+    d = f'{inc}/{n}'
+    if n not in OBJC | IN_C:
+        # The header that Swift writes for an app says @import for each module that its classes use. Objective-C finds it, without names in it.
+        if not os.path.exists(d) and not os.path.exists(f'{here}/../../objc-frameworks/include/{n}'):
+            os.makedirs(d)
+            with open(f'{d}/module.modulemap', 'w') as f: f.write(f'module {n} [system] {{\n  link "swift{n}"\n}}\n')
+        return [], lambda: None
+    os.makedirs(d, exist_ok=True); types = own(n); more = f'{here}/objc/{n}.more.h'
     if n in SHARED:
         s = shared(n, files); s.bridged = n in refs.CLASSES; types = f'{tmp}/{n}/{n}Types.h'
         for f, t in s.opened(s.write(), s.roots).items(): open(f, 'w').write(subclassed(n, t))
