@@ -33,6 +33,9 @@ struct ExtensionPage: View {
 
 /// The usual place for it: a picture at the top of a page that scrolls.
 struct HeroPage: View {
+    /// The page itself also begins at the edge of the screen, so nothing is left to extend into.
+    var goesUnder = false
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -43,6 +46,7 @@ struct HeroPage: View {
                     ForEach(0..<20) { Text("Row \($0)").frame(maxWidth: .infinity, minHeight: 50) }
                 }
             }
+            .ignoresSafeArea(edges: goesUnder ? .top : [])
             .navigationTitle("Hero")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Share", systemImage: "square.and.arrow.up") {} }
