@@ -20,7 +20,7 @@ public final class _USDProperty: @unchecked Sendable {
     for o in opinions { if case .samples(let times, let all)? = o.spec["timeSamples"] { return all.isEmpty ? nil : zip(times, all).map { (o.clock($0), $1) } }; if o.spec.fields["default"] != nil { return nil } }; return nil
   }
   /// The values that change, read once for many questions
-  public var track: _USDTrack? { samples.map { _USDTrack(samples: $0, isTurn: fact("typeName")?.word?.hasPrefix("quat") == true) } }
+  public var track: _USDTrack? { samples.map { _USDTrack(samples: $0, isTurn: fact("typeName")?.word?.hasPrefix("quat") == true, isWhole: ["int", "uint", "bool", "uchar"].contains { fact("typeName")?.word?.hasPrefix($0) == true }) } }
   public func value(at time: Double) -> _USDValue? { track.map { $0.value(at: time) } ?? value }
   /// What a relationship or a connection leads to
   public var targets: [String] { for o in opinions { if let v = o.spec["targetPaths"] ?? o.spec["connectionPaths"] { return v.words.map(o.map) } }; return [] }
@@ -29,11 +29,13 @@ public final class _USDProperty: @unchecked Sendable {
 
 public struct _USDTrack {
   let samples: [(time: Double, value: () -> _USDValue?)], isTurn: Bool
+  /// Whole numbers stay until the next time. Others go there evenly.
+  let isWhole: Bool
   public func value(at time: Double) -> _USDValue? {
     guard let last = samples.last else { return nil }; var low = 0, high = samples.count  // the first one that isn't before the time
     while low < high { let m = (low + high) / 2; if samples[m].time < time { low = m + 1 } else { high = m } }
     if low == samples.count { return last.value() }; if low == 0 || samples[low].time == time { return samples[low].value() }
-    let a = samples[low - 1], b = samples[low], t = Float((time - a.time) / (b.time - a.time)); guard let x = a.value(), let y = b.value() else { return nil }
+    let a = samples[low - 1], b = samples[low], t = Float((time - a.time) / (b.time - a.time)); guard let x = a.value(), let y = b.value() else { return nil }; if isWhole { return x }
     switch (x, y) {
     case (.number(let p), .number(let q)): return .number(p + (q - p) * Double(t))
     case (.floats(let p, let n), .floats(let q, _)) where p.count == q.count:

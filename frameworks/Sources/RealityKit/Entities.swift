@@ -102,6 +102,10 @@ public protocol HasTransform: Entity {}
   weak var home: Scene?
   var sounds: [WeakSound] = []
   var cloud: RunningEmitter?
+  /// What stands for the joints of the entity's mesh
+  var bones: Bones?
+  /// How far each shape of the mesh is on
+  var forms: [Float] = [] { didSet { guard let m = node.morpher else { return }; for (i, w) in forms.enumerated() where i < m.targets.count { m.setWeight(CGFloat(w), forTargetAt: i) }; scene?.wake() } }
   public var scene: Scene? { home ?? parent?.scene }
   public var children: ChildCollection { get { ChildCollection(entity: self) } set {} }
   open func addChild(_ child: Entity, preservingWorldTransform keep: Bool = false) { insert(child, kids.count, keep) }
@@ -129,7 +133,7 @@ public protocol HasTransform: Entity {}
   public var anchor: (any HasAnchoring)? { self as? any HasAnchoring ?? parent?.anchor }
 
   open func clone(recursive: Bool) -> Self {
-    let new = type(of: self).init(); new.name = name; new.isEnabled = isEnabled; new.transform = transform; new.parts = [:]; for one in parts.values { new.put(one) }; new.library = library
+    let new = type(of: self).init(); new.name = name; new.isEnabled = isEnabled; new.transform = transform; new.parts = [:]; for one in parts.values { new.put(one) }; if let bones { new.setJoints(bones.pose) }; if !forms.isEmpty { new.forms = forms }; new.library = library
     if recursive { new.kids.forEach { $0.removeFromParent() }; for kid in kids { new.addChild(kid.clone(recursive: true)) } }
     new.didClone(from: self); return new
   }
@@ -201,23 +205,23 @@ public protocol HasTransform: Entity {}
   public var parameters = ParameterSet()
 
   // MARK: Files
-  /// USDZ, Reality Composer and Reality files are not read here.
-  static func unreadable(_ name: String) -> any Error { CocoaError(.fileReadUnsupportedScheme, userInfo: [NSLocalizedDescriptionKey: "Reading \(name) needs Apple's USD and Reality file readers, which don't exist on Linux."]) }
-  private static func find(_ name: String, _ bundle: Bundle?) -> any Error { for kind in ["usdz", "usda", "usdc", "usd", "reality", "rcproject"] where (bundle ?? .main).url(forResource: name, withExtension: kind) != nil { return unreadable(name + "." + kind) }; return CocoaError(.fileNoSuchFile, userInfo: [NSLocalizedDescriptionKey: "Failed to find resource with name \"\(name)\" in bundle"]) }
-  private static func find(_ url: URL) -> any Error { FileManager.default.fileExists(atPath: url.path) ? unreadable(url.lastPathComponent) : CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: url.path]) }
-  public convenience init(named name: String, in bundle: Bundle? = nil) async throws { throw Self.find(name, bundle) }
-  public convenience init(contentsOf url: URL, withName name: String? = nil) async throws { throw Self.find(url) }
-  public static func load(named name: String, in bundle: Bundle? = nil) throws -> Entity { throw find(name, bundle) }
-  public static func load(contentsOf url: URL, withName name: String? = nil) throws -> Entity { throw find(url) }
-  public static func loadModel(named name: String, in bundle: Bundle? = nil) throws -> ModelEntity { throw find(name, bundle) }
-  public static func loadModel(contentsOf url: URL, withName name: String? = nil) throws -> ModelEntity { throw find(url) }
-  public static func loadAnchor(named name: String, in bundle: Bundle? = nil) throws -> AnchorEntity { throw find(name, bundle) }
-  public static func loadAnchor(contentsOf url: URL, withName name: String? = nil) throws -> AnchorEntity { throw find(url) }
-  public static func loadAsync(named name: String, in bundle: Bundle? = nil) -> LoadRequest<Entity> { .init(find(name, bundle)) }
-  public static func loadAsync(contentsOf url: URL, withName name: String? = nil) -> LoadRequest<Entity> { .init(find(url)) }
-  public static func loadModelAsync(named name: String, in bundle: Bundle? = nil) -> LoadRequest<ModelEntity> { .init(find(name, bundle)) }
-  public static func loadModelAsync(contentsOf url: URL, withName name: String? = nil) -> LoadRequest<ModelEntity> { .init(find(url)) }
-  public static func loadAnchorAsync(named name: String, in bundle: Bundle? = nil) -> LoadRequest<AnchorEntity> { .init(find(name, bundle)) }
+  // See Models.swift.
+  public convenience init(named name: String, in bundle: Bundle? = nil) async throws { self.init(); let url = try ModelFile.find(name, bundle); take(try await ModelFile.open(url, name, asOne: self is ModelEntity)) }
+  public convenience init(contentsOf url: URL, withName name: String? = nil) async throws { self.init(); take(try await ModelFile.open(url, name, asOne: self is ModelEntity)) }
+  public static func load(named name: String, in bundle: Bundle? = nil) throws -> Entity { try ModelFile.open(ModelFile.find(name, bundle), name) }
+  public static func load(contentsOf url: URL, withName name: String? = nil) throws -> Entity { try ModelFile.open(url, name) }
+  public static func loadModel(named name: String, in bundle: Bundle? = nil) throws -> ModelEntity { try ModelFile.openModel(ModelFile.find(name, bundle)) }
+  public static func loadModel(contentsOf url: URL, withName name: String? = nil) throws -> ModelEntity { try ModelFile.openModel(url) }
+  public static func loadAnchor(named name: String, in bundle: Bundle? = nil) throws -> AnchorEntity { let a = AnchorEntity(); a.addChild(try load(named: name, in: bundle)); return a }
+  public static func loadAnchor(contentsOf url: URL, withName name: String? = nil) throws -> AnchorEntity { let a = AnchorEntity(); a.addChild(try load(contentsOf: url, withName: name)); return a }
+  public static func loadAsync(named name: String, in bundle: Bundle? = nil) -> LoadRequest<Entity> { .init { try await Entity(named: name, in: bundle) } }
+  public static func loadAsync(contentsOf url: URL, withName name: String? = nil) -> LoadRequest<Entity> { .init { try await Entity(contentsOf: url, withName: name) } }
+  public static func loadModelAsync(named name: String, in bundle: Bundle? = nil) -> LoadRequest<ModelEntity> { .init { try await ModelEntity(named: name, in: bundle) } }
+  public static func loadModelAsync(contentsOf url: URL, withName name: String? = nil) -> LoadRequest<ModelEntity> { .init { try await ModelEntity(contentsOf: url, withName: name) } }
+  public static func loadAnchorAsync(named name: String, in bundle: Bundle? = nil) -> LoadRequest<AnchorEntity> { .init { let e = try await Entity(named: name, in: bundle), a = AnchorEntity(); a.addChild(e); return a } }
+  public static func loadAnchorAsync(contentsOf url: URL, withName name: String? = nil) -> LoadRequest<AnchorEntity> { .init { let e = try await Entity(contentsOf: url, withName: name), a = AnchorEntity(); a.addChild(e); return a } }
+  /// Becomes what a file holds
+  private func take(_ other: Entity) { name = other.name; transform = other.transform; for one in other.parts.values { put(one) }; if let b = other.bones { setJoints(b.pose) }; for kid in other.kids { addChild(kid) }; library = other.library }
 
   public struct ChildCollection: RandomAccessCollection {
     let entity: Entity
@@ -239,10 +243,18 @@ extension Entity: HasHierarchy, HasTransform, HasSynchronization {}
 
 public final class LoadRequest<Output>: Publisher, @unchecked Sendable {
   public typealias Failure = any Error
-  let result: Result<Output, any Error>
-  init(_ error: any Error) { result = .failure(error) }
-  init(_ make: () throws -> Output) { result = Result(catching: make) }
-  public func receive<S: Subscriber>(subscriber: S) where S.Input == Output, S.Failure == any Error { result.publisher.receive(on: DispatchQueue.main).receive(subscriber: subscriber) }
+  private let make: @MainActor () async throws -> Output
+  private let lock = NSLock()
+  private var done: Result<Output, any Error>?, waiting: [(Result<Output, any Error>) -> Void] = [], runs = false
+  init(_ make: @escaping @MainActor () async throws -> Output) { self.make = make }
+  private func ask(_ then: @escaping (Result<Output, any Error>) -> Void) {
+    lock.lock(); if let done { lock.unlock(); then(done); return }; waiting.append(then); let first = !runs; runs = true; lock.unlock(); guard first else { return }
+    Task { @MainActor in
+      let r: Result<Output, any Error>; do { r = .success(try await make()) } catch { r = .failure(error) }
+      let all = lock.withLock { done = r; defer { waiting = [] }; return waiting }; all.forEach { $0(r) }
+    }
+  }
+  public func receive<S: Subscriber>(subscriber: S) where S.Input == Output, S.Failure == any Error { Deferred { Future { answer in self.ask { answer($0) } } }.receive(subscriber: subscriber) }
 }
 
 // MARK: Models
@@ -250,12 +262,17 @@ public struct ModelComponent: Component, Visible, @unchecked Sendable {
   public var mesh: MeshResource, materials: [any Material], boundsMargin: Float = 0
   public init(mesh: MeshResource, materials: [any Material]) { self.mesh = mesh; self.materials = materials }
   func show(on entity: Entity) { let g = mesh.geometry.copy() as! SCNGeometry; g.materials = materials.isEmpty ? [missing()] : materials.map { $0._node() }; entity.node.geometry = g
+    if let skin = mesh.skin {
+      if entity.bones?.mesh !== mesh { let old = entity.bones; old?.leave(); let new = Bones(mesh, skin, on: entity); if let old, old.joints.map(\.name) == new.joints.map(\.name) { new.pose = old.pose; new.apply() }; entity.bones = new }
+      entity.node.skinner = entity.bones!.skinner
+    } else if let old = entity.bones { old.leave(); entity.bones = nil; entity.node.skinner = nil }
+    if !mesh.forms.isEmpty { let m = SCNMorpher(); m.targets = mesh.targets; entity.node.morpher = m; let old = entity.forms; entity.forms = old.count == mesh.forms.count ? old : Array(repeating: 0, count: mesh.forms.count) } else if entity.node.morpher != nil { entity.node.morpher = nil; entity.forms = [] }
     guard mesh.source != nil else { return }
     mesh.shownOn[ObjectIdentifier(entity)] = { [weak entity, weak mesh] in
       guard let entity, let mesh, let now = entity.components[ModelComponent.self], now.mesh === mesh else { return false }; now.show(on: entity); return true
     }
   }
-  static func hide(on entity: Entity) { entity.node.geometry = nil }
+  static func hide(on entity: Entity) { entity.node.geometry = nil; entity.node.skinner = nil; entity.node.morpher = nil; entity.bones?.leave(); entity.bones = nil; entity.forms = [] }
   /// A model without a material is striped in Apple's RealityKit too, in pink.
   private func missing() -> SCNMaterial { let m = SCNMaterial(); m.lightingModel = .constant; m.diffuse.contents = UIColor.magenta; return m }
 }

@@ -22,8 +22,6 @@ func _missing<T>(_ what: String = #function) -> T { fatalError("RealityKit: \(wh
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 extension Entity {
-  public static func loadBodyTracked(named: String, in b: Bundle?) throws -> BodyTrackedEntity { throw _unavailable() }
-  public static func loadBodyTracked(contentsOf: URL, withName: String?) throws -> BodyTrackedEntity { throw _unavailable() }
   public static func animate(_ a: Animation, body: @escaping () -> Void, completion: (() -> Void)?) { completion?() }
   public func moveCharacter(by: SIMD3<Float>, deltaTime: Float, relativeTo: Entity?, collisionHandler: ((CharacterControllerComponent.Collision) -> Void)?) -> CharacterControllerComponent.CollisionFlags { [] }
   public func teleportCharacter(to: SIMD3<Float>, relativeTo: Entity?) {  }
@@ -1451,24 +1449,6 @@ extension ObjectCaptureSession.Updates { public struct Iterator: @unchecked Send
 extension MeshResource {
   public func meshPartIndex(modelID: String, partID: String) -> Int? { nil }
 }
-extension MeshResource { public struct Skeleton: Identifiable, @unchecked Sendable {
-  public var id: String = ""
-  public var joints: [MeshResource.Skeleton.Joint] = []
-  public init?(id: String, jointNames: [String], inverseBindPoseMatrices: [simd_float4x4], restPoseTransforms: [Transform]?, parentIndices: [Int?]?) { self.id = id }
-  public init(id: String, joints: [MeshResource.Skeleton.Joint]) { self.id = id; self.joints = joints }
-  init() {}
-} }
-extension MeshResource.Skeleton { public struct Joint: @unchecked Sendable {
-  public var inverseBindPoseMatrix: simd_float4x4 = matrix_identity_float4x4
-  public var name: String = ""
-  public var parentIndex: Int? = nil
-  private var _restPoseTransform: Transform?; public var restPoseTransform: Transform { get { _restPoseTransform ?? .identity } set { _restPoseTransform = newValue } }
-  public init(name: String, parentIndex: Int?, inverseBindPoseMatrix: simd_float4x4, restPoseTransform: Transform) { self.name = name; self.parentIndex = parentIndex; self.inverseBindPoseMatrix = inverseBindPoseMatrix; self.restPoseTransform = restPoseTransform }
-  init() {}
-} }
-extension MeshResource { public struct JointInfluences: @unchecked Sendable {
-  init() {}
-} }
 public struct ModelSortGroupComponent: Component, @unchecked Sendable {
   private var _group: ModelSortGroup?; public var group: ModelSortGroup { get { _group ?? _missing() } set { _group = newValue } }
   public var order: Int32 = 0
@@ -1571,9 +1551,6 @@ public struct OrientedBoundingBox: @unchecked Sendable {
   public init(orientation: simd_quatf, boundingBox: BoundingBox) { self.orientation = orientation; self.boundingBox = boundingBox }
   init() {}
 }
-extension MeshBufferContainer {
-  public var blendShapeNames: [String] { [] }
-}
 public protocol MeshBufferSemantic: Identifiable {
   associatedtype Element
   var id: MeshBuffers.Identifier { get }
@@ -1632,56 +1609,7 @@ public struct AnyMeshBuffer: Identifiable, @unchecked Sendable {
   public var count: Int = 0
   init() {}
 }
-public struct MeshSkeletonCollection: @unchecked Sendable {
-  public var count: Int = 0
-  public var isEmpty: Bool = true
-  public init() {  }
-  public init(_ a: [MeshResource.Skeleton]) {  }
-  public func insert(_ a: MeshResource.Skeleton) -> Bool { false }
-  public func remove(id: String) -> MeshResource.Skeleton? { nil }
-  public func removeAll() {  }
-  public func update(_ a: MeshResource.Skeleton) -> MeshResource.Skeleton? { nil }
-}
-public struct MeshJointInfluence: @unchecked Sendable {
-  public var jointIndex: Int = 0
-  public var weight: Float = 0
-  public init() {  }
-  public init(jointIndex: Int, weight: Float) { self.jointIndex = jointIndex; self.weight = weight }
-}
-public struct BlendShapeWeightsComponent: Component, @unchecked Sendable {
-  private var _weightSet: BlendShapeWeightsSet?; public var weightSet: BlendShapeWeightsSet { get { _weightSet ?? _missing() } set { _weightSet = newValue } }
-  public init(weightsMapping: BlendShapeWeightsMapping) {  }
-  init() {}
-}
-open class BlendShapeWeightsMapping: NSObject, @unchecked Sendable {
-  public convenience init(blendShapeName: String, weightNames: [String]) { self.init() }
-  public convenience init(meshResource: MeshResource) { self.init() }
-}
-public struct BlendShapeWeights: Equatable, @unchecked Sendable {
-  public var endIndex: Int = 0
-  public var startIndex: Int = 0
-  public init() {  }
-  public init<S>(_ a: S) {  }
-  public init(arrayLiteral: Float...) {  }
-}
-public struct BlendShapeWeightsData: Identifiable, @unchecked Sendable {
-  public var id: UUID = UUID()
-  public var weightNames: [String] = []
-  private var _weights: BlendShapeWeights?; public var weights: BlendShapeWeights { get { _weights ?? _missing() } set { _weights = newValue } }
-  init() {}
-}
-public struct BlendShapeWeightsSet: @unchecked Sendable {
-  public var count: Int = 0
-  public var isEmpty: Bool = true
-  public var endIndex: Int = 0
-  public var startIndex: Int = 0
-  public init() {  }
-  public func contains(_ a: String) -> Bool { false }
-}
 extension HasModel {
-  public var jointNames: [String] { [] }
-  public var blendWeights: [[Float]] { [] }
-  public var blendWeightNames: [[String]] { [] }
   public var modelDebugOptions: ModelDebugOptionsComponent? { nil }
 }
 extension UnlitMaterial { open class Program: NSObject, @unchecked Sendable {
@@ -3255,11 +3183,7 @@ extension BindTarget { public struct ScenePath: @unchecked Sendable {
   init() {}
 } }
 extension BindTarget.EntityPath {
-  public func blendShapeWeights() -> BindTarget { .jointTransforms }
-  public func blendShapeWeightsAtIndex(_ a: Int) -> BindTarget { .jointTransforms }
-  public func blendShapeWeightsWithID(_ a: BlendShapeWeightsData.ID) -> BindTarget { .jointTransforms }
   public func ikSolver(_ a: IKComponent.Solver.ID?) -> BindTarget.IkSolverPath { _missing("ikSolver") }
-  public func skeletalPose(_ a: SkeletalPose.ID) -> BindTarget { .jointTransforms }
 }
 extension BindTarget { public struct MaterialPath: @unchecked Sendable {
   public var anisotropyAngleScale: BindTarget = .jointTransforms
@@ -3406,13 +3330,6 @@ public struct CharacterControllerComponent: Component, @unchecked Sendable {
   public init() {  }
   public init(radius: Float, height: Float, skinWidth: Float, slopeLimit: Float, stepLimit: Float, upVector: SIMD3<Float>, collisionFilter: CollisionFilter) { self.radius = radius; self.height = height; self.skinWidth = skinWidth; self.slopeLimit = slopeLimit; self.stepLimit = stepLimit; self.upVector = upVector; self.collisionFilter = collisionFilter }
 }
-public struct JointTransforms: Equatable, @unchecked Sendable {
-  public var startIndex: Int = 0
-  public var endIndex: Int = 0
-  public init() {  }
-  public init<S>(_ a: S) {  }
-  public init(arrayLiteral: Transform...) {  }
-}
 extension CharacterControllerComponent { public struct Collision: @unchecked Sendable {
   private var _characterEntity: Entity?; public var characterEntity: Entity { get { _characterEntity ?? _missing() } set { _characterEntity = newValue } }
   private var _hitEntity: Entity?; public var hitEntity: Entity { get { _hitEntity ?? _missing() } set { _hitEntity = newValue } }
@@ -3435,26 +3352,6 @@ public struct CharacterControllerStateComponent: Component, @unchecked Sendable 
   public var isOnGround: Bool = false
   public var velocity: SIMD3<Float> = .zero
   public init() {  }
-}
-public struct SkeletalPosesComponent: Component, @unchecked Sendable {
-  private var _poses: SkeletalPoseSet?; public var poses: SkeletalPoseSet { get { _poses ?? _missing() } set { _poses = newValue } }
-  public init(poses: [SkeletalPose]) {  }
-  init() {}
-}
-public struct SkeletalPose: Identifiable, @unchecked Sendable {
-  public var id: UUID = UUID()
-  public var jointNames: [String] = []
-  private var _jointTransforms: JointTransforms?; public var jointTransforms: JointTransforms { get { _jointTransforms ?? _missing() } set { _jointTransforms = newValue } }
-  public init(id: SkeletalPose.ID, from: MeshResource.Skeleton) {  }
-  init() {}
-}
-public struct SkeletalPoseSet: @unchecked Sendable {
-  public var count: Int = 0
-  public var isEmpty: Bool = true
-  public var endIndex: Int = 0
-  public var startIndex: Int = 0
-  public init() {  }
-  public func contains(_ a: SkeletalPose.ID) -> Bool { false }
 }
 public struct IKComponent: Component, @unchecked Sendable {
   public var resource: IKResource? = nil
