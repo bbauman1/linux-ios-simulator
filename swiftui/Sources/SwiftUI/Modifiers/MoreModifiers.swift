@@ -51,7 +51,7 @@ extension Scene {
 
 public struct ListSectionSpacing: Sendable {
     let points: CGFloat?
-    public static let `default` = Self(points: nil), compact = Self(points: 17)
+    public static let `default` = Self(points: nil), compact = Self(points: 12)
     public static func custom(_ spacing: CGFloat) -> Self { Self(points: spacing) }
 }
 public enum Prominence: Hashable, Sendable { case standard, increased }

@@ -1,0 +1,98 @@
+import Foundation
+import Testing
+@_spi(Host) @testable import SwiftUI
+
+/// What was measured on Apple's simulator with test-apps/29-used-swiftui.
+@MainActor private final class Log { var events: [String] = [] }
+private final class Model: ObservableObject { @Published var count = 0 }
+private struct Names: PreferenceKey {
+    static let defaultValue: [String] = []
+    static func reduce(value: inout [String], nextValue: () -> [String]) { value += nextValue() }
+}
+private struct ChangesPage: View {
+    let log: Log
+    @StateObject private var model = Model()
+    var body: some View {
+        Button("Count") { model.count += 1; log.events.append("action ends") }
+            .preference(key: Names.self, value: ["a"])
+            .onPreferenceChange(Names.self) { log.events.append("names \($0)") }
+            .onReceive(model.$count) { log.events.append("received \($0), model has \(model.count)") }
+            .onChange(of: model.count, initial: true) { old, new in log.events.append("count \(old) to \(new)") }
+    }
+}
+private struct SchemePage: View {
+    @Environment(\.colorScheme) private var scheme
+    let name: String
+    var body: some View { Text("\(name) \(scheme)") }
+}
+@MainActor @Suite struct UsedFeaturesTests {
+    @Test func whatIsReceivedWaitsForTheAction() {
+        let log = Log(), h = phone(ChangesPage(log: log))
+        _ = h.render()
+        #expect(log.events == ["names [\"a\"]", "received 0, model has 0", "count 0 to 0"])
+        log.events = []
+        h.element(label: "Count").map { _ = h.tap($0) }
+        #expect(log.events == ["action ends", "received 1, model has 1", "count 0 to 1"])
+    }
+    @Test func gesturesNextToOthersComeFirst() {
+        let log = Log(), h = phone(Button("Tap") { log.events.append("button") }.simultaneousGesture(TapGesture().onEnded { log.events.append("gesture") }))
+        h.element(label: "Tap").map { _ = h.tap($0) }
+        #expect(log.events == ["gesture", "button"])
+    }
+    @Test(arguments: [false, true]) func dragsInScrollViews(usesGlass: Bool) {
+        let log = Log()
+        let h = phone(ScrollView { Color.red.frame(height: 3000).simultaneousGesture(DragGesture().onEnded { log.events.append("\(Int($0.translation.height))") }) }
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, new in log.events.append("scrolled") }, ios: usesGlass ? 27 : 18)
+        _ = h.render()
+        log.events = []
+        h.touchBegan(at: CGPoint(x: 200, y: 500), time: 1)
+        for i in 1...10 { h.touchMoved(at: CGPoint(x: 200, y: 500 - 12 * CGFloat(i)), time: 1 + 0.02 * Double(i)) }
+        h.touchEnded(at: CGPoint(x: 200, y: 380), time: 1.4)
+        if usesGlass { #expect(log.events == ["-120"]) } else { #expect(log.events.filter { $0 != "scrolled" } == ["-12"] && log.events.count > 5) }
+    }
+    @Test func marginsAreInsets() throws {
+        var found: ScrollGeometry?
+        let h = phone(ScrollView { Color.red.frame(height: 3000) }.contentMargins(.vertical, 12).onScrollGeometryChange(for: ScrollGeometry.self) { $0 } action: { _, new in found = new })
+        _ = h.render()
+        let g = try #require(found)
+        #expect(g.contentSize.height == 3000 && g.contentInsets.top == h.safeAreaInsets.top + 12 && g.contentOffset.y == -g.contentInsets.top)
+        #expect(g.containerSize.height == h.size.height - g.contentInsets.top - g.contentInsets.bottom && g.visibleRect.height == h.size.height)
+    }
+    @Test func aDarkSheetLeavesThePageLight() {
+        let h = phone(SchemePage(name: "page").sheet(isPresented: .constant(true)) { SchemePage(name: "sheet").preferredColorScheme(.dark) })
+        _ = h.render()
+        let labels = String(describing: h.accessibilityElements())
+        #expect(labels.contains("sheet dark") && !labels.contains("page dark"))
+    }
+    @Test func scrollingToARowTakesTheTitleAway() throws {
+        struct Page: View {
+            var body: some View {
+                NavigationStack { ScrollViewReader { proxy in
+                    List { ForEach(0..<60) { Text("Row \($0)") } }.navigationTitle("Rows").safeAreaInset(edge: .bottom) { Button("Go") { proxy.scrollTo(30, anchor: .top) } }
+                } }
+            }
+        }
+        let h = phone(Page())
+        _ = h.render()
+        h.element(label: "Go").map { _ = h.tap($0) }
+        for _ in 0..<3 { _ = h.render() }
+        let row = try #require(h.element(label: "Row 30")), bar = h.safeAreaInsets.top + 44 - 16 / 3
+        #expect(row.frame[1] < bar + 20, "\(row.frame) \(bar)")
+        #expect(row.frame[1] >= bar - 1)
+    }
+    @Test func linesBelongToBothRows() {
+        func lines(_ h: ViewHost) -> Int { String(describing: h.render()).components(separatedBy: "red: 1.0, green: 0.0, blue: 0.0").count - 1 }
+        let red = Color(red: 1, green: 0, blue: 0)
+        #expect(lines(phone(List { Text("a"); Text("b").listRowSeparatorTint(red); Text("c") })) == 2)
+        #expect(lines(phone(List { Text("a"); Text("b").listRowSeparatorTint(red, edges: .top); Text("c") })) == 1)
+        #expect(lines(phone(List { Text("a").listRowSeparatorTint(red); Text("b").listRowSeparator(.hidden, edges: .top) })) == 0)
+    }
+    @Test func sectionsShareTheirSpacing() {
+        for (ios, gap) in [(18, 12.0), (27, 6 + 17 + 2.0 / 3)] {
+            let h = phone(List { Section { Text("a") }.listSectionSpacing(.compact); Section { Text("b") } }, ios: ios)
+            _ = h.render()
+            guard let a = h.element(label: "a"), let b = h.element(label: "b") else { Issue.record("no rows"); return }
+            #expect(abs(b.frame[1] - a.frame[1] - (ios == 27 ? 52 : 44) - gap) < 0.5)
+        }
+    }
+}

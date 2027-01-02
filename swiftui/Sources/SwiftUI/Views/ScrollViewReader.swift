@@ -2,21 +2,23 @@ import Foundation
 
 /// The visible part of a scroll view, as it was last laid out, in window coordinates.
 @MainActor final class ScrollViewport {
-    let visible: CGRect, position: CGPoint, limit: CGPoint, axes: Axis.Set, isRightToLeft: Bool, move: (CGPoint) -> Void
-    init(visible: CGRect, position: CGPoint, limit: CGPoint, axes: Axis.Set, isRightToLeft: Bool = false, move: @escaping (CGPoint) -> Void) {
+    let visible: CGRect, /* How much higher it gets once a large title is gone. */ titleRoom: CGFloat, position: CGPoint, limit: CGPoint, axes: Axis.Set, isRightToLeft: Bool, move: (CGPoint) -> Void
+    init(visible: CGRect, titleRoom: CGFloat = 0, position: CGPoint, limit: CGPoint, axes: Axis.Set, isRightToLeft: Bool = false, move: @escaping (CGPoint) -> Void) {
+        self.titleRoom = titleRoom
         (self.visible, self.position, self.limit, self.axes, self.isRightToLeft, self.move) = (visible, position, limit, axes, isRightToLeft, move)
     }
     /// Scrolls until a place is where the anchor asks for, or without one, only as far as it takes to see it.
     func show(_ rect: CGRect, at anchor: UnitPoint?) {
-        func offset(_ low: CGFloat, _ length: CGFloat, _ start: CGFloat, _ room: CGFloat, _ now: CGFloat, _ limit: CGFloat, _ anchor: CGFloat?) -> CGFloat {
+        func offset(_ low: CGFloat, _ length: CGFloat, _ start: CGFloat, _ room: CGFloat, _ now: CGFloat, _ limit: CGFloat, _ anchor: CGFloat?, more: CGFloat = 0) -> CGFloat {
             var change: CGFloat = 0
-            if let anchor { change = low + length * anchor - start - room * anchor }
-            else if low < start || length > room { change = low - start }
+            // Scrolling takes a large title away, so the place is found in the area above it too.
+            if let anchor { change = low + length * anchor - (start - more) - (room + more) * anchor }
+            else if low < start || length > room { change = low - start + more }
             else if low + length > start + room { change = low + length - start - room }
             return min(max(now + change, 0), limit)
         }
         var new = position
-        if axes.contains(.vertical) { new.y = offset(rect.minY, rect.height, visible.minY, visible.height, position.y, limit.y, anchor?.y) }
+        if axes.contains(.vertical) { new.y = offset(rect.minY, rect.height, visible.minY, visible.height, position.y, limit.y, anchor?.y, more: titleRoom) }
         if axes.contains(.horizontal) {
             // The position counts from the right edge there.
             new.x = isRightToLeft ? offset(-rect.maxX, rect.width, -visible.maxX, visible.width, position.x, limit.x, anchor.map { 1 - $0.x })
@@ -103,7 +105,7 @@ public struct ScrollViewReader<Content: View>: View {
     public var body: some View { content(ScrollViewProxy(places: places)).environment(\.scrollPlaces, places) }
 }
 
-/// What happens to the keyboard when the user scrolls. All but `never` close it at once.
+/// What happens to the keyboard when the user scrolls. `interactively` waits until the finger reaches it. So does `automatic`, outside of lists.
 public struct ScrollDismissesKeyboardMode: Hashable, Sendable {
     let name: String
     public static let automatic = Self(name: "automatic"), immediately = Self(name: "immediately"), interactively = Self(name: "interactively"), never = Self(name: "never")

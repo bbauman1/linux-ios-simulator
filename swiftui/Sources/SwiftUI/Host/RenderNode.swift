@@ -412,7 +412,9 @@ struct DrawingStep {
     var onRefresh: (() -> Bool)?
     /// How far the content comes down with the finger before it resists.
     var freePull: CGFloat = 0
-    var dismissesKeyboard = false
+    /// When scrolling closes the keyboard.
+    enum KeyboardGoes { case never, atOnce, whenReached }
+    var keyboardGoes = KeyboardGoes.never
     var scrollPosition = CGPoint.zero, scrollLimit = CGPoint.zero, isRightToLeft = false
     /// Receives a position along the node's width, 0...1.
     public var onSlide: ((Double) -> Void)?
