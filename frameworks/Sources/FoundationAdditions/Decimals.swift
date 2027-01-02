@@ -14,7 +14,7 @@ extension DateFormatter {
 }
 
 // MARK: The parts of a decimal number, which Apple's Foundation shows and swift-foundation keeps to itself
-// Its bytes: the exponent, then the length (4 bits), the sign and whether it is compact, two spare bytes, and the digits.
+// Its bytes: the exponent, then from its top the length (4 bits), the sign, whether it is compact and two spare bits, two spare bytes, and the digits.
 extension Decimal {
   public typealias _Mantissa = (UInt16, UInt16, UInt16, UInt16, UInt16, UInt16, UInt16, UInt16)
   private func flag(_ bit: UInt8, _ width: UInt8 = 1) -> UInt32 { withUnsafeBytes(of: self) { UInt32($0[1] >> bit) & (1 << width - 1) } }
@@ -25,10 +25,10 @@ extension Decimal {
     get { withUnsafeBytes(of: self) { Int32(Int8(bitPattern: $0[0])) } }
     set { withUnsafeMutableBytes(of: &self) { $0[0] = UInt8(bitPattern: Int8(truncatingIfNeeded: newValue)) } }
   }
-  public var _length: UInt32 { get { flag(0, 4) } set { setFlag(0, 4, newValue) } }
+  public var _length: UInt32 { get { flag(4, 4) } set { setFlag(4, 4, newValue) } }
   /// 1 for numbers below zero, and for NaN, which is a negative number without digits.
-  public var _isNegative: UInt32 { get { flag(4) } set { setFlag(4, 1, newValue) } }
-  public var _isCompact: UInt32 { get { flag(5) } set { setFlag(5, 1, newValue) } }
+  public var _isNegative: UInt32 { get { flag(3) } set { setFlag(3, 1, newValue) } }
+  public var _isCompact: UInt32 { get { flag(2) } set { setFlag(2, 1, newValue) } }
   public var _reserved: UInt32 { get { 0 } set {} }
   public var _mantissa: _Mantissa {
     get { withUnsafeBytes(of: self) { $0.loadUnaligned(fromByteOffset: 4, as: _Mantissa.self) } }
