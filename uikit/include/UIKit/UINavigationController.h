@@ -106,6 +106,8 @@ typedef NS_ENUM(NSInteger, UINavigationItemStyle) { UINavigationItemStyleNavigat
 
 typedef NS_ENUM(NSInteger, UINavigationItemLargeTitleDisplayMode) {
   UINavigationItemLargeTitleDisplayModeAutomatic, UINavigationItemLargeTitleDisplayModeAlways, UINavigationItemLargeTitleDisplayModeNever,
+  /// A small title in the middle of the bar. Ours is there without a large one too, so it looks like never.
+  UINavigationItemLargeTitleDisplayModeInline,
 };
 typedef NS_ENUM(NSInteger, UINavigationItemSearchBarPlacement) {
   UINavigationItemSearchBarPlacementAutomatic, UINavigationItemSearchBarPlacementInline, UINavigationItemSearchBarPlacementStacked,
@@ -132,6 +134,8 @@ typedef NS_ENUM(NSInteger, UINavigationItemTitleAlignment) { UINavigationItemTit
 /// Kept.
 @property(nonatomic) BOOL searchBarPlacementAllowsToolbarIntegration, searchBarPlacementAllowsExternalIntegration;
 @property(nonatomic) UINavigationItemTitleAlignment titleAlignment;
+/// The button of the menu for what doesn't fit. Our bars have no such menu.
+@property(nullable, nonatomic, readonly) id<UIPopoverPresentationControllerSourceItem> overflowPresentationSource;
 - (instancetype)initWithTitle:(NSString *)title;
 @property(nullable, nonatomic, copy) NSString *title, *backButtonTitle;
 @property(nullable, nonatomic, strong) UIView *titleView;

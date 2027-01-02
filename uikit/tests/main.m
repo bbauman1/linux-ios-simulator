@@ -13405,6 +13405,28 @@ static void TestSmallWindow(NSString *dir) {
   CHECK(SIMHostWritePNG([dir stringByAppendingPathComponent:@"small-window.png"]));
 }
 
+// What LNPopupController asks UIKit for
+static void TestNamesOfPopupBars(void) {
+  void *functions[] = {(void *)&objc_setAssociatedObject, (void *)&objc_getAssociatedObject};  // an app uses them as keys
+  NSObject *o = [NSObject new];
+  objc_setAssociatedObject(o, functions[0], @[ @1, @2 ], OBJC_ASSOCIATION_RETAIN_NONATOMIC); objc_setAssociatedObject(o, @selector(description), @3, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  CHECK([(NSArray *)objc_getAssociatedObject(o, functions[0]) count] == 2 && [objc_getAssociatedObject(o, sel_registerName("description")) intValue] == 3);
+  CATransform3D t = CATransform3DMakeScale(2, 3, 4), back; NSValue *v = @(t);
+  [v getValue:&back size:sizeof back]; CHECK(back.m11 == 2 && back.m33 == 4 && v.CATransform3DValue.m22 == 3);
+  BOOL refused = NO; @try { CGFloat f; [v getValue:&f size:sizeof f]; } @catch (NSException *e) { refused = [e.name isEqualToString:NSInvalidArgumentException]; } CHECK(refused);
+  UIToolbarAppearance *a = [UIToolbarAppearance new]; UIBarButtonItemAppearance *b = [UIBarButtonItemAppearance new];
+  b.normal.titleTextAttributes = @{NSForegroundColorAttributeName: UIColor.redColor}; a.prominentButtonAppearance = b;
+  CHECK([a.doneButtonAppearance.normal.titleTextAttributes isEqual:b.normal.titleTextAttributes]);
+  a.backgroundColor = UIColor.blueColor; a.backgroundImageContentMode = UIViewContentModeCenter;
+  UIToolbarAppearance *c = [NSKeyedUnarchiver unarchiveObjectWithData:[NSKeyedArchiver archivedDataWithRootObject:a]];
+  CHECK([c isKindOfClass:UIToolbarAppearance.class] && c.backgroundImageContentMode == UIViewContentModeCenter && [c.backgroundColor isEqual:UIColor.blueColor]);
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 390, 844)]; UIView *x = [[UIView alloc] initWithFrame:CGRectMake(10, 20, 30, 40)];
+  CHECK(CGRectIsNull([x frameInView:w])); [w addSubview:x]; CHECK(CGRectEqualToRect([x frameInView:w], CGRectMake(10, 20, 30, 40)));
+  CHECK([w reservedRegionsOfKind:UIViewReservedRegionKind.divisionRegionKind].count == 0 && UIViewReservedRegionKind.divisionRegionKind != UIViewReservedRegionKind.occlusionRegionKind);
+  id<UITraitOverrides> over = w.traitOverrides; over.userInterfaceStyle = UIUserInterfaceStyleDark; CHECK(w.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);
+  CHECK([UITraitCollection.systemTraitsAffectingColorAppearance containsObject:UITraitUserInterfaceStyle.class] && [UITraitCollection.systemTraitsAffectingImageLookup containsObject:UITraitDisplayScale.class]);
+}
+
 int main(int argc, char **argv) {
   @autoreleasepool {
     NSString *dir = argc > 1 ? @(argv[1]) : @"/tmp/uikit-out";
@@ -13510,7 +13532,7 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestOwnBars(); TestBarButtonWithoutTarget(); TestBarHiddenByApp(); TestInsetBeforeFirstLayout(); TestTurnedCells(); TestOwnDealloc(); TestBarRegions(); TestDynamicRangeNames(); TestRestlessLayout(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestOwnBars(); TestBarButtonWithoutTarget(); TestBarHiddenByApp(); TestInsetBeforeFirstLayout(); TestTurnedCells(); TestOwnDealloc(); TestBarRegions(); TestDynamicRangeNames(); TestRestlessLayout(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestNamesOfPopupBars(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
       TestNextPageWhileOneLeaves();

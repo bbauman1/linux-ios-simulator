@@ -22,9 +22,12 @@ NS_ASSUME_NONNULL_BEGIN
 - (nullable id)simValueForTrait:(NSString *)trait;
 - (void)simSetValue:(nullable id)value forTrait:(NSString *)trait;
 @end
-@interface UITraitOverrides (UITrait) <UIMutableTraits>
+/// Objective-C's name for what the overrides can do.
+@protocol UITraitOverrides <UIMutableTraits>
 - (BOOL)containsTrait:(UITrait)trait;
 - (void)removeTrait:(UITrait)trait;
+@end
+@interface UITraitOverrides (UITrait) <UITraitOverrides>
 @end
 typedef NS_ENUM(NSUInteger, UISystemAnimation) { UISystemAnimationDelete };
 @interface UIView (UIViewMore)

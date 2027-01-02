@@ -92,7 +92,7 @@ if [ -e "$ov/include/WebKit/WebKit.h" ] && [ -n "${UIKIT_LIB:-}" ] && [ -n "${OB
   quiet "${C[@]}" -c objc_frameworks.m -o "$O/objc_frameworks.o"; quiet "${C[@]}" -c web/Reader.m -o "$O/Reader.o"
   libs=$UIKIT_LIB:$OBJC_FRAMEWORKS:${RENDERING:-}/lib:${SYMBOLS:-}/lib; mkdir -p "$O/home"
   L=(-L "$UIKIT_LIB" -L "$OBJC_FRAMEWORKS" -lUIKit -lswiftUIKit -lswiftWebKit -lswiftCoreLocation -lswiftUserNotifications -lswiftImageIO -lswiftCoreSpotlight -lswiftAuthenticationServices -lswiftSafariServices -lswiftDeviceCheck -lswiftStoreKit -lswiftLocalAuthentication \
-    -lCoreFoundation -lImageIO -lCoreText -lMediaFrameworks \
+    -lswiftAVFoundation -lswiftCoreMedia -lCoreFoundation -lImageIO -lCoreText -lMediaFrameworks \
     -Xlinker --allow-shlib-undefined)
   quiet "$SWIFTC" "${F[@]}" "$O/objc_frameworks.o" "${L[@]}" -o "$O/objc_frameworks"
   quiet "${C[@]}" -c audio_toolbox.m -o "$O/audio_toolbox.o"; quiet "$SWIFTC" "${F[@]}" "$O/audio_toolbox.o" "${L[@]}" -lswiftAudioToolbox -ldispatch -lm -o "$O/audio_toolbox"

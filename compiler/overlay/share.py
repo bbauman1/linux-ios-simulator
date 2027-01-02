@@ -54,7 +54,7 @@ class Member:
     """One declaration inside a type."""
     def __init__(s, text):
         s.text = text; t = re.sub(r'^\s*(//[^\n]*\n\s*)*', '', text); s.code = re.sub(r'  //[^\n]*$', '', t.strip()); s.kind = s.name = s.key = None; s.params = []; s.type = ''; s.modifiers = []; s.throws = s.isasync = False
-        m = re.match(rf'((?:@{WORD}(?:\([^)]*\))?\s+|/\*.*?\*/\s*)*)((?:(?:public|open|final|class|static|override|required|convenience|internal|private|fileprivate|private\(set\)|internal\(set\)|public internal\(set\)|weak|unowned|lazy|mutating|nonisolated|dynamic|unowned\(unsafe\)|nonisolated\(unsafe\))\s+)*)(func|var|let|init|subscript|case|typealias|enum|struct|class|deinit)\b([?!]?)\s*', t)
+        m = re.match(rf'((?:@{WORD}(?:\([^)]*\))?\s+|/\*.*?\*/\s*)*)((?:(?:public|open|final|class|static|override|required|convenience|internal|private|fileprivate|(?:file)?private\(set\)|internal\(set\)|public internal\(set\)|weak|unowned|lazy|mutating|nonisolated|dynamic|unowned\(unsafe\)|nonisolated\(unsafe\))\s+)*)(func|var|let|init|subscript|case|typealias|enum|struct|class|deinit)\b([?!]?)\s*', t)
         if not m: return
         s.attributes, s.modifiers, s.kind = m[1], m[2].split(), m[3]; rest = t[m.end():]; s.at = len(text) - len(t) + m.start(2)
         if s.kind in ('func', 'init', 'subscript'):
@@ -114,6 +114,20 @@ FIELDS = {'Int': 'NSUInteger', 'UInt': 'unsigned long', 'ObjCBool': 'BOOL', 'SIM
 VALUES = {'NSRange', 'CGAffineTransform', 'CGImagePropertyOrientation', 'CGVector', 'CGSize', 'CGPoint', 'CGRect', 'TimeInterval', 'CFTimeInterval', 'Void', 'simd_float2', 'simd_float3', 'simd_float4', 'simd_float3x3', 'simd_float4x4', 'simd_quatf'}
 OBJECTS = {'String', 'Data', 'URL', 'Error', 'Any', 'AnyObject', 'NSObject', 'NSNumber', 'NSError', 'Date', 'Bundle', 'NSObjectProtocol', 'DispatchQueue', 'IOSurfaceRef', 'NSZone', 'CGImage', 'CGColorSpace', 'UIView', 'UIImage', 'CALayer', 'RunLoop', 'RunLoop.Mode', 'NSCoder', 'AnyHashable', 'AnyClass', 'CGContext', 'CGColor', 'NSValue', 'CGPath', 'UIColor', 'NSAttributedString', 'NSMutableDictionary', 'NSMutableData', 'UITouch', 'UIEvent', 'Selector', 'ObjCBool', 'Self', 'URLRequest', 'UIBezierPath', 'OperationQueue', 'UIViewController', 'UIWindow', 'UIFont', 'CAAnimation', 'CAMediaTimingFunction'}
 POINTERS = {'UnsafeRawPointer', 'UnsafeMutableRawPointer', 'OpaquePointer'}
+
+MARK = '@objc  '   # Two spaces tell it from a mark that was written by hand.
+def unmarked(errors):
+    """Takes MARK away where the compiler says that Objective-C can't have the member. Says whether there was any."""
+    places = {}
+    for f, l, c in re.findall(r"^(/[^:\n]+):(\d+):(\d+): error: .*(?:'@objc'|representable in Objective-C)", errors, re.M): places.setdefault(f, set()).add((int(l) - 1, int(c)))
+    for f, lines in places.items():
+        text = open(f).read().split('\n')
+        for l, c in sorted(lines, reverse=True):   # the last mark before the place
+            before, mark, after = text[l].encode()[:c - 1].decode(errors='ignore').rpartition(MARK)
+            if mark: text[l] = before + text[l][len(before) + len(MARK):]
+            else: text[l] = text[l].replace(MARK, '', 1)
+        open(f, 'w').write('\n'.join(text))
+    return bool(places)
 
 class Shared:
     def __init__(s, files, names, given='', others=(), parts=False):
@@ -333,6 +347,24 @@ class Shared:
             else: new = head + 'final ' + (re.sub(r'\bopen\b', 'public', rest, count=1) if 'open' in m.modifiers else rest)
             text = text.replace(m.text, new, 1)
         return text + ''.join('\n' + t for (c, _), t in s.tops.items() if c == d.name)
+    def marked(s, files):
+        """files, in which each public member is marked for Objective-C by itself. With @objcMembers an app's own extensions and subclasses of
+        the class would be Objective-C's too: Swift refuses @inlinable there, and two methods that differ only in a type. MARK also stands
+        at members that Objective-C can't have. The compiler knows them, see unmarked()."""
+        out = {}
+        for f, t in files.items():
+            parts = []
+            for d in declarations(t):
+                text = d.text
+                name = s.aliases.get(d.name) or s.aliases.get(d.name.split('.')[-1], d.name) if d.kind == 'extension' else d.name   # AVCaptureDevice.Format
+                if d.kind == 'class' and '@objcMembers ' in d.head or d.kind == 'extension' and name in s.classes and s.classes[name].public and not d.where and '@nonobjc' not in d.attributes:
+                    text = text.replace('@objcMembers ', '', 1)
+                    for m in d.members:
+                        if m.kind not in ('func', 'var', 'let', 'init', 'subscript') or 'override' in m.modifiers or re.search(r'\b(file)?private\b(?!\(set\))', m.text[m.at:m.at + 60].split(m.kind + ' ')[0]) or '@objc' in m.text[:m.at] or '@nonobjc' in m.text or '@_implements' in m.text: continue
+                        if m.shown or 'dynamic' in m.modifiers or d.kind == 'extension' and 'public' in d.modifiers: text = text.replace(m.text, m.text[:m.at] + MARK + m.text[m.at:], 1)
+                parts.append(text)
+            out[f] = '\n'.join(parts) + '\n'
+        return out
     def hidden_init(s, m): return 'initSim' + ''.join('_' + (p[0] if p[0] != '_' else '') + ':' for p in m.params) + ('_error:' if m.throws else '')
     def outside(s, type, d):
         """A type with what the class has in itself named in full"""

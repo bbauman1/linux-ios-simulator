@@ -432,6 +432,11 @@ void SIMRunAfterLayout(void) {
 }
 
 @implementation NSValue (UIGeometryExtensions)
+- (void)getValue:(void *)v size:(NSUInteger)size {
+  NSUInteger own = 0; NSGetSizeAndAlignment(self.objCType, &own, NULL);
+  if (own != size) [NSException raise:NSInvalidArgumentException format:@"Cannot get value with size %lu. The type encoded as %s is expected to be %lu bytes", (unsigned long)size, self.objCType, (unsigned long)own];
+  [self getValue:v];
+}
 + (NSValue *)valueWithCGPoint:(CGPoint)v { return [NSValue valueWithBytes:&v objCType:@encode(CGPoint)]; }
 - (CGPoint)CGPointValue { CGPoint v; [self getValue:&v]; return v; }
 + (NSValue *)valueWithCGSize:(CGSize)v { return [NSValue valueWithBytes:&v objCType:@encode(CGSize)]; }

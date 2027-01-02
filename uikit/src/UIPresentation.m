@@ -1153,3 +1153,14 @@ static __weak UIViewController *SIMWaited;
   else [UIView performWithoutAnimation:^{ hide(); end(YES); }];
 }
 @end
+
+#pragma mark Places of source items
+#define PLACE(type) @implementation type (UISourceItemPlace) \
+  - (CGRect)frameInView:(UIView *)v { return [self simPlaceIn:v]; } \
+  @end
+PLACE(UIView)
+PLACE(UIBarButtonItem)
+PLACE(UITab)
+@implementation UITabBarItem (UISourceItemPlace)
+- (CGRect)frameInView:(UIView *)v { UIView *b = SIMViewOfTab(self); return b ? [b simPlaceIn:v] : CGRectNull; }
+@end

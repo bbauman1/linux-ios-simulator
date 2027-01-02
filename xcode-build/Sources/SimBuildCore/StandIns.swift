@@ -63,6 +63,12 @@ public struct StandIn {
                 + without.map { "\n  exclude header \"\(module)/\($0)\"" }.joined() + "\n  export *\n  module * { export * }\n}\n"
             addObjectiveC(from: folder, importing: (umbrella.map { [$0] } ?? own.filter { !without.contains($0) }).map { "<\(module)/\($0)>" })
         }
+        // Without a module map only C code can include the headers. They are enough when Linux has the library itself.
+        if map == nil, interface == nil, !own.isEmpty {
+            headers = folder; headerPlace = "include/\(module)"
+            if systemLibraries.isEmpty { return nil }
+            files["\(module)-empty.m"] = ""
+        }
         if let interface, let text = readText(interfaces.appending(path: interface)) {
             files[module + ".swift"] = SwiftInterface.sources(from: text, module: module, hasHeaders: headers != nil, superclasses: superclasses, demands: demands, extra: metal)
             swiftEnums = ForwardEnums.definitions(from: text, module: module)

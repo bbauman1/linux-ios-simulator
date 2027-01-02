@@ -34,6 +34,10 @@ typedef Class<UITraitDefinition> UITrait;
 - (void)setNSIntegerValue:(NSInteger)value forTrait:(Class<UINSIntegerTraitDefinition>)trait;
 @end
 @interface UITraitCollection (UITrait)
+#ifndef __swift__  // Swift has its own, with its own trait types.
+/// What an app registers for to hear that its colors, its pictures or the place of the vertical bar may have changed.
+@property(class, nonatomic, readonly) NSArray<UITrait> *systemTraitsAffectingColorAppearance, *systemTraitsAffectingImageLookup, *systemTraitsAffectingVerticalBarEdge;
+#endif
 - (nullable id)objectForTrait:(Class<UIObjectTraitDefinition>)trait;
 - (CGFloat)valueForCGFloatTrait:(Class<UICGFloatTraitDefinition>)trait;
 - (NSInteger)valueForNSIntegerTrait:(Class<UINSIntegerTraitDefinition>)trait;

@@ -260,18 +260,21 @@ public struct _ToolbarList: ToolbarContent {
     public init(_ content: some ToolbarContent) { _entries = content._entries }
 }
 @MainActor @resultBuilder public struct ToolbarContentBuilder {
-    public static func buildExpression<C: ToolbarContent>(_ content: C) -> _ToolbarList {
-        var list = content._entries.list
-        for i in list.indices where list[i].place.isEmpty { list[i].place = "\(i)" }
-        return .init(_entries: .init(list: list))
+    // As on iOS, a function outside the main actor can have a builder too. It still has to run on the main thread.
+    nonisolated public static func buildExpression<C: ToolbarContent>(_ content: C) -> _ToolbarList {
+        MainActor.assumeIsolated {
+            var list = content._entries.list
+            for i in list.indices where list[i].place.isEmpty { list[i].place = "\(i)" }
+            return .init(_entries: .init(list: list))
+        }
     }
     // With nothing in it, `toolbar { }` is the one that takes a view, as on iOS.
-    public static func buildBlock(_ first: _ToolbarList, _ rest: _ToolbarList...) -> _ToolbarList { join([first] + rest) }
-    public static func buildOptional(_ part: _ToolbarList?) -> _ToolbarList { part ?? join([]) }
-    public static func buildIf(_ part: _ToolbarList?) -> _ToolbarList { part ?? join([]) }
-    public static func buildLimitedAvailability(_ part: _ToolbarList) -> _ToolbarList { part }
-    public static func buildEither(first: _ToolbarList) -> _ToolbarList { join([first]) }
-    public static func buildEither(second: _ToolbarList) -> _ToolbarList { join([.init(_entries: .init(list: [])), second]) }
+    nonisolated public static func buildBlock(_ first: _ToolbarList, _ rest: _ToolbarList...) -> _ToolbarList { MainActor.assumeIsolated { join([first] + rest) } }
+    nonisolated public static func buildOptional(_ part: _ToolbarList?) -> _ToolbarList { MainActor.assumeIsolated { part ?? join([]) } }
+    nonisolated public static func buildIf(_ part: _ToolbarList?) -> _ToolbarList { MainActor.assumeIsolated { part ?? join([]) } }
+    nonisolated public static func buildLimitedAvailability(_ part: _ToolbarList) -> _ToolbarList { part }
+    nonisolated public static func buildEither(first: _ToolbarList) -> _ToolbarList { MainActor.assumeIsolated { join([first]) } }
+    nonisolated public static func buildEither(second: _ToolbarList) -> _ToolbarList { MainActor.assumeIsolated { join([.init(_entries: .init(list: [])), second]) } }
     /// Every entry knows its place in the source, so that it keeps its state when another one before it comes or goes.
     private static func join(_ parts: [_ToolbarList]) -> _ToolbarList {
         .init(_entries: .init(list: parts.enumerated().flatMap { index, part in part._entries.list.map { var entry = $0; entry.place = "\(index).\(entry.place)"; return entry } }))

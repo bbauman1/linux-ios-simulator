@@ -5,7 +5,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-typedef struct CATransform3D {
+typedef struct __attribute__((objc_boxable)) CATransform3D {
   CGFloat m11, m12, m13, m14, m21, m22, m23, m24, m31, m32, m33, m34, m41, m42, m43, m44;
 } CATransform3D;
 CG_EXTERN const CATransform3D CATransform3DIdentity;
@@ -175,6 +175,12 @@ CG_EXTERN CAToneMapMode const CAToneMapModeIfSupported NS_SWIFT_NAME(CAToneMapMo
 @end
 
 CG_EXTERN NSString *const kCAOnOrderIn, *const kCAOnOrderOut, *const kCATransition;
+#ifndef __swift__  // Swift's CAMetalLayer has its own.
+@interface CALayer (CALayerDynamicRange)
+/// Kept: pictures have the screen's range.
+@property BOOL wantsExtendedDynamicRangeContent;
+@end
+#endif
 @interface CALayer (CALayerDefaults)
 /// Kept: turning around a point in front of the layer isn't drawn.
 @property(nonatomic) CGFloat anchorPointZ;

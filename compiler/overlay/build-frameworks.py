@@ -166,7 +166,7 @@ def header(n, files):
     d = f'{inc}/{n}'; os.makedirs(d, exist_ok=True); types = own(n); more = f'{here}/objc/{n}.more.h'
     if n in SHARED:
         s = shared(n, files); s.bridged = n in refs.CLASSES; types = f'{tmp}/{n}/{n}Types.h'
-        for f, t in s.opened(s.write(), s.roots).items(): open(f, 'w').write(subclassed(n, t))
+        for f, t in s.marked(s.opened(s.write(), s.roots)).items(): open(f, 'w').write(subclassed(n, t))
         with open(types, 'w') as f: f.write((open(own(n)).read() if os.path.exists(own(n)) else '#import <Foundation/Foundation.h>\n') + '\n'.join(s.header) + '\n')
     has = os.path.exists(types); flags = []; parts = ''; exports = '  export *\n'
     if n in SHARED:   # Only what the Swift module passes on too. Core Video's users don't get all of Metal's operators.
@@ -315,6 +315,11 @@ def build(n):
     except subprocess.CalledProcessError as e: log.write(f'{e}: error: the constants of {n} did not compile'); return False
     objc = [f for f in objc if f in ('-Xlinker', '-Xcc') or f not in extra]
     common = [E['SWIFTC'], *flags, '-wmo', '-swift-version', '5', '-enable-bare-slash-regex', '-suppress-warnings', '-D', 'SIM_OBJC_RUNTIME', '-parse-as-library', '-emit-module', '-enable-experimental-feature', 'SymbolLinkageMarkers', '-enable-experimental-feature', 'Lifetimes']
+    if n in SHARED:   # A quick check first: which of the marked members can't Objective-C have?
+        rest = [*objc, *extra]; rest = [w for i, w in enumerate(rest) if not w.endswith(('.o', '.a')) and '-Xlinker' not in rest[max(i - 1, 0):i + 1]]
+        check = [*(w for w in common if w != '-emit-module'), '-typecheck', '-module-name', n, '-Xfrontend', '-disable-cross-import-overlays', *(['-plugin-path', E['MACROS']] if 'MACROS' in E else []), *rest, *files]
+        for _ in range(3):   # Most are found at once. Some show only after the others are gone.
+            if not share.unmarked(subprocess.run(check, capture_output=True, text=True).stderr): break
     r = subprocess.run([*common, E.get('OPT', '-O'), '-emit-library',
         '-module-name', n, '-module-link-name', 'swift' + n, '-emit-module-path', f'{inc}/{n}.swiftmodule', '-o', f'{out}/lib/libswift{n}.so', '-L', E['UIKIT_LIB'],
         '-Xfrontend', '-disable-cross-import-overlays', '-Xfrontend', '-validate-tbd-against-ir=none',   # As in release compilers: it trips over private helpers.

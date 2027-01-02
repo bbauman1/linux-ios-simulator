@@ -152,6 +152,11 @@ static char kGrows;
 - (BOOL)adjustsImageSizeForAccessibilityContentSizeCategory { return [objc_getAssociatedObject(self, &kGrows) boolValue]; }
 - (void)setAdjustsImageSizeForAccessibilityContentSizeCategory:(BOOL)a { objc_setAssociatedObject(self, &kGrows, @(a), OBJC_ASSOCIATION_RETAIN_NONATOMIC); [self invalidateIntrinsicContentSize]; }
 @end
+static char kPointer;
+@implementation UIButton (UIPointerStyle)
+- (UIButtonPointerStyleProvider)pointerStyleProvider { return objc_getAssociatedObject(self, &kPointer); }
+- (void)setPointerStyleProvider:(UIButtonPointerStyleProvider)p { objc_setAssociatedObject(self, &kPointer, p, OBJC_ASSOCIATION_COPY_NONATOMIC); }
+@end
 @implementation UIButton (UIAccessibilityContentSizeCategoryImageAdjusting)
 - (BOOL)adjustsImageSizeForAccessibilityContentSizeCategory { return self.imageView.adjustsImageSizeForAccessibilityContentSizeCategory; }
 - (void)setAdjustsImageSizeForAccessibilityContentSizeCategory:(BOOL)a { self.imageView.adjustsImageSizeForAccessibilityContentSizeCategory = a; }
@@ -163,16 +168,24 @@ static char kGrows;
 @end
 
 #pragma mark Vertical bars
+@implementation UITraitCollection (UITraitLists)
++ (NSArray<UITrait> *)systemTraitsAffectingColorAppearance {
+  return @[ UITraitUserInterfaceIdiom.class, UITraitUserInterfaceStyle.class, UITraitUserInterfaceLevel.class, UITraitDisplayGamut.class, UITraitAccessibilityContrast.class ];
+}
++ (NSArray<UITrait> *)systemTraitsAffectingImageLookup {
+  return [self.systemTraitsAffectingColorAppearance arrayByAddingObjectsFromArray:@[ UITraitHorizontalSizeClass.class, UITraitVerticalSizeClass.class, UITraitDisplayScale.class, UITraitLayoutDirection.class,
+                                                                                     UITraitPreferredContentSizeCategory.class ]];
+}
++ (NSArray<UITrait> *)systemTraitsAffectingVerticalBarEdge { return @[ UITraitVerticalBarEdge.class ]; }
+@end
 @implementation UITraitCollection (UIVerticalBar)
 - (UIVerticalBarEdge)verticalBarEdge { return UIVerticalBarEdgeUnspecified; }
 @end
 @implementation UIViewController (UIVerticalBar)
 - (UIVerticalBarBehavior)preferredVerticalBarBehavior { return UIVerticalBarBehaviorAutomatic; }
 - (void)setNeedsUpdateOfVerticalBarBehavior {}
-- (UIViewController *)childViewControllerForPreferredVerticalBarBehavior { return nil; }
-@end
-@implementation UINavigationController (UIVerticalBar)
 - (void)setNeedsUpdateOfVerticalBarConfiguration {}
+- (UIViewController *)childViewControllerForPreferredVerticalBarBehavior { return nil; }
 @end
 @implementation UIBarButtonItem (UIVerticalBar)
 - (UIBarButtonItemVisibilityPriority)visibilityPriority { return [objc_getAssociatedObject(self, @selector(visibilityPriority)) integerValue]; }

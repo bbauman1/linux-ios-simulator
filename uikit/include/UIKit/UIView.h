@@ -60,6 +60,10 @@ typedef NS_ENUM(NSInteger, UISemanticContentAttribute) {
 };
 /// What a popover can point at: views, bar button items and tabs.
 @protocol UIPopoverPresentationControllerSourceItem <NSObject>
+#ifndef __swift__  // Swift has frame(in:), which can be nil.
+/// Where it is in another view. CGRectNull if it isn't on the screen.
+- (CGRect)frameInView:(UIView *)referenceView;
+#endif
 @end
 @interface UIView : UIResponder <UIPopoverPresentationControllerSourceItem, NSCoding, CALayerDelegate, UITraitEnvironment, UIFocusEnvironment>
 /// Where it is on the screen, for Swift's frame(in:). Null if it isn't there.
@@ -257,12 +261,14 @@ UIKIT_EXTERN CGContextRef _Nullable UIGraphicsGetCurrentContext(void) __attribut
 UIKIT_EXTERN void UIGraphicsPushContext(CGContextRef context);
 UIKIT_EXTERN void UIGraphicsPopContext(void);
 /// Parts of a view that a fold or a camera takes; there are none here.
-typedef NS_ENUM(NSInteger, UIViewReservedRegionKind) { UIViewReservedRegionKindOcclusion, UIViewReservedRegionKindDivision };
+@interface UIViewReservedRegionKind : NSObject
+@property(class, nonatomic, readonly) UIViewReservedRegionKind *occlusionRegionKind NS_SWIFT_NAME(occlusion), *divisionRegionKind NS_SWIFT_NAME(division);
+@end
 @interface UIViewReservedRegion : NSObject
 @property(nonatomic, readonly) CGRect frame;
 @property(nonatomic, readonly, getter=isActive) BOOL active;
 @end
 @interface UIView (UIReservedRegions)
-- (NSArray<UIViewReservedRegion *> *)reservedRegionsWithKind:(UIViewReservedRegionKind)kind NS_SWIFT_NAME(reservedRegions(kind:));
+- (NSArray<UIViewReservedRegion *> *)reservedRegionsOfKind:(UIViewReservedRegionKind *)kind NS_SWIFT_NAME(reservedRegions(kind:));
 @end
 NS_ASSUME_NONNULL_END

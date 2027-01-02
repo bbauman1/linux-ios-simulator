@@ -4,6 +4,7 @@
 #import <UIKit/UIColor.h>
 #import <UIKit/NSText.h>
 NS_ASSUME_NONNULL_BEGIN
+typedef NS_ENUM(NSInteger, UILabelVibrancy) { UILabelVibrancyNone, UILabelVibrancyAutomatic } NS_SWIFT_NAME(UILabel.Vibrancy);
 typedef NS_ENUM(NSInteger, UIBaselineAdjustment) { UIBaselineAdjustmentAlignBaselines, UIBaselineAdjustmentAlignCenters, UIBaselineAdjustmentNone };
 @interface UILabel : UIView <UIContentSizeCategoryAdjusting>
 @property(nullable, nonatomic, strong) UIColor *shadowColor;
@@ -29,6 +30,11 @@ typedef NS_ENUM(NSInteger, UIBaselineAdjustment) { UIBaselineAdjustmentAlignBase
 /// Kept: text is never tightened, and breaks between any two words.
 @property(nonatomic) BOOL allowsDefaultTighteningForTruncation;
 @property(nonatomic) NSLineBreakStrategy lineBreakStrategy;
+/// Kept: text on glass gets its color from the glass.
+@property(nonatomic) UILabelVibrancy preferredVibrancy;
+/// From before iOS 7. The letter spacing is kept and has no effect.
+@property(nonatomic) CGFloat minimumFontSize NS_SWIFT_UNAVAILABLE("Use minimumScaleFactor");
+@property(nonatomic) BOOL adjustsLetterSpacingToFitWidth NS_SWIFT_UNAVAILABLE("Use allowsDefaultTighteningForTruncation");
 - (CGRect)textRectForBounds:(CGRect)bounds limitedToNumberOfLines:(NSInteger)lines;
 - (void)drawTextInRect:(CGRect)rect;
 @end

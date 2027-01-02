@@ -26,6 +26,18 @@ static void Changed(id part) {
   _backgroundImageContentMode = a->_backgroundImageContentMode; _shadowColor = a->_shadowColor; _shadowImage = a->_shadowImage;
 }
 - (id)copyWithZone:(NSZone *)z { return [[[self class] alloc] initWithBarAppearance:self]; }
+- (void)encodeWithCoder:(NSCoder *)c {
+  [c encodeInteger:_idiom forKey:@"idiom"]; [c encodeInteger:_backgroundImageContentMode forKey:@"mode"];
+  if ([_backgroundColor conformsToProtocol:@protocol(NSCoding)]) [c encodeObject:_backgroundColor forKey:@"color"];
+  if ([_shadowColor conformsToProtocol:@protocol(NSCoding)]) [c encodeObject:_shadowColor forKey:@"shadow"];
+  if ([_backgroundEffect conformsToProtocol:@protocol(NSCoding)]) [c encodeObject:(id)_backgroundEffect forKey:@"effect"];
+}
+- (instancetype)initWithCoder:(NSCoder *)c {
+  if ((self = [self initWithIdiom:[c decodeIntegerForKey:@"idiom"]])) {
+    _backgroundImageContentMode = [c decodeIntegerForKey:@"mode"]; _backgroundColor = [c decodeObjectForKey:@"color"]; _shadowColor = [c decodeObjectForKey:@"shadow"]; _backgroundEffect = [c decodeObjectForKey:@"effect"];
+  }
+  return self;
+}
 - (void)simBase:(UIBlurEffect *)e color:(UIColor *)c shadow:(UIColor *)s {
   _backgroundEffect = e; _backgroundColor = c; _shadowColor = s; _backgroundImage = nil; _shadowImage = nil;
   Changed(self);
@@ -101,6 +113,8 @@ KEEP(NSDictionary *, setSubtitleTextAttributes, _subtitleTextAttributes, [v copy
 KEEP(NSDictionary *, setLargeSubtitleTextAttributes, _largeSubtitleTextAttributes, [v copy] ?: @{})
 PART(UIBarButtonItemAppearance, buttonAppearance, setButtonAppearance, _buttonAppearance)
 PART(UIBarButtonItemAppearance, doneButtonAppearance, setDoneButtonAppearance, _doneButtonAppearance)
+- (UIBarButtonItemAppearance *)prominentButtonAppearance { return self.doneButtonAppearance; }
+- (void)setProminentButtonAppearance:(UIBarButtonItemAppearance *)a { self.doneButtonAppearance = a; }
 PART(UIBarButtonItemAppearance, backButtonAppearance, setBackButtonAppearance, _backButtonAppearance)
 static UIImage *Chevron(void) { return [UIImage systemImageNamed:@"chevron.backward"]; }
 - (UIImage *)backIndicatorImage { return _backIndicatorImage ?: Chevron(); }
@@ -118,6 +132,8 @@ static UIImage *Chevron(void) { return [UIImage systemImageNamed:@"chevron.backw
 }
 PART(UIBarButtonItemAppearance, buttonAppearance, setButtonAppearance, _buttonAppearance)
 PART(UIBarButtonItemAppearance, doneButtonAppearance, setDoneButtonAppearance, _doneButtonAppearance)
+- (UIBarButtonItemAppearance *)prominentButtonAppearance { return self.doneButtonAppearance; }
+- (void)setProminentButtonAppearance:(UIBarButtonItemAppearance *)a { self.doneButtonAppearance = a; }
 @end
 
 @implementation UITabBarItemStateAppearance

@@ -383,13 +383,16 @@ final class StandInTests: XCTestCase {
     func testFFmpegAsFramework() throws {
         let folder = NSTemporaryDirectory().appending(path: "stand-in-ffmpeg-\(getpid())")
         defer { try? FileManager.default.removeItem(atPath: folder) }
-        func libraries(_ major: Int) throws -> [String] {
-            let path = folder.appending(path: "\(major)/libavutil.xcframework"), root = path.appending(path: "ios-arm64_x86_64-simulator/libavutil.framework")
-            try Files.writeIfChanged("framework module libavutil {\n  umbrella header \"avutil.h\"\n}\n", to: root.appending(path: "Modules/module.modulemap"))
+        func libraries(_ major: Int, map: Bool = true) throws -> [String]? {
+            let path = folder.appending(path: "\(major)\(map ? "" : "-plain")/libavutil.xcframework"), root = path.appending(path: "ios-arm64_x86_64-simulator/libavutil.framework")
+            if map { try Files.writeIfChanged("framework module libavutil {\n  umbrella header \"avutil.h\"\n}\n", to: root.appending(path: "Modules/module.modulemap")) }
             try Files.writeIfChanged("extern int avutil_version(void);\n", to: root.appending(path: "Headers/avutil.h"))
             try Files.writeIfChanged("#define LIBAVUTIL_VERSION_MAJOR  \(major)\n", to: root.appending(path: "Headers/version.h"))
-            let library = try XCTUnwrap(StandIn(xcframework: path)), out = folder.appending(path: "out-\(major)")
+            guard let library = StandIn(xcframework: path) else { return nil }
+            let out = folder.appending(path: "out-\(major)\(map)")
             try library.write(to: out)
+            XCTAssert(Files.exists(out.appending(path: "include/libavutil/avutil.h")))
+            if !map { return library.systemLibraries }
             // A function of its own would hide the library's.
             XCTAssertEqual(try XCTUnwrap(readText(out.appending(path: "libavutil-ObjC.m"))).contains("avutil_version"), library.systemLibraries.isEmpty)
             return library.systemLibraries
@@ -397,6 +400,9 @@ final class StandInTests: XCTestCase {
         let installed = (56...70).filter { major in ["x86_64", "aarch64"].contains { Files.exists("/usr/lib/\($0)-linux-gnu/libavutil.so.\(major)") } }
         for major in installed { XCTAssertEqual(try libraries(major), ["libavutil.so.\(major)"]) }
         XCTAssertEqual(try libraries(3), [])
+        // C code can use a framework without a module map, if the library is there.
+        for major in installed { XCTAssertEqual(try libraries(major, map: false), ["libavutil.so.\(major)"]) }
+        XCTAssertNil(try libraries(3, map: false))
     }
     func testMetalInHeaders() {
         let header = """

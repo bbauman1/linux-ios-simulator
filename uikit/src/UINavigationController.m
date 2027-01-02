@@ -238,6 +238,7 @@ static NSArray<UIBarButtonItem *> *Flat(NSArray<UIBarButtonItemGroup *> *groups)
   return all;
 }
 @implementation UINavigationItem { UIBarButtonItem *_searchPlace; }
+- (id<UIPopoverPresentationControllerSourceItem>)overflowPresentationSource { return nil; }
 @synthesize leadingItemGroups = _leadingItemGroups, trailingItemGroups = _trailingItemGroups, centerItemGroups = _centerItemGroups;
 - (void)setHidesBackButton:(BOOL)h animated:(BOOL)a { self.hidesBackButton = h; }
 - (NSArray *)simGroupsOf:(NSArray *)items { return items.count ? @[ [[UIBarButtonItemGroup alloc] initWithBarButtonItems:items representativeItem:nil] ] : @[]; }

@@ -38,6 +38,15 @@
 #if __clang_major__ < 19  // `@available(iOS 18, visionOS 2, *)` stops an older Clang, which knows this one
 #define visionOS driverkit
 #endif
+#ifndef CF_EXTERN_C_BEGIN
+#ifdef __cplusplus
+#define CF_EXTERN_C_BEGIN extern "C" {
+#define CF_EXTERN_C_END }
+#else
+#define CF_EXTERN_C_BEGIN
+#define CF_EXTERN_C_END
+#endif
+#endif
 #ifdef __OBJC__
 #import <Foundation/Foundation.h>
 #import <CoreFoundation/CoreFoundation.h>

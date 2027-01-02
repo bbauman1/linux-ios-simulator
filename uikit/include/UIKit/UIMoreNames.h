@@ -159,6 +159,14 @@ typedef NS_ENUM(NSInteger, UISceneCaptureState) { UISceneCaptureStateUnspecified
 @interface UIImageView (UIAccessibilityContentSizeCategoryImageAdjusting) <UIAccessibilityContentSizeCategoryImageAdjusting>
 @property(nonatomic) BOOL adjustsImageSizeForAccessibilityContentSizeCategory;
 @end
+#ifndef __swift__  // Swift has its own shapes.
+@class UIPointerStyle, UIPointerEffect, UIPointerShape;
+typedef UIPointerStyle *_Nullable (^UIButtonPointerStyleProvider)(UIButton *button, UIPointerEffect *proposedEffect, UIPointerShape *proposedShape);
+@interface UIButton (UIPointerStyle)
+/// Kept, but never asked: there is no pointer.
+@property(nullable, nonatomic, copy) UIButtonPointerStyleProvider pointerStyleProvider;
+@end
+#endif
 @interface UIButton (UIAccessibilityContentSizeCategoryImageAdjusting) <UIAccessibilityContentSizeCategoryImageAdjusting>
 @property(nonatomic) BOOL adjustsImageSizeForAccessibilityContentSizeCategory;
 @end
@@ -199,10 +207,8 @@ typedef NS_ENUM(NSInteger, UIBarButtonItemAxisBehavior) { UIBarButtonItemAxisBeh
 @interface UIViewController (UIVerticalBar)
 @property(nonatomic, readonly) UIVerticalBarBehavior preferredVerticalBarBehavior;
 - (void)setNeedsUpdateOfVerticalBarBehavior;
-@property(nonatomic, readonly, nullable) UIViewController *childViewControllerForPreferredVerticalBarBehavior NS_SWIFT_NAME(childForPreferredVerticalBarBehavior);
-@end
-@interface UINavigationController (UIVerticalBar)
 - (void)setNeedsUpdateOfVerticalBarConfiguration;
+@property(nonatomic, readonly, nullable) UIViewController *childViewControllerForPreferredVerticalBarBehavior NS_SWIFT_NAME(childForPreferredVerticalBarBehavior);
 @end
 typedef NS_ENUM(NSInteger, UIBarButtonItemVisibilityPriority) { UIBarButtonItemVisibilityPriorityAutomatic, UIBarButtonItemVisibilityPriorityLow, UIBarButtonItemVisibilityPriorityHigh } NS_SWIFT_NAME(UIBarButtonItem.VisibilityPriority);
 @interface UIBarButtonItem (UIVerticalBar)

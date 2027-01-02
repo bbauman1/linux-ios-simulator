@@ -87,6 +87,11 @@ REDRAWS(NSString *, _alignmentMode, setAlignmentMode, [v copy])
   [self scrollToPoint:p];
 }
 @end
+static char kRange;
+@implementation CALayer (CALayerDynamicRange)
+- (BOOL)wantsExtendedDynamicRangeContent { return [objc_getAssociatedObject(self, &kRange) boolValue]; }
+- (void)setWantsExtendedDynamicRangeContent:(BOOL)v { objc_setAssociatedObject(self, &kRange, v ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+@end
 @implementation CALayer (CALayerScrolling)
 - (CAScrollLayer *)simScroller { CALayer *l = self; while (l && ![l isKindOfClass:[CAScrollLayer class]]) l = l.superlayer; return (CAScrollLayer *)l; }
 - (void)scrollPoint:(CGPoint)p { CAScrollLayer *s = self.simScroller; if (s) [s scrollToPoint:[self convertPoint:p toLayer:s]]; }

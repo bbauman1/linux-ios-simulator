@@ -12,7 +12,10 @@ static inline const void *SIMSelectorKey(SEL key) { return key ? (const void *)s
 static inline id objc_getAssociatedObject(id object, SEL key) { return objc_getAssociatedObject(object, SIMSelectorKey(key)); }
 static inline void objc_setAssociatedObject(id object, SEL key, id value, objc_AssociationPolicy policy) { objc_setAssociatedObject(object, SIMSelectorKey(key), value, policy); }
 #else
-static inline __attribute__((overloadable)) id objc_getAssociatedObject(id object, SEL key) { return objc_getAssociatedObject(object, SIMSelectorKey(key)); }
-static inline __attribute__((overloadable)) void objc_setAssociatedObject(id object, SEL key, id value, objc_AssociationPolicy policy) { objc_setAssociatedObject(object, SIMSelectorKey(key), value, policy); }
+// Macros with arguments, because apps also take the address of the functions.
+static inline const void *SIMPlainKey(const void *key) { return key; }
+#define SIMAssociationKey(key) _Generic((key), SEL: SIMSelectorKey, default: SIMPlainKey)(key)
+#define objc_getAssociatedObject(object, key) objc_getAssociatedObject(object, SIMAssociationKey(key))
+#define objc_setAssociatedObject(object, key, ...) objc_setAssociatedObject(object, SIMAssociationKey(key), __VA_ARGS__)
 #endif
 #endif

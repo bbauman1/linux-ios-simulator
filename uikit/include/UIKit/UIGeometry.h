@@ -34,6 +34,9 @@ NS_ASSUME_NONNULL_END
 
 NS_ASSUME_NONNULL_BEGIN
 @interface NSValue (UIGeometryExtensions)
+#ifndef __swift__
+- (void)getValue:(void *)value size:(NSUInteger)size;
+#endif
 + (NSValue *)valueWithCGPoint:(CGPoint)v;
 - (CGPoint)CGPointValue;
 + (NSValue *)valueWithCGSize:(CGSize)v;

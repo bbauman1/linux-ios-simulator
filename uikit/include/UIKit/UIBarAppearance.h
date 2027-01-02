@@ -6,9 +6,11 @@
 #import <UIKit/UIDevice.h>
 NS_ASSUME_NONNULL_BEGIN
 /// How a bar's background looks. Bars copy the appearances they are given.
-@interface UIBarAppearance : NSObject <NSCopying>
+@interface UIBarAppearance : NSObject <NSCopying, NSCoding>
 - (instancetype)initWithIdiom:(UIUserInterfaceIdiom)idiom;
 - (instancetype)initWithBarAppearance:(UIBarAppearance *)barAppearance;
+- (nullable instancetype)initWithCoder:(NSCoder *)coder;
+- (void)encodeWithCoder:(NSCoder *)coder;
 @property(nonatomic, readonly) UIUserInterfaceIdiom idiom;
 - (void)configureWithDefaultBackground;
 - (void)configureWithOpaqueBackground;
@@ -38,11 +40,14 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy) NSDictionary<NSAttributedStringKey, id> *titleTextAttributes, *largeTitleTextAttributes, *subtitleTextAttributes, *largeSubtitleTextAttributes;
 @property(nonatomic) UIOffset titlePositionAdjustment;
 @property(nonatomic, copy) UIBarButtonItemAppearance *buttonAppearance, *doneButtonAppearance, *backButtonAppearance;
+/// The name of doneButtonAppearance since iOS 26
+@property(nonatomic, copy) UIBarButtonItemAppearance *prominentButtonAppearance;
 @property(nonatomic, readonly, strong) UIImage *backIndicatorImage, *backIndicatorTransitionMaskImage;
 - (void)setBackIndicatorImage:(nullable UIImage *)backIndicatorImage transitionMaskImage:(nullable UIImage *)backIndicatorTransitionMaskImage;
 @end
 @interface UIToolbarAppearance : UIBarAppearance
 @property(nonatomic, copy) UIBarButtonItemAppearance *buttonAppearance, *doneButtonAppearance;
+@property(nonatomic, copy) UIBarButtonItemAppearance *prominentButtonAppearance;
 @end
 
 typedef NS_ENUM(NSInteger, UITabBarItemAppearanceStyle) { UITabBarItemAppearanceStyleStacked, UITabBarItemAppearanceStyleInline, UITabBarItemAppearanceStyleCompactInline };
