@@ -441,15 +441,20 @@ struct TimedProgress<Content: View>: View {
         }
     }
 }
-extension ProgressView where Label == EmptyView, CurrentValueLabel == EmptyView {
+/// The time that is left, or that has passed, below a bar that follows the clock.
+public struct DefaultDateProgressLabel: View {
+    let range: ClosedRange<Date>, countsDown: Bool
+    public var body: some View { Text(timerInterval: range, countsDown: countsDown) }
+}
+extension ProgressView where Label == EmptyView, CurrentValueLabel == DefaultDateProgressLabel {
     public init(timerInterval: ClosedRange<Date>, countsDown: Bool = true) {
-        self.init(value: 0, total: 1, label: EmptyView(), currentValueLabel: EmptyView())
+        self.init(value: 0, total: 1, label: EmptyView(), currentValueLabel: DefaultDateProgressLabel(range: timerInterval, countsDown: countsDown))
         timer = (timerInterval, countsDown)
     }
 }
-extension ProgressView where CurrentValueLabel == EmptyView {
+extension ProgressView where CurrentValueLabel == DefaultDateProgressLabel {
     public init(timerInterval: ClosedRange<Date>, countsDown: Bool = true, @ViewBuilder label: () -> Label) {
-        self.init(value: 0, total: 1, label: label(), currentValueLabel: EmptyView())
+        self.init(value: 0, total: 1, label: label(), currentValueLabel: DefaultDateProgressLabel(range: timerInterval, countsDown: countsDown))
         timer = (timerInterval, countsDown)
     }
 }

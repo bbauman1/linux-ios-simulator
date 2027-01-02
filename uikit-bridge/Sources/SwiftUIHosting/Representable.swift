@@ -16,6 +16,7 @@ extension UIViewRepresentableContext {
     associatedtype UIViewType: UIView
     associatedtype Coordinator = Void
     typealias Context = UIViewRepresentableContext<Self>
+    typealias LayoutOptions = _PlatformViewRepresentableLayoutOptions
     func makeUIView(context: Context) -> UIViewType
     func updateUIView(_ uiView: UIViewType, context: Context)
     static func dismantleUIView(_ uiView: UIViewType, coordinator: Coordinator)
@@ -53,6 +54,7 @@ extension UIViewControllerRepresentableContext {
     associatedtype UIViewControllerType: UIViewController
     associatedtype Coordinator = Void
     typealias Context = UIViewControllerRepresentableContext<Self>
+    typealias LayoutOptions = _PlatformViewRepresentableLayoutOptions
     func makeUIViewController(context: Context) -> UIViewControllerType
     func updateUIViewController(_ uiViewController: UIViewControllerType, context: Context)
     static func dismantleUIViewController(_ uiViewController: UIViewControllerType, coordinator: Coordinator)
@@ -202,4 +204,10 @@ private struct ViewLayout: Layout {
         let content = v.intrinsicContentSize
         return CGSize(width: side(content.width, proposal.width, .horizontal), height: side(content.height, proposal.height, .vertical))
     }
+}
+
+/// Nobody outside of SwiftUI can make other options than none.
+public struct _PlatformViewRepresentableLayoutOptions: OptionSet, Sendable {
+    public let rawValue: Int
+    public init(rawValue: Int) { self.rawValue = rawValue }
 }

@@ -75,6 +75,7 @@ public struct FetchRequest<Result: NSFetchRequestResult>: DynamicProperty {
   @StateObject private var results = Results<Result>()
   private let wish: Wish<Result>, animation: Animation?
   private var current: Results<Result> { let kept = results; kept.update(wish, context, animation); return kept }
+  public mutating func update() { _ = current }
   public var wrappedValue: FetchedResults<Result> { let kept = current; return FetchedResults(results: kept, items: kept.fetched()) }
   public var projectedValue: Binding<Configuration> { let kept = current; return Binding(get: { Configuration(results: kept) }, set: { _ in }) }
 
@@ -120,6 +121,7 @@ public struct SectionedFetchRequest<SectionIdentifier: Hashable, Result: NSFetch
   @StateObject private var results = _CoreData_SwiftUI.Results<Result>()
   @State private var path: Results.Path
   private let wish: Wish<Result>, animation: Animation?
+  public mutating func update() { results.update(wish, context, animation) }
   public var wrappedValue: Results {
     let kept = results; kept.update(wish, context, animation)
     var sections: [Results.Section] = []

@@ -121,3 +121,25 @@ extension List where SelectionValue == Never {
         self.init { OutlineGroup(data, children: children, content: rowContent) }
     }
 }
+
+// MARK: Rows of a table
+
+extension OutlineGroup: TableRowContent where Parent: TableRowContent, Leaf: TableRowContent, Subgroup: TableRowContent {
+    public typealias TableRowValue = Leaf.TableRowValue
+    public typealias TableRowBody = Never
+    public var tableRowBody: Never { fatalError() }
+    public var _rows: [_TableRow<Leaf.TableRowValue>] {
+        switch source {
+        case .all(let data): data.flatMap(rows)
+        case .root(let element): rows(element)
+        }
+    }
+    private func rows(_ element: Data.Element) -> [_TableRow<Leaf.TableRowValue>] {
+        content(element)._rows.map { var row = $0; row.children = element[keyPath: children].map { $0.flatMap(rows) } ?? row.children; return row }
+    }
+}
+extension OutlineGroup {
+    public init<DataElement: Identifiable>(_ data: Data, children: KeyPath<DataElement, Data?>) where ID == DataElement.ID, Parent == TableRow<DataElement>, Leaf == TableRow<DataElement>, Subgroup == TableRow<DataElement>, DataElement == Data.Element {
+        self.init(source: .all(data), id: \.id, children: children, content: { TableRow($0) })
+    }
+}

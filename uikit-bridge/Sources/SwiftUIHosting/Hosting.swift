@@ -150,7 +150,26 @@ public struct UIHostingConfiguration<Content: View, Background: View>: UIContent
         })
     }
 }
+/// A scene delegate of a UIKit app whose window shows a scene of SwiftUI.
+@MainActor @preconcurrency public protocol UIHostingSceneDelegate: UISceneDelegate {
+    associatedtype RootScene: Scene
+    @SceneBuilder static var rootScene: RootScene { get }
+}
+@MainActor private enum HostedScenes {
+    static var windows: [UIWindow] = []
+    static func connected(_ scene: UIWindowScene) {
+        func root<D: UIHostingSceneDelegate>(_ delegate: D) -> AnyView { _rootOfScene(D.rootScene) }
+        guard let delegate = scene.delegate as? any UIHostingSceneDelegate, scene.windows.isEmpty else { return }
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: Launch.sharing(delegate, in: root(delegate)))
+        window.makeKeyAndVisible()
+        windows.append(window)
+    }
+}
 final class SwiftUIAppDelegate: UIResponder, UIApplicationDelegate {}
 @used @section(".init_array") private let install: @convention(c) () -> Void = {
     MainActor.assumeIsolated { AppHost.run = { Launch.run($0) } }
+    _ = NotificationCenter.default.addObserver(forName: UIScene.willConnectNotification, object: nil, queue: nil) { note in
+        MainActor.assumeIsolated { if let scene = note.object as? UIWindowScene { HostedScenes.connected(scene) } }
+    }
 }
