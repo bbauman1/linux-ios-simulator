@@ -82,6 +82,8 @@ public struct GraphicsContext {
     public struct Filter: Sendable {
         /// Set if the filter is only a blur.
         var blur: CGFloat?
+        /// Set for shadows that are drawings of their own.
+        var drawsTwice = false
         let apply: @Sendable (inout RenderNode, EnvironmentValues) -> Void
         /// In the coordinates that the context has when it gets the filter
         var projection: ProjectionTransform?
@@ -96,9 +98,22 @@ public struct GraphicsContext {
         }
         private static func colors(_ matrix: ColorMatrix) -> Filter { .init { node, _ in node.colors = matrix } }
         public static func blur(radius: CGFloat, options: BlurOptions = .init()) -> Filter { .init(blur: radius) { node, _ in node.blurRadius = radius } }
-        /// The shadow is below the drawing, whatever the options say.
         public static func shadow(color: Color = Color(.sRGBLinear, white: 0, opacity: 0.33), radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0, blendMode: GraphicsContext.BlendMode = .normal, options: ShadowOptions = .init()) -> Filter {
-            .init { $0.shadow = ShadowEffect(color: color.resolve(in: $1), radius: radius, offset: CGSize(width: x, height: y)) }
+            guard !options.isDisjoint(with: [.shadowAbove, .shadowOnly, .invertsAlpha]) || blendMode != .normal else {
+                return .init { $0.shadow = ShadowEffect(color: color.resolve(in: $1), radius: radius, offset: CGSize(width: x, height: y)) }
+            }
+            var filter = Filter { node, env in
+                // The drawing once more, in the shadow's color.
+                let drawing = node.children, c = color.resolve(in: env), strength = Double(c.opacity), inverts = options.contains(.invertsAlpha)
+                var shadow = node
+                shadow.frame.origin.x += x; shadow.frame.origin.y += y
+                shadow.blurRadius = radius
+                shadow.colors = ColorMatrix([0, 0, 0, 0, Double(c.red), 0, 0, 0, 0, Double(c.green), 0, 0, 0, 0, Double(c.blue), 0, 0, 0, inverts ? -strength : strength, inverts ? strength : 0])
+                switch blendMode.kind { case .usual(let mode): if mode != .normal { shadow.blendMode = mode }; case .other(let mode): shadow.compositing = mode }
+                node.children = options.contains(.shadowOnly) ? [shadow] : options.contains(.shadowAbove) ? drawing + [shadow] : [shadow] + drawing
+            }
+            filter.drawsTwice = true
+            return filter
         }
         public static func colorMultiply(_ color: Color) -> Filter { .init { $0.colors = .multiply(color.resolve(in: $1)) } }
         /// Paints the color wherever the drawing is, as strongly as the drawing is opaque. Apple says no more than that it multiplies the opacity by the color.
@@ -207,8 +222,8 @@ public struct GraphicsContext {
     private func filtered(_ nodes: [RenderNode], _ filter: Filter, _ m: Matrix) -> RenderNode {
         var node = wrap(nodes) { filter.apply(&$0, environment) }
         let size = m.a * m.d - m.b * m.c
-        guard node.blurRadius > 0 || node.shadow != nil, (m.a, m.b, m.c, m.d) != (1, 0, 0, 1), size != 0 else { return node }
-        if Self.keepsShape(m, turning: false) {
+        guard node.blurRadius > 0 || node.shadow != nil || filter.drawsTwice, (m.a, m.b, m.c, m.d) != (1, 0, 0, 1), size != 0 else { return node }
+        if !filter.drawsTwice, Self.keepsShape(m, turning: false) {
             let scale = abs(size).squareRoot()
             node.blurRadius *= scale
             if let shadow = node.shadow {
@@ -218,7 +233,7 @@ public struct GraphicsContext {
             return node
         }
         // Stretched: the filter works in the coordinates of that time, and the drawing is brought there and back.
-        node.children = [wrap(nodes) { $0.transforms = [.matrix([m.d, -m.b, 0, -m.c, m.a, 0, 0, 0, size].map { Double($0 / size) })] }]
+        node = wrap([wrap(nodes) { $0.transforms = [.matrix([m.d, -m.b, 0, -m.c, m.a, 0, 0, 0, size].map { Double($0 / size) })] }]) { filter.apply(&$0, environment) }
         return wrap([node]) { $0.transforms = [.matrix([m.a, m.b, 0, m.c, m.d, 0, 0, 0, 1].map { Double($0) })] }
     }
     /// Adds a drawing in the context's own coordinates.
