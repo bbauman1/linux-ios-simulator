@@ -1,1 +1,9 @@
 #include <sqlite3.h>
+// Apple's SQLite can encrypt a database while the phone is locked. There is no lock here, so these ask for nothing.
+#ifndef SQLITE_OPEN_FILEPROTECTION_NONE
+#define SQLITE_OPEN_FILEPROTECTION_COMPLETE 0
+#define SQLITE_OPEN_FILEPROTECTION_COMPLETEUNLESSOPEN 0
+#define SQLITE_OPEN_FILEPROTECTION_COMPLETEUNTILFIRSTUSERAUTHENTICATION 0
+#define SQLITE_OPEN_FILEPROTECTION_NONE 0
+#define SQLITE_OPEN_FILEPROTECTION_MASK 0
+#endif

@@ -29,7 +29,7 @@ enum { SIMTypeColor = 100, SIMTypeColorSpace, SIMTypePath, SIMTypeImage, SIMType
 /// What the renderer's own state doesn't hold: the patterns and color spaces to fill [0] and stroke [1] with. Copied before each change.
 @interface SIMPaints : NSObject <NSCopying> { @public SIMPatternPaint *_paint[2]; id _space[2]; CGSize _phase; CGFloat _alpha; }
 @end
-@interface SIMCGContext : NSObject { @public SIMPaints *_paints; /* nil if nothing was set */ NSMutableDictionary<NSNumber *, SIMPaints *> *_savedPaints; /* by the depth of the saved state */ SrContext *_c; SIMCGPath *_path; CGAffineTransform _text; NSMutableArray<NSNumber *> *_textModes; /* one for each saved state */ CGFloat _flipped; /* a bitmap's height: its y axis points up */ }
+@interface SIMCGContext : NSObject { @public SIMPaints *_paints; /* nil if nothing was set */ NSMutableDictionary<NSNumber *, SIMPaints *> *_savedPaints; /* by the depth of the saved state */ SrContext *_c; SIMCGPath *_path; CGAffineTransform _text; NSMutableArray<NSNumber *> *_textModes; /* one for each saved state */ CGFloat _flipped; /* a bitmap's height: its y axis points up */ CGFloat _pixels; /* of an image's point, 0 for the screen's */ }
 - (instancetype)initTaking:(SrContext *)c;
 @property(nonatomic, readonly) CGContextRef ref;
 @end

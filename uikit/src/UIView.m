@@ -426,6 +426,7 @@ static BOOL gWindowGone;
 // nil means the window, when there is one.
 - (CGPoint)convertPoint:(CGPoint)p toView:(UIView *)v { return [_layer convertPoint:p toLayer:v ? v->_layer : _window.layer]; }
 - (CGPoint)convertPoint:(CGPoint)p fromView:(UIView *)v { return [_layer convertPoint:p fromLayer:v ? v->_layer : _window.layer]; }
+- (CGRect)frameInView:(UIView *)v { return [self simPlaceIn:v]; }
 - (CGRect)simPlaceIn:(UIView *)v { return self.window ? [self convertRect:self.bounds toView:v] : CGRectNull; }
 - (CGRect)convertRect:(CGRect)r toView:(UIView *)v { return [_layer convertRect:r toLayer:v ? v->_layer : _window.layer]; }
 - (CGRect)convertRect:(CGRect)r fromView:(UIView *)v { return [_layer convertRect:r fromLayer:v ? v->_layer : _window.layer]; }

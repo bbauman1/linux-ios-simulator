@@ -63,6 +63,8 @@ CGColorSpaceRef CGColorSpaceRetain(CGColorSpaceRef s) { return s ? REF(CGColorSp
 void CGColorSpaceRelease(CGColorSpaceRef s) { Release(s); }
 CGColorSpaceModel CGColorSpaceGetModel(CGColorSpaceRef s) { return s ? ((SIMCGColorSpace *)Retain(s))->_model : kCGColorSpaceModelUnknown; }
 static bool IsP3(CGColorSpaceRef s) { return s && ((SIMCGColorSpace *)Retain(s))->_p3; }
+bool CGColorSpaceIsWideGamutRGB(CGColorSpaceRef s) { return IsP3(s); }
+CGPatternRef CGColorGetPattern(CGColorRef c) { return NULL; }
 static double ToLight(double v) { double a = fabs(v); return copysign(a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4), v); }
 static double Encoded(double v) { double a = fabs(v); return copysign(a <= 0.0031308 ? a * 12.92 : 1.055 * pow(a, 1 / 2.4) - 0.055, v); }
 /// Display P3 to extended sRGB: the greens and reds that sRGB can't hold come out below 0 or above 1.
@@ -118,6 +120,18 @@ static void Visit(void *user, SrPathElement type, const SrPoint *p) {
   ((__bridge CGPathApplyBlock)user)(&e);
 }
 void CGPathApplyWithBlock(CGPathRef p, CGPathApplyBlock block) { if (p && block) sr_path_visit(SIMPath(p), Visit, (__bridge void *)block); }
+bool CGPathIsRect(CGPathRef p, CGRect *rect) {
+  CGPoint points[5] = {}, *at = points; __block int n = 0; __block bool fits = p != NULL, closed = false;
+  CGPathApplyWithBlock(p, ^(const CGPathElement *e) {
+    bool point = e->type == kCGPathElementMoveToPoint ? n == 0 : e->type == kCGPathElementAddLineToPoint && n > 0 && n < 5 && !closed;
+    if (point) at[n++] = e->points[0]; else if (e->type == kCGPathElementCloseSubpath && n >= 4 && !closed) closed = true; else fits = false;
+  });
+  if (!fits || n < 4 || (n == 5 && !CGPointEqualToPoint(at[0], at[4])) || (n == 4 && !closed)) return false;
+  bool flat = at[0].y == at[1].y && at[1].x == at[2].x && at[2].y == at[3].y && at[3].x == at[0].x;
+  if (!flat && !(at[0].x == at[1].x && at[1].y == at[2].y && at[2].x == at[3].x && at[3].y == at[0].y)) return false;
+  if (rect) *rect = CGRectStandardize(CGRectMake(at[0].x, at[0].y, at[2].x - at[0].x, at[2].y - at[0].y));
+  return true;
+}
 void CGPathApply(CGPathRef p, void *info, CGPathApplierFunction f) { if (f) CGPathApplyWithBlock(p, ^(const CGPathElement *e) { f(info, e); }); }
 CGColorRef CGColorCreateGenericRGB(CGFloat r, CGFloat g, CGFloat b, CGFloat a) { return CGColorCreateSRGB(r, g, b, a); }
 CGColorRef CGColorCreateCopyWithAlpha(CGColorRef c, CGFloat a) {

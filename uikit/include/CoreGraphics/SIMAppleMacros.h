@@ -277,6 +277,27 @@
 #ifndef NS_WARN_UNUSED_RESULT
 #define NS_WARN_UNUSED_RESULT __attribute__((warn_unused_result))
 #endif
+#ifdef __cplusplus
+#define SIM_EXTERN_C extern "C"
+#else
+#define SIM_EXTERN_C extern
+#endif
+#ifndef OBJC_EXTERN
+#define OBJC_EXTERN SIM_EXTERN_C
+#endif
+#ifndef CF_IMPLICIT_BRIDGING_ENABLED
+#define CF_IMPLICIT_BRIDGING_ENABLED _Pragma("clang arc_cf_code_audited begin")
+#define CF_IMPLICIT_BRIDGING_DISABLED _Pragma("clang arc_cf_code_audited end")
+#endif
+#ifndef CF_EXTERN_C_BEGIN
+#ifdef __cplusplus
+#define CF_EXTERN_C_BEGIN extern "C" {
+#define CF_EXTERN_C_END }
+#else
+#define CF_EXTERN_C_BEGIN
+#define CF_EXTERN_C_END
+#endif
+#endif
 // Names that GNUstep takes for texts to translate. Apple leaves them to apps, and one library calls a method `_`.
 #undef _
 #undef __

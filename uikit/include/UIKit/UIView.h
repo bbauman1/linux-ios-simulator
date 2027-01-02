@@ -60,6 +60,8 @@ typedef NS_ENUM(NSInteger, UISemanticContentAttribute) {
 };
 /// What a popover can point at: views, bar button items and tabs.
 @protocol UIPopoverPresentationControllerSourceItem <NSObject>
+/// CGRectNull if it isn't on the screen. Swift has `frame(in:)`, which gives nil then.
+- (CGRect)frameInView:(UIView *)referenceView NS_SWIFT_UNAVAILABLE("use frame(in:)");
 @end
 @interface UIView : UIResponder <UIPopoverPresentationControllerSourceItem, NSCoding, CALayerDelegate, UITraitEnvironment, UIFocusEnvironment>
 /// Where it is on the screen, for Swift's frame(in:). Null if it isn't there.

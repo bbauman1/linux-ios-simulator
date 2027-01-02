@@ -12104,6 +12104,21 @@ static void TestDrawnUnseen(void) {
   (void)[[[UIGraphicsImageRenderer alloc] initWithSize:v.bounds.size] imageWithActions:^(UIGraphicsImageRendererContext *c) { [v.layer renderInContext:c.CGContext]; }];
   CHECK(CGRectEqualToRect(in.frame, v.bounds));
 }
+static void TestPixelPlaces(void) {
+  UIGraphicsBeginImageContextWithOptions(CGSizeMake(20, 10), NO, 2); CGContextRef c = UIGraphicsGetCurrentContext();
+  CGPoint p = CGContextConvertPointToDeviceSpace(c, CGPointMake(3, 4)), back = CGContextConvertPointToUserSpace(c, p);
+  CHECK(p.x == 6 && (p.y == 8 || p.y == 12) && back.x == 3 && back.y == 4);
+  CHECK(CGRectEqualToRect(CGContextConvertRectToUserSpace(c, CGContextConvertRectToDeviceSpace(c, CGRectMake(1, 2, 3, 4))), CGRectMake(1, 2, 3, 4)));
+  CGContextSetGrayFillColor(c, 0.5, 1); CGContextFillRects(c, (CGRect[]){{{0, 0}, {5, 10}}, {{10, 0}, {5, 10}}}, 2);
+  UIImage *image = UIGraphicsGetImageFromCurrentImageContext(); UIGraphicsEndImageContext();
+  CHECK(image.size.width == 20);
+  CGRect r; CGPathRef path = CGPathCreateWithRect(CGRectMake(1, 2, 3, 4), NULL);
+  CHECK(CGPathIsRect(path, &r) && CGRectEqualToRect(r, CGRectMake(1, 2, 3, 4))); CGPathRelease(path);
+  path = CGPathCreateWithEllipseInRect(CGRectMake(1, 2, 3, 4), NULL); CHECK(!CGPathIsRect(path, NULL) && !CGPathIsRect(CGPathCreateMutable(), &r)); CGPathRelease(path);
+  CHECK(!CGColorGetPattern(UIColor.redColor.CGColor) && !CGColorSpaceIsWideGamutRGB(CGColorGetColorSpace(UIColor.redColor.CGColor)));
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 100)]; UIView *v = [[UIView alloc] initWithFrame:CGRectMake(10, 20, 30, 40)], *off = [UIView new];
+  [w addSubview:v]; CHECK(CGRectEqualToRect([v frameInView:w], v.frame) && CGRectIsNull([off frameInView:w]));
+}
 static void TestBundles(NSString *dir) {
   NSString *folder = [dir stringByAppendingPathComponent:@"Some.bundle"], *language = [folder stringByAppendingPathComponent:@"en.lproj"];
   [NSFileManager.defaultManager createDirectoryAtPath:language withIntermediateDirectories:YES attributes:nil error:NULL];
@@ -13671,7 +13686,7 @@ int main(int argc, char **argv) {
     TestFlow();
     TestFontFeatures(); TestTallText(); TestButtons();
     TestEffects();
-    TestDrawnUnseen(); TestBundles(dir); TestPlainColumns();
+    TestDrawnUnseen(); TestPixelPlaces(); TestBundles(dir); TestPlainColumns();
     TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestLottieLayers(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestMovingAnimatedLayers(); TestStackInBar(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
     if (SIMSystemVersion() > 26) { TestOwnViewsOnGlass(); TestSegmentsInBar(); TestVeilsOfSwiftUIBars(); TestFirstBarLook(); }

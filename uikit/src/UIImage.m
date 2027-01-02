@@ -653,6 +653,7 @@ SIMCGContext *SIMImageContext(size_t w, size_t h, double k, BOOL opaque);  // CG
     CGFloat k = f.scale > 0 ? f.scale : UIScreen.mainScreen.scale;
     _size = s; self.format = f;
     _c = SIMImageContext(MAX(1, ceil(s.width * k)), MAX(1, ceil(s.height * k)), k, f.opaque);
+    _c->_pixels = k;
     if (f.opaque) {
       sr_context_save(_c->_c);
       sr_context_set_fill_color(_c->_c, sr_rgba(0, 0, 0, 1));

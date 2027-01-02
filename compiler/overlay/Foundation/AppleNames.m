@@ -237,6 +237,25 @@ static BOOL Write(id list, NSURL *url, NSError **error) {
 @implementation NSOutputStream (AppleNames)
 - (instancetype)initWithURL:(NSURL *)url append:(BOOL)append { return url.isFileURL ? [self initToFileAtPath:url.path append:append] : nil; }
 @end
+@interface NSString (SIMSearch)
+@end
+@implementation NSString (SIMSearch)
+- (BOOL)localizedCaseInsensitiveContainsString:(NSString *)text { return [self rangeOfString:text options:NSCaseInsensitiveSearch range:NSMakeRange(0, self.length) locale:NSLocale.currentLocale].length > 0; }
+- (NSRange)localizedStandardRangeOfString:(NSString *)text {
+  return [self rangeOfString:text options:NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch range:NSMakeRange(0, self.length) locale:NSLocale.currentLocale];
+}
+- (BOOL)localizedStandardContainsString:(NSString *)text { return [self localizedStandardRangeOfString:text].length > 0; }
+@end
+@interface NSFileManager (SIMPlaces)
+@end
+@implementation NSFileManager (SIMPlaces)
+- (NSURL *)temporaryDirectory { return [NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES]; }
+- (BOOL)linkItemAtURL:(NSURL *)source toURL:(NSURL *)target error:(NSError **)error {
+  if (source.isFileURL && target.isFileURL && link(source.path.fileSystemRepresentation, target.path.fileSystemRepresentation) == 0) return YES;
+  if (error) *error = [NSError errorWithDomain:NSPOSIXErrorDomain code:source.isFileURL && target.isFileURL ? errno : EINVAL userInfo:nil];
+  return NO;
+}
+@end
 @implementation NSCalendar (AppleNames)
 - (NSDateComponents *)components:(NSCalendarUnit)units fromDateComponents:(NSDateComponents *)start toDateComponents:(NSDateComponents *)end options:(NSCalendarOptions)options {
   return [self components:units fromDate:[self dateFromComponents:start] toDate:[self dateFromComponents:end] options:options];

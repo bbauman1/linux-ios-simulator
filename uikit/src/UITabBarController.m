@@ -643,6 +643,7 @@ UIView *SIMViewOfTab(id tab) {
   return _viewController;
 }
 - (UIView *)simButton { return [_tabBarController.tabBar simButtonOf:_viewController.tabBarItem]; }
+- (CGRect)frameInView:(UIView *)v { return [self simPlaceIn:v]; }
 - (CGRect)simPlaceIn:(UIView *)v { UIView *b = self.simButton; return b ? [b simPlaceIn:v] : CGRectNull; }
 - (void)setTitle:(NSString *)t { _title = [t copy]; _viewController.tabBarItem.title = t; }
 - (void)setImage:(UIImage *)i { _image = i; _viewController.tabBarItem.image = i; }

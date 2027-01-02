@@ -66,6 +66,7 @@ CG_EXTERN bool CGColorSpaceSupportsOutput(CGColorSpaceRef _Nullable s);
 /// Components in the space's order, alpha last.
 CG_EXTERN CGColorRef _Nullable CGColorCreate(CGColorSpaceRef _Nullable s, const CGFloat *_Nullable components);
 CG_EXTERN CGColorSpaceRef _Nullable CGColorGetColorSpace(CGColorRef _Nullable c);
+CG_EXTERN bool CGColorSpaceIsWideGamutRGB(CGColorSpaceRef _Nullable s);
 /// Every colour is held as sRGB, so this changes one only for a grey colour space.
 CG_EXTERN CGColorRef _Nullable CGColorCreateCopyByMatchingToColorSpace(CGColorSpaceRef _Nullable s, CGColorRenderingIntent intent, CGColorRef _Nullable c, NSDictionary *_Nullable options);
 /// What CFGetTypeID gives for these objects.
@@ -186,6 +187,8 @@ struct CGPatternCallbacks { unsigned int version; CGPatternDrawPatternCallback _
 typedef struct CGPatternCallbacks CGPatternCallbacks;
 CG_EXTERN unsigned long CGPatternGetTypeID(void);
 /// The spacing is always exact, whatever the tiling asks for.
+/// NULL: colors made of a pattern can't be created here.
+CG_EXTERN CGPatternRef _Nullable CGColorGetPattern(CGColorRef _Nullable c);
 CG_EXTERN CGPatternRef _Nullable CGPatternCreate(void *_Nullable info, CGRect bounds, CGAffineTransform matrix, CGFloat xStep, CGFloat yStep, CGPatternTiling tiling, bool isColored,
                                                  const CGPatternCallbacks *callbacks);
 CG_EXTERN CGPatternRef _Nullable CGPatternRetain(CGPatternRef _Nullable p);

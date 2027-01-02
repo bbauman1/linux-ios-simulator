@@ -1,5 +1,6 @@
 #include <float.h>
 #import <CoreGraphics/CoreGraphics.h>
+#import <UIKit/UIKit.h>
 #import "SIMBridge.h"
 
 const CGPoint CGPointZero = {0, 0};
@@ -258,6 +259,18 @@ CGAffineTransform CGContextGetCTM(CGContextRef c) {
   CGFloat h = O(c)->_flipped;
   return h ? CGAffineTransformMake(t.a, -t.b, t.c, -t.d, t.tx, h - t.ty) : CGAffineTransformMake(t.a, t.b, t.c, t.d, t.tx, t.ty);
 }
+// The renderer's own matrix leaves out how many pixels a point has.
+static CGAffineTransform ToPixels(CGContextRef c) {
+  CGFloat k = !c || O(c)->_flipped ? 1 : O(c)->_pixels ?: UIScreen.mainScreen.scale;
+  return CGAffineTransformConcat(CGContextGetCTM(c), CGAffineTransformMakeScale(k, k));
+}
+CGAffineTransform CGContextGetUserSpaceToDeviceSpaceTransform(CGContextRef c) { return ToPixels(c); }
+CGPoint CGContextConvertPointToDeviceSpace(CGContextRef c, CGPoint p) { return CGPointApplyAffineTransform(p, ToPixels(c)); }
+CGPoint CGContextConvertPointToUserSpace(CGContextRef c, CGPoint p) { return CGPointApplyAffineTransform(p, CGAffineTransformInvert(ToPixels(c))); }
+CGSize CGContextConvertSizeToDeviceSpace(CGContextRef c, CGSize s) { return CGSizeApplyAffineTransform(s, ToPixels(c)); }
+CGSize CGContextConvertSizeToUserSpace(CGContextRef c, CGSize s) { return CGSizeApplyAffineTransform(s, CGAffineTransformInvert(ToPixels(c))); }
+CGRect CGContextConvertRectToDeviceSpace(CGContextRef c, CGRect r) { return CGRectApplyAffineTransform(r, ToPixels(c)); }
+CGRect CGContextConvertRectToUserSpace(CGContextRef c, CGRect r) { return CGRectApplyAffineTransform(r, CGAffineTransformInvert(ToPixels(c))); }
 void CGContextSaveGState(CGContextRef c) { if (!c) return; sr_context_save(C(c));
   if (O(c)->_paints) { if (!O(c)->_savedPaints) O(c)->_savedPaints = [NSMutableDictionary dictionary]; O(c)->_savedPaints[@(O(c)->_textModes.count)] = O(c)->_paints; }
   [O(c)->_textModes addObject:O(c)->_textModes.lastObject];
@@ -279,6 +292,8 @@ SrColor SIMLastFillColor(void) { return gFill; }
 void CGContextSetFillColorWithColor(CGContextRef c, CGColorRef k) { SIMForgetPattern(c, 0); gFill = SIMColor(k); sr_context_set_fill_color(C(c), SIMColor(k)); }
 void CGContextSetStrokeColorWithColor(CGContextRef c, CGColorRef k) { SIMForgetPattern(c, 1); sr_context_set_stroke_color(C(c), SIMColor(k)); }
 void CGContextSetRGBFillColor(CGContextRef c, CGFloat r, CGFloat g, CGFloat b, CGFloat a) { SIMForgetPattern(c, 0); gFill = sr_rgba(r, g, b, a); sr_context_set_fill_color(C(c), sr_rgba(r, g, b, a)); }
+void CGContextSetGrayFillColor(CGContextRef c, CGFloat gray, CGFloat a) { CGContextSetRGBFillColor(c, gray, gray, gray, a); }
+void CGContextSetGrayStrokeColor(CGContextRef c, CGFloat gray, CGFloat a) { CGContextSetRGBStrokeColor(c, gray, gray, gray, a); }
 void CGContextSetRGBStrokeColor(CGContextRef c, CGFloat r, CGFloat g, CGFloat b, CGFloat a) { SIMForgetPattern(c, 1); sr_context_set_stroke_color(C(c), sr_rgba(r, g, b, a)); }
 void CGContextSetLineWidth(CGContextRef c, CGFloat w) { sr_context_set_line_width(C(c), w); }
 void CGContextSetLineCap(CGContextRef c, CGLineCap v) { sr_context_set_line_cap(C(c), (SrLineCap)v); }
@@ -361,6 +376,7 @@ static void DrawEllipse(CGContextRef c, CGRect r, uint32_t mode) {
   DrawPath(c, p, mode);
   sr_release(p);
 }
+void CGContextFillRects(CGContextRef c, const CGRect *rects, size_t count) { for (size_t i = 0; rects && i < count; i++) CGContextFillRect(c, rects[i]); }
 void CGContextStrokeRect(CGContextRef c, CGRect r) { if (HasPattern(c, 1)) DrawRect(c, r, SR_DRAW_STROKE); else sr_context_stroke_rect(C(c), SIMRect(r)); }
 void CGContextStrokeRectWithWidth(CGContextRef c, CGRect r, CGFloat w) {
   CGContextSaveGState(c); CGContextSetLineWidth(c, w); CGContextStrokeRect(c, r); CGContextRestoreGState(c);

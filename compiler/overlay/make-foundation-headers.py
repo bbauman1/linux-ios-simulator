@@ -271,7 +271,7 @@ FIXES = {
     # GNUstep's search is abstract: starting it stops the app. Swift gets the one of FoundationAdditions.
     'NSMetadata.h': [(r'\A', '#ifndef __swift__\n'), (r'\Z', '\n#endif\n')],
     # GNUstep's need a running Avahi service. Swift gets those of FoundationAdditions, which find services of this machine without it.
-    'NSNetServices.h': [(r'\A', '#ifndef __swift__\n'), (r'\Z', '\n#endif\n')],
+    'NSNetServices.h': [(r'\A', '#ifndef __swift__\n'), (r'\Z', '\n#else\n@class NSNetService, NSNetServiceBrowser;  // for headers that only mention them\n#endif\n')],
     'NSXMLParser.h': [(r'attributes: \(nullable NSDictionary ?\*\)', 'attributes: (NSDictionary<NSString *, NSString *> *)'),
                       (r'(namespaceURI|qualifiedName): \((?=NSString ?\*\))', r'\1: (nullable '),
                       # So that a parser of an app can have an init() of its own, without "override"

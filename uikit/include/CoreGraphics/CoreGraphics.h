@@ -165,6 +165,8 @@ CG_EXTERN void CGPathAddArcToPoint(CGMutablePathRef p, const CGAffineTransform *
 CG_EXTERN void CGPathAddPath(CGMutablePathRef p, const CGAffineTransform *_Nullable m, CGPathRef other);
 CG_EXTERN void CGPathCloseSubpath(CGMutablePathRef p);
 CG_EXTERN bool CGPathIsEmpty(CGPathRef p);
+/// Whether the path is one rectangle with upright sides.
+CG_EXTERN bool CGPathIsRect(CGPathRef p, CGRect *_Nullable rect);
 CG_EXTERN bool CGPathEqualToPath(CGPathRef _Nullable a, CGPathRef _Nullable b);
 CG_EXTERN CGPoint CGPathGetCurrentPoint(CGPathRef p);
 CG_EXTERN CGRect CGPathGetBoundingBox(CGPathRef p);
@@ -192,10 +194,20 @@ CG_EXTERN void CGContextSetTextMatrix(CGContextRef c, CGAffineTransform t);
 CG_EXTERN CGPoint CGContextGetTextPosition(CGContextRef c);
 CG_EXTERN void CGContextSetTextPosition(CGContextRef c, CGFloat x, CGFloat y);
 CG_EXTERN CGAffineTransform CGContextGetCTM(CGContextRef c);
+/// Device space is the one of pixels.
+CG_EXTERN CGAffineTransform CGContextGetUserSpaceToDeviceSpaceTransform(CGContextRef c);
+CG_EXTERN CGPoint CGContextConvertPointToDeviceSpace(CGContextRef c, CGPoint p);
+CG_EXTERN CGPoint CGContextConvertPointToUserSpace(CGContextRef c, CGPoint p);
+CG_EXTERN CGSize CGContextConvertSizeToDeviceSpace(CGContextRef c, CGSize s);
+CG_EXTERN CGSize CGContextConvertSizeToUserSpace(CGContextRef c, CGSize s);
+CG_EXTERN CGRect CGContextConvertRectToDeviceSpace(CGContextRef c, CGRect r);
+CG_EXTERN CGRect CGContextConvertRectToUserSpace(CGContextRef c, CGRect r);
 CG_EXTERN void CGContextSetFillColorWithColor(CGContextRef c, CGColorRef _Nullable color);
 CG_EXTERN void CGContextSetStrokeColorWithColor(CGContextRef c, CGColorRef _Nullable color);
 CG_EXTERN void CGContextSetRGBFillColor(CGContextRef c, CGFloat r, CGFloat g, CGFloat b, CGFloat a);
 CG_EXTERN void CGContextSetRGBStrokeColor(CGContextRef c, CGFloat r, CGFloat g, CGFloat b, CGFloat a);
+CG_EXTERN void CGContextSetGrayFillColor(CGContextRef c, CGFloat gray, CGFloat a);
+CG_EXTERN void CGContextSetGrayStrokeColor(CGContextRef c, CGFloat gray, CGFloat a);
 CG_EXTERN void CGContextSetLineWidth(CGContextRef c, CGFloat w);
 CG_EXTERN void CGContextSetLineCap(CGContextRef c, CGLineCap cap);
 CG_EXTERN void CGContextSetLineJoin(CGContextRef c, CGLineJoin join);
@@ -233,6 +245,7 @@ CG_EXTERN CGRect CGContextGetPathBoundingBox(CGContextRef c);
 CG_EXTERN bool CGContextPathContainsPoint(CGContextRef c, CGPoint p, CGPathDrawingMode mode);
 CG_EXTERN CGPathRef _Nullable CGContextCopyPath(CGContextRef c);
 CG_EXTERN void CGContextFillRect(CGContextRef c, CGRect r);
+CG_EXTERN void CGContextFillRects(CGContextRef c, const CGRect *_Nullable rects, size_t count);
 CG_EXTERN void CGContextStrokeRect(CGContextRef c, CGRect r);
 CG_EXTERN void CGContextStrokeRectWithWidth(CGContextRef c, CGRect r, CGFloat width);
 CG_EXTERN void CGContextClearRect(CGContextRef c, CGRect r);

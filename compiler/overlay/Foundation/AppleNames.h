@@ -116,6 +116,10 @@ typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
 @end
 @interface NSString (AppleNames)
 - (NSComparisonResult)localizedStandardCompare:(NSString *)string;
+- (BOOL)localizedCaseInsensitiveContainsString:(NSString *)string;
+/// As people search: without minding case or accents.
+- (BOOL)localizedStandardContainsString:(NSString *)string;
+- (NSRange)localizedStandardRangeOfString:(NSString *)string;
 - (NSString *)uppercaseStringWithLocale:(nullable NSLocale *)locale;
 - (NSString *)lowercaseStringWithLocale:(nullable NSLocale *)locale;
 - (NSString *)capitalizedStringWithLocale:(nullable NSLocale *)locale;
@@ -125,6 +129,8 @@ typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
 @end
 @interface NSFileManager (AppleNames)
 - (nullable NSURL *)containerURLForSecurityApplicationGroupIdentifier:(NSString *)groupIdentifier;
+@property(readonly, copy) NSURL *temporaryDirectory;
+- (BOOL)linkItemAtURL:(NSURL *)source toURL:(NSURL *)target error:(NSError *_Nullable *_Nullable)error;
 @end
 #endif
 /// In the calendar's own language, without changing its first weekday: Sunday always comes first.
@@ -399,3 +405,11 @@ FOUNDATION_EXPORT NSStringEncodingDetectionOptionsKey const NSStringEncodingDete
 @end
 // Writes the settings of the app and of its groups to disk, for its widgets and extensions, which are programs of their own.
 FOUNDATION_EXPORT void _saveDefaults(void);
+// Apple's SQLite can encrypt a database while the phone is locked. There is no lock here, so these ask for nothing.
+#ifndef SQLITE_OPEN_FILEPROTECTION_NONE
+#define SQLITE_OPEN_FILEPROTECTION_COMPLETE 0
+#define SQLITE_OPEN_FILEPROTECTION_COMPLETEUNLESSOPEN 0
+#define SQLITE_OPEN_FILEPROTECTION_COMPLETEUNTILFIRSTUSERAUTHENTICATION 0
+#define SQLITE_OPEN_FILEPROTECTION_NONE 0
+#define SQLITE_OPEN_FILEPROTECTION_MASK 0
+#endif
