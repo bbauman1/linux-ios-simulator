@@ -210,6 +210,8 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     var used_ = rusage(); same(getrusage(RUSAGE_SELF, &used_), 0, "getrusage"); check(used_.ru_maxrss > 0, "memory"); same(getrusage(RUSAGE_CHILDREN, &used_), 0, "its children")
     var started = kinfo_proc(), bytes_ = MemoryLayout<kinfo_proc>.stride, asked_ = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
     same(sysctl(&asked_, 4, &started, &bytes_, nil, 0), 0, "sysctl"); check(abs(Double(started.kp_proc.p_starttime.tv_sec) - Date().timeIntervalSince1970) < 60, "when this process started")
+    var action_ = sigaction(); action_.__sigaction_u.__sa_handler = { _ in }; action_.sa_flags = SA_RESETHAND; sigemptyset(&action_.sa_mask)
+    same(sigaction(SIGUSR2, &action_, nil), 0, "a signal's handler"); raise(SIGUSR2); var after_ = sigaction(); sigaction(SIGUSR2, nil, &after_); check(after_.__sigaction_u.__sa_handler == nil, "it runs once")
     finish("Darwin")
   }
 }

@@ -156,6 +156,7 @@ open class PHAssetResource: NSObject, @unchecked Sendable {
   }
   init(film: URL, of a: PHAsset) { url = film; size = (a.pixelWidth, a.pixelHeight); type = .pairedVideo; assetLocalIdentifier = a.localIdentifier; uniformTypeIdentifier = UTType.quickTimeMovie.identifier }
   open var originalFilename: String { url.lastPathComponent }
+  open var filename: String? { originalFilename }
   open var pixelWidth: Int { size.0 }
   open var pixelHeight: Int { size.1 }
   open class func assetResources(for asset: PHAsset) -> [PHAssetResource] { [PHAssetResource(asset)] + (asset.asset.film.map { [PHAssetResource(film: $0, of: asset)] } ?? []) }

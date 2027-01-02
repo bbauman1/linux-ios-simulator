@@ -39,6 +39,7 @@ final class Heard { nonisolated(unsafe) var names: [String] = [] }
         same(ASIdentifierManager.shared().advertisingIdentifier.uuidString, "00000000-0000-0000-0000-000000000000", "no identifier")
         check(CTTelephonyNetworkInfo().serviceCurrentRadioAccessTechnology == nil, "no SIM card")
         same(MXMetricManager.shared.pastPayloads.count, 0, "no reports")
+        same(CrashDiagnostic.TerminationCategory.watchdog.rawValue, "watchdog", "a crash's kind"); same([MetricReport.IntervalEntry]().fullDayEntry.values.count, 0, "nothing in a day")
 
         same(CBUUID(string: "180d").uuidString, "180D", "short"); same(CBUUID(string: "180D"), CBUUID(string: "0000180D-0000-1000-8000-00805F9B34FB"), "short and long")
         same(Set([CBUUID(string: "180D"), CBUUID(string: "0000180d-0000-1000-8000-00805f9b34fb")]).count, 1, "hash"); check(CBUUID(string: "180D") != CBUUID(string: "180F"), "others")

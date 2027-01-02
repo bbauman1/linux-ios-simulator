@@ -206,19 +206,13 @@ extension CrashDiagnostic { public struct ObjectiveCExceptionReason: @unchecked 
   public var exceptionName: String = ""
   init() {}
 } }
-extension CrashDiagnostic { public struct TerminationCategory: @unchecked Sendable {
-  private var _which = ""
-  public static var badAccess: CrashDiagnostic.TerminationCategory { var it = TerminationCategory(); it._which = "badAccess"; return it }
-  public static var abnormal: CrashDiagnostic.TerminationCategory { var it = TerminationCategory(); it._which = "abnormal"; return it }
-  public static var illegalInstruction: CrashDiagnostic.TerminationCategory { var it = TerminationCategory(); it._which = "illegalInstruction"; return it }
-  public static var watchdog: CrashDiagnostic.TerminationCategory { var it = TerminationCategory(); it._which = "watchdog"; return it }
-  public static var taskTimeout: CrashDiagnostic.TerminationCategory { var it = TerminationCategory(); it._which = "taskTimeout"; return it }
-  public static var fileLock: CrashDiagnostic.TerminationCategory { var it = TerminationCategory(); it._which = "fileLock"; return it }
-  init() {}
-} }
-extension CrashDiagnostic { public struct TerminationReason: @unchecked Sendable {
-  init() {}
-} }
+extension CrashDiagnostic {
+  public struct TerminationCategory: RawRepresentable, Hashable, Codable, Sendable {
+    public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
+    public static let badAccess = Self(rawValue: "badAccess"), abnormal = Self(rawValue: "abnormal"), illegalInstruction = Self(rawValue: "illegalInstruction"), watchdog = Self(rawValue: "watchdog"), taskTimeout = Self(rawValue: "taskTimeout"), fileLock = Self(rawValue: "fileLock")
+  }
+  public struct TerminationReason: RawRepresentable, Hashable, Codable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue } }
+}
 public struct HangDiagnostic: @unchecked Sendable {
   private var _callStackTree: CallStackTree?; public var callStackTree: CallStackTree { get { _callStackTree ?? CallStackTree() } set { _callStackTree = newValue } }
   private var _hangDuration: Measurement<UnitDuration>?; public var hangDuration: Measurement<UnitDuration> { get { _hangDuration ?? Measurement(value: 0, unit: .baseUnit()) } set { _hangDuration = newValue } }
@@ -552,3 +546,10 @@ open class MXSignpostRecord: NSObject, @unchecked Sendable {
   open func jsonRepresentation() -> Data { _idle(); return Data() }
 }
 public let MXErrorDomain: String = "MXErrorDomain"
+/// The one for the whole day, next to those for parts of it
+extension [MetricReport.IntervalEntry] { public var fullDayEntry: MetricReport.IntervalEntry { self.max { $0.duration < $1.duration } ?? .init() } }
+/// No report ever comes here. Only its time is written.
+extension DiagnosticReport: Encodable {
+  private enum Key: CodingKey { case timeRange }
+  public func encode(to encoder: any Encoder) throws { var all = encoder.container(keyedBy: Key.self); try all.encode(timeRange, forKey: .timeRange) }
+}

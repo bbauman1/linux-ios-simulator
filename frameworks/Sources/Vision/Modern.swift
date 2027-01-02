@@ -1047,7 +1047,10 @@ public final class GeneratePersonSegmentationRequest: ImageProcessingRequest, St
   }
   func _made(_ result: Result) -> VisionResult { .generatePersonSegmentation(self, result) }
 }
-public final class GenerateIterativeSegmentationRequest: ImageProcessingRequest, _Bridge, @unchecked Sendable {
+public final class GenerateIterativeSegmentationRequest: ImageProcessingRequest, DownloadableAssetsRequest, _Bridge, @unchecked Sendable {
+  /// It works without one of Apple's models here, so there is nothing to wait for.
+  public var assetStatus: DownloadableAssetsRequestStatus { get async { .ready } }
+  public func downloadAssets() async throws {}
   public typealias Result = PixelBufferObservation?
   public let revision: Revision
   public static var supportedRevisions: [Revision] { [.revision1] }

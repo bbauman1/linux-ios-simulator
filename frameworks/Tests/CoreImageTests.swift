@@ -178,6 +178,9 @@ func near(_ a: [UInt8], _ b: [UInt8], _ by: Int = 1) -> Bool { zip(a, b).allSati
       try plain.startTask(toRender: four, from: CGRect(x: 0, y: 0, width: 1, height: 1), to: place, at: .zero)
     }
     same(pixel(0, 0), [0, 0, 255, 255], "flipped, the origin is on top"); same(pixel(1, 0), [255, 0, 0, 255], "the rest stays as it was")
+    let bare = CIImage(color: .red).cropped(to: CGRect(x: 0, y: 0, width: 4, height: 4)), named = bare.settingProperties(["{Exif}": ["LensModel": "Glass"]]).insertingIntermediate(cache: true); check(bare.properties.isEmpty, "the picture before stays as it was")
+    let withFacts = CIContext().jpegRepresentation(of: named, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!)!
+    let facts = CGImageSourceCopyPropertiesAtIndex(CGImageSourceCreateWithData(withFacts as CFData, nil)!, 0, nil) as? [String: Any]; check((facts?["{Exif}"] as? [String: Any])?["LensModel"] as? String == "Glass", "facts are written into the file: \(facts ?? [:])")
     finish("CoreImage")
   }
 }

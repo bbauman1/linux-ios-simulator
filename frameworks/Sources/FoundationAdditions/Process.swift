@@ -39,7 +39,11 @@ extension Notification.Name {
 @_disfavoredOverload public func autoreleasepool<E: Error, Result: ~Copyable>(invoking body: () throws(E) -> Result) throws(E) -> Result { try body() }
 
 // MARK: Memory pressure
-public protocol DispatchSourceMemoryPressure: DispatchSourceProtocol {}
+public protocol DispatchSourceMemoryPressure: DispatchSourceProtocol {
+  // Named here too, or `data` of any such source is the plain number of every source.
+  var data: DispatchSource.MemoryPressureEvent { get }
+  var mask: DispatchSource.MemoryPressureEvent { get }
+}
 extension DispatchSource: DispatchSourceMemoryPressure {}
 extension DispatchSource {
   public struct MemoryPressureEvent: OptionSet, Sendable {

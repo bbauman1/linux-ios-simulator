@@ -340,7 +340,7 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(wait { ProcessInfo.processInfo.performExpiringActivity(withReason: "test", using: $0) }, false, "expiring activity")
     let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .global())
     let event = wait { (done: @escaping @Sendable (UInt) -> Void) in
-      source.setEventHandler { done((source.data as DispatchSource.MemoryPressureEvent).rawValue) }; source.resume()
+      source.setEventHandler { done(source.data.contains(.critical) ? source.data.rawValue : 0) }; source.resume()
       NotificationCenter.default.post(name: .init("SimulatorMemoryPressure"), object: nil, userInfo: ["event": 1]); NotificationCenter.default.post(name: .init("SimulatorMemoryPressure"), object: nil, userInfo: ["event": 4])
     }
     same(event, 4, "memory pressure"); source.cancel()

@@ -40,7 +40,13 @@ open class PHContentEditingInput: NSObject, @unchecked Sendable {
 }
 open class PHContentEditingOutput: NSObject, @unchecked Sendable {
   open var adjustmentData: PHAdjustmentData?
-  public let renderedContentURL: URL
+  public private(set) var renderedContentURL: URL
+  /// Where the app writes the changed picture as another kind of file. The library then takes that one.
+  public func renderedContentURL(for type: UTType) throws -> URL {
+    guard let ending = type.preferredFilenameExtension else { throw PHPhotosError(.invalidResource) }
+    if defaultRenderedContentType != type { renderedContentURL = renderedContentURL.deletingPathExtension().appendingPathExtension(ending) }
+    return renderedContentURL
+  }
   open var defaultRenderedContentType: UTType? { UTType(filenameExtension: renderedContentURL.pathExtension) }
   open var supportedRenderedContentTypes: [UTType] { defaultRenderedContentType.map { [$0] } ?? [] }
   /// The changed film of a Live Photo, next to the picture

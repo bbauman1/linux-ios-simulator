@@ -82,6 +82,7 @@ public final class CIImage: NSObject, NSCopying, @unchecked Sendable {
     self.extent = extent; self.render = render
     lines = { area in let all = render(area); return { y, to in all.data.withUnsafeBufferPointer { if let from = $0.baseAddress { to.update(from: from + (y - area.y) * area.width, count: area.width) } } } }
   }
+  private init(_ extent: CGRect, _ render: @escaping (Area) -> Pixels, _ lines: @escaping (Area) -> Line) { self.extent = extent; self.render = render; self.lines = lines }
   /// `lines` is called once for each drawing, in the thread that draws; what it returns is called from several.
   init(_ extent: CGRect, lines: @escaping (Area) -> Line) { self.extent = extent; self.lines = lines; render = { Pixels($0, lines($0)) } }
   public func copy(with zone: NSZone? = nil) -> Any { self }
@@ -193,6 +194,16 @@ public final class CIImage: NSObject, NSCopying, @unchecked Sendable {
   public func transformed(by matrix: CGAffineTransform, highQualityDownsample: Bool) -> CIImage { transformed(by: matrix) }
   public func samplingNearest() -> CIImage { let other = CIImage(extent, render); other.keepsSquares = true; return other }
   public func samplingLinear() -> CIImage { self }
+  /// The same picture with other facts, which are written into a file made from it
+  public func settingProperties(_ properties: [AnyHashable: Any]) -> CIImage {
+    let other = CIImage(extent, render, lines)
+    (other.keepsSquares, other.cgImage, other.written, other.pixelBuffer, other.texture) = (keepsSquares, cgImage, written, pixelBuffer, texture)
+    other.properties = Dictionary(uniqueKeysWithValues: properties.compactMap { key, value in (key.base as? String).map { ($0, value) } })
+    return other
+  }
+  /// A hint to keep the picture at this step. Here only whole pictures are kept.
+  public func insertingIntermediate() -> CIImage { self }
+  public func insertingIntermediate(cache: Bool) -> CIImage { self }
   public func oriented(_ orientation: CGImagePropertyOrientation) -> CIImage {
     if orientation == .up { return self }
     let out = transformed(by: orientationTransform(for: orientation)); if let cgImage { out.written = (cgImage, orientation) }
@@ -438,7 +449,7 @@ public final class CIContext: NSObject, @unchecked Sendable {
   func file(_ image: CIImage, _ type: String, _ options: [CIImageRepresentationOption: Any]) -> Data? {
     let data = NSMutableData()
     guard let made = createCGImage(image, from: image.extent), let writer = CGImageDestinationCreateWithData(data, type as NSString, 1, nil) else { return nil }
-    CGImageDestinationAddImage(writer, made, Dictionary(uniqueKeysWithValues: options.map { ($0.key.rawValue, $0.value) }) as NSDictionary)
+    CGImageDestinationAddImage(writer, made, image.properties.merging(options.map { ($0.key.rawValue, $0.value) }) { $1 } as NSDictionary)
     return CGImageDestinationFinalize(writer) ? data as Data : nil
   }
   public func pngRepresentation(of image: CIImage, format: CIFormat, colorSpace: CGColorSpace, options: [CIImageRepresentationOption: Any] = [:]) -> Data? { file(image, "public.png", options) }
