@@ -626,7 +626,7 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
   _UIContextMenuView *v = [self make:_menu submenu:NO];
   CGFloat below = CGRectGetMaxY(a) - CGRectGetMaxY(r) - gap, above = CGRectGetMinY(r) - gap - CGRectGetMinY(a);
   // Above a button in the lower half, also where there is room below. Measured on iOS 18.0, phones and iPads.
-  BOOL down = v.wanted <= below && v.wanted <= above ? CGRectGetMidY(r) < CGRectGetMidY(a) + 0.5 : v.wanted <= below || below >= above;
+  BOOL down = v.wanted <= below && v.wanted <= above ? CGRectGetMidY(r) < CGRectGetMidY(a) - 0.5 : v.wanted <= below || below >= above;
   if (!down && reversible) { _reversed = YES; v = [self make:_menu submenu:NO]; }
   v.shaded = YES;
   CGFloat h = MIN(v.wanted, down ? below : above), x = CGRectGetMidX(r) - v.width / 2;
@@ -695,7 +695,7 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
   CGFloat mh = v ? MIN(v.wanted, a.size.height / 2) : 0, ph = size.height * k, pw = size.width * k;
   CGFloat cy = CGRectGetMidY(r), cx = MAX(CGRectGetMinX(a) + pw / 2, MIN(CGRectGetMidX(r), CGRectGetMaxX(a) - pw / 2));
   BOOL fitsBelow = cy + ph / 2 + gap + mh <= CGRectGetMaxY(a), fitsAbove = cy - ph / 2 - gap - mh >= CGRectGetMinY(a);
-  BOOL down = fitsBelow && fitsAbove ? cy < CGRectGetMidY(a) : fitsBelow || !fitsAbove;
+  BOOL down = fitsBelow && fitsAbove ? cy < CGRectGetMidY(a) - 0.5 : fitsBelow || !fitsAbove;
   cy = down ? MIN(cy, CGRectGetMaxY(a) - mh - (v ? gap : 0) - ph / 2) : MAX(cy, CGRectGetMinY(a) + mh + gap + ph / 2);
   cy = MAX(CGRectGetMinY(a) + ph / 2, MIN(cy, CGRectGetMaxY(a) - ph / 2));
   _anchor = r;

@@ -29,6 +29,8 @@ NSNotificationName const UIDeviceOrientationDidChangeNotification = @"UIDeviceOr
   return [[NSUUID alloc] initWithUUIDString:s];
 }
 - (UIDeviceOrientation)orientation { return _asked > 0 ? SIMHeldSideways() ? UIDeviceOrientationLandscapeLeft : UIDeviceOrientationPortrait : UIDeviceOrientationUnknown; }
+/// Older apps turn the screen with setValue(_:forKey: "orientation"). Since iOS 16 that does nothing but say so.
+- (void)setOrientation:(NSInteger)o { NSLog(@"UIDevice.orientation can't be set since iOS 16. Use requestGeometryUpdate of the window scene to turn the screen."); }
 - (BOOL)isGeneratingDeviceOrientationNotifications { return _asked > 0; }
 - (void)beginGeneratingDeviceOrientationNotifications { _asked++; }
 - (void)endGeneratingDeviceOrientationNotifications { if (_asked > 0) _asked--; }

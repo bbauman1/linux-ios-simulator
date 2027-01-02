@@ -161,6 +161,8 @@ enum Translations {
   /// What InfoPlist.strings says in the language that the app runs in. Foundation reads the file of the app's own language.
   static func info(_ bundle: Bundle) -> [String: Any]? { strings("InfoPlist", bundle) }
   static func lookUp(_ key: String, _ value: String, _ table: String?, _ bundle: Bundle) -> String {
+    // A class of the app's own, as apps have it that let people choose a language, answers itself.
+    if type(of: bundle) != Bundle.self { return bundle.localizedString(forKey: key, value: value, table: table) }
     guard let strings = strings(table, bundle) else { return bundle.localizedString(forKey: key, value: value, table: table) }
     return strings[key] as? String ?? (value.isEmpty ? key : value)
   }

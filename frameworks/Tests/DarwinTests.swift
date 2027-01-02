@@ -183,6 +183,12 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     let local = localtime(&moment); var written = [CChar](repeating: 0, count: 20)
     strftime(&written, written.count, "%Y", local)
     check(["1970", "1971"].contains(String(cString: written)) && mktime(local) == moment, "strftime and mktime without unwrapping")
+    var disk = statfs(), marker = 0
+    check(statfs("/", &disk) == 0 && disk.f_blocks > 0 && disk.f_bsize >= 512 && disk.f_flags & UInt32(MNT_SNAPSHOT) == 0, "statfs")
+    let top = UInt(bitPattern: pthread_get_stackaddr_np(pthread_self())), here = withUnsafeMutablePointer(to: &marker) { UInt(bitPattern: $0) }
+    check(here < top && here > top - UInt(pthread_get_stacksize_np(pthread_self())), "where a thread's stack is")
+    let angle = __sincos_stret(.pi / 2)
+    check(angle.__sinval == 1 && abs(angle.__cosval) < 1e-15, "sine and cosine together")
 #if SIM_OBJC_RUNTIME
     // What Darwin takes although it may be missing
     let folder = NSTemporaryDirectory() + "/interop-c-\(getpid())"

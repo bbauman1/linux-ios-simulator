@@ -127,6 +127,7 @@ typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
 @end
 @interface NSFileManager (AppleNames)
 - (nullable NSURL *)containerURLForSecurityApplicationGroupIdentifier:(NSString *)groupIdentifier;
+@property (readonly, copy) NSURL *temporaryDirectory;
 @end
 #endif
 /// In the calendar's own language, without changing its first weekday: Sunday always comes first.
