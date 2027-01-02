@@ -940,8 +940,11 @@ static void FitCustomView(UIView *v) {
 - (BOOL)simSearchIsNarrow { CGFloat side = self.simSearchInline ? self.simSideRoom : 0; return side > 0 && side < kInlineSearch + 52 * self.topItem.rightBarButtonItems.count; }
 - (NSArray *)simRoomNow { return @[ @(self.simSideRoom), @(self.simSearchIsNarrow), @(self.simSearchIsNarrow && self.simSearch.active) ]; }
 - (BOOL)simSearching { if (self.simSearchInline) return NO; UISearchController *s = self.simSearch; return s.active && s.hidesNavigationBarDuringPresentation; }
-// Above a tab bar the field stays under the titles.
-- (BOOL)simSearchFloats { return Glass() && _simOwner && self.simSearch && !self.simSearchInline && (!_simOwner.tabBarController || self.simSearchInTabs); }
+// Above a tab bar the field stays under the titles, and where the page says so.
+- (BOOL)simSearchFloats {
+  if (!self.topItem.searchBarPlacementAllowsToolbarIntegration || self.topItem.preferredSearchBarPlacement == UINavigationItemSearchBarPlacementStacked) return NO;
+  return Glass() && _simOwner && self.simSearch && !self.simSearchInline && (!_simOwner.tabBarController || self.simSearchInTabs);
+}
 // The tab bar turns into the field.
 - (BOOL)simSearchInTabs { return [_simOwner.tabBarController simFieldIn:_simOwner]; }
 // A line of small text above the titles, measured on iOS 18.0; a phone on its side has no room for it.
@@ -971,6 +974,7 @@ static void FitCustomView(UIView *v) {
   UIView *home = !floats ? self : tabs ? _simOwner.tabBarController.viewIfLoaded : _simOwner.viewIfLoaded;
   [UIView performWithoutAnimation:^{
     self->_search.simFloats = floats;
+    if (floats) { self->_search.hidden = NO; if (!self->_search.simComing) self->_search.alpha = 1; }  // it may have been folded away under the titles
     if (home && self->_search.superview != home) [home addSubview:self->_search];
     if (floats) { SIMFollowKeyboard(self); [self simKeyboardChanged]; }
   }];

@@ -335,6 +335,8 @@ open class AVAudioFile: NSObject, @unchecked Sendable {
   private static func bad(_ code: Int = 0x7479_703F) -> NSError { NSError(domain: "com.apple.coreaudio.avfaudio", code: code) }
   public convenience init(forReading fileURL: URL) throws { try self.init(forReading: fileURL, commonFormat: .pcmFormatFloat32, interleaved: false) }
   public init(forReading fileURL: URL, commonFormat format: AVAudioCommonFormat, interleaved: Bool) throws {
+    // iOS also takes a path that was made into a URL without "file:".
+    let fileURL = fileURL.scheme == nil ? URL(fileURLWithPath: fileURL.path) : fileURL
     var all = try Data(contentsOf: fileURL); let told = Self.kept(fileURL)
     // The usual kinds of WAVE are read as they are.
     if all.prefix(4) != Data("RIFF".utf8) || told.map({ $0.mFormatID != kAudioFormatLinearPCM || ![16, 32, 64].contains($0.mBitsPerChannel) }) ?? false, let (p, out) = Media.start("ffmpeg", ["-v", "error"] + Media.source(fileURL) + ["-vn", "-f", "wav", "-c:a", "pcm_f32le", "-"]) {  // MP3, AAC, AIFF and others

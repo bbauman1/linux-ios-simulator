@@ -244,6 +244,14 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         let plain = try command("/Plain.cpp"), mixed = try command("/Mixed.mm")
         #expect(plain.contains("-std=gnu++20") && mixed.contains("-std=gnu++20"))
         #expect(plain.contains("-D__APPLE__=1") && mixed.contains("-DSIM_APPLE_CXX=1") && !mixed.contains("-DSIM_APPLE_INT64=1"))
+
+        // Realm's database is written for Apple's systems throughout.
+        app.package = PackageTargetInfo(identity: "realm-core", name: "realm-core", directory: output)
+        let realm = try Planner(graph: graph, load: LoadOptions(context: load.context, locations: load.locations, toolchain: toolchain), options: PlanOptions(tool: "simbuild")).plan(targets: [app.id])
+        for name in ["/Plain.cpp", "/Mixed.mm"] {
+            let command = try #require(realm.tasks.first { $0.command.contains(output + name) }).command
+            #expect(Array(command[1...2]) == ["-include", "SIMAppleCxx.h"] && !command.contains("-D__APPLE__=1") && !command.contains("-DSIM_REGULAR_EXPRESSION_IVARS=1"))
+        }
     }
 }
 
@@ -278,4 +286,26 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
     try "\"\(folder)/plain.o\"\n\"\(folder)/use.o\"\n".write(toFile: folder + "/objects.rsp", atomically: true, encoding: .utf8)
     #expect(ToolSteps.librariesForObjectiveC(["swiftc", "@" + folder + "/objects.rsp", "-o", folder + "/app"]) == ["-lswiftGadget"])
     #expect(ToolSteps.linkedLibraries(of: folder + "/plain.o").isEmpty && ToolSteps.linkedLibraries(of: folder + "/use.m").isEmpty)
+}
+
+/// Two files with blocks that hold a C++ value of a type of their own, as Realm has.
+@Test func blocksWithPrivateValues() throws {
+    let folder = NSTemporaryDirectory() + "blocks-" + UUID().uuidString
+    try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true); defer { try? FileManager.default.removeItem(atPath: folder) }
+    for (name, step) in [("one", 1), ("two", 10)] {
+        try """
+        typedef int (^Work)();
+        int run(Work);
+        namespace { struct Count { int n; Count(int n) : n(n) {} Count(const Count &o) : n(o.n + \(step)) {} }; }
+        int \(name)() { Count count(0); return run(^{ return count.n; }); }
+
+        """.write(toFile: folder + "/\(name).mm", atomically: true, encoding: .utf8)
+        #expect(try runProcess(["clang++", "-fblocks", "-fPIC", "-c", folder + "/\(name).mm", "-o", folder + "/\(name).mm.o"]).status == 0)
+    }
+    func link() throws -> Int32 { try runProcess(["clang++", "-fuse-ld=lld", "-shared", folder + "/one.mm.o", folder + "/two.mm.o", "-o", folder + "/both.so"]).status }
+    func changed() throws -> [Date?] { try ["one", "two"].map { try FileManager.default.attributesOfItem(atPath: folder + "/\($0).mm.o")[.modificationDate] as? Date } }
+    let times = try changed()
+    for name in ["one", "two"] { ToolSteps.keepPrivateGroups(in: folder + "/\(name).mm.o") }
+    #expect(try changed() == times, "so that the next build doesn't compile them again")
+    #expect(try link() == 0)
 }

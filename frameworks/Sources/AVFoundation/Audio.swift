@@ -165,7 +165,12 @@ extension AVAudioPlayerDelegate {
   public func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: (any Error)?) {}
 }
 open class AVAudioPlayer: NSObject, @unchecked Sendable {
-  public let url: URL?, data: Data?, duration: TimeInterval, numberOfChannels: Int, settings: [String: Any], format: AVAudioFormat
+  public var url: URL? { opened.url }
+  public var data: Data? { opened.data }
+  public var duration: TimeInterval { opened.duration }
+  public var numberOfChannels: Int { opened.numberOfChannels }
+  public var settings: [String: Any] { opened.settings }
+  public var format: AVAudioFormat { opened.format }
   open weak var delegate: (any AVAudioPlayerDelegate)?
   open var volume: Float = 1 { didSet { mix() } }
   open var pan: Float = 0 { didSet { mix() } }
@@ -174,34 +179,45 @@ open class AVAudioPlayer: NSObject, @unchecked Sendable {
   open var rate: Float = 1 { willSet { at = currentTime; since = Date() } didSet { if isPlaying, enableRate { begin() } } }
   /// Where it was at a moment, and how often it starts again after that
   private var at = 0.0, since = Date(), left = 0, run = 0, levels = [Float](repeating: 0, count: 4)
-  private let sound: OpaquePointer, end: End, copy: SoundInMemory?
+  private let opened: Opened
+  private var sound: OpaquePointer { opened.sound }
+  private var end: End { opened.end }
   open private(set) var isPlaying = false
   /// The mixer keeps this instead of the player, which may go at any time.
   private final class End: @unchecked Sendable { weak var player: AVAudioPlayer?; var run = 0 }
 
-  public convenience init(contentsOf url: URL) throws { try self.init(contentsOf: url, fileTypeHint: nil) }
-  public convenience init(contentsOf url: URL, fileTypeHint: String?) throws {
-    guard url.isFileURL else { throw NSError(domain: NSOSStatusErrorDomain, code: -43) }
-    try self.init(url, url: url, data: nil)
+  /// The file, its facts and its place in the mixer. It is one object, so that each initializer of the player is short enough to be a designated one: an app's
+  /// subclass then has them all.
+  private final class Opened {
+    let url: URL?, data: Data?, duration: TimeInterval, numberOfChannels: Int, settings: [String: Any], format: AVAudioFormat, sound: OpaquePointer, end = End(), copy: SoundInMemory?
+    convenience init(_ url: URL) throws {
+      guard url.isFileURL else { throw NSError(domain: NSOSStatusErrorDomain, code: -43) }
+      try self.init(url, url: url, data: nil, nil)
+    }
+    convenience init(_ data: Data) throws {
+      guard let copy = SoundInMemory.of(data) else { throw NSError(domain: NSOSStatusErrorDomain, code: 1954115647) }  // 'typ?'
+      try self.init(copy.url, url: nil, data: data, copy)
+    }
+    private init(_ file: URL, url: URL?, data: Data?, _ copy: SoundInMemory?) throws {
+      guard let info = Media.sound(file), let track = info.tracks.first(where: { $0.kind == .audio }) else { throw NSError(domain: NSOSStatusErrorDomain, code: 1954115647) }  // 'typ?'
+      self.url = url; self.data = data; duration = info.duration; numberOfChannels = max(track.channels, 1); self.copy = copy
+      settings = [AVSampleRateKey: track.sampleRate, AVNumberOfChannelsKey: max(track.channels, 1)]
+      format = AVAudioFormat(plain: track.sampleRate, track.channels)
+      sound = simsound_player_open(file.path)
+    }
+    deinit { simsound_player_close(sound) }
   }
-  public convenience init(data: Data) throws { try self.init(data: data, fileTypeHint: nil) }
-  public convenience init(data: Data, fileTypeHint: String?) throws {
-    guard let copy = SoundInMemory.of(data) else { throw NSError(domain: NSOSStatusErrorDomain, code: 1954115647) }  // 'typ?'
-    try self.init(copy.url, url: nil, data: data, copy)
-  }
-  private init(_ file: URL, url: URL?, data: Data?, _ copy: SoundInMemory? = nil) throws {
-    guard let info = Media.sound(file), let track = info.tracks.first(where: { $0.kind == .audio }) else { throw NSError(domain: NSOSStatusErrorDomain, code: 1954115647) }  // 'typ?'
-    self.url = url; self.data = data; duration = info.duration; numberOfChannels = max(track.channels, 1); self.copy = copy
-    settings = [AVSampleRateKey: track.sampleRate, AVNumberOfChannelsKey: max(track.channels, 1)]
-    format = AVAudioFormat(plain: track.sampleRate, track.channels)
-    sound = simsound_player_open(file.path); end = End()
-    super.init(); end.player = self
+  public init(contentsOf url: URL) throws { opened = try Opened(url); super.init(); listen() }
+  public init(contentsOf url: URL, fileTypeHint: String?) throws { opened = try Opened(url); super.init(); listen() }
+  public init(data: Data) throws { opened = try Opened(data); super.init(); listen() }
+  public init(data: Data, fileTypeHint: String?) throws { opened = try Opened(data); super.init(); listen() }
+  private func listen() {
+    end.player = self
     simsound_player_on_end(sound, { context in
       let end = Unmanaged<End>.fromOpaque(context!).takeUnretainedValue(), run = end.run
       DispatchQueue.main.async { end.player?.finished(run) }
     }, Unmanaged.passUnretained(end).toOpaque())
   }
-  deinit { simsound_player_close(sound) }
 
   private var speed: Double { enableRate ? Double(max(rate, 0.01)) : 1 }
   open var currentTime: TimeInterval {
