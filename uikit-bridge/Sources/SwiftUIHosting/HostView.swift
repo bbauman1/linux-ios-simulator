@@ -54,6 +54,8 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     var sizesContent = false
     /// UIKit views inside the SwiftUI tree, by the identifier that marks their place.
     var embedded: [String: UIView] = [:]
+    /// What looks whether their content has another size now
+    var resizing: [String: () -> Void] = [:]
     /// How many of UIKit's gesture recognizers are on views in the SwiftUI tree
     var recognizerCount = 0
     var onIdealSize: ((CGSize) -> Void)?
@@ -406,7 +408,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         var order: [UIView] = []
         for (i, p) in places.enumerated() {
             let view = placeViews[p.id] ?? PlaceView(embedded[p.id]!)
-            if placeViews[p.id] == nil { placeViews[p.id] = view; view.shows = { [weak self] in self?.needsRender = true; self?.setNeedsLayout() } }
+            if placeViews[p.id] == nil { placeViews[p.id] = view; view.shows = { [weak self] in self?.needsRender = true; self?.setNeedsLayout() }; view.resized = { [weak self, id = p.id] in self?.resizing[id]?() } }
             // `preferredColorScheme` and `environment(\.colorScheme, …)` count for the UIKit views inside too
             let scheme = environments[p.id]?.colorScheme, style: UIUserInterfaceStyle = scheme == nil || (scheme == .dark) == isDark ? .unspecified : scheme == .dark ? .dark : .light
             if view.overrideUserInterfaceStyle != style { view.overrideUserInterfaceStyle = style }

@@ -1158,6 +1158,7 @@ final class Rewriter: SyntaxVisitor {
     override func visit(_ n: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
         let e = Array(n.elements)
         // The keys of an NSError are NSString, which only Apple's Swift turns into String
+        edits += fontAssignment(e, imports)
         if usesErrorKeys { for i in e.indices.dropFirst().dropLast() {
             guard let cast = e[i].as(UnresolvedAsExprSyntax.self), cast.questionOrExclamationMark == nil, !e[i - 1].is(DictionaryExprSyntax.self), !e[i - 1].is(StringLiteralExprSyntax.self),
                   let to = ["String": "._simString", "[String: Any]": "._simStrings"][e[i + 1].trimmedDescription] else { continue }
@@ -1325,12 +1326,13 @@ final class Rewriter: SyntaxVisitor {
         if case .identifier("Selector") = t.tokenKind, !declared.contains("Selector"), t.parent?.is(IdentifierTypeSyntax.self) == true || t.parent?.is(DeclReferenceExprSyntax.self) == true { usesSelector = true }
         if case .identifier("ComponentsFormatStyle") = t.tokenKind, !declared.contains(where: { $0.hasSuffix("ComponentsFormatStyle") }) { edits.append((range(t), "_ComponentsFormatStyle")) }
         if case .identifier("NSSelectorFromString") = t.tokenKind { usesSelector = true }
-        if t.text == "textStorage", !imports.isDisjoint(with: ["UIKit", "SwiftUI"]), let e = handedOver(t) { let r = range(e); edits.append((r.lowerBound..<r.lowerBound, e.trimmedDescription.contains("?") ? "_simTextIfAny(" : "_simText(")); edits.append((r.upperBound..<r.upperBound, ")")) }
+        if t.text.hasSuffix("extStorage"), !imports.isDisjoint(with: ["UIKit", "SwiftUI"]), let e = handedOver(t) { let r = range(e); edits.append((r.lowerBound..<r.lowerBound, e.trimmedDescription.contains("?") ? "_simTextIfAny(" : "_simText(")); edits.append((r.upperBound..<r.upperBound, ")")) }
         if case .identifier(let s) = t.tokenKind, !usesUIKitNames, !declared.contains(s) {
             usesUIKitNames = uikitNames.contains(s) || s.hasPrefix("NS") && s.contains(#/^NS(Text(?!CheckingResult)|Layout|WritingDirection|(Mutable)?ParagraphStyle|Directional|Collection|DiffableDataSource|Shadow|StringDrawing|DataAsset)/#) || ["UI", "CA", "CI", "UN"].contains(s.prefix(2)) && s.count > 3 && s.dropFirst(2).first!.isUppercase && s.dropFirst(3).first!.isLowercase
         }
         return .visitChildren
     }
+    override func visit(_ n: PatternBindingSyntax) -> SyntaxVisitorContinueKind { edits += fontBinding(n, imports); return .visitChildren }
     /// `textStorage` or `view.textStorage` where it is returned, assigned or passed on. There it may have to be an attributed string.
     private func handedOver(_ t: TokenSyntax) -> ExprSyntax? {
         guard let name = t.parent?.as(DeclReferenceExprSyntax.self) else { return nil }
@@ -1424,6 +1426,20 @@ func bothFonts(_ name: String, _ s: FunctionSignatureSyntax, _ body: CodeBlockSy
     let at = first.positionAfterSkippingLeadingTrivia.utf8Offset
     return start.isEmpty ? [] : edits + [(at..<at, start)]
 }
+/// `let font: CTFont = label.font` needs no cast at Apple.
+func fontBinding(_ n: PatternBindingSyntax, _ imports: Set<String>) -> [(Range<Int>, String)] {
+    guard imports.contains("CoreText"), let type = n.typeAnnotation?.type.trimmedDescription, type == "CTFont" || type == "UIFont", let value = n.initializer?.value, !value.is(SequenceExprSyntax.self) else { return [] }
+    return inFont(value, type)
+}
+/// Nor does `attributes.uiKit.font = ctFont`.
+func fontAssignment(_ e: [ExprSyntax], _ imports: Set<String>) -> [(Range<Int>, String)] {
+    guard imports.contains("CoreText"), e.count == 3, e[1].is(AssignmentExprSyntax.self), e[0].trimmedDescription.hasSuffix(".font") else { return [] }
+    return inFont(e[2], "UIFont")
+}
+private func inFont(_ value: ExprSyntax, _ type: String) -> [(Range<Int>, String)] {
+    let r = range(value), name = type == "CTFont" ? "_simCTFont(" : "_simUIFont("
+    return [(r.lowerBound..<r.lowerBound, name), (r.upperBound..<r.upperBound, ")")]
+}
 /// UIFont and CTFont are one class at Apple. The edits for a cast between them at `i`, if it is one.
 func fontCast(_ e: [ExprSyntax], _ i: Int, _ imports: Set<String>) -> [(Range<Int>, String)]? {
     guard let cast = e[i].as(UnresolvedAsExprSyntax.self) else { return nil }
@@ -1466,9 +1482,11 @@ final class FontCasts: SyntaxVisitor {
     }
     override func visit(_ n: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
         let e = Array(n.elements)
+        edits += fontAssignment(e, imports)
         for i in e.indices.dropFirst().dropLast() { edits += fontCast(e, i, imports) ?? [] }
         return .visitChildren
     }
+    override func visit(_ n: PatternBindingSyntax) -> SyntaxVisitorContinueKind { edits += fontBinding(n, imports); return .visitChildren }
     override func visit(_ n: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
         if !isOverride(n.modifiers), argument(of: n.attributes, "objc") == nil { edits += bothFonts(n.name.text, n.signature, n.body) }
         return .visitChildren

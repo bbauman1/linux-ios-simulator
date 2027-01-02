@@ -95,6 +95,13 @@ extension UIView {
     let view: UIView, controller: UIViewController?, coordinator: Any, dismantle: () -> Void
     var size: (ProposedViewSize) -> CGSize? = { _ in nil }
     var environment = EnvironmentValues()  // the latest
+    /// The content size that the last layout saw, and what to do when the view has another one
+    var measured: CGSize?, onResize: (() -> Void)?
+    func checkSize() {
+        guard let measured, controller == nil, view.intrinsicContentSize != measured else { return }
+        self.measured = view.intrinsicContentSize
+        onResize?()
+    }
     let id = "_SIMView-" + UUID().uuidString
     /// What `focused` around the view last asked for, and what tells it when the person moves the keyboard
     private var wantsFocus = false, listeners: [NSObjectProtocol] = []
@@ -154,6 +161,7 @@ struct Maker {
         }
         host = env._uiHost.view
         host?.embedded[m.id] = m.view
+        host?.resizing[m.id] = { [weak m] in m?.checkSize() }
         host?.environments[m.id] = env
         if let focus { host?.focusing[m.id] = focus }
         if let c = m.controller {
@@ -166,6 +174,7 @@ struct Maker {
     isolated deinit {
         guard let m = made else { return }
         host?.embedded[m.id] = nil
+        host?.resizing[m.id] = nil
         host?.environments[m.id] = nil
         host?.focusing[m.id] = nil
         if let c = m.controller { c.willMove(toParent: nil); m.view.removeFromSuperview(); c.removeFromParent() } else { m.view.removeFromSuperview() }
@@ -179,18 +188,28 @@ public struct _RepresentedView: View {
     init(maker: Maker) { self.maker = maker }
     public var body: some View {
         let made = holder.update(maker, environment)
-        return ViewLayout(made: made) { SwiftUI.Color.clear }.accessibilityElement(children: .ignore).accessibilityIdentifier(made.id)._tellingCoveredEdges()
+        return Sized(made: made).accessibilityElement(children: .ignore).accessibilityIdentifier(made.id)._tellingCoveredEdges()
+    }
+}
+/// Lays the view out again when its content has another size, without an update of the view.
+private struct Sized: View {
+    let made: Made
+    @State private var turn = 0
+    var body: some View {
+        let _ = made.onResize = { turn += 1 }
+        ViewLayout(made: made, turn: turn) { SwiftUI.Color.clear }
     }
 }
 private struct ViewLayout: Layout {
-    let made: Made
+    let made: Made, turn: Int
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { MainActor.assumeIsolated { size(proposal) } }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         for s in subviews { s.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size)) }
     }
     @MainActor private func size(_ proposal: ProposedViewSize) -> CGSize {
-        if let own = made.size(proposal) { return own }
         let v = made.view
+        if made.controller == nil { made.measured = v.intrinsicContentSize }
+        if let own = made.size(proposal) { return own }
         if made.controller != nil { return CGSize(width: proposal.width ?? 10, height: proposal.height ?? 10) }
         // Its content's size where it has one. It stretches to fill the space unless it insists on that size.
         func side(_ content: CGFloat, _ offered: CGFloat?, _ axis: NSLayoutConstraint.Axis) -> CGFloat {

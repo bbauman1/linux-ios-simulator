@@ -80,6 +80,9 @@ private extension Path {
     let inner: UIView
     init(_ v: UIView) { inner = v; super.init(frame: .zero); addSubview(v) }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+    /// UIKit lays this out when the view inside says that its content has another size.
+    var resized: (() -> Void)?
+    override func layoutSubviews() { super.layoutSubviews(); resized?() }
     /// SwiftUI's bars count for the view inside, which UIKit doesn't know of.
     private var covered: UIEdgeInsets?
     /// Without bars, a view that is still sliding in from outside of the screen has at most the screen's own edges.

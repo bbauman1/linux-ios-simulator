@@ -21,6 +21,7 @@ extension NSTextStorage {
     public func enumerateAttribute(_ name: NSAttributedString.Key, in r: NSRange, options: NSAttributedString.EnumerationOptions = [], using block: (Any?, NSRange, UnsafeMutablePointer<ObjCBool>) -> Void) {
         _attributed(_o).enumerateAttribute(name, in: r, options: options, using: block)
     }
+    public func isEqual(to other: NSAttributedString) -> Bool { _attributed(_o).isEqual(to: other) }
     public func beginEditing() { so_attributed_editing(_o, 1) }
     public func endEditing() { so_attributed_editing(_o, 0) }
     public func setAttributedString(_ s: NSAttributedString) { so_attributed_replace_attributed(_o, range(whole), _ns(s)) }
@@ -173,5 +174,6 @@ private final class LiveString: NSMutableString {
 /// the other side wants an attributed string.
 public func _simText<T>(_ value: T) -> T { value }
 @_disfavoredOverload public func _simText(_ value: NSTextStorage) -> NSMutableAttributedString { LiveText(value) }
+@_disfavoredOverload public func _simText<S: NSTextStorage>(_ value: S?) -> NSMutableAttributedString? { value.map { LiveText($0) } }
 public func _simTextIfAny<T>(_ value: T) -> T { value }
 @_disfavoredOverload public func _simTextIfAny(_ value: NSTextStorage?) -> NSMutableAttributedString? { value.map(LiveText.init) }
