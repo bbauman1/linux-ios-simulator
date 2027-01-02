@@ -147,6 +147,14 @@
    "title": "More gaps found with well-known SwiftUI apps",
    "body": "More gaps found with well-known SwiftUI apps that nobody had tried (Meshtastic, Feather, winston, Damus):\n\n- Foundation: `AttributedString` can be written to and read from JSON. `Scanner.scanUnsignedLongLong` and Core Foundation's allocator callbacks are there for the Objective-C compiler.\n- Darwin and os: the load of the processor (`host_cpu_load_info`), task roles, when a process began, and activities (`os_activity_scope_enter` and friends).\n- UIKit: `UIActivityItemProvider`, `UIPressType`'s Swift name, and a scene delegate's `window` that is optional twice, as an app's delegate's already was. A share sheet's provider may override `activityViewControllerLinkMetadata`.\n- Packages with Objective-C: `CFReadStreamRef` and `CFWriteStreamRef` in headers, `sun_len`, more names of Secure Transport, and more of the crash reporter KSCrash's stand-in (its list of loaded libraries).\n- Packages that ask for `MemberImportVisibility` build with the Objective-C compiler, where C's names come from other modules than on a Mac. ConsoleKit builds as on Linux.\n- SwiftUI: an `Equatable` view with bindings compares what its bindings had when it was last drawn, so it follows them again. An app's own transition on a `Group` or `ForEach` applies to each view in it. Icons in lists have the sizes measured on iOS 27.2, also for resizable pictures and shapes, and nothing behind a `TabView` or a `NavigationStack` shows, also in the safe areas (measured too). Each of several views with an `anchorPreference` has an anchor of its own.\n- Foundation and system: item providers hand out `any NSSecureCoding`, files have their protection, `getopt_long` is there beside Foundation, `CFMessagePort` works within an app, Dispatch takes `@Sendable` work as on iOS in Swift 6, and Darwin has Apple's `__darwin_` names.\n- Headers of Objective-C packages: AVFAudio, ReplayKit, `TRUE` and `FALSE`, `CF_EXTERN_C_BEGIN`, and stand-ins that no longer clash with the names of an app.\n- Network and Security: one `SSLProtocol` for both compilers, the `sec_protocol_options` functions take C strings as on iOS, and their older names and `SecTrustEvaluateAsync` exist. Swift server packages such as AsyncHTTPClient need them.\n- MapKit and NearbyInteraction: a map's `userTrackingMode` can be set, and sessions take each kind of configuration.\n- Packages that import an Apple framework with `@preconcurrency` get the same leniency for Foundation, whose notification tokens are `Sendable` on iOS.\n- The source rewriter leaves a function's parameter alone when a member of the type has the same name.\n- `dlsym` with Apple's numbers for its special handles, written as `bitPattern: -2`, finds the function instead of ending the app.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
    "since": 1798888288.48518
+  },
+  {
+   "pr": 1000395,
+   "branch": "viewer/queue-others",
+   "sha": "e6a269e056d2f0e66be4e23af33dd353055b9aac",
+   "title": "Merge queue: test the others while one change is under suspicion",
+   "body": "While the queue looks for the change that made a group fail, it tested only that change's groups. With one suspect left, all other machines waited: at 11:08Z today one test ran and eleven tested branches stood still.\n\nNow machines that aren't needed for the search test a group of the others at the same time. If the suspect is refused, that group lands. If the suspect passes and lands first, the group is tested again with it, as before, so nothing lands that wasn't tested with the main it lands on.\n\nTested with `scripts/test-merge.py`, which has a new check for this.",
+   "since": 1798888373.810847
   }
  ],
  "refused": {
@@ -173,8 +181,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798888345.5634797,
-  "beat": 1798888345.5634797
+  "since": 1798888375.9259675,
+  "beat": 1798888375.9259677
  },
  "limit": 8,
  "runs": [
@@ -451,7 +459,7 @@
   1000382,
   1000386
  ],
- "last": 1000394,
+ "last": 1000395,
  "pulls": {
   "1000065": 554,
   "1000063": 555,
