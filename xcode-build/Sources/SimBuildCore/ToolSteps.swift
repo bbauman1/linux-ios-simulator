@@ -633,11 +633,17 @@ public enum ToolSteps {
         let spans = bundles.replacing(#/\bDate\.ComponentsFormatStyle\b/#, with: "Date._ComponentsFormatStyle")
         let images = spans.contains("_dyld_") ? showDarwin(spans) ?? spans : spans
         let managed = makeManagedObjects(images) ?? images
-        let versions = rewriteVersionChecks(managed, keepOpaque: true) ?? managed
+        let versions = rewriteVersionChecks(yieldObsolete(managed), keepOpaque: true) ?? yieldObsolete(managed)
         let properties = nameHiddenProperties(versions) ?? versions
         // Only for files with UIKit's names, so that all others stay as they are.
         let result = (text.contains(#/\bUI[A-Z]\w/#.wordBoundaryKind(.simple)) ? importUIKit(properties) : nil) ?? properties
         return result == original ? nil : result
+    }
+
+    /// `@available(iOS, obsoleted: 15) func overlay(...)` fills in for older systems. This compiler doesn't know the iOS version, so Apple's own wins.
+    static func yieldObsolete(_ text: String) -> String {
+        guard text.contains("obsoleted:") else { return text }
+        return text.replacing(#/(@available\(iOS,[^()\n]*\bobsoleted:\s*\d+(?:\.\d+)*[^()\n]*\))(?=\s+(?:@\w+\s+|\w+\s+)*func\b)/#) { "@_disfavoredOverload \($0.1)" }
     }
 
     /// `let new = self.init(context: context)` in a static function for every kind of managed object. Apple's class comes from Objective-C,

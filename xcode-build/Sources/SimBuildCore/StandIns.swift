@@ -277,7 +277,7 @@ public struct StandIn {
         if let headers {
             let copy = folder.appending(path: headerPlace)
             for file in Files.walk(headers, skip: { _ in false }) where !file.hasSuffix("-Swift.h") && !file.hasSuffix(".modulemap") && readable(headers.appending(path: file)) {
-                try Files.writeIfChanged(ForwardEnums.defined(in: adapted(readText(headers.appending(path: file)) ?? ""), swiftEnums), to: copy.appending(path: file))
+                try Files.writeIfChanged(ForwardEnums.defined(in: adapted(readText(headers.appending(path: file)) ?? ""), swiftEnums, module: module), to: copy.appending(path: file))
             }
         }
         let works = !systemLibraries.isEmpty
@@ -836,9 +836,11 @@ enum ForwardEnums {
         }
         return found
     }
-    static func defined(in header: String, _ enums: [String: String]) -> String {
+    /// Set for those who also get the header that Swift writes, which has these enums.
+    static func macro(_ module: String) -> String { "SIM_SWIFT_DEFINES_ENUMS_OF_\(module)" }
+    static func defined(in header: String, _ enums: [String: String], module: String) -> String {
         enums.isEmpty ? header : header.replacing(#/typedef\s+NS_(?:CLOSED_)?ENUM\(\s*\w+\s*,\s*(\w+)\s*\)\s*;/#) { match in
-            String(match.0) + (enums[String(match.1)].map { " " + $0 } ?? "")
+            String(match.0) + (enums[String(match.1)].map { "\n#ifndef \(macro(module))\n\($0)\n#endif\n" } ?? "")
         }
     }
 }

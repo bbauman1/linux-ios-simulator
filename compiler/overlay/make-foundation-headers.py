@@ -319,7 +319,7 @@ FIXES = {
                    (r'^GS_EXPORT NSString \* const (?=NSStreamSOCKSProxy(Host|Password|Port|User|Version)Key;)', 'GS_EXPORT NSStreamSOCKSProxyConfiguration const '),
                    (r'^GS_EXPORT NSString \* const (?=NSStreamSOCKSProxyVersion[45];)', 'GS_EXPORT NSStreamSOCKSProxyVersion const '),
                    (r'^- \(id\) propertyForKey: \(NSString \*\)', '- (nullable id) propertyForKey: (NSStreamPropertyKey)'), (r'^- \(BOOL\) setProperty: \(id\)property forKey: \(NSString \*\)', '- (BOOL) setProperty: (nullable id)property forKey: (NSStreamPropertyKey)'),
-                   (r'(?<=forMode: \()NSString \*', 'NSRunLoopMode'), (r'^- \(id\)(?= init(With(FileAtPath|URL)|ToFileAtPath):)', '- (nullable instancetype)')],
+                   (r'^\+ \(id\)(?= outputStreamToMemory;)', '+ (instancetype)'), (r'(?<=forMode: \()NSString \*', 'NSRunLoopMode'), (r'^- \(id\)(?= init(With(FileAtPath|URL)|ToFileAtPath):)', '- (nullable instancetype)')],
     'NSKeyedArchiver.h': [(r'^@interface NSObject \((NSKeyed(?:Una|A)rchiverDelegate)\)', r'@protocol \1 <NSObject>\n@optional'), (r'^(?=@interface NSKeyedArchiver : NSCoder)', '@protocol NSKeyedArchiverDelegate, NSKeyedUnarchiverDelegate;\n'),
                           (r'^- \(id\) (?=unarchiver:)', '- (nullable id) '), (r'(?<=didDecodeObject: \()id(?=\))', 'nullable id'), (r'(?<=withObject: \()(?:nullable )?id(?=\)newObject)', 'nullable id'),
                           (r'^- \(Class\) (?=unarchiver:)', '- (nullable Class) '), (r'originalClasses: \(NSArray ?\*\)', 'originalClasses: (NSArray<NSString *> *)'),
