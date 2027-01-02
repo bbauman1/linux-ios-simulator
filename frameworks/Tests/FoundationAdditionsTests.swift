@@ -165,6 +165,12 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     check((try? NSDataDetector(types: 0)) == nil, "no types")
   }
 
+  static func systemVersion() {
+    let info = ProcessInfo.processInfo, now = info.operatingSystemVersion
+    check(now.majorVersion >= 18 && now.minorVersion <= 2 && info.operatingSystemVersionString.hasPrefix("Version \(now.majorVersion)."), "the version of iOS, not of Linux: \(now) \(info.operatingSystemVersionString)")
+    check(info.isOperatingSystemAtLeast(now) && !info.isOperatingSystemAtLeast(OperatingSystemVersion(majorVersion: now.majorVersion + 1, minorVersion: 0, patchVersion: 0)), "compared")
+  }
+
   @MainActor static func undo() {
     final class Box { var value = 0; let undo: UndoManager; init(_ undo: UndoManager) { self.undo = undo }
       @MainActor func set(_ new: Int) { let old = value; undo.registerUndo(withTarget: self) { $0.set(old) }; value = new } }
@@ -274,7 +280,7 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
   }
 
   @MainActor static func main() async throws {
-    formatters(); names(); try localization(); try markdown(); try markdownInOtherForms(); try detector(); undo(); collections(); threads(); try files(); try await sharing(); await process(); await serialQueues()
+    formatters(); names(); try localization(); try markdown(); try markdownInOtherForms(); try detector(); systemVersion(); undo(); collections(); threads(); try files(); try await sharing(); await process(); await serialQueues()
     var size = 0; check(sysctlbyname("hw.machine", nil, &size, nil, 0) == 0 && size > 1, "sysctlbyname without Darwin")
     let plain = Data(String(repeating: "compress me ", count: 5000).utf8) as NSData
     check((try plain.compressed(using: .zlib)).length < 1000, "compressed"); check(try plain.compressed(using: .zlib).decompressed(using: .zlib) == plain, "decompressed"); check((try? plain.decompressed(using: .zlib)) == nil, "not compressed data")
