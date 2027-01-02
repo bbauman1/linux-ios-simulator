@@ -97,14 +97,6 @@
    "since": 1798892076.8561351
   },
   {
-   "pr": 1000413,
-   "branch": "apps/more-gaps",
-   "sha": "dad94c5a47c2bb1f6082bb8cf16738dfb807a39c",
-   "title": "More names for apps with Objective-C packages, and ONNX Runtime's Linux library",
-   "body": "Names and behavior that more open source apps with Objective-C packages need:\n\n- NSFileHandle: readabilityHandler and writeabilityHandler with the Objective-C compiler\n- Mach-O: segment_command, uuid_command and their constants; the 32-bit magic numbers\n- Files: O_SYMLINK, and F_PUNCHHOLE with fpunchhole_t, which really frees the space\n- Core Data: `self.init(context:)` in extensions of NSManagedObject makes an object of the right class\n- CGBitmapInfo.byteOrderDefault with the Objective-C compiler, which hid an option that is zero\n- AVAudioSession's ports for line in, line out, DisplayPort and others; animated artwork closures as Apple declares them\n- Packages with a compiled ONNX Runtime use its official Linux release, fetched on the user's machine when the app is built\n- Compiled frameworks that have C headers and no module can be imported\n- timingsafe_bcmp was ambiguous where Foundation and Darwin are both imported (DarwinTests didn't compile)\n\nTests: DarwinTests, interop_files, interop_coredata_threads, interop_structs, macho, StandInTests, ManifestTests.\n\nAlso:\n- UIControl.enumerateEventHandlers with a target and its selector as a pair, UIButton.ConfigurationUpdateHandler, NSLocale.regionCode and languageIdentifier\n- CMAudioFormatDescriptionGetFormatList, GetRichestDecodableFormat and GetMostCompatibleFormat; OutputStream.toMemory() with its type\n- sysconf and pathconf take the names of their values as they are\n- A function that an app marks `obsoleted:` yields to Apple's own\n- Enums that a compiled library's Swift half declares are defined once (Sentry)\n- A main storyboard opens in the window that the app's delegate has ready, also when Info.plist has a scene manifest without any scene in it",
-   "since": 1798892165.0833113
-  },
-  {
    "pr": 1000414,
    "branch": "uikit-bridge/swift-6.4.4",
    "sha": "088ae9f691cd45262868d1fbac06aba419cb24b9",
@@ -144,13 +136,14 @@
   "1000396": "it conflicts with main in xcode-build/Sources/SimBuildCore/Planner.swift. Merge origin/main into your branch, commit, and run this again",
   "1000406": "it conflicts with main in frameworks/Sources/CFNetwork/Rest.swift, frameworks/Sources/FoundationAdditions/AppleFoundation.swift. Merge origin/main into your branch, commit, and run this again",
   "1000402": "it conflicts with main in frameworks/Sources/CoreImage/Rest.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000411": "it conflicts with main in uikit-bridge/Sources/UIKit/MoreNames.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000411": "it conflicts with main in uikit-bridge/Sources/UIKit/MoreNames.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000413": "it conflicts with main in frameworks/Sources/Darwin/Control.swift, frameworks/Sources/FoundationAdditions/AppleFoundation.swift, uikit-bridge/Sources/UIKit/MoreNames.swift, uikit/src/UIApplication.m. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798893157.3119898,
-  "beat": 1798893157.3119898
+  "since": 1798893160.2330902,
+  "beat": 1798893160.2330902
  },
  "limit": 8,
  "runs": [
@@ -230,18 +223,6 @@
    ],
    "since": 1798892964.8491733,
    "beat": 1798893074.2167683
-  },
-  {
-   "by": "8338120e",
-   "kind": "check",
-   "prs": [
-    1000413
-   ],
-   "shas": [
-    "dad94c5a47c2bb1f6082bb8cf16738dfb807a39c"
-   ],
-   "since": 1798893154.743384,
-   "beat": 1798893154.743384
   }
  ],
  "failed": [],
@@ -666,7 +647,8 @@
   "xcode-build/old-xibs",
   "xcode-build/bazel",
   "xcode-build/next",
-  "metal/games"
+  "metal/games",
+  "apps/more-gaps"
  ],
  "behind": [
   [
