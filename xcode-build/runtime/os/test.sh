@@ -16,4 +16,7 @@ ${SWIFTC:-swiftc} -typecheck -parse-as-library -I "$out" -Xfrontend -import-modu
 printf 'let logger = Logger()\n' > "$out/none.swift"
 ${SWIFTC:-swiftc} -typecheck -parse-as-library -I "$out" -Xfrontend -import-module -Xfrontend os_lock "$out/none.swift" 2> /dev/null \
     && { echo "os_lock shows Logger"; exit 1; }
+# An import of OSLog alone brings Foundation along, as Apple's does.
+printf 'import OSLog\nlet name = ProcessInfo.processInfo.processName\n' > "$out/foundation.swift"
+${SWIFTC:-swiftc} -typecheck -parse-as-library -I "$out" "$out/foundation.swift"
 echo "all checks passed"
