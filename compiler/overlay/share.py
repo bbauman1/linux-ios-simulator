@@ -195,7 +195,7 @@ class Shared:
                     for c in split(m.code[4:], ','):
                         c, _, v = c.partition('='); c = c.strip().strip('`'); n = int(v, 0) if v.strip() else n
                         lines.append(f'  {s.named(d.name, c)} NS_SWIFT_NAME({c}) = {n},'); n += 1
-                s.plain[d.name] = [m for m in d.members if m.kind != 'case']; s.header.append(f'typedef NS_ENUM({NUMBERS[d.parents[0]]}, {d.name}) {{\n' + ('\n'.join(lines) or f'  {d.name[:-1]}None = 0') + '\n};')
+                s.plain[d.name] = [m for m in d.members if m.kind != 'case']; s.header.append(f'typedef NS_ENUM({NUMBERS[d.parents[0]]}, {d.name}) {{\n' + '\n'.join(lines) + '\n};')
             elif d.kind == 'struct' and d.public and 'OptionSet' in d.parents:
                 lines, rest, raw = [], [], 'UInt'
                 for m in d.members:
@@ -204,7 +204,7 @@ class Shared:
                     values = [re.fullmatch(rf'\s*`?(\w+)`?(?:: Self)? = (?:\[\]|Self\(\[\]\)|(?:\.init|\w+)\(rawValue: ([\w <.]+)\)|\[((?:\.\w+(?:, )?)+)\])\s*', v) for v in split(m.code.split(' let ', 1)[1], ',')] if 'static' in m.modifiers and m.kind == 'let' else [None]
                     if all(values): lines += [f'  {s.named(d.name, v[1])} NS_SWIFT_NAME({v[1]}) = {(v[2] or '').replace('.max', 'NSUIntegerMax') or (v[3] and ' | '.join(s.named(d.name, o.strip(' .')) for o in v[3].split(','))) or 0},' for v in values]
                     else: rest.append(m)
-                s.plain[d.name] = rest; s.header.append(f'typedef NS_OPTIONS({NUMBERS[s.aliases.get(raw, raw)]}, {d.name}) {{\n' + '\n'.join(lines) + '\n};')
+                s.plain[d.name] = rest; s.header.append(f'typedef NS_OPTIONS({NUMBERS[s.aliases.get(raw, raw)]}, {d.name}) {{\n' + ('\n'.join(lines) or f'  {d.name[:-1]}None = 0') + '\n};')
     def typed(s):
         """Keys and kinds that are texts or numbers of their own type, with a name for each one. s.constants: where they are defined."""
         def read(m, type):
