@@ -12,3 +12,4 @@ check((["a": NSRange(location: 2, length: 3)] as NSDictionary)["a"] as? NSRange 
 let v = UIView(); v.setValue(r, forKey: "frame"); check(v.frame == r, "set by key"); check(v.value(forKey: "frame") as? CGRect == r, "read by key")
 check((UIEdgeInsets(top: 1, left: 2, bottom: 3, right: 4) as AnyObject as? NSValue)?.uiEdgeInsetsValue.right == 4, "insets")
 let any: Any = r; check(any as? CGRect == r && [any] as? [CGRect] == [r], "Swift's own casts")
+check(CGBitmapInfo.byteOrderDefault == [] && CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue | CGBitmapInfo.byteOrderDefault.rawValue).rawValue == 3, "an option that is zero")
