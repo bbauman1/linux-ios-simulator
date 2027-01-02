@@ -2777,6 +2777,9 @@ static void TestTextMembers(void) {
   SIMHostTouch(UITouchPhaseEnded, 1, [t convertPoint:CGPointMake(30, 18) toView:key]);
   for (int i = 0; i < 4; i++) SIMHostAdvance(0.1);
   CHECK(d.shown == 1 && d.closed == 0, "the edit menu opens: %d %d", d.shown, d.closed);
+  NSMutableArray *names = [NSMutableArray new];
+  for (UIMenu *g in [SIMEditMenu standardActionsFor:t]) for (UIMenuElement *e in g.children) [names addObject:e.title];
+  CHECK([[names componentsJoinedByString:@" "] hasSuffix:@"AutoFill Look Up Share…"], "what the system adds: %s", [names componentsJoinedByString:@" "].UTF8String);
   t.text = @"Hello world!";
   for (int i = 0; i < 5; i++) SIMHostAdvance(0.1);
   CHECK(d.closed == 1, "and closes: %d", d.closed);
@@ -10643,6 +10646,7 @@ static void TestBarMembers(NSString *dir) {
   [g setTitleTextAttributes:@{NSForegroundColorAttributeName : UIColor.systemRedColor} forState:UIControlStateSelected];
   [r addSubview:g];
   UISegmentedControl *h = [[UISegmentedControl alloc] initWithItems:@[ @"One", @"Two" ]];
+  CHECK(!h.backgroundColor && [h.subviews[0] isKindOfClass:[UIImageView class]] && [h.subviews[1] isKindOfClass:[UIImageView class]] && h.subviews[0].backgroundColor, "the gray of segments can be hidden");
   h.frame = CGRectMake(20, 210, 300, 32);
   [h setWidth:80 forSegmentAtIndex:0]; [h setImage:[UIImage systemImageNamed:@"star"] forSegmentAtIndex:1]; h.selectedSegmentIndex = 0;
   [r addSubview:h];

@@ -251,6 +251,7 @@ private final class GlassItem: UnaryItem {
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         var node = RenderNode(id: id, frame: rect)
         let menus = FloatingAnchorItem.underMenus
+        context.glassMemory?.offsets[-id] = context.glassOffset == .zero ? nil : context.glassOffset
         node.children = base.render(in: node.bounds, p, context.moved(by: rect.origin))
         // A menu grows out of the whole glass bar its button is in, so nothing of the bar shows while it is open.
         if glass.kind != .identity, FloatingAnchorItem.underMenus > menus, rect.height <= Self.tallestBar {
@@ -324,18 +325,21 @@ extension RenderNode {
     }
 }
 /// Where the pieces of glass in a container are, and where they were before the last one came or went.
-private final class GlassMemory {
-    struct Piece { let view: Int, place: CGRect, match: GlassUnion? }
+final class GlassMemory {
+    /// `home` is the place without `.offset`. It decides what is near when a piece comes, and `place` when it goes.
+    struct Piece { let view: Int, place: CGRect, home: CGRect, match: GlassUnion? }
     struct Layout { var container = 0, origin = CGPoint.zero, pieces: [Int: Piece] = [:] }
     var last = Layout(), before = Layout(), changes = 0
+    var offsets: [Int: CGSize] = [:]
     nonisolated init() {}
 }
 private final class GlassContainerItem: UnaryItem {
     let spacing: CGFloat, memory: GlassMemory
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, spacing: CGFloat, memory: GlassMemory) { (self.spacing, self.memory) = (spacing, memory); super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        var node = RenderNode(id: id, frame: rect)
-        node.children = base.render(in: node.bounds, p, context.moved(by: rect.origin))
+        var node = RenderNode(id: id, frame: rect), inside = context.moved(by: rect.origin)
+        (inside.glassMemory, inside.glassOffset) = (memory, .zero)
+        node.children = base.render(in: node.bounds, p, inside)
         node.glassSpacing = spacing
         node.animation = .transform { $0 == .default ? .glass : $0 }
         // All glass here is one piece below the contents, so none has its light on top.
@@ -351,7 +355,10 @@ private final class GlassContainerItem: UnaryItem {
         func find(_ node: RenderNode, _ origin: CGPoint) {
             let origin = origin + node.frame.origin
             for child in node.children {
-                if case .glass(let glass) = child.content { now.pieces[child.id] = .init(view: node.id, place: child.frame.offsetBy(dx: origin.x, dy: origin.y), match: glass.shapes.first?.match) }
+                if case .glass(let glass) = child.content {
+                    let place = child.frame.offsetBy(dx: origin.x, dy: origin.y), offset = memory.offsets[child.id] ?? .zero
+                    now.pieces[child.id] = .init(view: node.id, place: place, home: place.offsetBy(dx: -offset.width, dy: -offset.height), match: glass.shapes.first?.match)
+                }
                 find(child, origin)
             }
         }
@@ -362,16 +369,16 @@ private final class GlassContainerItem: UnaryItem {
         // A piece comes out of the nearest one that is already there, and goes back into it, if the gaps on the way there are
         // no larger than the spacing. Others fade where they are. The container itself may move, which is taken out again.
         var sources: Set<Int> = []
-        func parts(_ place: CGRect, in here: GlassMemory.Layout, towards there: GlassMemory.Layout) -> [TransitionPart] {
+        func parts(_ piece: GlassMemory.Piece, in here: GlassMemory.Layout, towards there: GlassMemory.Layout, from site: KeyPath<GlassMemory.Piece, CGRect>) -> [TransitionPart] {
             func gap(_ a: CGRect, _ b: CGRect) -> CGFloat { hypot(max(a.minX - b.maxX, b.minX - a.maxX, 0), max(a.minY - b.maxY, b.minY - a.maxY, 0)) }
-            var near: Set<Int> = [], ends = [place]
+            var near: Set<Int> = [], ends = [piece[keyPath: site]]
             while let end = ends.popLast() {
-                for (id, piece) in here.pieces where !near.contains(id) && gap(end, piece.place) <= spacing + 0.01 { near.insert(id); ends.append(piece.place) }
+                for (id, piece) in here.pieces where !near.contains(id) && gap(end, piece[keyPath: site]) <= spacing + 0.01 { near.insert(id); ends.append(piece[keyPath: site]) }
             }
-            let nearest = near.intersection(stayed).map { ($0, gap(place, here.pieces[$0]!.place)) }.min { ($0.1, $0.0) < ($1.1, $1.0) }
+            let nearest = near.intersection(stayed).map { ($0, gap(piece[keyPath: site], here.pieces[$0]![keyPath: site])) }.min { ($0.1, $0.0) < ($1.1, $1.0) }
             if let nearest {
                 sources.insert(here.pieces[nearest.0]!.view)
-                let source = there.pieces[nearest.0]!.place
+                let source = there.pieces[nearest.0]!.place, place = piece.place
                 return [.glass(offset: CGSize(width: source.midX - place.midX, height: source.midY - place.midY), scale: 0.35)]
             }
             let shift = before.pieces.isEmpty ? CGSize.zero : CGSize(width: here.origin.x - there.origin.x, height: here.origin.y - there.origin.y)
@@ -387,11 +394,11 @@ private final class GlassContainerItem: UnaryItem {
         for (id, piece) in now.pieces { 
             if before.pieces[id] != nil { arriving[piece.view] = [.opacity] } else if let start = twin(piece, before, without: now) {
                 arriving[piece.view] = [.turnFrom(start.offsetBy(dx: -piece.place.minX, dy: -piece.place.minY))]
-            } else { arriving[piece.view] = parts(piece.place, in: now, towards: before) }
+            } else { arriving[piece.view] = parts(piece, in: now, towards: before, from: \.home) }
         }
         for (id, piece) in before.pieces where now.pieces[id] == nil { 
             leaving[piece.view] = twin(piece, now, without: before).map { [.turnInto(offset: CGSize(width: $0.midX - piece.place.midX, height: $0.midY - piece.place.midY))] }
-                ?? parts(piece.place, in: before, towards: now)
+                ?? parts(piece, in: before, towards: now, from: \.place)
         }
         /// Returns the glass in the node. A row with several pieces that comes or goes doesn't fade as a whole. What only lies
         /// around a piece, such as its light under a finger, moves with it.

@@ -49,7 +49,7 @@ NSFormattingUnitStyle Formatter.UnitStyle|NSFormattingContext Formatter.Context|
 NSDateComponentsFormatterZeroFormattingBehavior DateComponentsFormatter.ZeroFormattingBehavior|NSDateIntervalFormatterStyle DateIntervalFormatter.Style
 NSPredicateOperatorType NSComparisonPredicate.Operator|NSComparisonPredicateModifier NSComparisonPredicate.Modifier
 NSComparisonPredicateOptions NSComparisonPredicate.Options|NSCompoundPredicateType NSCompoundPredicate.LogicalType
-NSExpressionType NSExpression.ExpressionType|NSPointerFunctionsOptions NSPointerFunctions.Options|NSRoundingMode NSDecimalNumber.RoundingMode|NSXMLParserError XMLParser.ErrorCode
+NSExpressionType NSExpression.ExpressionType|NSPointerFunctionsOptions NSPointerFunctions.Options|NSRoundingMode NSDecimalNumber.RoundingMode|NSCalculationError NSDecimalNumber.CalculationError|NSXMLParserError XMLParser.ErrorCode
 NSTaskTerminationReason Process.TerminationReason|NSTimeZoneNameStyle NSTimeZone.NameStyle|NSISO8601DateFormatOptions ISO8601DateFormatter.Options
 NSTextCheckingType NSTextCheckingResult.CheckingType'''
 TYPEDEFS = {'NSExceptionName': 'NSExceptionName', 'NSKeyValueChangeKey': 'NSKeyValueChangeKey', 'NSNotificationName': 'NSNotification.Name', 'NSRunLoopMode': 'RunLoop.Mode', 'NSStreamPropertyKey': 'Stream.PropertyKey', 'NSStreamSocketSecurityLevel': 'StreamSocketSecurityLevel', 'NSStreamSOCKSProxyConfiguration': 'StreamSOCKSProxyConfiguration', 'NSStreamSOCKSProxyVersion': 'StreamSOCKSProxyVersion', 'NSAttributedStringKey': 'NSAttributedString.Key',
@@ -156,7 +156,9 @@ with open(os.path.join(out, 'Foundation.apinotes'), 'w') as f:
     # Every object has it in GNUstep. In Swift it would be `handle(_:)`, and an app's own `#selector(handle)` ambiguous.
     f.write("- Name: NSObject\n  Methods:\n  - Selector: 'handlePortMessage:'\n" + hidden.format('Instance'))
     f.write('- Name: NSNumber\n' + decimal)
-    f.write("- Name: NSDecimalNumber\n  Methods:\n  - Selector: 'initWithDecimal:'\n" + hidden.format('Instance') + decimal
+    f.write("- Name: NSDecimalNumber\n  Methods:\n  - Selector: 'initWithDecimal:'\n" + hidden.format('Instance')
+            + "  - Selector: 'decimalNumberByRaisingToPower:'\n    MethodKind: Instance\n    SwiftName: 'raising(toThePower:)'\n"
+            + "  - Selector: 'decimalNumberByRaisingToPower:withBehavior:'\n    MethodKind: Instance\n    SwiftName: 'raising(toThePower:withBehavior:)'\n" + decimal
             + '  - Name: notANumber\n    PropertyKind: Class\n    SwiftName: notANumber\n')
     f.write('- Name: NSKeyedUnarchiver\n  Methods:\n')
     for m in 'Class:', 'Classes:': f.write(f"  - Selector: 'unarchivedObjectOf{m}fromData:error:'\n" + hidden.format('Class'))
