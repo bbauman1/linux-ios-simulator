@@ -14,6 +14,12 @@ extension OutputStream {
   @_silgen_name("tapsim_output_stream_error") public func _safeError() -> (any Error)? { streamStatus == .error ? foundationsError() : nil }
 }
 
+// The opposite of a built-in set, such as CharacterSet.alphanumerics.inverted, couldn't be changed: adding or removing a character
+// stopped the program. This one is found before Foundation's own. Inverting a copy in place gives a set that can be changed.
+extension CharacterSet {
+  @_silgen_name("$s10Foundation12CharacterSetV8invertedACvg") public func _changeableInverted() -> CharacterSet { var c = self; c.invert(); return c }
+}
+
 // A Double without a fraction is written as "1.0". Apple writes "1".
 extension NSNumber {
   @_silgen_name("$s10Foundation8NSNumberC11descriptionSSvg") private func foundationsDescription() -> String

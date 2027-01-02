@@ -91,6 +91,10 @@ nonisolated(unsafe) private var fired = 0, released = 0, seen: [String] = [], to
   }
 
   static func values() {
+  let lent = (0..<20).map { Unmanaged.passUnretained(URL(fileURLWithPath: "/tmp/bank \($0).sf2") as CFURL) }, name = Unmanaged.passUnretained("a name that is long enough" as CFString)
+  let busy = (0..<2000).map { NSString(string: "other object \($0)") }
+  check(lent.enumerated().allSatisfy { ($1.takeUnretainedValue() as URL).path == "/tmp/bank \($0).sf2" } && name.takeUnretainedValue() as String == "a name that is long enough" && busy.count == 2000, "objects from a cast, lent to C")
+
     var n: Int32 = 1234; let number = CFNumberCreate(nil, .sInt32Type, &n)!
     var back = 0.0; same(CFNumberGetValue(number, .doubleType, &back), true, "number"); same(back, 1234, "number as double")
     same(CFNumberIsFloatType(1.5 as NSNumber), true, "is a float"); same(CFNumberCompare(1 as NSNumber, 2 as NSNumber, nil), .compareLessThan, "compare numbers")

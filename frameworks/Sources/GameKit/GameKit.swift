@@ -1,6 +1,7 @@
 // The names of Apple's GameKit, as its public documentation lists them. Nothing here does anything by itself:
 // what the framework needs (a sensor, a service, another device) does not exist on Linux, so it reports that it is not available.
 @_exported import Foundation
+@_exported import GameplayKit  // as on Apple's systems: apps use its random numbers with only this import
 @_exported import UIKit
 
 func _missing<T>(_ what: String = #function) -> T { fatalError("GameKit: \(what) is not available on Linux") }

@@ -6,11 +6,11 @@ import Foundation
 
 public typealias MTAudioProcessingTapCreationFlags = UInt32
 public typealias MTAudioProcessingTapFlags = UInt32
-public typealias MTAudioProcessingTapInitCallback = (MTAudioProcessingTap, UnsafeMutableRawPointer?, UnsafeMutablePointer<UnsafeMutableRawPointer?>) -> Void
-public typealias MTAudioProcessingTapPrepareCallback = (MTAudioProcessingTap, CMItemCount, UnsafePointer<AudioStreamBasicDescription>) -> Void
-public typealias MTAudioProcessingTapProcessCallback = (MTAudioProcessingTap, CMItemCount, MTAudioProcessingTapFlags, UnsafeMutablePointer<AudioBufferList>, UnsafeMutablePointer<CMItemCount>, UnsafeMutablePointer<MTAudioProcessingTapFlags>) -> Void
-public typealias MTAudioProcessingTapUnprepareCallback = (MTAudioProcessingTap) -> Void
-public typealias MTAudioProcessingTapFinalizeCallback = (MTAudioProcessingTap) -> Void
+public typealias MTAudioProcessingTapInitCallback = @Sendable (MTAudioProcessingTap, UnsafeMutableRawPointer?, UnsafeMutablePointer<UnsafeMutableRawPointer?>) -> Void
+public typealias MTAudioProcessingTapPrepareCallback = @Sendable (MTAudioProcessingTap, CMItemCount, UnsafePointer<AudioStreamBasicDescription>) -> Void
+public typealias MTAudioProcessingTapProcessCallback = @Sendable (MTAudioProcessingTap, CMItemCount, MTAudioProcessingTapFlags, UnsafeMutablePointer<AudioBufferList>, UnsafeMutablePointer<CMItemCount>, UnsafeMutablePointer<MTAudioProcessingTapFlags>) -> Void
+public typealias MTAudioProcessingTapUnprepareCallback = @Sendable (MTAudioProcessingTap) -> Void
+public typealias MTAudioProcessingTapFinalizeCallback = @Sendable (MTAudioProcessingTap) -> Void
 public let kMTAudioProcessingTapCreationFlag_PreEffects: MTAudioProcessingTapCreationFlags = 1, kMTAudioProcessingTapCreationFlag_PostEffects: MTAudioProcessingTapCreationFlags = 2
 public let kMTAudioProcessingTapFlag_StartOfStream: MTAudioProcessingTapFlags = 0x100, kMTAudioProcessingTapFlag_EndOfStream: MTAudioProcessingTapFlags = 0x200
 public let kMTAudioProcessingTapCallbacksVersion_0: Int32 = 0

@@ -90,12 +90,28 @@ import Testing
         #expect(made.flatMap(readText) == "let made = \"it's better\"")
     }
 
+    @Test func sourcesFromAPackageInsideTheFolder() throws {
+        let other = "// swift-tools-version: 5.9\nimport PackageDescription\nlet package = Package(name: \"Other\", targets: [.target(name: \"Other\")])"
+        let folder = try write([
+            "Package.swift": """
+            // swift-tools-version: 5.9
+            import PackageDescription
+            let package = Package(name: "Keys", targets: [.target(name: "Keys", sources: ["Keys.swift", "other/Sources/Other/Digest.swift"])])
+            """,
+            "Sources/Keys/Keys.swift": "public struct Key: Digest {}", "Sources/Keys/other/Package.swift": other,
+            "Sources/Keys/other/Sources/Other/Digest.swift": "public protocol Digest {}", "Sources/Keys/other/Sources/Other/More.swift": "this is not Swift",
+        ])
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        let result = try simbuild("build", folder)
+        #expect(result.status == 0, "\(result.output)\(result.errors)")
+    }
+
     @Test func resourcesThatAreLeftOutOfGit() throws {
         let folder = try write([
             "Package.swift": """
             // swift-tools-version: 5.9
             import PackageDescription
-            let package = Package(name: "Songs", targets: [.target(name: "Songs", resources: [.process("Resources/")])])
+            let package = Package(name: "Songs", targets: [.target(name: "Songs", resources: [.process("Resources/"), .copy("Sounds")])])
             """,
             "Sources/Songs/Resources/.gitkeep": "", "Sources/Songs/Songs.swift": "import Foundation\npublic let bundle = Bundle.module",
         ])
