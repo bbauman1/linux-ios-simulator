@@ -18,12 +18,29 @@ PLAIN = {'Int': 'size_t', 'UInt': 'size_t', 'Int32': 'int32_t', 'UInt32': 'uint3
 CALLBACKS = {'CVPixelBufferReleaseBytesCallback': '(UnsafeMutableRawPointer?, UnsafeRawPointer?)',
              'CVPixelBufferReleasePlanarBytesCallback': '(UnsafeMutableRawPointer?, UnsafeRawPointer?, Int, Int, UnsafeMutablePointer<UnsafeRawPointer?>?)'}
 
+# Kinds that Swift has inside of a class and C doesn't
+NESTED = {'SceneKit': {'SCNGeometrySource.Semantic': 'SCNGeometrySourceSemantic', 'SCNMaterial.LightingModel': 'SCNLightingModel', 'SCNLight.LightType': 'SCNLightType', 'SCNParticleSystem.ParticleProperty': 'SCNParticleProperty',
+                       'SCNPhysicsShape.Option': 'SCNPhysicsShapeOption', 'SCNPhysicsShape.ShapeType': 'SCNPhysicsShapeType', 'SCNPhysicsWorld.TestOption': 'SCNPhysicsTestOption', 'SCNPhysicsWorld.TestSearchMode': 'SCNPhysicsTestSearchMode',
+                       'SCNScene.LoadingOption': 'SCNSceneSourceLoadingOption', 'SCNSceneSource.LoadingOption': 'SCNSceneSourceLoadingOption', 'SCNSceneSource.AnimationImportPolicy': 'SCNSceneSourceAnimationImportPolicy', 'SCNScene.Attribute': 'SCNSceneAttribute', 'SCNView.Option': 'SCNViewOption'}}
+def outside(n, text):
+    """Puts them next to the class, which keeps its own name for each."""
+    for full, c in NESTED.get(n, {}).items():
+        name = full.split('.')[1]; m = re.search(rf'^  public struct {name}: RawRepresentable.*?^  \}}\n', text, re.M | re.S)
+        if m:
+            owner = re.findall(r'^(?:public|open)? ?(?:final )?(?:class|extension) (\w+)', text[:m.start()], re.M)[-1]
+            if owner == full.split('.')[0]:
+                mine = re.sub('^  ', '', m[0], flags=re.M).replace(f'struct {name}:', f'struct {c}:').replace(f' {name}(rawValue', ' Self(rawValue')
+                rest = re.sub(rf'(?<![\w.]){name}\b(?!:)', c, text[:m.start()] + '\0' + text[m.end():])
+                text = rest.replace('\0', f'  public typealias {name} = {c}\n') + '\n' + mine
+        text = re.sub(rf'\b{re.escape(full)}\b', c, text)
+    return text
 def prepare(n, text):
     """Classes that are Swift's alone get NSObject above them, which compares and hashes by itself."""
     for c in CLASSES.get(n, {}):
         text = re.sub(rf'^(public (?:final )?class {c}: )(?!NSObject)(?:Hashable, )?', r'\1NSObject, ', text, flags=re.M)
     if n == 'CoreVideo':
         text = re.sub(r'^  public static func == \(a: CVBuffer.*\n  public func hash\(into.*\n', '', text, flags=re.M)
+    text = outside(n, text)
     if n == 'CoreImage':   # An app's own filter keeps its inputs in properties.
         own = 'recipe == nil && key.first.map { responds(to: Selector(%s)) } == true'
         text = text.replace('forKey key: String) { values[key] = value }', 'forKey key: String) { if ' + own % '"set" + $0.uppercased() + key.dropFirst() + ":"' + ' { super.setValue(value, forKey: key) } else { values[key] = value } }')

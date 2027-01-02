@@ -98,7 +98,7 @@ def coreaudiotypes(): modules('CoreAudioCTypes', 'CoreMIDITypes'); return []
 # compiler/overlay/objc/NAME.h has what such a header can't: structures, sets of choices and delegates, for Swift too. NAME.swift is compiled along.
 OBJC = {'DeviceCheck', 'MapKit', 'SafariServices', 'StoreKit', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit'}
 # Of these, Objective-C gets everything that it can express, under the names in objc/NAME.names. share.py says how. objc/NAME.more.h has what comes after the classes.
-SHARED = {'SpriteKit': ['Metal', 'IOSurface'], 'IOSurface': [], 'Metal': ['IOSurface'], 'CoreVideo': ['Metal', 'IOSurface'], 'CoreImage': ['CoreVideo', 'Metal', 'IOSurface'], 'ModelIO': [], 'MetalPerformanceShaders': ['Metal'], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
+SHARED = {'SceneKit': ['SpriteKit', 'CoreImage', 'CoreVideo', 'ModelIO', 'Metal', 'IOSurface'], 'SpriteKit': ['Metal', 'IOSurface'], 'IOSurface': [], 'Metal': ['IOSurface'], 'CoreVideo': ['Metal', 'IOSurface'], 'CoreImage': ['CoreVideo', 'Metal', 'IOSurface'], 'ModelIO': [], 'MetalPerformanceShaders': ['Metal'], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
 def shared(n, files=None):
     read = lambda p: open(p).read() if os.path.exists(p) else ''
     return share.Shared({f: refs.prepare(n, re.sub(r'^#if !canImport\(\w+\)\n(?:(?!#(?:else|if|endif)).*\n)*#endif\n', '', open(f).read(), flags=re.M)) for f in files or swift_files(folder(n))}, read(f'{here}/objc/{n}.names'), read(own(n)), [shared(o) for o in SHARED[n]], n == 'Metal')
@@ -143,7 +143,7 @@ def header(n, files):
         with open(types, 'w') as f: f.write((open(own(n)).read() if os.path.exists(own(n)) else '#import <Foundation/Foundation.h>\n') + '\n'.join(s.header) + '\n')
     has = os.path.exists(types); flags = []; parts = ''; exports = '  export *\n'
     if n in SHARED:   # Only what the Swift module passes on too. Core Video's users don't get all of Metal's operators.
-        exports = ''.join(f'  export {m}\n' for m in sorted({'Foundation', *(['UIKit'] if n == 'MetalKit' else []), *re.findall(r'^@_exported import (\w+)', '\n'.join(open(f).read() for f in files), re.M)}))
+        exports = ''.join(f'  export {m}\n' for m in sorted({'Foundation', *{'MetalKit': ['UIKit'], 'SceneKit': ['Metal', 'SpriteKit', 'UIKit']}.get(n, []), *re.findall(r'^@_exported import (\w+)', '\n'.join(open(f).read() for f in files), re.M)}))
     def module(*names):
         with open(d + '/module.modulemap', 'w') as f: f.write(f'module {n} [system] {{\n' + ''.join(f'  header "{h}"\n' for h in names) + f'{parts}{exports}  link "swift{n}"\n}}\n')
     old = f'{fw}/modules/{n}/module.modulemap'

@@ -1,10 +1,11 @@
 // An Objective-C library that takes and hands over Metal's objects, as Swift sees it
 #import <MetalKit/MetalKit.h>
+#import <SceneKit/SceneKit.h>
 #import <MetalPerformanceShaders/MetalPerformanceShaders.h>
 #import <CoreVideo/CVMetalTexture.h>
 #import <CoreImage/CoreImage.h>
 NS_ASSUME_NONNULL_BEGIN
-@interface Painter : NSObject <MTKViewDelegate>
+@interface Painter : NSObject <MTKViewDelegate, SCNSceneRendererDelegate>
 - (instancetype)initWithDevice:(id<MTLDevice>)device;
 @property(nonatomic, readonly) id<MTLDevice> device;
 @property(nonatomic) MTLPixelFormat format;
@@ -22,6 +23,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// The picture in opposite colors, in a pixel buffer from a pool
 - (nullable CVPixelBufferRef)invert:(CVPixelBufferRef)pixels CF_RETURNS_RETAINED;
 - (size_t)widthOf:(nullable CVPixelBufferRef)pixels;
+/// A red box of SceneKit's, drawn in a texture
+- (id<MTLTexture>)boxIn:(SCNScene *)scene side:(NSUInteger)side;
+@property(nonatomic, readonly) int updates;
 @end
 // Subclasses of classes that are Swift's here
 @interface PaintFilter : CIFilter

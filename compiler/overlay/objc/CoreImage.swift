@@ -42,11 +42,6 @@ extension CIVector {
 extension CIContext {
   @objc(context) public class func _objc_make() -> CIContext { CIContext() }
   @objc(contextWithOptions:) public class func _objc_make(_ o: [CIContextOption: Any]?) -> CIContext { CIContext(options: o) }
-  @objc(contextWithCGContext:options:) public class func _objc_make(_ c: CGContext, _ o: [CIContextOption: Any]?) -> CIContext { CIContext(cgContext: c, options: o) }
-  @objc(contextWithMTLDevice:) public class func _objc_make(_ d: any MTLDevice) -> CIContext { CIContext(mtlDevice: d) }
-  @objc(contextWithMTLDevice:options:) public class func _objc_make(_ d: any MTLDevice, _ o: [CIContextOption: Any]?) -> CIContext { CIContext(mtlDevice: d, options: o) }
-  @objc(contextWithMTLCommandQueue:) public class func _objc_make(queue q: any MTLCommandQueue) -> CIContext { CIContext(mtlCommandQueue: q) }
-  @objc(contextWithMTLCommandQueue:options:) public class func _objc_make(queue q: any MTLCommandQueue, _ o: [CIContextOption: Any]?) -> CIContext { CIContext(mtlCommandQueue: q, options: o) }
   // Core Image draws on the processor here, whatever the context is made for.
   @objc(contextWithEAGLContext:) public class func _objc_make(gl c: AnyObject) -> CIContext { CIContext() }
   @objc(contextWithEAGLContext:options:) public class func _objc_make(gl c: AnyObject, _ o: [CIContextOption: Any]?) -> CIContext { CIContext(options: o) }
@@ -56,7 +51,6 @@ extension CIFilter {
   @objc(filterWithName:withInputParameters:) public class func _objc_make(_ n: String, _ p: [String: Any]?) -> CIFilter? { CIFilter(name: n, parameters: p) }
 }
 extension CIDetector {
-  @objc(detectorOfType:context:options:) public class func _objc_make(_ t: String, _ c: CIContext?, _ o: [String: Any]?) -> CIDetector? { CIDetector(ofType: t, context: c, options: o) }
 }
 // For a filter written in Objective-C. See MetalKit.swift.
 @_silgen_name("SIMMakeObject") private func make(_ type: AnyClass) -> Unmanaged<AnyObject>

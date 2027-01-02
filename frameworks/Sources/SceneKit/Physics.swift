@@ -281,7 +281,7 @@ open class SCNPhysicsWorld: NSObject {
     let before = touching; touching = [:]; var news: [(Bool, SCNPhysicsContact)] = []
     for c in list.prefix(count) { if let one = contact(c), let a = c.a, let b = c.b { let p = Pair(a, b); touching[p] = one; news.append((before[p] == nil, one)) } }
     let gone = before.filter { touching[$0.key] == nil }
-    if let d = contactDelegate { for (new, c) in news { if new { d.physicsWorld(self, didBegin: c) } else { d.physicsWorld(self, didUpdate: c) } }; for c in gone.values { d.physicsWorld(self, didEnd: c) } }
+    if contactDelegate != nil { for (new, c) in news { if new { contactDelegate?.physicsWorld(self, didBegin: c) } else { contactDelegate?.physicsWorld(self, didUpdate: c) } }; for c in gone.values { contactDelegate?.physicsWorld(self, didEnd: c) } }
     return moving
   }
   private func pull(_ fields: [(SCNPhysicsField, simd_float4x4)]) {

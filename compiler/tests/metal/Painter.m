@@ -76,6 +76,18 @@
   CVBufferSetAttachment(out, CFSTR("by"), CFSTR("Objective-C"), kCVAttachmentMode_ShouldPropagate);
   return CVPixelBufferGetIOSurface(out) ? out : NULL;
 }
+- (void)renderer:(id<SCNSceneRenderer>)renderer updateAtTime:(NSTimeInterval)time { _updates += renderer.scene != nil; }  // one of its optional methods
+- (id<MTLTexture>)boxIn:(SCNScene *)scene side:(NSUInteger)side {
+  SCNNode *box = [SCNNode nodeWithGeometry:[SCNBox boxWithWidth:1 height:1 length:1 chamferRadius:0]], *eye = [SCNNode node];
+  box.name = @"box"; box.geometry.firstMaterial.lightingModelName = SCNLightingModelConstant; box.geometry.firstMaterial.diffuse.contents = UIColor.redColor;
+  eye.camera = [SCNCamera camera]; eye.position = SCNVector3Make(0, 0, 3); [scene.rootNode addChildNode:box]; [scene.rootNode addChildNode:eye];
+  MTLTextureDescriptor *t = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:side height:side mipmapped:NO]; t.usage = MTLTextureUsageRenderTarget;
+  MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor renderPassDescriptor]; pass.colorAttachments[0].texture = [_device newTextureWithDescriptor:t]; pass.colorAttachments[0].loadAction = MTLLoadActionClear;
+  SCNRenderer *renderer = [SCNRenderer rendererWithDevice:_device options:nil]; renderer.scene = scene; renderer.pointOfView = eye; renderer.delegate = self;
+  id<MTLCommandBuffer> buffer = [[_device newCommandQueue] commandBuffer];
+  [renderer renderAtTime:0 viewport:CGRectMake(0, 0, side, side) commandBuffer:buffer passDescriptor:pass]; [buffer commit]; [buffer waitUntilCompleted];
+  return pass.colorAttachments[0].texture;
+}
 - (size_t)widthOf:(CVPixelBufferRef)pixels { return pixels ? CVPixelBufferGetWidth(pixels) : 0; }
 - (void)drawInMTKView:(MTKView *)view { _drawn++; }
 - (void)mtkView:(MTKView *)view drawableSizeWillChange:(CGSize)size {}

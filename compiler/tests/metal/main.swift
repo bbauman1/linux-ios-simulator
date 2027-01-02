@@ -1,5 +1,6 @@
 // Swift and an Objective-C library work with the same Metal objects, in both directions.
 import MetalKit
+import SceneKit
 import Painter
 import CoreImage
 import CoreVideo
@@ -56,4 +57,9 @@ MainActor.assumeIsolated {
   }
   precondition(held == nil)
   print("ok Pixel buffers and Core Image's filters")
+  let scene = SCNScene(), picture = painter.box(in: scene, side: 40); var middle = [UInt8](repeating: 0, count: 4), corner = middle
+  picture.getBytes(&middle, bytesPerRow: 160, from: MTLRegionMake2D(20, 20, 1, 1), mipmapLevel: 0); picture.getBytes(&corner, bytesPerRow: 160, from: MTLRegionMake2D(1, 1, 1, 1), mipmapLevel: 0)
+  precondition(scene.rootNode.childNode(withName: "box", recursively: false)?.geometry is SCNBox && painter.updates == 1)
+  precondition(middle[0] > 200 && middle[1] < 80 && corner[0] < 20, "\(middle) \(corner)")
+  print("ok SceneKit from Objective-C")
 }

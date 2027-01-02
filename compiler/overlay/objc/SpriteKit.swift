@@ -11,11 +11,6 @@ extension SKSpriteNode {
   @objc(spriteNodeWithColor:size:) public class func _objc_make(_ c: UIColor, _ s: CGSize) -> SKSpriteNode { SKSpriteNode(color: c, size: s) }
 }
 extension SKLabelNode {
-  @objc(labelNodeWithText:) public class func _objc_make(_ t: String?) -> SKLabelNode { SKLabelNode(text: t) }
   @objc(labelNodeWithFontNamed:) public class func _objc_make(font n: String?) -> SKLabelNode { SKLabelNode(fontNamed: n) }
 }
-extension SKTexture {
-  @objc(textureWithImageNamed:) public class func _objc_make(_ n: String) -> SKTexture { SKTexture(imageNamed: n) }
-  @objc(textureWithImage:) public class func _objc_make(_ i: UIImage) -> SKTexture { SKTexture(image: i) }
-  @objc(textureWithCGImage:) public class func _objc_make(cg i: CGImage) -> SKTexture { SKTexture(cgImage: i) }
-}
+extension SKPhysicsBody { @objc(bodyWithEdgeLoopFromPath:) public class func _objc_make(loop p: CGPath) -> SKPhysicsBody { SKPhysicsBody(edgeLoopFrom: p) } }
