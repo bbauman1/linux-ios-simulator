@@ -37,6 +37,7 @@ private let keys: [String: [String]] = [
         // `isEqual` of any two values, asked as objects
         let (one, same, other): (Any, Any, Any) = ("a", "a", "b")
         precondition((one as AnyObject).isEqual(same as AnyObject) && !(one as AnyObject).isEqual(other as AnyObject))
+        precondition((one as AnyObject).isEqual?(same) ?? false); precondition((one as AnyObject).isEqual?(other) == false)
         let (word, look): (String, [NSAttributedString.Key: Any]) = ("wide", [.font: UIFont.systemFont(ofSize: 20)])
         precondition((word as AnyObject).size(withAttributes: look).width > 20)
         // A document tells other files' readers and writers where it is

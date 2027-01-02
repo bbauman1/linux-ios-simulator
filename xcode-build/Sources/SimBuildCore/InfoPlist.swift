@@ -164,6 +164,8 @@ public struct InfoPlistSpec: Codable {
                 result[key] = old.merging(new) { $1 }
             } else { result[key] = value.plist }
         }
+        // Foundation for Linux finds no translations at all when this is written zh_Hans and the folder is zh-Hans.lproj.
+        if let language = result["CFBundleDevelopmentRegion"] as? String { result["CFBundleDevelopmentRegion"] = language.replacingOccurrences(of: "_", with: "-") }
         try Files.writeIfChanged(try PropertyListSerialization.data(fromPropertyList: result, format: .xml, options: 0), to: path)
     }
 

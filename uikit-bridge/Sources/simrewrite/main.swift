@@ -409,6 +409,10 @@ final class Rewriter: SyntaxVisitor {
 
     private func blank(_ n: some SyntaxProtocol) { edits.append((range(n), "")) }
     /// Swift 6.3 gives up on `isOn ? model.open(path:) : nil` in a view when the function wanted is on the main actor. With `.none` it doesn't.
+    override func visit(_ n: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
+        edits += protocolNumber(n, imports)
+        return .visitChildren
+    }
     override func visit(_ n: NilLiteralExprSyntax) -> SyntaxVisitorContinueKind {
         guard let all = n.parent?.as(ExprListSyntax.self), let i = all.index(of: ExprSyntax(n)), i != all.startIndex,
               let choice = all[all.index(before: i)].as(UnresolvedTernaryExprSyntax.self),
@@ -1068,7 +1072,11 @@ final class Rewriter: SyntaxVisitor {
         if ["responds", "perform"].contains(name), base.is(DeclReferenceExprSyntax.self), objects.contains(text), let c = n.parent?.as(FunctionCallExprSyntax.self), c.calledExpression.id == n.id { edits.append((range(base), "(\(text) as! NSObject)")) }
         // `(a as AnyObject).isEqual(b)`
         if name == "isEqual", let c = base.as(TupleExprSyntax.self), c.elements.count == 1, c.elements.first!.trimmedDescription.hasSuffix(" as AnyObject") {
-            let end = range(c.elements.first!).upperBound; edits.append((end..<end, " as! NSObject"))
+            let end = range(c.elements.first!).upperBound
+            // `(a as AnyObject).isEqual?(b)` asks whether the object has the method.
+            if let asked = n.parent?.as(OptionalChainingExprSyntax.self) {
+                edits += [(end..<end, " as? NSObject"), (range(base).upperBound..<range(base).upperBound, "?"), (range(asked.questionMark), "")]
+            } else { edits.append((end..<end, " as! NSObject")) }
         }
         // `case (let a?, let b?): a.isEqual(b)`, where the function's parameters are AnyObject
         if name == "isEqual", base.is(DeclReferenceExprSyntax.self), objects.contains(text) || comparesObjects(n) { edits.append((range(base), "(\(text) as! NSObject)")) }
@@ -1707,6 +1715,14 @@ func optionalPair(_ n: ReturnStmtSyntax) -> [(Range<Int>, String)] {
     return [(r.lowerBound..<r.lowerBound, ".some("), (r.upperBound..<r.upperBound, ")")]
 }
 /// All that the compiler that knows Objective-C needs
+/// Linux's headers have the numbers of protocols as Int, so a file that sees these and Apple's wouldn't compile.
+func protocolNumber(_ n: DeclReferenceExprSyntax, _ imports: Set<String>) -> [(Range<Int>, String)] {
+    let name = n.baseName.text
+    guard name.hasPrefix("IPPROTO_"), ["IP", "ICMP", "TCP", "UDP", "IPV6", "ICMPV6", "RAW"].contains(String(name.dropFirst(8))), imports.contains("Darwin"),
+          n.parent?.is(MemberAccessExprSyntax.self) != true else { return [] }
+    return [(range(n), "Darwin." + name)]
+}
+
 final class FontCasts: SyntaxVisitor {
     let imports: Set<String>
     var edits: [(Range<Int>, String)] = []
@@ -1723,6 +1739,7 @@ final class FontCasts: SyntaxVisitor {
     }
     override func visit(_ n: DeclReferenceExprSyntax) -> SyntaxVisitorContinueKind {
         if ["mode_t", "off_t"].contains(n.baseName.text), imports.contains("Foundation"), n.parent?.is(MemberAccessExprSyntax.self) != true { edits.append((range(n), "Foundation.\(n.baseName.text)")) }
+        edits += protocolNumber(n, imports)
         // The bits of a file's mode have the type of `mode_t`, see below.
         if n.parent?.is(MemberAccessExprSyntax.self) != true, imports.contains("Foundation"), modeBits.contains(n.baseName.text) { edits.append((range(n), "Foundation." + n.baseName.text)) }
 // Reading it gives Linux's 32 bits next to modules that bring Dispatch along. An assignment stays as it is.

@@ -184,13 +184,14 @@ import Testing
         try FileManager.default.createDirectory(at: project.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(#"""
         { "configurations": ["Debug"], "targets": [{ "name": "Notes", "product-type": "application", "build-phases": ["compile-sources"],
-          "build-settings": { "PRODUCT_NAME": "Notes", "PRODUCT_BUNDLE_IDENTIFIER": "com.example.notes", "INFOPLIST_FILE": "Notes/Info.plist" } }] }
+          "build-settings": { "PRODUCT_NAME": "Notes", "PRODUCT_BUNDLE_IDENTIFIER": "com.example.notes", "INFOPLIST_FILE": "Notes/Info.plist", "DEVELOPMENT_LANGUAGE": "zh_Hans" } }] }
         """#.utf8).write(to: project)
         let options = LoadOptions(context: SettingsContext(configuration: "Debug"), locations: BuildLocations(root: folder.appendingPathComponent("out").path))
         let spec = InfoPlistSpec(target: try Workspace.load(folder.path, options: options).target(named: "Notes")), output = folder.appendingPathComponent("Info.plist")
         #expect(spec.source == nil && spec.missing?.hasSuffix("Notes/Info.plist") == true)
         try spec.write(to: output.path)
         #expect(NSDictionary(contentsOf: output)?["CFBundleIdentifier"] as? String == "com.example.notes")
+        #expect(NSDictionary(contentsOf: output)?["CFBundleDevelopmentRegion"] as? String == "zh-Hans")  // as its folder, zh-Hans.lproj
     }
 
     @Test func importsAreRecognised() {

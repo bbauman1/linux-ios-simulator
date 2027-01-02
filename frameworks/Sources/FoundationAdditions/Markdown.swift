@@ -1,5 +1,4 @@
 import Foundation
-import RegexBuilder
 
 public struct InlinePresentationIntent: OptionSet, Hashable, Codable, Sendable {
   public let rawValue: UInt
@@ -159,8 +158,8 @@ enum InlineMarkdown {
       if low.firstMatch(of: /^<![a-z]/) != nil { return ">" }
       if let tag = low.firstMatch(of: /^<\/?([a-z][a-z0-9]*)(?:\s|\/?>|$)/), htmlBlocks.contains(String(tag.1)) { return "" }
       // Any other tag has to stand alone in its line, and not go on with a paragraph.
-      let attributes = /(?:\s+[a-z_:][\w.:\-]*(?:\s*=\s*(?:[^\s"'=<>`]+|'[^']*'|"[^"]*"))?)*/
-      if !afterText, low.wholeMatch(of: Regex { "<"; /[a-z][a-z0-9\-]*/; attributes; /\s*\/?>\s*/ }) != nil || !afterText && low.wholeMatch(of: /<\/[a-z][a-z0-9\-]*\s*>\s*/) != nil { return "" }
+      let tag = /<[a-z][a-z0-9\-]*(?:\s+[a-z_:][\w.:\-]*(?:\s*=\s*(?:[^\s"'=<>`]+|'[^']*'|"[^"]*"))?)*\s*\/?>\s*/
+      if !afterText, low.wholeMatch(of: tag) != nil || !afterText && low.wholeMatch(of: /<\/[a-z][a-z0-9\-]*\s*>\s*/) != nil { return "" }
       return nil
     }
     private static let htmlBlocks: Set<String> = Set("""
