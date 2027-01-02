@@ -1,18 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000438,
-   "branch": "apps/third",
-   "sha": "e638791ff31df4fe14aa957261e74a6f2a361aab",
-   "title": "More gaps found with well-known SwiftUI apps",
-   "body": "More gaps found with well-known SwiftUI apps that nobody had tried (winston, Damus, bitchat, Construct, Feather, Meshtastic):\n\n- Foundation: `Scanner.scanUnsignedLongLong` and Core Foundation's allocator callbacks are there for the Objective-C compiler.\n- Darwin and os: task roles, when a process began, and activities (`os_activity_scope_enter` and friends).\n- UIKit: `UIActivityItemProvider`, `UIPressType`'s Swift name, and a scene delegate's `window` that is optional twice, as an app's delegate's already was. A share sheet's provider may override `activityViewControllerLinkMetadata`.\n- Packages with Objective-C: `CFReadStreamRef` and `CFWriteStreamRef` in headers, `sun_len`, more names of Secure Transport, and more of the crash reporter KSCrash's stand-in (its list of loaded libraries).\n- Packages that ask for `MemberImportVisibility` build with the Objective-C compiler, where C's names come from other modules than on a Mac. ConsoleKit builds as on Linux.\n- SwiftUI: an `Equatable` view with bindings compares what its bindings had when it was last drawn, so it follows them again. An app's own transition on a `Group` or `ForEach` applies to each view in it. Icons in lists have the sizes measured on iOS 27.2, also for resizable pictures and shapes, and nothing behind a `TabView` or a `NavigationStack` shows, also in the safe areas (measured too). Each of several views with an `anchorPreference` has an anchor of its own.\n- Foundation and system: item providers hand out `any NSSecureCoding`, files have their protection, `getopt_long` is there beside Foundation, `CFMessagePort` works within an app, Dispatch takes `@Sendable` work as on iOS in Swift 6, and Darwin has Apple's `__darwin_` names.\n- Headers of Objective-C packages: AVFAudio, ReplayKit, `TRUE` and `FALSE`, `CF_EXTERN_C_BEGIN`, and stand-ins that no longer clash with the names of an app.\n- Network and Security: one `SSLProtocol` for both compilers, the `sec_protocol_options` functions take C strings as on iOS, and their older names and `SecTrustEvaluateAsync` exist. Swift server packages such as AsyncHTTPClient need them.\n- MapKit and NearbyInteraction: a map's `userTrackingMode` can be set, and sessions take each kind of configuration.\n- Packages that import an Apple framework with `@preconcurrency` get the same leniency for Foundation, whose notification tokens are `Sendable` on iOS.\n- The source rewriter leaves a function's parameter alone when a member of the type has the same name.\n- `dlsym` with Apple's numbers for its special handles, written as `bitPattern: -2`, finds the function instead of ending the app.\n- Compiled libraries (static ones for the iOS Simulator) can use the network: sockets, `kqueue`, `sigaction` and `sysctl` with Apple's numbers and structures. bitchat's Tor library, written in Rust, starts.\n- The OpenSSL package's compiled framework is replaced by Linux's own OpenSSL 3.\n- Xcode projects: build scripts written as a list of lines run. Packages on SwiftNIO stay on sockets and don't see `Network`. `@import Darwin` and `@import MachO` work in Objective-C headers, with headers for the format of Apple's program files.\n- Foundation: an app's own `URLSession.data(for:)` and `String(localized:)` win over Foundation's, and `URLCache` can change its size in apps with Objective-C.\n- SwiftUI: a view that measures an anchor in `onAppear` gets its real size, not 0.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
-   "since": 1798897980.0858648,
-   "hurry": false,
-   "ok": "e638791ff31df4fe14aa957261e74a6f2a361aab",
-   "on": "97e1921290c8ae4eaea4debf60ae02202c95a88d",
-   "pull": 818
-  },
-  {
    "pr": 1000415,
    "branch": "xcode-build/more-apps-3",
    "sha": "737c483f71a9dbc7ddb627d72df7a2fbd0939c5f",
@@ -110,17 +98,6 @@
    "hurry": false,
    "ok": "4cf4e307ea2edd6b11b4c46770579ba6b74376e1",
    "on": "97e1921290c8ae4eaea4debf60ae02202c95a88d"
-  },
-  {
-   "pr": 1000440,
-   "branch": "rendering/engine",
-   "sha": "68f119b5ecb1d21743ea016f98e36eb20c61e624",
-   "title": "Less work for pages with glass and round corners, and glass on two threads",
-   "body": "Pages that slide or fade with glass and round corners need less work, and glass can be drawn by two threads at once.\n\n- A layer that begins with what is behind it, such as a bar of glass or material that fades out at its edge, was drawn on one core while the others waited. It is now drawn on all cores over a copy of the page, as layers with an image filter already were.\n- A clip with round corners is only worked out as a shape in the strips that hold its corners. Between them it is a rectangle.\n- An app can make a picture of a view while a frame with the same view is drawn, as snapshot tests do. With glass in it both changed the same kept map, and the app crashed. The second drawing now keeps nothing.\n\nChecked with the renderer's tests (a new one draws the same glass on two threads, and fails without the fix) and with the test apps that use glass, sheets and effects.\n\nAlso: a test that fails when a module under Foundation brings RegexBuilder along, which stopped swift-http-types from building (the check in the pull request with that fix didn't catch it), and 10 minutes for each app in `./tapsim test`, since the SwiftUI glass app needs over 5.",
-   "since": 1798898470.5696144,
-   "ok": "68f119b5ecb1d21743ea016f98e36eb20c61e624",
-   "on": "272b7f05d9cd7e3b76707e409cb82d9c2d26bf33",
-   "pull": 819
   },
   {
    "pr": 1000441,
@@ -306,13 +283,6 @@
  ],
  "failed": [],
  "landed": [
-  1000255,
-  1000255,
-  1000254,
-  1000250,
-  1000256,
-  1000241,
-  1000256,
   1000241,
   1000252,
   1000253,
@@ -505,7 +475,14 @@
   1000408,
   1000436,
   1000417,
-  1000401
+  1000401,
+  1000429,
+  1000408,
+  1000436,
+  1000417,
+  1000401,
+  1000438,
+  1000440
  ],
  "last": 1000447,
  "pulls": {
