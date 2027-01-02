@@ -73,4 +73,19 @@ __attribute__((constructor)) static void start(void) {
     add(self, name, observer, path, options, context);
     RepairPath(self, path, 0);
   } copy]));
+
+  // An object may go while something still observes it, since iOS 11. GNUstep raises an error there, and
+  // crashes while writing its text, which names the object that has gone. So what it kept goes first, unasked.
+  Class kept = NSClassFromString(@"_NSKVOObservationInfo");
+  Ivar map = class_getInstanceVariable(kept, "_keyObserverMap");
+  SEL leave = sel_registerName("dealloc");
+  Method leaving = map ? class_getInstanceMethod(kept, leave) : NULL;
+  if (!leaving) return;
+  void (*dealloc)(void *, SEL) = (void *)method_getImplementation(leaving);
+  ptrdiff_t place = ivar_getOffset(map);
+  method_setImplementation(leaving, imp_implementationWithBlock([^(void *self) {
+    void *observers = *(void **)((char *)self + place);
+    if (observers) [(__bridge NSMutableDictionary *)observers removeAllObjects];
+    dealloc(self, leave);
+  } copy]));
 }
