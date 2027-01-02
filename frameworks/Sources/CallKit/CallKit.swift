@@ -31,6 +31,7 @@ open class CXHandle: NSObject, NSCopying, @unchecked Sendable {
   open override func isEqual(_ object: Any?) -> Bool { (object as? CXHandle).map { $0.type == type && $0.value == value } ?? false }
   open override var hash: Int { value.hashValue }
   open func copy(with zone: NSZone? = nil) -> Any { self }
+  open func isEqual(to handle: CXHandle) -> Bool { type == handle.type && value == handle.value }
 }
 open class CXCallUpdate: NSObject, @unchecked Sendable {
   open var remoteHandle: CXHandle?, localizedCallerName: String?, supportsHolding = true, supportsGrouping = true, supportsUngrouping = true, supportsDTMF = true, hasVideo = false

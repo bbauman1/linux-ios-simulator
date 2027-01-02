@@ -6,6 +6,7 @@ CXAction
 CXAnswerCallAction
  fulfill(withDateConnected:) fulfillWithDateConnected:
 CXCall
+ isEqual(to:) isEqualToCall:
  isOnHold onHold
  isOutgoing outgoing
  uuid UUID
@@ -45,6 +46,7 @@ CXErrorCodeIncomingCallError = CXErrorCodeIncomingCallError.Code
 CXErrorCodeNotificationServiceExtensionError = CXErrorCodeNotificationServiceExtensionError.Code
 CXErrorCodeRequestTransactionError = CXErrorCodeRequestTransactionError.Code
 CXHandle
+ isEqual(to:) isEqualToHandle:
  init(type:value:) initWithType:value:
 CXHandleType = CXHandle.HandleType
 CXPlayDTMFCallAction

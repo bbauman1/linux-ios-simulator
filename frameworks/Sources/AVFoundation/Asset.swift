@@ -642,8 +642,10 @@ public func AVMakeRect(aspectRatio a: CGSize, insideRect r: CGRect) -> CGRect {
   return CGRect(x: r.midX - s.width / 2, y: r.midY - s.height / 2, width: s.width, height: s.height)
 }
 
+#if !SIM_OBJC_RUNTIME
 extension AVMetadataKey: _StringName {}
 extension AVMetadataKeySpace: _StringName {}
 extension AVMediaType: _StringName {}
 extension AVFileType: _StringName {}
 extension AVVideoCodecType: _StringName {}
+#endif
