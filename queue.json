@@ -50,7 +50,9 @@
    "sha": "12761ecb71c03f009b276999ffc9960d6a4ea128",
    "title": "39 more icons that open source SwiftUI apps use",
    "body": "39 more icons that open source SwiftUI apps use, such as moon phases, arrows around a line, iPad and MacBook, a treadmill and a kickboxer. 2,377 names in all. They are Phosphor Icons (MIT) or our own drawings in our general style; only their sizes and color layers were measured on Apple's simulator.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
-   "since": 1798869215.0047581
+   "since": 1798869215.0047581,
+   "ok": "12761ecb71c03f009b276999ffc9960d6a4ea128",
+   "on": "e10fdcc2e3892ade530974d0f3e693e1c3dd4e00"
   },
   {
    "pr": 1000325,
@@ -95,23 +97,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798870583.3307698,
-  "beat": 1798870583.3307698
+  "since": 1798870585.7042215,
+  "beat": 1798870585.7042215
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "7876eb5e",
-   "kind": "check",
-   "prs": [
-    1000324
-   ],
-   "shas": [
-    "12761ecb71c03f009b276999ffc9960d6a4ea128"
-   ],
-   "since": 1798869220.1518686,
-   "beat": 1798870566.6175
-  },
   {
    "by": "73ddce26",
    "kind": "check",
