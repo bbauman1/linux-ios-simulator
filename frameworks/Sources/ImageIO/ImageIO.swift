@@ -109,9 +109,9 @@ public enum CGImageSourceStatus: Int32, Sendable {
     case statusUnexpectedEOF = -5, statusInvalidData, statusUnknownType, statusReadingHeader, statusIncomplete, statusComplete
 }
 
-/// PNG, JPEG, WebP, GIF, HEIC, AVIF, TIFF, Windows bitmaps and icons.
+/// PNG, JPEG, WebP, GIF, HEIC, AVIF, TIFF, Targa, Photoshop, Windows bitmaps and icons.
 public final class CGImageSource: @unchecked Sendable {
-    fileprivate static let types = [SR_IMAGE_PNG.rawValue: "public.png", SR_IMAGE_JPEG.rawValue: "public.jpeg", SR_IMAGE_WEBP.rawValue: "org.webmproject.webp", SR_IMAGE_GIF.rawValue: "com.compuserve.gif", SR_IMAGE_TIFF.rawValue: "public.tiff", SR_IMAGE_BMP.rawValue: "com.microsoft.bmp", SR_IMAGE_ICO.rawValue: "com.microsoft.ico", SR_IMAGE_HEIC.rawValue: "public.heic", SR_IMAGE_AVIF.rawValue: "public.avif"]
+    fileprivate static let types = [SR_IMAGE_PNG.rawValue: "public.png", SR_IMAGE_JPEG.rawValue: "public.jpeg", SR_IMAGE_WEBP.rawValue: "org.webmproject.webp", SR_IMAGE_GIF.rawValue: "com.compuserve.gif", SR_IMAGE_TIFF.rawValue: "public.tiff", SR_IMAGE_BMP.rawValue: "com.microsoft.bmp", SR_IMAGE_ICO.rawValue: "com.microsoft.ico", SR_IMAGE_TGA.rawValue: "com.truevision.tga-image", SR_IMAGE_PSD.rawValue: "com.adobe.photoshop-image", SR_IMAGE_HEIC.rawValue: "public.heic", SR_IMAGE_AVIF.rawValue: "public.avif"]
     /// An opened file, freed when nobody uses it.
     fileprivate final class File {
         let ref: OpaquePointer
@@ -201,7 +201,7 @@ public func CGImageSourceGetStatusAtIndex(_ source: CGImageSource, _ index: Int)
     return index < count || all != .statusComplete ? all : .statusInvalidData
 }
 public func CGImageSourceRemoveCacheAtIndex(_ source: CGImageSource, _ index: Int) {}
-public func CGImageSourceCopyTypeIdentifiers() -> CFArray { ["public.png", "public.jpeg", "org.webmproject.webp", "com.compuserve.gif", "com.microsoft.bmp", "com.microsoft.ico", "public.tiff", "public.heic", "public.avif", "public.radiance"] as NSArray }
+public func CGImageSourceCopyTypeIdentifiers() -> CFArray { ["public.png", "public.jpeg", "org.webmproject.webp", "com.compuserve.gif", "com.microsoft.bmp", "com.microsoft.ico", "com.truevision.tga-image", "com.adobe.photoshop-image", "public.tiff", "public.heic", "public.avif", "public.radiance"] as NSArray }
 public func CGImageSourceCreateImageAtIndex(_ source: CGImageSource, _ index: Int, _ options: CFDictionary?) -> CGImage? {
     let factor = number((options as? [String: Any])?[kCGImageSourceSubsampleFactor as String]) ?? 1
     if let radiance = source.radiance {

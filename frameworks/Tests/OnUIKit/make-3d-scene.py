@@ -31,14 +31,19 @@ def place(name, at, *children, **more): return add({"$class": node, "name": add(
 def words(v):
     if isinstance(v, dict): return add({"$class": words_kind, "NS.keys": [add(k) for k in v], "NS.objects": [words(x) for x in v.values()]})
     if isinstance(v, list): return many(*[words(x) for x in v])
-    return add({"$class": data, "NS.data": v}) if isinstance(v, bytes) else add(v)
+    return add(v)  # bytes stand there as they are
 words_kind = kind("NSMutableDictionary")
 def moved(x): return (1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1)
 timing = {"speed": 1.0, "autoreverses": False, "removeOnCompletion": True, "duration": 2.0, "beginTime": 0.0, "timeOffset": 0.0, "fadeInDuration": 0.0, "fadeOutDuration": 0.0, "sceneTimeBased": False}
 steps = {"keytimes-data": struct.pack(">3d", 0, 1, 2), "values-data": struct.pack(">48f", *moved(0), *moved(8), *moved(10)), "values": {"accessor": {"componentsType": 11, "componentsPerValue": 1, "stride": 64, "offset": 0, "valuesCount": 3}}}
-walk = {"class": "group", "animation": {**timing, "repeatCount": float("inf"), "fillModeMask": 3, "channels": [{"animation": {**timing, "type": "keyframedAnimation", "repeatCount": 0.0, "keyframeController": steps}, "targetPath": ["/heel", "transform"]}]}}
+walk = {"class": "group", "animation": {**timing, "repeatCount": float("inf"), "fillModeMask": 3, "channels": [{"animation": {**timing, "type": "keyframedAnimation", "repeatCount": 0.0, "keyframeController": steps}, "targetPath": ["/Armature_heel", "transform"]}]}}
 player = add({"$class": kind("SCNAnimationPlayer"), "speed": 1.0, "weight": 1.0, "paused": False})
+# A skin with five bones for each point, of which only the last counts. The bone comes later in the file, and the node's own place doesn't matter.
+heel = place("heel", (0, 0, 0), entityID=add("Armature_heel"))
+def each(meaning, kinds, size, *v): return add({"$class": kind("SCNGeometrySource"), "data": struct.pack("<15" + kinds, *v * 3), "semantic": add("kGeometrySourceSemantic" + meaning), "vectorCount": 3, "componentsPerVector": 5, "bytesPerComponent": size, "floatComponents": kinds == "f", "dataOffset": 0, "dataStride": 5 * size})
+skinner = add({"$class": kind("SCNSkinner"), "bones": many(heel), "skeleton": heel, "baseGeometry": free, "boneWeights": each("BoneWeights", "f", 4, 0, 0, 0, 0, 1), "boneIndices": each("BoneIndices", "H", 2, 9, 9, 9, 9, 0), "baseGeometryBindTransform": floats(*moved(0)), "baseGeometryBindTransform-0": floats(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 50, 0, 1)})
+suit = place("suit", (30, 0, 0), geometry=free, skinner=skinner)
 child = place("triangle", (0, 3, 0), geometry=free)
-root = place("root", (0, 0, 0), place("box", (1, 0, 0), child, geometry=box, actions=actions, **{"action-keys": many(add("spin"))}), place("lamp", (0, 9, 0), light=light), place("walker", (0, -50, 0), place("heel", (0, 0, 0)), animations=words({"walk": walk}), **{"animation-keys": many(add("walk")), "animation-players": many(player)}), place("eye", (0, 0, 10), camera=camera))
+root = place("root", (0, 0, 0), place("box", (1, 0, 0), child, geometry=box, actions=actions, **{"action-keys": many(add("spin"))}), place("lamp", (0, 9, 0), light=light), place("walker", (0, -50, 0), suit, heel, animations=words({"walk": walk}), **{"animation-keys": many(add("walk")), "animation-players": many(player)}), place("eye", (0, 0, 10), camera=camera))
 with open(sys.argv[1], "wb") as f:
     f.write(done(add({"$class": kind("SCNScene"), "rootNode": root, "background": paint("0 1 0"), "fogStartDistance": 0.0, "fogEndDistance": 0.0})))

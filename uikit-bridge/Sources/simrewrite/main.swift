@@ -1357,6 +1357,11 @@ final class Rewriter: SyntaxVisitor {
             if let cast = e[i].as(UnresolvedAsExprSyntax.self), cast.questionOrExclamationMark == nil, e[i + 1].trimmedDescription == "CIImageRepresentationOption", e[i - 1].trimmedDescription.hasPrefix("kCG") {
                 edits.append((range(e[i - 1]).lowerBound..<range(e[i + 1]).upperBound, "CIImageRepresentationOption(rawValue: \"\\(\(e[i - 1].trimmedDescription))\")")); continue
             }
+            // The names that Apple's systems keep as NSString, such as a physics shape's kind in its options
+            if let cast = e[i].as(UnresolvedAsExprSyntax.self), cast.questionOrExclamationMark == nil, e[i + 1].trimmedDescription == "NSString",
+               ["SCNPhysicsShape.ShapeType.", "SCNPhysicsShape.Option.", "SCNSceneSource.AnimationImportPolicy.", "SCNSceneSource.LoadingOption.", "NSAttributedString.Key.", "Notification.Name."].contains(where: e[i - 1].trimmedDescription.hasPrefix) {
+                edits.append((range(e[i - 1]).upperBound..<range(e[i - 1]).upperBound, ".rawValue")); continue
+            }
             if let made = fontCast(e, i, imports) { edits += made; continue }
             guard let cast = e[i].as(UnresolvedAsExprSyntax.self), cast.questionOrExclamationMark == nil, ["NSCopying", "any NSCopying"].contains(e[i + 1].trimmedDescription) else { continue }
             edits.append((range(e[i - 1]).upperBound..<range(e[i + 1]).upperBound, "._asNSCopying"))
@@ -2081,7 +2086,10 @@ for i in parsed.indices {
 func isFromUIKit(_ name: String) -> Bool {
     var at = name, seen: Set<String> = []
     while let next = all[at]?.parent, !next.isEmpty, seen.insert(at).inserted { at = next }
-    return at != name && at.hasPrefix("UI") && isFramework(at)
+    guard at != name else { return false }
+    // Views of other frameworks, which a storyboard also makes by the name of their class
+    if ["ARSCNView", "ARSKView", "GLKView", "GLKViewController", "MTKView", "SCNView", "SKView"].contains(at) { return !declared.contains(at) }
+    return at.hasPrefix("UI") && isFramework(at)
 }
 let moduleHasUIKit = parsed.contains { String(decoding: $0.1, as: UTF8.self).contains(#/(?m)^[^\/\n]*\bimport UIKit\b/#) }
 let written = try spread(parsed) { (f, bytes, tree, types) -> (String, String)? in

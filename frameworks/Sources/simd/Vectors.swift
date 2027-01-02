@@ -1,4 +1,10 @@
 import Foundation
+
+extension SIMD {
+  /// How Swift 4 said it. Apple's SDK still has this, marked as old.
+  @available(swift, deprecated: 5, renamed: "init(repeating:)")
+  public init(_ scalar: Scalar) { self.init(repeating: scalar) }
+}
 #if SIM_OBJC_RUNTIME
 @_exported import SimDarwin  // As on Apple's systems, where simd brings the C math functions along
 #endif
@@ -139,3 +145,19 @@ public typealias simd_bool = Bool
 @inlinable public func simd_min(_ a: UInt8, _ b: UInt8) -> UInt8 { b < a ? b : a }
 @inlinable public func simd_max(_ a: UInt8, _ b: UInt8) -> UInt8 { b > a ? b : a }
 @inlinable public func simd_clamp(_ a: UInt8, _ low: UInt8, _ high: UInt8) -> UInt8 { simd_min(simd_max(a, low), high) }
+
+/// Whether the highest bit is set in any, or in every, element: what a comparison of two vectors gives in C.
+@inlinable public func simd_any<V: SIMD>(_ x: V) -> Bool where V.Scalar: FixedWidthInteger {
+    for i in x.indices where x[i].leadingZeroBitCount == 0 { return true }
+    return false
+}
+@inlinable public func simd_all<V: SIMD>(_ x: V) -> Bool where V.Scalar: FixedWidthInteger {
+    for i in x.indices where x[i].leadingZeroBitCount != 0 { return false }
+    return true
+}
+/// The elements of `y` where the mask's highest bit is set, and those of `x` elsewhere.
+@inlinable public func simd_select<V: SIMD>(_ x: V, _ y: V, _ mask: V.MaskStorage) -> V {
+    var out = x
+    for i in x.indices where mask[i].leadingZeroBitCount == 0 { out[i] = y[i] }
+    return out
+}

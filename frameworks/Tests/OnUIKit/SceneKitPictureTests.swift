@@ -1,4 +1,5 @@
 import SceneKit
+import SpriteKit
 import UIKit
 
 // Colors that Apple's simulator drew on iOS 18.0 and 27.2 for the same scenes. The numbers are sRGB, from 0 to 255.
@@ -28,6 +29,17 @@ import UIKit
     func close(_ a: [Int], _ b: [Int], _ what: String, _ by: Int = 3) { check(zip(a, b).allSatisfy { abs($0 - $1) <= by }, "\(what): \(a), not \(b)") }
     func plane(_ w: CGFloat = 20) -> SCNPlane { SCNPlane(width: w, height: 20) }
     func middle(_ s: Stage) -> [Int] { s.draw()(50, 50) }
+
+    // What SpriteKit brings to a material
+    do {
+      let s = Stage(), scene = SKScene(size: CGSize(width: 40, height: 40)), low = SKSpriteNode(color: .blue, size: CGSize(width: 20, height: 20)); scene.backgroundColor = .red; low.position = CGPoint(x: 10, y: 10); scene.addChild(low)
+      s.add(SCNPlane(width: 10, height: 10)) { $0.diffuse.contents = scene }; var at = s.draw()
+      close(at(25, 25), [0, 0, 255], "a SpriteKit scene stands on its head"); close(at(25, 75), [255, 0, 0], "its background")
+      low.position.x = 30; at = s.draw(at: 1); close(at(75, 25), [0, 0, 255], "it goes on"); close(at(25, 25), [255, 0, 0], "and is drawn anew")
+      let t = Stage(), image = UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).image { UIColor.green.setFill(); $0.fill(CGRect(x: 0, y: 0, width: 2, height: 2)); UIColor.blue.setFill(); $0.fill(CGRect(x: 0, y: 0, width: 2, height: 1)) }
+      let texture = SKTexture(image: image); texture.filteringMode = .nearest; t.add(SCNPlane(width: 10, height: 10)) { $0.diffuse.contents = texture; check($0.diffuse.magnificationFilter == .nearest, "a texture brings its filter") }
+      at = t.draw(); close(at(50, 20), [0, 0, 255], "a SpriteKit texture stands upright"); close(at(50, 80), [0, 255, 0], "its lower half")
+    }
 
     // Shader modifiers
     func changed(_ what: String, _ to: [Int], _ points: [SCNShaderModifierEntryPoint: String], _ make: (Stage, SCNMaterial) -> Void = { _, _ in }) { let s = Stage(); s.add(plane()) { $0.shaderModifiers = points; make(s, $0) }; close(middle(s), to, what) }

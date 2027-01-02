@@ -1,6 +1,7 @@
 @_implementationOnly import CBullet
 import ModelIO
 import Metal
+import SpriteKit
 public enum SCNFilterMode: Int, Sendable { case none, nearest, linear }
 public enum SCNWrapMode: Int, Sendable { case clamp = 1, `repeat`, clampToBorder, mirror }
 public enum SCNFillMode: UInt, Sendable { case fill, lines }
@@ -103,7 +104,7 @@ open class SCNMaterialProperty: NSObject {
   var plain = false   // a normal map or a number, not a color
   open var contents: Any? {
     get { given }
-    set { let old = seen; given = newValue; if color != nil { tweens.change("color", from: old) } else { Changes.note() }; made = nil }
+    set { let old = seen; given = newValue; live = Live(newValue, plain: plain); if let t = newValue as? SKTexture { let sharp = t.filteringMode == .nearest; (minificationFilter, magnificationFilter) = sharp ? (.nearest, .nearest) : (.linear, .linear) }; if color != nil { tweens.change("color", from: old) } else { Changes.note() }; made = nil }
   }
   open var intensity: CGFloat {
     get { bright }
@@ -132,8 +133,11 @@ open class SCNMaterialProperty: NSObject {
     }
   }
   var seen: SIMD4<Float> { let c = _moves.seen("color", tweens.seen("color", color ?? texture?.average ?? SIMD4(0, 0, 0, 1))); return SIMD4(c.xyz * seenIntensity, c.w) }
-  var moving: Bool { let now = CACurrentMediaTime(), a = tweens.active(at: now), b = _moves.active(at: now); return a || b }
+  var moving: Bool { let now = CACurrentMediaTime(), a = tweens.active(at: now), b = _moves.active(at: now); return a || b || live?.moving == true }
+  /// A SpriteKit scene or a player
+  private lazy var live = Live(given, plain: plain)
   var texture: Texture? {
+    if let live { return live.texture }
     if let made { return made }
     guard color == nil else { made = .some(nil); return nil }
     // Materials of one scene often name the same file.
@@ -161,6 +165,8 @@ open class SCNMaterialProperty: NSObject {
     case let s as String: (UIImage(named: s) ?? UIImage(contentsOfFile: s) ?? Bundle.main.path(forResource: s, ofType: nil).flatMap { UIImage(contentsOfFile: $0) })?.cgImage
     case let u as URL: (UIImage(contentsOfFile: u.path) ?? _usdData(at: u).flatMap { UIImage(data: $0) })?.cgImage
     case let t as MDLTexture: t._simPicture
+    case let t as SKTexture: anyThread { t.cgImage() }
+    case let v as UIView: anyThread { v.layoutIfNeeded(); return UIGraphicsImageRenderer(size: v.bounds.size).image { v.layer.render(in: $0.cgContext) }.cgImage }
     case let l as CALayer:
       UIGraphicsImageRenderer(size: l.bounds.size).image { l.render(in: $0.cgContext) }.cgImage
     default: nil

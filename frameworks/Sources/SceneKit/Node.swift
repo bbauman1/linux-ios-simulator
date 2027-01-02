@@ -2,6 +2,8 @@ public enum SCNMovabilityHint: Int, Sendable { case fixed, movable }
 
 open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   private var isAdjusting = false
+  /// What a scene file calls this node, whatever its name is. The animations in such files use it.
+  var entity: String?
   open var name: String?
   /// Core Image filters for the picture of the node and what is below it
   open var filters: [CIFilter]? { didSet { Changes.note() } }
@@ -194,7 +196,7 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   open class func _simMade() -> Any? { nil }
 #endif
   func take(_ c: SCNNode) {
-    (c.name, c.geometry, c.light, c.camera, c.isHidden, c.castsShadow, c.renderingOrder, c.categoryBitMask, c.constraints) = (name, geometry, light, camera, isHidden, castsShadow, renderingOrder, categoryBitMask, constraints); c.filters = filters
+    (c.name, c.geometry, c.light, c.camera, c.isHidden, c.castsShadow, c.renderingOrder, c.categoryBitMask, c.constraints) = (name, geometry, light, camera, isHidden, castsShadow, renderingOrder, categoryBitMask, constraints); c.filters = filters; c.entity = entity
     c.morpher = morpher?.copy() as? SCNMorpher; c.skinner = skinner
     c.physicsBody = physicsBody?.copy() as? SCNPhysicsBody; c.physicsField = physicsField
     (c.place, c.facing, c.size, c.clear, c.given, c.spun, c.pivoted, c.actions, c.playing) = (place, facing, size, clear, given, spun, pivoted, [], playing)

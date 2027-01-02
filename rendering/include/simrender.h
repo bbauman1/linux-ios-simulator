@@ -148,11 +148,11 @@ SR_API bool sr_image_encode(const SrImage *, double jpeg_quality, SrDataWriter w
 // Turns pixels that are stored in one of Exif's orientations (1 to 8) upright.
 SR_API SrImage *sr_image_copy_upright(const SrImage *, int32_t orientation);
 
-// An image file that may have several frames, or pages: PNG, HEIC and AVIF (first picture only), JPEG, WebP, GIF, TIFF, BMP or ICO. Reads as much as there is of a file
+// An image file that may have several frames, or pages: PNG, HEIC and AVIF (first picture only), JPEG, WebP, GIF, TIFF, BMP, ICO, TGA or PSD. Reads as much as there is of a file
 // that is still loading; NULL until the size is known. Frames are complete pictures, with earlier frames already drawn under them.
 typedef struct SrImageFile SrImageFile;
 typedef enum { SR_IMAGE_UNKNOWN = 0, SR_IMAGE_PNG, SR_IMAGE_JPEG, SR_IMAGE_WEBP, SR_IMAGE_GIF, SR_IMAGE_HEIC, SR_IMAGE_AVIF,
-               SR_IMAGE_TIFF, SR_IMAGE_BMP, SR_IMAGE_ICO } SrImageFormat;
+               SR_IMAGE_TIFF, SR_IMAGE_BMP, SR_IMAGE_ICO, SR_IMAGE_TGA, SR_IMAGE_PSD } SrImageFormat;
 SR_API SrImageFile *sr_image_file_open(const void *data, size_t length);  // copies the data; free with sr_release
 SR_API SrImageFormat sr_image_file_format(const SrImageFile *);
 SR_API bool sr_image_file_is_complete(const SrImageFile *);

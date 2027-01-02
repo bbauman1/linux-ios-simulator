@@ -65,6 +65,8 @@ import simd
     let older: SIMD4<Float> = vector4(131.0 / 262.0, 1, 2, 3.0); check(older == [0.5, 1, 2, 3] && vector4(vector2(1, 2), vector2(3, 4)) == SIMD4(1, 2, 3, 4) && vector4(vector3(Float(1), 2, 3), 4) == simd_make_float4(1, 2, 3, 4), "the older makers")
     check(simd_make_float4(two, two) == [1, 2, 1, 2] && simd_make_float4(1, two, 3) == [1, 1, 2, 3] && simd_make_float4(9) == [9, 0, 0, 0], "four from parts")
     check(simd_equal(two, two) && !simd_equal(two, -two) && simd_equal(simd_matrix(two, two), simd_float2x2(columns: (two, two))), "equal, and matrices from columns")
+    check(simd_any(simd_int3(0, -1, 0)) && !simd_any(simd_int3(0, 1, 2)) && !simd_all(simd_int3(0, -1, 0)) && simd_all(simd_short2(-1, -5)) && simd_any(simd_uint2(0, 1 << 31)), "any and all look at the highest bit")
+    check(simd_select(simd_float3(1, 2, 3), simd_float3(4, 5, 6), simd_int3(0, -1, 1)) == [1, 5, 3], "select")
     finish("simd")
   }
 }

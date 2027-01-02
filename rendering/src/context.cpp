@@ -288,7 +288,7 @@ static SrImage *create_encoded(const void *data, size_t length, double scale, bo
     }
     auto codec = open_codec(data, length);
     if (!codec) {
-        // TIFF, BMP, or the largest of an icon's pictures
+        // TIFF, BMP, Targa, or the largest of an icon's pictures
         SrImageFile *f = sr_image_file_open(data, length);
         int best = 0;
         SrImage *i = nullptr, *out = nullptr;

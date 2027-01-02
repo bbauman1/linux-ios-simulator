@@ -177,7 +177,8 @@ final class AssetCatalogCompiler {
 
     private func file(_ name: String?, in folder: String) -> String? {
         guard let name, !name.isEmpty else { return nil }
-        let source = folder.appending(path: name)
+        // Git stores é as one character where Xcode writes two, and a Mac's disk takes them for the same name.
+        let source = Files.onDisk(folder.appending(path: name))
         guard Files.exists(source) else {
             warn("file named in the catalog is missing: \(name)", folder)
             return nil

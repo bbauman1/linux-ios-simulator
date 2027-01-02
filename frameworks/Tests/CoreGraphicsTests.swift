@@ -142,6 +142,9 @@ extension CGContext {
         let rows: [UInt8] = [255, 0, 0, 255, 255, 255, 0, 0, 0, 0, 255, 0, 255, 0, 0, 0]
         let bitmap = CGImageSourceCreateWithData(Data([[0x42, 0x4d], bytes(70), bytes(0), bytes(54), info, rows].joined()) as CFData, nil)!
         same(CGImageSourceGetType(bitmap) as String?, "com.microsoft.bmp", "bitmap type")
+        let targa = CGImageSourceCreateWithData(Data([0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 1, 0, 24, 0, 0, 0, 255, 0, 255, 0]) as CFData, nil)!
+        same(CGImageSourceGetType(targa) as String?, "com.truevision.tga-image", "Targa type")
+        same(CGImageSourceCreateImageAtIndex(targa, 0, nil)?.width, 2, "Targa picture")
         let four = context(2, 2); four.draw(CGImageSourceCreateImageAtIndex(bitmap, 0, nil)!, in: CGRect(x: 0, y: 0, width: 2, height: 2))
         same([four.pixel(0, 0), four.pixel(1, 0), four.pixel(0, 1), four.pixel(1, 1)], [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255], [255, 255, 255, 255]], "bitmap pixels")
         // The same as an icon, whose second picture hides the top left pixel

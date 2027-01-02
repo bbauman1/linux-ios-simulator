@@ -30,10 +30,20 @@ extension SceneArchive.Object {
   func inner(_ key: String) -> SceneArchive.Object? {
     for (k, v) in zip(list("NS.keys"), list("NS.objects")) { if case .string(let k) = k, k == key { return archive.object(v) } }; return nil
   }
+  /// The objects of a list, each with its place in the file, by which others refer to it
+  func numbered(_ key: String) -> [(place: Int?, object: SceneArchive.Object)] {
+    guard case .list(let all)? = object(key)?.map["NS.objects"].map(archive.resolved) else { return [] }
+    return all.compactMap { one in archive.object(one).map { if case .ref(let i) = one { return (i, $0) }; return (nil, $0) } }
+  }
+  /// Data in a dictionary: the bytes themselves, or an object that holds them
+  func innerData(_ key: String) -> Data? {
+    for (k, v) in zip(list("NS.keys"), list("NS.objects")) { if case .string(let k) = k, k == key { if case .data(let d) = archive.resolved(v) { return Data(d) }; return archive.object(v)?.content } }; return nil
+  }
 }
 
 final class SceneFile {
   private let folder: URL, archive: SceneArchive, root: SceneArchive.Object
+  private var nodes: [Int: SCNNode] = [:], skins: [(SCNNode, SceneArchive.Object)] = []
 
   init(_ data: Data) throws {
     guard let archive = SceneArchive(data), let root = archive.top["root"].flatMap({ archive.object($0) }), root.className == "SCNScene" else { throw NSError(domain: "SCNKitErrorDomain", code: 1, userInfo: [NSLocalizedDescriptionKey: "The data holds no scene."]) }
@@ -57,7 +67,7 @@ final class SceneFile {
     for (key, name) in [("startTime", SCNScene.Attribute.startTime), ("endTime", .endTime), ("frameRate", .frameRate)] { if let v = root.number(key) { scene.setAttribute(Double(v), forKey: name.rawValue) } }
     if let one = root.object("background") { read(one, scene.background) }
     if let one = root.object("environment") { read(one, scene.lightingEnvironment) }
-    if let node = root.object("rootNode") { read(node, scene.rootNode) }
+    if let node = root.object("rootNode") { if case .ref(let i)? = root.map["rootNode"] { nodes[i] = scene.rootNode }; read(node, scene.rootNode); dress() }
   }
 
   // MARK: Nodes
@@ -71,7 +81,7 @@ final class SceneFile {
     read(file, node); return node
   }
   private func read(_ file: SceneArchive.Object, _ node: SCNNode) {
-    node.name = file.string("name")
+    node.name = file.string("name"); node.entity = file.string("entityID") ?? file.string("nodeID")
     if let m = file.matrix("transform") { node.transform = m }
     if let v = file.vector("position") { node.simdPosition = v }
     if let v = file.vector("scale") { node.simdScale = v }
@@ -90,7 +100,8 @@ final class SceneFile {
     if let one = file.object("light") { node.light = light(one) }
     if let one = file.object("camera") { node.camera = camera(one) }
     for one in file.objects("particleSystem") { let system = SCNParticleSystem(); fill(system, one); node.addParticleSystem(system) }
-    for one in file.objects("childNodes") { node.addChildNode(self.node(one)) }
+    for (place, one) in file.numbered("childNodes") { let child = self.node(one); if let place { nodes[place] = child }; node.addChildNode(child) }
+    if let one = file.object("skinner") { skins.append((node, one)) }
     // The paths of an animation name nodes below this one.
     if let all = file.object("animations") {
       let keys = (file.object("animation-keys")?.plain as? [String]) ?? [], players = file.objects("animation-players")
@@ -104,6 +115,18 @@ final class SceneFile {
     if let keys = file.object("action-keys")?.plain as? [String], let all = file.object("actions") {
       for (key, value) in zip(all.list("NS.keys"), all.list("NS.objects")) { if case .string(let k) = key, keys.contains(k), let one = archive.object(value), let action = action(one) { node.runAction(action, forKey: k) } }
     }
+  }
+  /// Skins name their bones, which can come later in the file, so this waits for all nodes.
+  private func dress() {
+    for (node, file) in skins {
+      guard let weights = file.object("boneWeights").flatMap(source), let indices = file.object("boneIndices").flatMap(source) else { continue }
+      let bones = file.numbered("bones").map { place, one in place.flatMap { nodes[$0] } ?? self.node(one) }, back = bones.indices.compactMap { file.matrix("baseGeometryBindTransform-\($0)") }
+      let skinner = SCNSkinner(baseGeometry: node.geometry ?? file.object("baseGeometry").map(geometry), bones: bones, boneInverseBindTransforms: back.count == bones.count ? back.map { NSValue(scnMatrix4: $0) } : nil, boneWeights: weights, boneIndices: indices)
+      if let m = file.matrix("baseGeometryBindTransform") { skinner.baseGeometryBindTransform = m }
+      if case .ref(let i)? = file.map["skeleton"], let top = nodes[i] { skinner.skeleton = top } else { skinner.skeleton = bones.first }
+      node.skinner = skinner
+    }
+    skins = []
   }
   private func light(_ file: SceneArchive.Object) -> SCNLight {
     let l = SCNLight(); l.name = file.string("name"); l.type = .init(rawValue: file.string("type") ?? "omni")
@@ -258,7 +281,7 @@ final class SceneFile {
     return a
   }
   private func keyframes(_ plan: SceneArchive.Object) -> CAKeyframeAnimation? {
-    guard let keys = plan.inner("keyframeController"), let times = keys.inner("keytimes-data")?.content, let values = keys.inner("values-data")?.content,
+    guard let keys = plan.inner("keyframeController"), let times = keys.innerData("keytimes-data"), let values = keys.innerData("values-data"),
       let layout = keys.inner("values")?.inner("accessor")?.dictionary, let count = layout["valuesCount"] as? Int, let stride = layout["stride"] as? Int, count > 0, stride >= 4, count <= times.count / 8, count <= values.count / stride else { return nil }
     let a = CAKeyframeAnimation(); a.duration = plan.dictionary["duration"] as? Double ?? 1; let long = a.duration > 0 ? a.duration : 1
     a.keyTimes = times.withUnsafeBytes { raw in (0..<count).map { NSNumber(value: Double(bitPattern: UInt64(bigEndian: raw.loadUnaligned(fromByteOffset: $0 * 8, as: UInt64.self))) / long) } }

@@ -132,6 +132,18 @@ import Testing
         #expect(assets.atlases == ["Bird Right": ["r_1", "r_2"], "Gems": ["Gems/red"]] && assets.images.keys.sorted() == ["Gems/red", "alone", "r_1", "r_2"])
     }
 
+    /// Xcode writes an accent as a character of its own, git puts the two together. Both name one file on a Mac.
+    @Test func catalogsFindNamesWithAccents() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("accents-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        let set = folder + "/A.xcassets/tea.imageset"
+        try Files.writeIfChanged("{\"images\": [{\"idiom\": \"universal\", \"filename\": \"the\u{301} 1.png\"}]}", to: set + "/Contents.json")
+        try Files.writeIfChanged("x", to: set + "/th\u{E9} 1.png")
+        let compiler = AssetCatalogCompiler.compile(spec: AssetSpec(catalogs: [folder + "/A.xcassets"]))
+        let file = try #require(compiler.assets.images["tea"]?.renditions.first?.file)
+        #expect(compiler.warnings.isEmpty && compiler.files[file].map { FileManager.default.contents(atPath: $0) } == Data("x".utf8))
+    }
+
     @Test func textureSetsKeepTheirLevelsAndSides() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("textures-\(UUID().uuidString)").path
         defer { try? FileManager.default.removeItem(atPath: folder) }

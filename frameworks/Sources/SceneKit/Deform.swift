@@ -57,27 +57,32 @@ open class SCNSkinner: NSObject {
   open var baseGeometryBindTransform = SCNMatrix4Identity { didSet { Changes.note() } }
   open private(set) var boneInverseBindTransforms: [NSValue]?, bones: [SCNNode]
   public let boneWeights: SCNGeometrySource, boneIndices: SCNGeometrySource
-  private let weights: [SIMD4<Float>], places: [SIMD4<Float>], back: [simd_float4x4]
+  /// Four bones for each point, then the next four where a point has more.
+  private let sets: [(weights: [SIMD4<Float>], places: [SIMD4<Float>])], back: [simd_float4x4]
+  private static func set(_ s: SCNGeometrySource, from first: Int) -> [SIMD4<Float>] {
+    if s.componentsPerVector <= 4 { return s.vectors() }
+    return SCNGeometrySource(data: s.data, semantic: s.semantic, vectorCount: s.vectorCount, usesFloatComponents: s.usesFloatComponents, componentsPerVector: min(4, s.componentsPerVector - first), bytesPerComponent: s.bytesPerComponent, dataOffset: s.dataOffset + first * s.bytesPerComponent, dataStride: s.dataStride).vectors()
+  }
 
   /// Without matrices, the bones stand now where the geometry fits them.
   public init(baseGeometry: SCNGeometry?, bones: [SCNNode], boneInverseBindTransforms: [NSValue]?, boneWeights: SCNGeometrySource, boneIndices: SCNGeometrySource) {
     (self.baseGeometry, self.bones, self.boneInverseBindTransforms, self.boneWeights, self.boneIndices) = (baseGeometry, bones, boneInverseBindTransforms, boneWeights, boneIndices)
     // A geometry with one bone for each point leaves its weight out of the four numbers.
-    weights = boneWeights.vectors(); places = boneIndices.vectors()
+    sets = stride(from: 0, to: max(1, min(boneWeights.componentsPerVector, boneIndices.componentsPerVector)), by: 4).map { (Self.set(boneWeights, from: $0), Self.set(boneIndices, from: $0)) }
     back = bones.enumerated().map { i, bone in boneInverseBindTransforms.flatMap { i < $0.count ? simd_float4x4($0[i].scnMatrix4Value) : nil } ?? bone.simdWorldTransform.inverse }
   }
   /// The same skin on other bones
   init(_ other: SCNSkinner, bone: (SCNNode) -> SCNNode) {
     (baseGeometry, baseGeometryBindTransform, boneInverseBindTransforms, boneWeights, boneIndices) = (other.baseGeometry, other.baseGeometryBindTransform, other.boneInverseBindTransforms, other.boneWeights, other.boneIndices)
-    (weights, places, back, bones, skeleton) = (other.weights, other.places, other.back, other.bones.map(bone), other.skeleton.map(bone))
+    (sets, back, bones, skeleton) = (other.sets, other.back, other.bones.map(bone), other.skeleton.map(bone))
   }
   /// The shape in the world's coordinates
   func bend(_ base: Mesh, at time: Double) -> Mesh {
     let bind = simd_float4x4(baseGeometryBindTransform), turns = zip(bones, back).map { $0.drawnWorld(at: time) * $1 * bind }, tilts = turns.map { $0.determinant != 0 ? $0.inverse.transpose : $0 }
     var points = base.points, normals = base.normals
-    for i in points.indices where i < weights.count && i < places.count {
-      let w = weights[i], b = places[i]; var p = SIMD3<Float>.zero, n = SIMD3<Float>.zero, sum: Float = 0
-      for c in 0..<4 where w[c] != 0 { let bone = Int(b[c]); guard turns.indices.contains(bone) else { continue }; p += turns[bone].point(base.points[i]) * w[c]; n += tilts[bone].vector(base.normals[i]) * w[c]; sum += w[c] }
+    for i in points.indices {
+      var p = SIMD3<Float>.zero, n = SIMD3<Float>.zero, sum: Float = 0
+      for (weights, places) in sets where i < weights.count && i < places.count { let w = weights[i], b = places[i]; for c in 0..<4 where w[c] != 0 { let bone = Int(b[c]); guard turns.indices.contains(bone) else { continue }; p += turns[bone].point(base.points[i]) * w[c]; n += tilts[bone].vector(base.normals[i]) * w[c]; sum += w[c] } }
       if sum > 0 { points[i] = p; normals[i] = simd_length_squared(n) > 0 ? simd_normalize(n) : n }
     }
     return Mesh(base, points, normals)

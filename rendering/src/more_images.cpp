@@ -437,13 +437,141 @@ struct Bmp final : Frames {
         return true;
     }
 };
+// ---------------------------------------------------------------- Photoshop (Adobe's file format specification): the flattened picture at the end
+struct Psd final : Frames {
+    Bytes data;
+    size_t start = 0;
+    int mode = 3, channels = 3, depth = 8;
+    bool large = false;  // .psb, with longer numbers
+    static std::unique_ptr<Frames> open(const uint8_t *p, size_t n) {
+        if (n < 40 || memcmp(p, "8BPS\0", 5) || (p[5] != 1 && p[5] != 2)) return nullptr;
+        auto f = std::make_unique<Psd>();
+        const auto two = [&](size_t at) { return (int)(p[at] << 8 | p[at + 1]); };
+        f->large = p[5] == 2, f->channels = two(12), f->depth = two(22), f->mode = two(24);
+        const int w = (int)big(p + 18), h = (int)big(p + 14), colors = f->colors();
+        if (!fits(w, h) || !colors || f->channels < colors || f->channels > 56 || (f->depth != 8 && f->depth != 16)) return nullptr;
+        // Three parts in between: a table of colors, resources, layers
+        size_t at = 26;
+        bool clear = false;
+        for (int part = 0; part < 3; part++) {
+            const bool wide = f->large && part == 2;
+            if (at + 8 > n) return nullptr;
+            const uint64_t size = wide ? (uint64_t)big(p + at) << 32 | big(p + at + 4) : big(p + at);
+            at += wide ? 8 : 4;
+            if (size > n - at) return nullptr;
+            // A negative count of layers says that the next channel is how clear the picture is.
+            const size_t count = at + (wide ? 8 : 4);
+            if (part == 2 && size >= (wide ? 10u : 6u)) clear = f->channels > colors && (p[count] & 0x80);
+            at += (size_t)size;
+        }
+        if (at + 2 > n || two(at) > 1) return nullptr;
+        f->format = SR_IMAGE_PSD, f->start = at, f->data.assign(p, p + n);
+        f->all.push_back({w, h, 0, clear});
+        return f;
+    }
+    int colors() const { return mode == 1 || mode == 8 ? 1 : mode == 3 ? 3 : mode == 4 ? 4 : 0; }  // grey, RGB, CMYK
+    bool decode(int, SkBitmap &out) override {
+        const int w = all[0].w, h = all[0].h, parts = colors() + (all[0].alpha ? 1 : 0);
+        const size_t each = (size_t)depth / 8, row = (size_t)w * each, rows = (size_t)h * (size_t)channels;
+        size_t at = start + 2;
+        std::vector<Bytes> planes((size_t)parts, Bytes((size_t)w * (size_t)h, 0));
+        if (data[start + 1] == 0) {
+            for (size_t c = 0; c < (size_t)parts; c++)
+                for (size_t i = 0; i < planes[c].size(); i++) { const size_t from = at + (c * (size_t)h * (size_t)w + i) * each; if (from < data.size()) planes[c][i] = data[from]; }
+        } else {
+            // How long each packed row is, then the rows
+            const size_t size = large ? 4 : 2;
+            if (rows * size > data.size() - at) return false;
+            size_t from = at + rows * size;
+            for (size_t r = 0; r < (size_t)parts * (size_t)h; r++) {
+                const size_t count = large ? big(&data[at + r * 4]) : (size_t)data[at + r * 2] << 8 | data[at + r * 2 + 1];
+                if (count > data.size() - from) break;
+                Bytes line;
+                line.reserve(row);
+                Tiff::unpack_bits(data.data() + from, count, line);
+                uint8_t *to = &planes[r / (size_t)h][r % (size_t)h * (size_t)w];
+                for (size_t x = 0; x < (size_t)w && x * each < line.size(); x++) to[x] = line[x * each];
+                from += count;
+            }
+        }
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                const size_t i = (size_t)y * (size_t)w + (size_t)x;
+                const int a = all[0].alpha ? planes.back()[i] : 255;
+                // Clear pixels are stored as if they lay on white.
+                const auto part = [&](size_t c) { const int v = planes[c][i]; return a == 0 || a == 255 ? v : std::clamp((v - 255 + a) * 255 / a, 0, 255); };
+                if (mode == 4) { const int k = planes[3][i]; set(out, x, y, planes[0][i] * k / 255, planes[1][i] * k / 255, planes[2][i] * k / 255, a); }  // stored inverted
+                else if (mode == 3) set(out, x, y, part(0), part(1), part(2), a);
+                else set(out, x, y, part(0), part(0), part(0), a);
+            }
+        return true;
+    }
+};
+
+// ---------------------------------------------------------------- Targa (Truevision's specification, version 2.0)
+struct Tga final : Frames {
+    Bytes data;
+    static std::unique_ptr<Frames> open(const uint8_t *p, size_t n) {
+        // The format has no mark at its start, so every field must make sense.
+        if (n <= 18 || p[1] > 1 || (p[17] & 0xC0)) return nullptr;
+        const int kind = p[2] & 7, bits = p[16], alpha = p[17] & 15, w = (int)little(p + 12, 2), h = (int)little(p + 14, 2);
+        const bool table = kind == 1, color = bits == 15 || bits == 16 || bits == 24 || bits == 32;
+        if ((p[2] & ~8) != kind || kind < 1 || kind > 3 || !fits(w, h) || alpha > 8) return nullptr;
+        if (kind == 1 ? !p[1] || (bits != 8 && bits != 16) : kind == 2 ? !color : bits != 8 && bits != 16) return nullptr;
+        if (p[1] ? p[7] != 15 && p[7] != 16 && p[7] != 24 && p[7] != 32 : little(p + 3, 4) || p[7]) return nullptr;
+        auto f = std::make_unique<Tga>();
+        f->format = SR_IMAGE_TGA, f->data.assign(p, p + n);
+        const size_t start = f->start();
+        if (start >= n) return nullptr;
+        if (!(p[2] & 8)) f->complete = n - start >= (size_t)w * (size_t)h * (size_t)((bits + 7) / 8);
+        f->all.push_back({w, h, 0, table ? p[7] == 32 : alpha > 0});
+        return f;
+    }
+    size_t start() const { return 18 + data[0] + (data[1] ? little(&data[5], 2) * (size_t)((data[7] + 7) / 8) : 0); }
+    bool decode(int, SkBitmap &out) override {
+        const int kind = data[2] & 7, w = all[0].w, h = all[0].h;
+        const size_t size = (size_t)(data[16] + 7) / 8;
+        const bool runs = data[2] & 8, clear = all[0].alpha, down = data[17] & 32, left = data[17] & 16;
+        const auto color = [&](const uint8_t *p, size_t bytes, int x, int y) {
+            if (bytes == 2) {
+                const uint32_t v = little(p, 2);
+                set(out, x, y, (int)(v >> 10 & 31) * 255 / 31, (int)(v >> 5 & 31) * 255 / 31, (int)(v & 31) * 255 / 31, clear && !(v & 0x8000) ? 0 : 255);
+            } else set(out, x, y, p[2], p[1], p[0], bytes == 4 && clear ? p[3] : 255);
+        };
+        const auto pixel = [&](const uint8_t *p, size_t i) {
+            const int column = (int)(i % (size_t)w), row = (int)(i / (size_t)w), x = left ? w - 1 - column : column, y = down ? row : h - 1 - row;
+            if (kind == 3) return set(out, x, y, p[0], p[0], p[0], size == 2 && clear ? p[1] : 255);
+            if (kind == 2) return color(p, size, x, y);
+            const size_t first = little(&data[3], 2), c = little(p, (int)size), bytes = (size_t)(data[7] + 7) / 8;
+            if (c >= first && c - first < little(&data[5], 2)) color(&data[18 + data[0] + (c - first) * bytes], bytes, x, y);
+        };
+        out.eraseColor(SK_ColorTRANSPARENT);
+        const size_t count = (size_t)w * (size_t)h;
+        size_t at = start();
+        for (size_t i = 0; i < count;) {
+            // A packet: one pixel many times, or so many as they are
+            size_t many = count;
+            bool same = false;
+            if (runs) { if (at >= data.size()) break; same = data[at] & 128, many = (size_t)(data[at++] & 127) + 1; }
+            for (size_t j = 0; j < many && i < count; j++, i++) {
+                if (at + size > data.size()) return true;
+                pixel(&data[at], i);
+                if (!same) at += size;
+            }
+            if (same) at += size;
+        }
+        return true;
+    }
+};
 }  // namespace
 
 std::unique_ptr<Frames> open_frames(const void *data, size_t n) {
     const auto *p = (const uint8_t *)data;
     if (auto f = Apng::open(p, n)) return f;
     if (auto f = Tiff::open(p, n)) return f;
-    return Bmp::open(p, n);
+    if (auto f = Bmp::open(p, n)) return f;
+    if (auto f = Psd::open(p, n)) return f;
+    return Tga::open(p, n);
 }
 
 // ---------------------------------------------------------------- writing

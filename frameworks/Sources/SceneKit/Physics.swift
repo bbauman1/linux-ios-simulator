@@ -67,7 +67,7 @@ open class SCNPhysicsShape: NSObject, NSCopying {
     let part = bulletHull(flat, Int32(flat.count / 3)); bulletCompoundAdd(all, part, floats(simd_float4x4.same)); bulletShapeFree(part)
   }
   private static func add(_ g: SCNGeometry, _ place: simd_float4x4, _ options: [Option: Any]?, _ all: OpaquePointer) {
-    let parts = place.parts, s = scale(options) * parts.scale, kind = options?[.type] as? ShapeType ?? (options?[.type] as? String).map(ShapeType.init(rawValue:)) ?? .convexHull
+    let parts = place.parts, s = scale(options) * parts.scale, kind = options?[.type] as? ShapeType ?? (options?[.type] as? String ?? (options?[.type] as? NSString).map { "\($0)" }).map(ShapeType.init(rawValue:)) ?? .convexHull
     func put(_ shape: OpaquePointer, _ middle: SIMD3<Float> = .zero) { bulletCompoundAdd(all, shape, floats(simd_float4x4(position: parts.position * scale(options) + parts.turn.act(middle * s), parts.turn, scale: .one))); bulletShapeFree(shape) }
     let even = s.x == s.y && s.y == s.z, around = s.x == s.z
     if g is SCNFloor { return put(bulletGround()) }

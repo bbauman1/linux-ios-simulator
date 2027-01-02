@@ -1981,6 +1981,42 @@ static void more_image_files() {
     CHECK(is(p.at(0, 1), 255, 0, 0) && is(p.at(3, 1), 255, 0, 0) && is(p.at(0, 0), 0, 255, 0) && is(p.at(1, 0), 255, 0, 0) && is(p.at(2, 0), 0, 255, 0));
     sr_release(i);
 
+    // Targa, which has no mark at its start: 2 x 2 pixels from below, then from above in packets with alpha, then from a table
+    const auto tga = [](std::vector<uint8_t> head, std::vector<uint8_t> body) { head.insert(head.end(), body.begin(), body.end()); return head; };
+    const auto below = tga({0,0,2, 0,0,0,0,0, 0,0,0,0, 2,0,2,0, 24,0}, {0,0,255, 0,255,0, 255,0,0, 9,9,9});
+    const auto packed = tga({1,0,10, 0,0,0,0,0, 0,0,0,0, 2,0,2,0, 32,40, 77}, {130, 0,0,255,255, 0, 0,255,0,0});
+    const auto listed = tga({0,1,1, 0,0,2,0,24, 0,0,0,0, 2,0,2,0, 8,32}, {0,0,255, 255,0,0, 0,1,1,0});
+    for (int k = 0; k < 3; k++) {
+        const auto &bytes = k == 0 ? below : k == 1 ? packed : listed;
+        SrImageFile *file = sr_image_file_open(bytes.data(), bytes.size());
+        CHECK(file && sr_image_file_format(file) == SR_IMAGE_TGA && sr_image_file_has_alpha(file) == (k == 1));
+        SrImage *image = sr_image_create_encoded(bytes.data(), bytes.size(), 1);
+        CHECK(image);
+        if (image) {
+            const Pixels q = read(image);
+            if (k == 0) CHECK(is(q.at(0, 1), 255, 0, 0) && is(q.at(1, 1), 0, 255, 0) && is(q.at(0, 0), 0, 0, 255) && is(q.at(1, 0), 9, 9, 9));
+            if (k == 1) CHECK(is(q.at(0, 0), 255, 0, 0) && is(q.at(0, 1), 255, 0, 0) && is(q.at(1, 1), 0, 0, 0, 0, 0));
+            if (k == 2) CHECK(is(q.at(0, 0), 255, 0, 0) && is(q.at(1, 0), 0, 0, 255) && is(q.at(0, 1), 0, 0, 255) && is(q.at(1, 1), 255, 0, 0));
+        }
+        sr_release(image), sr_release(file);
+        for (size_t n = 0; n < bytes.size(); n++) sr_release(sr_image_create_encoded(bytes.data(), n, 1));  // cut off anywhere: no crash
+    }
+
+    // Photoshop: 2 x 1 pixels, red and half clear blue on white, as they are, then packed
+    for (const bool packs : {false, true}) {
+        std::vector<uint8_t> bytes = {'8','B','P','S', 0,1, 0,0,0,0,0,0, 0,4, 0,0,0,1, 0,0,0,2, 0,8, 0,3, 0,0,0,0, 0,0,0,0, 0,0,0,6, 0,0,0,2, 255,255, 0,(uint8_t)packs};
+        const std::vector<uint8_t> rows[] = {{255, 127}, {0, 127}, {0, 255}, {255, 128}};
+        if (packs) for (int c = 0; c < 4; c++) bytes.push_back(0), bytes.push_back(3);
+        for (const auto &r : rows) { if (packs) bytes.push_back(1); bytes.insert(bytes.end(), r.begin(), r.end()); }
+        SrImageFile *file = sr_image_file_open(bytes.data(), bytes.size());
+        CHECK(file && sr_image_file_format(file) == SR_IMAGE_PSD && sr_image_file_has_alpha(file));
+        SrImage *image = sr_image_create_encoded(bytes.data(), bytes.size(), 1);
+        CHECK(image);
+        if (image) { const Pixels q = read(image); CHECK(is(q.at(0, 0), 255, 0, 0) && is(q.at(1, 0), 0, 0, 128, 128, 1)); }
+        sr_release(image), sr_release(file);
+        for (size_t n = 0; n < bytes.size(); n++) sr_release(sr_image_create_encoded(bytes.data(), n, 1));
+    }
+
     // Xcode's own kind of PNG: red, half clear green, blue, clear
     static const uint8_t apple[] = {137,80,78,71,13,10,26,10,0,0,0,4,67,103,66,73,80,0,32,2,43,213,179,127,0,0,0,13,73,72,68,82,0,0,0,2,0,0,0,2,8,6,0,0,0,114,182,13,36,0,0,0,20,73,68,65,84,99,100,96,248,255,159,161,129,177,145,229,63,3,35,3,99,3,67,3,0,55,98,28,126,0,0,0,0,73,69,78,68,174,66,96,130};
     SrImage *own = sr_image_create_encoded(apple, sizeof apple, 1);

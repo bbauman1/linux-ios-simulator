@@ -199,8 +199,8 @@ extension SCNNode {
   /// The nodes that the paths of an animation here can name: those below, itself, and the bones of its skins, which can be elsewhere.
   func named(_ wanted: Dictionary<String, Curve>.Keys) -> [String: SCNNode] {
     var out: [String: SCNNode] = [:], skins: [SCNSkinner] = []
-    enumerateHierarchy { n, _ in if let name = n.name, out[name] == nil, wanted.contains(name) { out[name] = n }; if let s = n.skinner { skins.append(s) } }
-    if out.count < wanted.count { for s in skins { for b in s.bones { if let name = b.name, out[name] == nil, wanted.contains(name) { out[name] = b } } } }
+    enumerateHierarchy { n, _ in for case let name? in [n.entity, n.name] where out[name] == nil && wanted.contains(name) { out[name] = n }; if let s = n.skinner { skins.append(s) } }
+    if out.count < wanted.count { for s in skins { for b in s.bones { for case let name? in [b.entity, b.name] where out[name] == nil && wanted.contains(name) { out[name] = b } } } }
     return out
   }
 }

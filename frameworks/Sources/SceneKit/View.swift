@@ -143,7 +143,7 @@ public final class _SCNCore: NSObject {
 }
 
 /// A renderer may work on any thread, and its 2D scene goes along.
-private func anyThread<T>(_ body: @MainActor () -> T) -> T { withoutActuallyEscaping(body) { unsafeBitCast($0, to: (() -> T).self)() } }
+func anyThread<T>(_ body: @MainActor () -> T) -> T { withoutActuallyEscaping(body) { unsafeBitCast($0, to: (() -> T).self)() } }
 
 final class OverlayLayer: CALayer {
   var overlay: _SKOverlay?, cover: Cover?

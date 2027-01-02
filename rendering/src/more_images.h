@@ -1,4 +1,4 @@
-// Image files that Skia doesn't read here: animated PNG, TIFF, BMP and Windows icons.
+// Image files that Skia doesn't read here: animated PNG, TIFF, BMP, Targa, Photoshop and Windows icons.
 #pragma once
 #include "internal.h"
 #include "include/core/SkBitmap.h"
