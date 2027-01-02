@@ -707,7 +707,7 @@ final class KeptGlass {
                 path = stroked!
             }
             if case .material(let level, let c) = paint {
-                var material = sr_material_system(SrMaterialKind(UInt32(level)), c.red < 0.5)
+                var material = level == 8 ? .keyboard : sr_material_system(SrMaterialKind(UInt32(level)), c.red < 0.5)
                 if level == Int(SR_MATERIAL_SCROLL_EDGE.rawValue) { material.setBackground(Double(c.red)) }
                 sr_context_fill_material(context, path, drawing.evenOdd, &material, Double(c.opacity))
                 return
@@ -1230,6 +1230,15 @@ private func addToPath(_ path: UnsafeMutableRawPointer?, _ element: Int32, _ p: 
 }
 
 private extension SrMaterial {
+    /// Nearly the same gray over every page, with a little of its color. Measured over white, orange and green on iOS 18.0.
+    static let keyboard: SrMaterial = {
+        var material = SrMaterial()
+        (material.blur_radius, material.chroma) = (30, 0.175)
+        let red = 209.0 / 255, green = 212.0 / 255, blue = 217.0 / 255, gray = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+        withUnsafeMutableBytes(of: &material.curve) { for i in 0..<9 { $0.bindMemory(to: Double.self)[i] = gray - 0.015 * (1 - Double(i) / 8) } }
+        material.tint = (red - gray, green - gray, blue - gray)
+        return material
+    }()
     /// The veil under bars was measured over white and black screens. It adds its share of the screen's background, so over gray ones it is gray.
     mutating func setBackground(_ level: Double) {
         let measured = level < 0.5 ? 0.0 : 1, shift = (level - measured) * (1 - (curve.8 - curve.0))

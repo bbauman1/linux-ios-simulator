@@ -121,7 +121,7 @@ public struct Font: Hashable, Sendable {
         case .inherited: font = ResolvedFont(size: TextStyle.body.sizes[setting])
         case .style(let style): font = ResolvedFont(size: style.sizes[setting], weight: style == .headline ? 600 : 400)
             font.leading = Self.extraLeading(style, in: env) * font.size
-        case .custom(let name, let size, let style): font = ResolvedFont(family: name, size: style.map { size * $0.sizes[setting] / $0.sizes[3] } ?? size)
+        case .custom(let name, let size, let style): font = ResolvedFont(family: name, size: style.map { setting == 3 ? size : (size * $0.scale(at: DynamicTypeSize.allCases[setting])).rounded() } ?? size)
         }
         if let weight { font.weight = weight.value }
         if spacing != .standard { font.leading = max(0, font.leading + (spacing == .loose ? 2 : -2)) }

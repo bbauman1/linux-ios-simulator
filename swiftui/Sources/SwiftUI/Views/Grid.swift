@@ -131,10 +131,9 @@ public struct GridLayout: Layout {
         }
         // A cell over several columns is offered what the other columns leave.
         widen(&solution.widths) { cell, widths in p.width.map { $0.isFinite ? width(cell, widths) + max($0 - gaps - widths.reduce(0, +), 0) : .infinity } }
-        let high = solution.heights
         for (row, cells) in solution.rows.enumerated() {
             for cell in cells where !isSingle(cell) && !cell.info.unsized.contains(.vertical) {
-                let room = p.height.map { max($0 - solution.gaps.reduce(0, +) - high.reduce(0, +), 0) + high[row] }
+                let room = p.height.map { max($0 - solution.gaps.reduce(0, +) - solution.heights.reduce(0, +), 0) + solution.heights[row] }
                 solution.heights[row] = max(solution.heights[row], views[cell.index].sizeThatFits(ProposedViewSize(width: width(cell, solution.widths), height: room)).height)
             }
         }

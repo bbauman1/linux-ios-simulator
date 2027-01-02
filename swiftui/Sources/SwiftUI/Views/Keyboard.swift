@@ -207,7 +207,7 @@ private struct KeyboardView: View {
             // The keys of an English keyboard stay in their order.
             .environment(\.layoutDirection, .leftToRight)
             .background {
-                if usesGlass { Color.clear.glassEffect(.keyboard, in: SheetShape(radius: 28, bottomRadius: inset <= 0 ? 0 : traits.padWidth == nil ? 62.5 : 28, extra: 0)) } else { Color.adaptive(traits.padWidth != nil ? 0xD0D3DA : 0xD1D4D9, 0x2B2B2B) }
+                if usesGlass { Color.clear.glassEffect(.keyboard, in: SheetShape(radius: 28, bottomRadius: inset <= 0 ? 0 : traits.padWidth == nil ? 62.5 : 28, extra: 0)) } else if !isDark, traits.padWidth == nil { Rectangle().fill(Material.keyboard) } else { Color.adaptive(traits.padWidth != nil ? 0xD0D3DA : 0xD1D4D9, 0x2B2B2B) }
             }
             // Taps between the keys do not reach what is behind.
             .contentShape(Rectangle()).interactive { $0.onTap = {} }
@@ -250,6 +250,7 @@ private struct KeyPlates: View {
 private struct KeyView: View {
     let key: Key, usesGlass: Bool, action: () -> Void
     @State private var isPressed = false
+    @Environment(\.colorScheme) private var scheme
     private var fill: Color {
         switch key.look {
         case .light: isPressed ? .adaptive(0xACB1BA, 0x464646) : .adaptive(0xFFFFFF, 0x6A6A6A)
@@ -277,6 +278,7 @@ private struct KeyView: View {
     var body: some View {
         if let look = key.pad { PadKeyFace(key: key, look: look, fill: usesGlass ? glassFill : fill, ink: foreground, usesGlass: usesGlass).modifier(KeyBehavior(key: key, isPressed: $isPressed, action: action)) } else if usesGlass { glass } else { plain }
     }
+    private var showsPage: Bool { scheme == .light && !usesGlass && key.pad == nil && (key.look == .off || key.look == .dark && !isPressed) }
     private var symbolSize: CGFloat { key.symbol == "checkmark" ? 18 : key.look == .bare || key.symbol == "return" ? 24 : 20 }
     private var glass: some View {
         ZStack(alignment: .top) {
@@ -292,8 +294,14 @@ private struct KeyView: View {
     private var plain: some View {
         let shape = RoundedRectangle(cornerRadius: 5)
         return ZStack {
-            if key.look != .bare { shape.fill(Color.adaptive(0x888A8D, 0x1A1A1A)).offset(y: 1) }
-            shape.fill(fill)
+            if showsPage {
+                // Darkens what is behind it, which a plain color wouldn't.
+                shape.fill(Color(white: 0.5495)).blendMode(.colorBurn)
+                LowerEdge(radius: 5).fill(Color.adaptive(0x888A8D, 0x1A1A1A))
+            } else {
+                if key.look != .bare { shape.fill(Color.adaptive(0x888A8D, 0x1A1A1A)).offset(y: 1) }
+                shape.fill(fill)
+            }
             VStack(spacing: -1.5) {
                 if let symbol = key.symbol { Image(systemName: symbol).font(.system(size: 20)) } else {
                     Text(verbatim: key.text).font(.system(size: key.fontSize, weight: key.fontSize == 25 && key.cell.height == 46 ? .light : .regular)).offset(y: key.fontSize == 25 && (key.cell.height == 46 || !key.small.isEmpty || key.label == "1") ? -2 : 0)
@@ -303,6 +311,24 @@ private struct KeyView: View {
             .foregroundStyle(foreground)
         }
         .modifier(KeyBehavior(key: key, isPressed: $isPressed, action: action))
+    }
+}
+/// The point below a rounded rectangle that its shadow shows.
+private struct LowerEdge: Shape {
+    let radius: CGFloat
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        func curve(_ y: CGFloat, from left: Bool) {
+            let low = rect.maxY + y, near = left ? rect.minX : rect.maxX, far = left ? rect.maxX : rect.minX
+            path.addArc(tangent1End: CGPoint(x: near, y: low), tangent2End: CGPoint(x: rect.midX, y: low), radius: radius)
+            path.addArc(tangent1End: CGPoint(x: far, y: low), tangent2End: CGPoint(x: far, y: rect.minY), radius: radius)
+        }
+        path.move(to: CGPoint(x: rect.minX, y: rect.maxY - radius))
+        curve(0, from: true)
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY + 1 - radius))
+        curve(1, from: false)
+        path.closeSubpath()
+        return path
     }
 }
 private struct KeyBehavior: ViewModifier {
@@ -333,6 +359,15 @@ struct Suggestions: View {
                 }
                 .padding(.horizontal, 30)
                 .accessible { $0.element = .ignoreChildren; $0.role = "button"; $0.label = "Passwords" }
+            } else if word.isEmpty, !editing.hasText.get(), !offersPasswords {
+                // What an empty field starts with, the same on iOS 18.0 and 27.2.
+                HStack(spacing: 0) {
+                    first("I")
+                    line.frame(width: 1, height: high)
+                    first("The")
+                    line.frame(width: 1, height: high)
+                    first("I’m")
+                }
             } else {
                 HStack(spacing: 0) {
                     Text(verbatim: word.isEmpty ? "" : "“\(word)”").lineLimit(1).frame(maxWidth: .infinity)
@@ -344,6 +379,13 @@ struct Suggestions: View {
             }
         }
         .font(.system(size: 17)).foregroundStyle(usesGlass ? Color.adaptive(0x4A4A4C, 0xA2A2A2) : .primary).frame(maxHeight: .infinity).padding(.top, top).offset(y: usesGlass ? 3.33 : 0)
+    }
+}
+extension Suggestions {
+    private func first(_ word: String) -> some View {
+        Text(verbatim: word).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+            .interactive { $0.onTap = { editing.insert(word + " ") } }
+            .accessible { $0.element = .ignoreChildren; $0.role = usesGlass ? "button" : "genericElement"; $0.label = word }
     }
 }
 /// What the app puts above the keyboard with a toolbar.
