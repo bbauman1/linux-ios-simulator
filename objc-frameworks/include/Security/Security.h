@@ -32,6 +32,8 @@ CF_EXPORT OSStatus SecTrustEvaluate(SecTrustRef trust, SecTrustResultType *resul
 // Trust objects made by hand, as networking libraries do to pin certificates. Nothing is verified here: evaluating one always reports a failure, and keys are not read.
 CF_EXPORT SecCertificateRef SecCertificateCreateWithData(CFAllocatorRef a, CFDataRef data) CF_RETURNS_RETAINED;
 CF_EXPORT CFDataRef SecCertificateCopyData(SecCertificateRef certificate) CF_RETURNS_RETAINED;
+CF_EXPORT CFStringRef SecCertificateCopySubjectSummary(SecCertificateRef certificate) CF_RETURNS_RETAINED;
+CF_EXPORT CFDictionaryRef SecTrustCopyResult(SecTrustRef trust) CF_RETURNS_RETAINED;
 CF_EXPORT OSStatus SecTrustCreateWithCertificates(CFTypeRef certificates, CFTypeRef policies, SecTrustRef CF_RETURNS_RETAINED *trust);
 CF_EXPORT CFIndex SecTrustGetCertificateCount(SecTrustRef trust);
 CF_EXPORT SecCertificateRef SecTrustGetCertificateAtIndex(SecTrustRef trust, CFIndex i);

@@ -300,6 +300,17 @@ SecCertificateRef SecCertificateCreateWithData(CFAllocatorRef a, CFDataRef data)
   return (__bridge_retained SecCertificateRef)c;
 }
 CFDataRef SecCertificateCopyData(SecCertificateRef c) { return c ? (__bridge_retained CFDataRef)((__bridge SIMCertificate *)c)->data : NULL; }
+CFStringRef SecCertificateCopySubjectSummary(SecCertificateRef certificate) {
+  // The name comes after the same field of the issuer: 2.5.4.3, then a text with its kind and length.
+  NSData *d = certificate ? ((__bridge SIMCertificate *)certificate)->data : nil;
+  const uint8_t *b = d.bytes; NSString *name = nil;
+  for (NSUInteger i = 0; i + 7 < d.length; i++) {
+    if (memcmp(b + i, "\x06\x03\x55\x04\x03", 5) || b[i + 6] >= 0x80 || i + 7 + b[i + 6] > d.length) continue;
+    name = [[NSString alloc] initWithBytes:b + i + 7 length:b[i + 6] encoding:b[i + 5] == 0x1e ? NSUTF16BigEndianStringEncoding : NSUTF8StringEncoding] ?: name;
+  }
+  return (__bridge_retained CFStringRef)name;
+}
+CFDictionaryRef SecTrustCopyResult(SecTrustRef t) { return t ? (__bridge_retained CFDictionaryRef)@{@"TrustResultDetails": @[]} : NULL; }
 OSStatus SecTrustCreateWithCertificates(CFTypeRef certificates, CFTypeRef policies, SecTrustRef *trust) {
   id c = (__bridge id)certificates;
   if (!trust || !c) return errSecParam;
@@ -344,19 +355,6 @@ SSL(SSLRead, void *d, size_t n, size_t *done) SSL(SSLWrite, const void *d, size_
 SSL(SSLSetSessionOption, SSLSessionOption o, Boolean v)
 OSStatus SSLGetSessionState(SSLContextRef c, SSLSessionState *s) { *s = kSSLAborted; return errSecSuccess; }
 OSStatus SSLCopyPeerTrust(SSLContextRef c, SecTrustRef *t) { *t = NULL; return errSecUnimplemented; }
-OSStatus SecTrustSetAnchorCertificates(SecTrustRef t, CFArrayRef c) { return errSecUnimplemented; }
-OSStatus SecTrustSetAnchorCertificatesOnly(SecTrustRef t, Boolean only) { return errSecUnimplemented; }
-CFIndex SecTrustGetCertificateCount(SecTrustRef t) { return 0; }
-SecCertificateRef SecTrustGetCertificateAtIndex(SecTrustRef t, CFIndex i) { return NULL; }
-@interface SIMCertificate : NSObject { @public NSData *_data; } @end
-@implementation SIMCertificate @end
-SecCertificateRef SecCertificateCreateWithData(CFAllocatorRef a, CFDataRef data) {
-  NSData *d = (__bridge NSData *)data;
-  if (!d.length || *(const uint8_t *)d.bytes != 0x30) return NULL;  // not DER
-  SIMCertificate *c = [SIMCertificate new]; c->_data = [d copy];
-  return (__bridge_retained SecCertificateRef)c;
-}
-CFDataRef SecCertificateCopyData(SecCertificateRef c) { return c ? (__bridge_retained CFDataRef)((__bridge SIMCertificate *)c)->_data : NULL; }
 CFStringRef SecCopyErrorMessageString(OSStatus status, void *reserved) { return (__bridge_retained CFStringRef)[NSString stringWithFormat:@"OSStatus %d", (int)status]; }
 
 #pragma mark sysctl
