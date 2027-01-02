@@ -24,7 +24,7 @@ enum LockScreen {
       guard let command = all.first(where: { $0.0 == real })?.1 else { return ["error": "there is no command \(name)"] }
       guard command.isHeard else { return ["error": "the app doesn't listen to \(real)." + (heard.isEmpty ? " It listens to none" : " It listens to " + heard.joined(separator: ", "))] }
       let status = command._simPress((request["value"] as? NSNumber)?.doubleValue)
-      if status != .success { return ["error": "the app answered \(real) with \(name(of: status))"] }
+      if status != .success { return ["error": "the app answered \(real) with \(answer(status))"] }
     }
     let info = MPNowPlayingInfoCenter.default(), now = info.nowPlayingInfo ?? [:]
     var out: [String: Any] = ["commands": heard, "playing": isPlaying]
@@ -46,7 +46,7 @@ enum LockScreen {
   return (try? JSONSerialization.data(withJSONObject: LockScreen.answer(asked))).flatMap { strdup(String(decoding: $0, as: UTF8.self)) }
 }
 // An enum for Objective-C doesn't print its cases' names.
-private func name(of status: MPRemoteCommandHandlerStatus) -> String {
+private func answer(_ status: MPRemoteCommandHandlerStatus) -> String {
   switch status {
   case .success: "success"
   case .noSuchContent: "noSuchContent"

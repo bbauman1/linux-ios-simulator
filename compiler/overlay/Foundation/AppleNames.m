@@ -345,6 +345,19 @@ NSString *const NSStringEncodingDetectionLikelyLanguageKey = @"NSStringEncodingD
     if (lossy) *lossy = NO;
     return e.unsignedIntegerValue;
   }
+  // Nothing fits as a whole. The first choice with a stand-in for what it can't read, if the caller takes that.
+  NSNumber *allowed = options[NSStringEncodingDetectionAllowLossyKey]; NSUInteger first = [tries.firstObject unsignedIntegerValue];
+  if (n && first == NSUTF8StringEncoding && ![not containsObject:tries.firstObject] && (!allowed || allowed.boolValue)) {
+    NSString *instead = options[NSStringEncodingDetectionLossySubstitutionKey] ?: @"\uFFFD"; NSMutableString *made = [NSMutableString string];
+    for (NSUInteger i = 0; i < n;) {
+      NSUInteger size = b[i] < 0x80 ? 1 : b[i] >= 0xf0 ? 4 : b[i] >= 0xe0 ? 3 : 2;
+      NSString *one = i + size <= n ? [[NSString alloc] initWithBytes:b + i length:size encoding:NSUTF8StringEncoding] : nil;
+      [made appendString:one ?: instead]; i += one ? size : 1;
+    }
+    if (string) *string = made;
+    if (lossy) *lossy = YES;
+    return first;
+  }
   if (lossy) *lossy = NO;
   return 0;
 }

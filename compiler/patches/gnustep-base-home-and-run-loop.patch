@@ -441,10 +441,19 @@ index 324ae37..fb800ef 100644
  + (NSPredicate *) predicateWithFormat: (NSString *)format, ...;
  + (NSPredicate *) predicateWithFormat: (NSString *)format
 diff --git a/Headers/Foundation/NSProgress.h b/Headers/Foundation/NSProgress.h
-index 3966d95..986a1f3 100644
+index 3966d95..8226bfb 100644
 --- a/Headers/Foundation/NSProgress.h
 +++ b/Headers/Foundation/NSProgress.h
-@@ -101,16 +101,21 @@ GS_NSProgress_IVARS;
+@@ -94,23 +94,30 @@ GS_NSProgress_IVARS;
+ - (void) setCompletedUnitCount: (int64_t)unitCount;
+ 
+ - (NSString *) localizedDescription;
++- (void) setLocalizedDescription: (NSString *)localDescription;
+ - (NSString *) localizedAdditionalDescription;
++- (void) setLocalizedAdditionalDescription: (NSString *)localDescription;
+ 
+ // Observing progress
+ - (double) fractionCompleted;
  
  // Controlling progress
  - (BOOL) isCancellable;
@@ -6100,10 +6109,10 @@ index ca33bdb..f3761ef 100644
  
  @end
 diff --git a/Source/NSProgress.m b/Source/NSProgress.m
-index d910b9c..a36e41d 100644
+index d910b9c..e3672f9 100644
 --- a/Source/NSProgress.m
 +++ b/Source/NSProgress.m
-@@ -49,7 +49,9 @@
+@@ -49,10 +49,14 @@
    GSProgressResumingHandler _resumingHandler;              \
    NSString *_localizedDescription; \
    NSString *_localizedAdditionalDescription; \
@@ -6114,7 +6123,12 @@ index d910b9c..a36e41d 100644
  
  #define	EXPOSE_NSProgress_IVARS
  
-@@ -61,6 +63,8 @@
++#import "Foundation/NSNumberFormatter.h"
++#import "Foundation/NSValue.h"
+ #import "Foundation/NSObject.h"
+ #import "Foundation/NSDictionary.h"
+ #import "Foundation/NSArray.h"
+@@ -61,6 +65,8 @@
  #import "Foundation/NSString.h"
  #import	"Foundation/NSProgress.h"
  #import "Foundation/NSKeyValueObserving.h"
@@ -6123,7 +6137,7 @@ index d910b9c..a36e41d 100644
  #import "GNUstepBase/NSObject+GNUstepBase.h"
  
  #define	GSInternal NSProgressInternal
-@@ -68,15 +72,31 @@
+@@ -68,15 +74,31 @@
  GS_PRIVATE_INTERNAL(NSProgress)
  
  // NSProgress for current thread....
@@ -6156,7 +6170,7 @@ index d910b9c..a36e41d 100644
        __subscribers = [[NSMutableDictionary alloc] initWithCapacity: 10];
      }
  }
-@@ -102,7 +122,7 @@ static NSMutableDictionary *__subscribers = nil;
+@@ -102,7 +124,7 @@ static NSMutableDictionary *__subscribers = nil;
        internal->_completedUnitCount = 0;
        internal->_userInfo = [userInfo mutableCopy];
        internal->_cancelled = NO;
@@ -6165,7 +6179,7 @@ index d910b9c..a36e41d 100644
        internal->_paused = NO;
        internal->_pausable = NO;
        internal->_indeterminate = NO;
-@@ -119,6 +139,15 @@ static NSMutableDictionary *__subscribers = nil;
+@@ -119,6 +141,15 @@ static NSMutableDictionary *__subscribers = nil;
    if (GS_EXISTS_INTERNAL)
      {
        RELEASE(internal->_fileOperationKind);
@@ -6181,7 +6195,7 @@ index d910b9c..a36e41d 100644
        RELEASE(internal->_kind);
        RELEASE(internal->_estimatedTimeRemaining);
        RELEASE(internal->_fileCompletedCount);
-@@ -142,56 +171,170 @@ static NSMutableDictionary *__subscribers = nil;
+@@ -142,56 +173,170 @@ static NSMutableDictionary *__subscribers = nil;
  
  + (NSProgress *) progressWithTotalUnitCount: (int64_t)unitCount
  {
@@ -6371,7 +6385,7 @@ index d910b9c..a36e41d 100644
  }
  
  // Reporting progress
-@@ -203,6 +346,7 @@ static NSMutableDictionary *__subscribers = nil;
+@@ -203,6 +348,7 @@ static NSMutableDictionary *__subscribers = nil;
  - (void) setTotalUnitCount: (int64_t)count
  {
    internal->_totalUnitCount = count;
@@ -6379,7 +6393,7 @@ index d910b9c..a36e41d 100644
  }
  
  - (int64_t) completedUnitCount
-@@ -213,18 +357,7 @@ static NSMutableDictionary *__subscribers = nil;
+@@ -213,23 +359,16 @@ static NSMutableDictionary *__subscribers = nil;
  - (void) setCompletedUnitCount: (int64_t)count
  {
    internal->_completedUnitCount = count;
@@ -6399,7 +6413,38 @@ index d910b9c..a36e41d 100644
  }
  
  - (NSString *) localizedDescription
-@@ -259,6 +392,11 @@ static NSMutableDictionary *__subscribers = nil;
+ {
+-  return internal->_localizedDescription;
++  if (internal->_localizedDescription != nil)
++    return internal->_localizedDescription;
++  /* Until an app sets a text of its own. */
++  return [self isIndeterminate] ? @"" : (NSString *)[NSString stringWithFormat:
++    @"%d%% completed", (int)([self fractionCompleted] * 100)];
+ }
+ 
+ - (void) setLocalizedDescription: (NSString *)localDescription
+@@ -239,7 +378,19 @@ static NSMutableDictionary *__subscribers = nil;
+ 
+ - (NSString *) localizedAdditionalDescription
+ {
+-  return internal->_localizedAdditionalDescription;
++  NSNumberFormatter *f;
++
++  if (internal->_localizedAdditionalDescription != nil)
++    return internal->_localizedAdditionalDescription;
++  if ([self isIndeterminate])
++    return @"";
++  f = AUTORELEASE([NSNumberFormatter new]);
++  [f setNumberStyle: NSNumberFormatterDecimalStyle];
++  return [NSString stringWithFormat: @"%@ of %@",
++    [f stringFromNumber: [NSNumber numberWithLongLong:
++      internal->_completedUnitCount]],
++    [f stringFromNumber: [NSNumber numberWithLongLong:
++      internal->_totalUnitCount]]];
+ }
+ 
+ - (void) setLocalizedAdditionalDescription: (NSString *)localDescription
+@@ -259,6 +410,11 @@ static NSMutableDictionary *__subscribers = nil;
    return internal->_cancellable;
  }
  
@@ -6411,7 +6456,7 @@ index d910b9c..a36e41d 100644
  - (BOOL) isCancelled
  {
    return internal->_cancelled;
-@@ -271,15 +409,27 @@ static NSMutableDictionary *__subscribers = nil;
+@@ -271,15 +427,27 @@ static NSMutableDictionary *__subscribers = nil;
  
  - (void) cancel
  {
@@ -6440,7 +6485,7 @@ index d910b9c..a36e41d 100644
  }
  
  - (BOOL) isPausable
-@@ -287,6 +437,11 @@ static NSMutableDictionary *__subscribers = nil;
+@@ -287,6 +455,11 @@ static NSMutableDictionary *__subscribers = nil;
    return internal->_pausable;
  }
  
@@ -6452,7 +6497,7 @@ index d910b9c..a36e41d 100644
  - (BOOL) isPaused
  {
    return internal->_paused;
-@@ -300,9 +455,14 @@ static NSMutableDictionary *__subscribers = nil;
+@@ -300,9 +473,14 @@ static NSMutableDictionary *__subscribers = nil;
    [self didChangeValueForKey: @"paused"];
  }
  
@@ -6468,7 +6513,7 @@ index d910b9c..a36e41d 100644
  }
  
  - (void) resume
-@@ -310,9 +470,14 @@ static NSMutableDictionary *__subscribers = nil;
+@@ -310,9 +488,14 @@ static NSMutableDictionary *__subscribers = nil;
    CALL_BLOCK_NO_ARGS(internal->_resumingHandler);
  }
  
@@ -6484,7 +6529,7 @@ index d910b9c..a36e41d 100644
  }
  
  // Progress Information
-@@ -448,11 +613,9 @@ static NSMutableDictionary *__subscribers = nil;
+@@ -448,11 +631,9 @@ static NSMutableDictionary *__subscribers = nil;
    usingBlock: (GSProgressPendingUnitCountBlock)work
  {
    
@@ -7104,6 +7149,28 @@ index 7846133..726e7b8 100644
    return self;
  }
  
+diff --git a/Source/NSSortDescriptor.m b/Source/NSSortDescriptor.m
+index a4251f4..a71f559 100644
+--- a/Source/NSSortDescriptor.m
++++ b/Source/NSSortDescriptor.m
+@@ -205,7 +205,7 @@ static BOOL     initialized = NO;
+          ascending: (BOOL) ascending
+         comparator: (NSComparator) cmptr
+ {
+-  if ((self = [self init]) != nil)
++  if ((self = [super init]) != nil)
+     {
+       if (key == nil)
+         {
+@@ -236,7 +236,7 @@ static BOOL     initialized = NO;
+          ascending: (BOOL) ascending
+           selector: (SEL) selector
+ {
+-  if ((self = [self init]) != nil)
++  if ((self = [super init]) != nil)
+     {
+       if (key == nil)
+         {
 diff --git a/Source/NSString.m b/Source/NSString.m
 index 5d06cc0..14ac7bb 100644
 --- a/Source/NSString.m
@@ -9068,6 +9135,22 @@ index ae25f9d..f9baf26 100644
  -(CURL *)_easyHandle;
  
  /* Enable or disable libcurl verbose output. Disabled by default. */
+diff --git a/Source/NSUndoManager.m b/Source/NSUndoManager.m
+index 213e59d..61fae34 100644
+--- a/Source/NSUndoManager.m
++++ b/Source/NSUndoManager.m
+@@ -927,6 +927,11 @@
+  */
+ - (void) undo
+ {
++  /* Changes that an observer still holds back are registered now, which can
++   * open the event's group. */
++  [[NSNotificationCenter defaultCenter]
++      postNotificationName: NSUndoManagerCheckpointNotification
++                    object: self];
+   if ([self groupingLevel] == 1)
+     {
+       [self endUndoGrouping];
 diff --git a/Source/NSUnit.m b/Source/NSUnit.m
 index eb8a12d..d05fee7 100644
 --- a/Source/NSUnit.m

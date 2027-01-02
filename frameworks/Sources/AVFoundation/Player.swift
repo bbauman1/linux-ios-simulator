@@ -4,7 +4,7 @@ internal import SimSound
 // A player with a clock of its own. It shows frames in its layers and plays the sound that belongs to them.
 
 open class AVPlayerItem: _AVObject, NSCopying, @unchecked Sendable {
-  public enum Status: Int, Sendable { case unknown, readyToPlay, failed }
+  /*@objc(AVPlayerItemStatus)*/ public enum Status: Int, Sendable { case unknown, readyToPlay, failed }
   public static let didPlayToEndTimeNotification = Notification.Name("AVPlayerItemDidPlayToEndTimeNotification")
   public static let failedToPlayToEndTimeNotification = Notification.Name("AVPlayerItemFailedToPlayToEndTimeNotification")
   public static let playbackStalledNotification = Notification.Name("AVPlayerItemPlaybackStalledNotification")
@@ -14,11 +14,11 @@ open class AVPlayerItem: _AVObject, NSCopying, @unchecked Sendable {
   public static let mediaSelectionDidChangeNotification = Notification.Name("AVPlayerItemMediaSelectionDidChangeNotification")
 
   public let asset: AVAsset
-  open internal(set) var status = Status.unknown { didSet { changed() } }
-  open internal(set) var error: (any Error)?
-  open internal(set) var isPlaybackLikelyToKeepUp = false
-  open var isPlaybackBufferFull: Bool { false }
-  open var isPlaybackBufferEmpty: Bool { status != .readyToPlay }
+  /*@objc*/ open internal(set) var status = Status.unknown { didSet { changed() } }
+  /*@objc*/ open internal(set) var error: (any Error)?
+  /*@objc*/ open internal(set) var isPlaybackLikelyToKeepUp = false
+  /*@objc*/ open var isPlaybackBufferFull: Bool { false }
+  /*@objc*/ open var isPlaybackBufferEmpty: Bool { status != .readyToPlay }
   open var forwardPlaybackEndTime = CMTime.invalid, reversePlaybackEndTime = CMTime.invalid
   open var preferredForwardBufferDuration = 0.0, preferredPeakBitRate = 0.0, preferredPeakBitRateForExpensiveNetworks = 0.0, preferredMaximumResolution = CGSize.zero
   open var canUseNetworkResourcesForLiveStreamingWhilePaused = false, automaticallyPreservesTimeOffsetFromLive = false, externalMetadata: [AVMetadataItem] = []
@@ -76,7 +76,7 @@ open class AVPlayerItem: _AVObject, NSCopying, @unchecked Sendable {
   open var presentationSize: CGSize { isReady ? videoComposition?.renderSize ?? asset.info!.shown : .zero }
   open var tracks: [AVPlayerItemTrack] { isReady ? asset._tracks.map(AVPlayerItemTrack.init) : [] }
   /// All of it as soon as it is ready, unless it is a stream without an end
-  open var loadedTimeRanges: [NSValue] { isReady && duration.isNumeric ? [NSValue(timeRange: CMTimeRange(start: .zero, duration: duration))] : [] }
+  /*@objc*/ open var loadedTimeRanges: [NSValue] { isReady && duration.isNumeric ? [NSValue(timeRange: CMTimeRange(start: .zero, duration: duration))] : [] }
   open var seekableTimeRanges: [NSValue] { loadedTimeRanges }
   open var canPlayFastForward: Bool { true }
   open var canPlayReverse: Bool { false }
@@ -113,15 +113,15 @@ public struct AVAudioTimePitchAlgorithm: RawRepresentable, Hashable, Sendable { 
 public enum AVPlayerAudiovisualBackgroundPlaybackPolicy: Int, Sendable { case automatic = 1, pauses, continuesIfPossible }
 
 open class AVPlayer: _AVObject, @unchecked Sendable {
-  public enum Status: Int, Sendable { case unknown, readyToPlay, failed }
-  public enum TimeControlStatus: Int, Sendable { case paused, waitingToPlayAtSpecifiedRate, playing }
+  /*@objc(AVPlayerStatus)*/ public enum Status: Int, Sendable { case unknown, readyToPlay, failed }
+  /*@objc(AVPlayerTimeControlStatus)*/ public enum TimeControlStatus: Int, Sendable { case paused, waitingToPlayAtSpecifiedRate, playing }
   public enum ActionAtItemEnd: Int, Sendable { case advance, pause, none }
   public struct WaitingReason: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
     public static let toMinimizeStalls = Self(rawValue: "AVPlayerWaitingToMinimizeStallsReason"), evaluatingBufferingRate = Self(rawValue: "AVPlayerWaitingWhileEvaluatingBufferingRateReason"), noItemToPlay = Self(rawValue: "AVPlayerWaitingWithNoItemToPlayReason") }
   public static let rateDidChangeNotification = Notification.Name("AVPlayerRateDidChangeNotification")
   public static let eligibleForHDRPlaybackDidChangeNotification = Notification.Name("AVPlayerEligibleForHDRPlaybackDidChangeNotification")
 
-  open internal(set) var currentItem: AVPlayerItem? { didSet { attach(oldValue) } }
+  /*@objc*/ open internal(set) var currentItem: AVPlayerItem? { didSet { attach(oldValue) } }
   private var wanted: Float = 0
   private var clock: _Clock?, last: Double?, wasReady = false
   private struct Watch { let id: Int, period: Double?, times: [Double], queue: DispatchQueue?, call: (CMTime) -> Void; var mark: Double }
@@ -137,12 +137,12 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
   public convenience init(url: URL) { self.init(playerItem: AVPlayerItem(url: url)) }
   deinit { quiet(); frames?.stop(); let c = clock; if Thread.isMainThread { c?.stop() } else { DispatchQueue.main.async { c?.stop() } } }
 
-  open var status: Status { currentItem?.status == .failed ? .failed : .readyToPlay }
-  open var error: (any Error)? { currentItem?.error }
+  /*@objc*/ open var status: Status { currentItem?.status == .failed ? .failed : .readyToPlay }
+  /*@objc*/ open var error: (any Error)? { currentItem?.error }
   open var defaultRate: Float = 1
-  open var rate: Float { get { wanted } set { guard newValue != wanted, newValue == 0 || !SoundEvents.onCall else { return }; if newValue != 0 { SoundEvents.join(self) }; wanted = newValue; update(); NotificationCenter.default.post(name: Self.rateDidChangeNotification, object: self) } }
-  open var timeControlStatus: TimeControlStatus { wanted == 0 ? .paused : currentItem?.status == .readyToPlay ? .playing : .waitingToPlayAtSpecifiedRate }
-  open var reasonForWaitingToPlay: WaitingReason? { timeControlStatus != .waitingToPlayAtSpecifiedRate ? nil : currentItem == nil ? .noItemToPlay : .toMinimizeStalls }
+  /*@objc*/ open var rate: Float { get { wanted } set { guard newValue != wanted, newValue == 0 || !SoundEvents.onCall else { return }; if newValue != 0 { SoundEvents.join(self) }; wanted = newValue; update(); NotificationCenter.default.post(name: Self.rateDidChangeNotification, object: self) } }
+  /*@objc*/ open var timeControlStatus: TimeControlStatus { wanted == 0 ? .paused : currentItem?.status == .readyToPlay ? .playing : .waitingToPlayAtSpecifiedRate }
+  /*@objc*/ open var reasonForWaitingToPlay: WaitingReason? { timeControlStatus != .waitingToPlayAtSpecifiedRate ? nil : currentItem == nil ? .noItemToPlay : .toMinimizeStalls }
   open var volume: Float = 1 { didSet { mix(); changed() } }
   open var isMuted = false { didSet { mix(); changed() } }
   open var actionAtItemEnd = ActionAtItemEnd.pause
@@ -242,7 +242,7 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
   private var sound: OpaquePointer?, soundFor: (jumps: Int, rate: Float)?
   func mix() {
     guard sound != nil else { return }
-    let own = currentItem.flatMap { i in i.sounds != nil ? 1 : i.audioMix.flatMap { m in i.asset.info?.tracks.first { $0.kind == .audio }.map { m.volume(of: $0.id, at: i.at) } } } ?? 1
+    let own: Float = currentItem.flatMap { i in i.sounds != nil ? 1 : i.audioMix.flatMap { m in i.asset.info?.tracks.first { $0.kind == .audio }.map { m.volume(of: $0.id, at: i.at) } } } ?? 1
     simsound_player_set_volume(sound, isMuted ? 0 : volume * own, 0, 0)
   }
   /// Another mix. A tap needs a new start, but only if the sound doesn't have it yet.

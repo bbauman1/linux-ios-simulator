@@ -645,7 +645,7 @@ extension MKMapViewDelegate {
   /// Where names of the map leave room. This only changes with the annotations, not while the map moves or while one of them is selected or dragged.
   /// Those that travel over the map get no room, because each step would draw the map again: they are nil in `boxes`.
   private func findMarkers() {
-    let seen = (annotations + clusters).lazy.compactMap { [views] a in views[ObjectIdentifier(a)].map { (a, $0) } }.filter { a, view in !(a is MKUserLocation) && view.cluster == nil }
+    let seen = (annotations + clusters).lazy.compactMap { [views] a in views[ObjectIdentifier(a)].map { (a, $0) } }.filter { (a: any MKAnnotation, view: MKAnnotationView) in !(a is MKUserLocation) && view.cluster == nil }
     var new: [ObjectIdentifier: Scene.Marker?] = [:], list: [Scene.Marker] = []
     for (annotation, view) in seen {
       let id = ObjectIdentifier(annotation), before = boxes[id], marker: Scene.Marker
