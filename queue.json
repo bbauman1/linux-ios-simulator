@@ -1,12 +1,24 @@
 {
  "waiting": [
   {
+   "pr": 1000304,
+   "branch": "apps/objc-sockets",
+   "sha": "51591a723dca8de854327a39b5ebf70193e8e1f3",
+   "title": "AVFoundation compiles again for apps with Objective-C",
+   "body": "AVFoundation, Network and eight more frameworks didn't compile for apps with Objective-C. Their sources add the numbers of socket types together, and only some of those had become plain numbers there.",
+   "since": 1798864205.1226828,
+   "ok": "51591a723dca8de854327a39b5ebf70193e8e1f3",
+   "on": "24bf48b33bcaaac6f4ce01fd2768a6594b548e65",
+   "hurry": true
+  },
+  {
    "pr": 1000300,
    "branch": "mapkit/address-filter",
    "sha": "7ad51f8f953832e6f1033cef5fafab21f72f6a09",
    "title": "OneBusAway runs unedited: map delegates, marker styles and Foundation for apps with Objective-C",
    "body": "OneBusAway (a transit app with Firebase, Objective-C and two kinds of map) now builds from unmodified source and opens. This also adds names that NextSunnyDay and Tickmate need.\n\n**Maps**\n- For apps with Objective-C, `MKAnnotation`, `MKOverlay`, `MKMapViewDelegate` and `MKLocalSearchCompleterDelegate` are protocols of Objective-C with optional members, so `delegate.mapView?(\u2026)` compiles and classes in Objective-C can adopt them. `MKMapRect`, `MKMapPoint`, `MKMapSize`, `MKCoordinateSpan` and `MKCoordinateRegion` are C structures there.\n- `MKMarkerAnnotationView.appearance()` reaches the markers on a map: tint, glyph color, text and picture.\n- `MKAddressFilter`, and `addressFilter` on `MKLocalSearch.Request` and `MKLocalSearchCompleter`.\n- `import MapKit` brings UIKit along, as on iOS. A map snapshot without a size lets go of the run before it.\n\n**SwiftUI**\n- In a `UIHostingController`, `onGeometryChange` waits until the view has a size. Auto Layout asks for the content's size earlier, and the app heard of a view 0 points wide.\n- In a sheet, an active search field no longer touches the top edge of the sheet.\n- With the Objective-C compiler, buttons and texts have their roles in the tree again.\n\n**iCloud**\n- `NSPersistentCloudKitContainer`: `recordID(for:)`, `record(for:)`, shares and their relatives. There is no iCloud here, so they answer as on a device that isn't signed in.\n\n**For apps with Objective-C**\n- Accessibility members belong to the main actor, so views can override them.\n- `UIUserActivityRestoring`, `UIResponder.userActivity` and `updateUserActivityState(_:)`, and the app delegate's methods for activities.\n- App Intents' macros and `#bundle`. An intent's result with a value and a dialog has one type, with or without an intent to open.\n- Foundation: `NSDecimalNumber` from every whole number type without losing digits, `scanHexInt32`, formatters' calendars, locales and time zones without unwrapping, newer network error codes, `debugDescription` that can be overridden, `Date.ComponentsFormatStyle`, milliseconds and smaller units, walking an `NSEnumerator`.\n- A function that is called in a closure while a constant of its name is made (`let id = x.map { id(for: $0) }`): Swift up to 6.3 takes the constant, so the source rewriter names the type.\n- AVFoundation, and the 35 frameworks that need it, compile again for apps with Objective-C.\n\n**Checked**\n- OneBusAway (region Puget Sound, cut off from its servers) built unedited and played: onboarding, the map with the own location and its scale, Recent, Bookmarks, and the search page with its title. NextSunnyDay and Tickmate were not built.\n- Map tests on stock Swift and with the Objective-C compiler: MapKitTests 131, MapKitAppsTests 27, map search 43, map cards 36.\n- On stock Swift before the last merges of main: tests for CloudKit, App Intents, Foundation's additions, map names and uikit-bridge, and a full `./tapsim setup`.\n- After an earlier merge of main: the builder's 143 tests and Foundation's names with the Objective-C compiler. After the last merge: 64 SwiftUI tests in 11 suites. OneBusAway was last built before these merges.",
-   "since": 1798863834.7316327
+   "since": 1798863834.7316327,
+   "hurry": false
   },
   {
    "pr": 1000272,
@@ -82,7 +94,8 @@
    "body": "For apps that contain Objective-C:\n\n- The compiler no longer checks its own intermediate code, as Apple's doesn't either. The check stopped at the Composable Architecture's macro for optional fields and at async functions with typed errors.\n- A date formatter keeps an app's own words for months, days, am and pm, also after its format changes and in copies. `veryShortWeekdaySymbols` are single letters.\n- A number formatter reads the number at the start of a text and tells its range, also as a decimal.\n- `Progress` describes how far it is, until the app sets a text.\n- Undo takes up changes that an observer still held back, as Core Data's undo needs.\n- Sockets have Apple's constants, `SO_NOSIGPIPE` and `SO_NREAD` included. Text with unknown bytes can be read with a stand-in.\n- `#keyPath(AVPlayerItem.status)` and its neighbors, and `@objc` methods that answer a play or pause button, compile.\n- CloudKit's sorting by distance keeps its place, and network services are the ones that stock Swift already uses.\n\nTwo lines in AVFoundation and MapKit now name their types, because Swift 6.4 reads them differently.\n\nThe repairs in GNUstep's Foundation reach apps with the next compiler release. The others work with the published compiler too.\n\nTested with the newest compiler build: 653 language checks, 44 test apps, all framework modules.",
    "since": 1798862528.026024,
    "ok": "d0bb5b91fd128eb07a63b3b172848ab557b6bf30",
-   "on": "575dfba52efc76ab2c75de0c018401f9b2d5a293"
+   "on": "575dfba52efc76ab2c75de0c018401f9b2d5a293",
+   "hurry": false
   },
   {
    "pr": 1000299,
@@ -92,7 +105,8 @@
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\nObjective-C libraries can now share pixel buffers, Core Image, SpriteKit and SceneKit with Swift, as they share Metal since #701. MetalPetal, an open source video effects library in both languages, builds unmodified with this, and all twelve pages of its example open. Two things in the published compiler still get in its way: vectors in Objective-C objects are 8 bytes off, and a weak pointer to an object with associated objects can outlive it. Both fixes come with compiler-4; the pages were looked at with a runtime that has them.\n\n**Shared with Swift**\n- IOSurface, Core Video, Core Image, SpriteKit and SceneKit for Objective-C come from the Swift modules. The names are from Apple's public documentation. C functions such as `CVPixelBufferCreate` keep their rules about who releases what.\n- Objects that Objective-C makes with a method of the class, such as `[SCNBox boxWithWidth:height:length:chamferRadius:]`, are class methods for all of these frameworks. They were instance methods before, which nobody could call.\n- Headers of an app that mention AVFoundation or Core Media no longer make `AVAsset` or `CMTime` ambiguous in Swift. These two are still separate for the two languages.\n\n**New**\n- `SKRenderer` draws a SpriteKit scene into an app's own Metal pass. That the scene's background color isn't drawn is a guess.\n- 35 vDSP functions, more of `simd` and `CGColorSpaceCopyPropertyList` for Objective-C.\n\n**Fixed**\n- In Objective-C `uint64_t` is `unsigned long long`, as on iOS. Some libraries have one function for it and another for `unsigned long`. Objective-C++ has this only in apps without plain C++.\n- Shaders can take a structure from a namespace in a header.\n- Function constants of a shader can have any index. Those of 64 and more read random memory.\n- A Metal heap gives out the memory of aliasable textures and buffers again. Textures that can't be made say why in the log.\n- `.scn` files whose data is in an `NSMutableData`, such as the ship of Xcode's game template, showed nothing.\n- `NSBundle` finds resources whose name has a folder in it, such as `art.scnassets/ship.scn`.\n- `NSPointerArray`'s `compact` lost the entries in front of the first nil.\n- `COREVIDEO_SUPPORTS_METAL` and the macros like it are there for Objective-C.\n- A pixel buffer that an Objective-C method returned to Swift was never freed.\n\n**Not yet**: classes of SpriteKit and SceneKit can't be subclassed in Objective-C. MetalPetal's video page was only opened: the photo library here has no video to choose.\n\n**Tested**: `compiler/tests/metal` has an Objective-C library that hands pixel buffers, filters and a SceneKit scene to Swift and back. SKRenderer and the shader fix have tests of their own, and so do function constants, heaps, folders in names and the `.scn` data.\n\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
    "since": 1798863545.5577464,
    "ok": "594d19ca630aadb2456231a1a797b8d267353790",
-   "on": "24bf48b33bcaaac6f4ce01fd2768a6594b548e65"
+   "on": "24bf48b33bcaaac6f4ce01fd2768a6594b548e65",
+   "hurry": false
   },
   {
    "pr": 1000302,
@@ -100,7 +114,8 @@
    "sha": "7c1662e7c3bb107fbf2c5b7d90105ba8a3a72e8b",
    "title": "Fixes from four more open source apps: pages, passwords, SpriteKit and Core Data",
    "body": "Fixes found with open source apps: an Animal Crossing app, a synthesizer, the Composable Architecture's examples and Nuke's demo.\n\n**UIKit**\n- A navigation controller that isn't on screen loads the views of its pages when they are laid out or appear, as on iOS. Before, a page loaded inside whatever code pushed it, and an app that observes its state built its screen again at each key.\n- Password fields no longer start with a capital letter.\n- `#Preview` for view controllers takes `traits:`, and no longer clashes with SwiftUI's.\n- `EdgeInsets` and `NSDirectionalEdgeInsets` convert into each other.\n\n**SpriteKit**\n- A scene in a `SpriteView` is told that it is on screen once it has a size. Scenes that divide by their size crashed.\n- `SKTransformNode`, which turns in space.\n\n**For apps with Objective-C**\n- Key paths and Swift objects work as keys of an `NSDictionary`.\n- A fetched results controller tells its delegate the changes as a `CollectionDifference`.\n- `URLSessionTaskMetrics.DomainResolutionProtocol`; `URLProtocol`'s initializers take nil as on Apple's systems.\n\n**Building**\n- Classes made for Core ML models have the names that Xcode gives them.\n\nTested: simbuild 150, SwiftUI 717, Core Data 151 checks, UIKit's four test programs, SpriteKit 49. Five of the compiler's language tests fail on my machine with and without this change, because its compiler package is older than they are.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
-   "since": 1798864068.5737348
+   "since": 1798864068.5737348,
+   "hurry": false
   },
   {
    "pr": 1000303,
@@ -108,17 +123,8 @@
    "sha": "75b5dc1ef94d31163139892c797912a9ac4fcab1",
    "title": "Run a large messaging app in Swift and Objective-C unedited",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\nWhat a large open source messaging app, written in Swift and Objective-C, needed to build unedited and open on Linux. It was run with the network cut off, up to the page that asks for a phone number.\n\nIn UIKit, for every app:\n\n- Points, sizes and rectangles arrive whole when an app observes a view's `bounds`, `center`, `contentOffset` or `transform`. GNUstep's observing garbled them.\n- Delegates that an app hides by overriding the `delegate` getter are still asked.\n- Sheets know their width while their heights are worked out, and settle on the right height after opening.\n- A scroll offset that is no longer possible is put right when the size changes.\n- Pictures in a catalog with one language direction are found, and mirrored for the other.\n- The app's language is found by its parts, so `en-US` finds `en`.\n- Windows made for a scene don't go through `init(frame:)`. A text field's first subview has Apple's name. Style fonts at the standard size can be scaled.\n\nIn the compiler's overlay and the build tool:\n\n- C headers of packages see `TARGET_OS_IOS` and the others before any header is read, as with Apple's Clang.\n- C functions with `__nonnull` in Apple's style take optional pointers in Swift, as they do there.\n- `CoreFoundation.h` and `Foundation.h` can be read as Clang modules in either order. The missing `NS_AVAILABLE_IOS` names are there.\n- Foundation: `NSURL`'s parts are optional, `NSData(bytes:length:)` takes an optional pointer, `NSUUID` takes and gives bytes as `UInt8`, `Scanner.scanHexInt64`, `NSDecimalNumber(value:)` for every integer, `NSData` is `DataProtocol`, `fseeko` and `ftello` with Apple's `off_t`.\n- `CGFloat` no longer has an `abs` that hides the free function.\n- `CNContactsUserDefaults` for Objective-C, and more font traits.\n- simbuild: Objective-C package targets with resources get `SWIFTPM_MODULE_BUNDLE`. A script phase that calls Mac-only tools through one of the project's own script files is recognized. Objective-C libraries that only have headers get a stand-in that does nothing, and projects can bring their own libraries with `SIM_LIBRARIES`.\n- Linking keeps each library once, which large apps need.\n\nCalls and payments of that app can't work, because their libraries are only given out compiled for Apple's systems.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
-   "since": 1798864170.4610755
-  },
-  {
-   "pr": 1000304,
-   "branch": "apps/objc-sockets",
-   "sha": "51591a723dca8de854327a39b5ebf70193e8e1f3",
-   "title": "AVFoundation compiles again for apps with Objective-C",
-   "body": "AVFoundation, Network and eight more frameworks didn't compile for apps with Objective-C. Their sources add the numbers of socket types together, and only some of those had become plain numbers there.",
-   "since": 1798864205.1226828,
-   "ok": "51591a723dca8de854327a39b5ebf70193e8e1f3",
-   "on": "24bf48b33bcaaac6f4ce01fd2768a6594b548e65"
+   "since": 1798864170.4610755,
+   "hurry": false
   },
   {
    "pr": 1000308,
@@ -126,7 +132,8 @@
    "sha": "ee85376110bb8c63492c50d506046c8c9d68f81d",
    "title": "Stand-ins for finished libraries hand out empty objects",
    "body": "Libraries that only exist as finished frameworks for Apple's machines get a stand-in, made from their headers and Swift interface. Its Swift functions that return an object of one of the library's Objective-C classes (`SentrySDK.capture(message:)` returns a `SentryId`, for example) stopped the app with \"is not available\". They now return an empty object of that class, and a plain `NSError` where one is asked for.\n\nWith this, an open source expense tracker opens and works through its first screens. It reports a missing file to Sentry at its first start.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
-   "since": 1798864696.6684625
+   "since": 1798864696.6684625,
+   "hurry": false
   }
  ],
  "refused": {
