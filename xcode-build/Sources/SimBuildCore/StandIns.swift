@@ -70,7 +70,9 @@ public struct StandIn {
             let isCxx = #/(?m)^\s*(?:namespace\s|template\s*<|#\s*include\s*<(?:string|vector|memory|utility)>)/#
             addObjectiveC(from: folder, importing: own.filter { !(readText(folder.appending(path: $0)) ?? "").contains(isCxx) }.map { "<\(module)/\($0)>" })
         }
-        if let interface, let text = readText(interfaces.appending(path: interface)) {
+        // The private interface also has the names that other libraries reach with `@_spi(Name) import`.
+        let whole = interface.flatMap { readText(interfaces.appending(path: String($0.dropLast(".swiftinterface".count)) + ".private.swiftinterface")) }.flatMap { $0.contains("@_spi(") ? $0 : nil }
+        if let interface, let text = whole ?? readText(interfaces.appending(path: interface)) {
             files[module + ".swift"] = SwiftInterface.sources(from: text, module: module, hasHeaders: headers != nil, superclasses: superclasses, demands: demands, extra: metal)
             swiftEnums = ForwardEnums.definitions(from: text, module: module)
             hasSwift = true

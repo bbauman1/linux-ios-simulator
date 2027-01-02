@@ -306,6 +306,17 @@ final class StandInTests: XCTestCase {
         XCTAssertTrue(files.contains("Kit.swift") && files.contains("include"), "\(files)")
     }
 
+    /// Names for other libraries of the same makers are only in the private interface.
+    func testNamesForLibrariesOfTheSameMakers() throws {
+        let folder = NSTemporaryDirectory().appending(path: "stand-in-spi-\(getpid())"), modules = folder.appending(path: "Kit.xcframework/ios-arm64_x86_64-simulator/Kit.framework/Modules/Kit.swiftmodule")
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        let text = "import Swift\npublic func one() -> Swift.Int\n"
+        try Files.writeIfChanged(text, to: modules.appending(path: "x86_64-apple-ios-simulator.swiftinterface"))
+        try Files.writeIfChanged(text + "@_spi(Internal) public func two() -> Swift.Int\n", to: modules.appending(path: "x86_64-apple-ios-simulator.private.swiftinterface"))
+        let code = try XCTUnwrap(StandIn(xcframework: folder.appending(path: "Kit.xcframework"))?.files["Kit.swift"])
+        XCTAssertTrue(code.contains("func one()") && code.contains("@_spi(Internal) public func two()"), code)
+    }
+
     /// WebRTC writes its headers like this.
     func testNamesThroughMacros() {
         let found = StandIn.objectiveC(in: "@interface KIT_TYPE (Server) : KIT_TYPE(Base) <KIT_TYPE(Shared)>\n@end\n@interface KIT (More)\n@end\nKIT_EXTERN NSString* const KitName;")
