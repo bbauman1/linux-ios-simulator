@@ -125,15 +125,6 @@
    "hurry": false
   },
   {
-   "pr": 1000369,
-   "branch": "ipad/apps-6",
-   "sha": "37165d4173a0c4d1b81fb0431b65542d44fa56a0",
-   "title": "iPad: what more apps need, the drawing tools, and the view below the tabs",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9SiLJAcGa4xzzxkXwn6Qq6J)_\n\nFound by building open source iPad apps (OwlLuna, Manicule, Productivity-Pro, Zavala, Gladys, Nextcloud Notes, DevToys and others) without editing them.\n\n**iPad look**\n- The view below the tabs (`bottomAccessory`, `tabViewBottomAccessory`) has Apple's size and place on iOS 27: 64 points high, 20 from the edges, beside the sidebar. SwiftUI had it only on iPhone. Apple's pictures of the test pages are included.\n\n- PencilKit's tools look and stand as in Apple's pictures: a floating bar on iPad, a shelf on iPhones with iOS 18, a round button on iPhones from iOS 26 on.\n\n**Fixed**\n- UIKit views inside SwiftUI follow `scaleEffect`, `rotationEffect`, matrix effects and `allowsHitTesting(false)`.\n- A kept JavaScript function or promise was freed too early and crashed.\n- `tabStops` of a mutable paragraph style can be nil, as Apple declares it.\n- Packages that go through an `NSDataDetector`'s matches with a block compile.\n- Apps with Objective-C: a Core Graphics name was declared twice.\n- SwiftUI: a wheel picker in a scroll view had no height, and on a page it took all the room. It is 216 points high now.\n- `CGPath.intersects` gives the real answer.\n- Undo managers of an app's own that override `registerUndo(withTarget:selector:object:)` are asked.\n- PDF annotations can be archived.\n- `NSRegularExpression.matches` without a range compiles again when the app adds its own version with one.\n\n**New names**\n- JavaScriptCore's C references and deferred promises, `NSTextElementProvider`, `UIViewLayoutRegion.bar(onEdge:)`, pencil tap and squeeze values, font descriptors with features, Spotlight's provider types, `CGBitmapInfo(alpha:component:byteOrder:)`.\n\n**Tests**\n`watched-undo`, `kept-annotations`, a promise kept from outside JavaScript, `moved-places`, the drawing tools, the accessory on an iPad, the wheel's height, settings of search calls.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6qwi5P7MAP5JYpK34N",
-   "since": 1798880739.4580536,
-   "hurry": false
-  },
-  {
    "pr": 1000371,
    "branch": "uikit-bridge/swift-6.4",
    "sha": "35e334707ddc0703c78040a4c5bef698a0fef753",
@@ -169,13 +160,14 @@
   "1000222": "it conflicts with main in compiler/overlay/UIKit/UIKit.swift, swiftui/Sources/SwiftUI/Style/Color.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/Planner.swift, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
   "1000223": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Controls.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
   "1000224": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h, compiler/overlay/build-frameworks.py, compiler/overlay/make-foundation-headers.py, compiler/overlay/objc/DeviceCheck.h, compiler/tests/objc_frameworks.m, compiler/tests/swift.sh, frameworks/Sources/DeviceCheck/DeviceCheck.swift, objc-frameworks/include/Security/Security.h. Merge origin/main into your branch, commit, and run this again",
-  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000369": "setup or the test apps fail on your branch together with main at cfe2ba7. If main alone fails too, tell the thread that owns the part. The end of the output:\nEdge, extent: CGFloat) -> UIView.LayoutRegion { return _w(UIView.LayoutRegion.self, unsafeBitCast(_classImp(_cl\n1767 |   @discardableResult open class func bar(onDirectionalEdge edge: NSDirectionalRectEdge) -> UIView.LayoutRegion { return _w(UIView.LayoutRegion.self, unsafeBitCast(_classImp(_class(self), 1627),\nerror: emit-module command failed with exit code 1 (use -v to see invocation)\n/home/claude/tapsim/.sim/merge/.sim/build/uikit/generated/Generated2.swift:1764:38: error: invalid redeclaration of 'bar(onEdge:extent:)'\n1762 |   @discardableResult open class func margins(cornerAdaptation adaptivityAxis: UIView.LayoutRegion.AdaptivityAxis) -> UIView.LayoutRegion { return _w(UIView.LayoutRegion.self, unsafeBitCast(_cla\n1763 |   @discardableResult open class func readableContent(cornerAdaptation adaptivityAxis: UIView.LayoutRegion.AdaptivityAxis) -> UIView.LayoutRegion { return _w(UIView.LayoutRegion.self, unsafeBitC\n1764 |   @discardableResult open class func bar(onEdge edge: UIRectEdge, extent: CGFloat) -> UIView.LayoutRegion { return _w(UIView.LayoutRegion.self, unsafeBitCast(_classImp(_class(self), 1624), to: \n     |                                      `- error: invalid redeclaration of 'bar(onEdge:extent:)'\n1765 |   @discardableResult open class func bar(onEdge edge: UIRectEdge) -> UIView.LayoutRegion { return _w(UIView.LayoutRegion.self, unsafeBitCast(_classImp(_class(self), 1625), to: (@convention(c) (\n1766 |   @discardableResult open class func bar(onDirectionalEdge edge: NSDirectionalRectEdge, extent: CGFloat) -> UIView.LayoutRegion { return _w(UIView.LayoutRegion.self, unsafeBitCast(_classImp(_cl\n\n/home/claude/tapsim/.sim/merge/.sim/build/uikit/generated/Generated2.swift:1765:38: error: invalid redeclaration of 'bar(onEdge:)'\n1763 |   @discardableResult open class func readableContent(cornerAdaptation adaptivityAxis: UIView.LayoutRegion.AdaptivityAxis) -> UIView.LayoutRegion { return _w(UIView.LayoutRegion.self, unsafeBitC\n1764 |   @discardableResult open class func bar(onEdge edge: UIRectEdge, extent: CGFloat) -> UIView.LayoutRegion { return _w(UIView.LayoutRegion.self, unsafeBitCast(_classImp(_class(self), 1624), to: \n1765 |   @discardableResult open class func bar(onEdge edge: UIRectEdge) -> UIView.LayoutRegion { return _w(UIView.LayoutRegion.self, unsafeBitCast(_classImp(_class(self), 1625), to: (@convention(c) (\n     |                                      `- error: invalid redeclaration of 'bar(onEdge:)'\n1766 |   @discardableResult open class func bar(onDirectionalEdge edge: NSDirectionalRectEdge, extent: CGFloat) -> UIView.LayoutRegion { return _w(UIView.LayoutRegion.self, unsafeBitCast(_classImp(_cl\n1767 |   @discardableResult open class func bar(onDirectionalEdge edge: NSDirectionalRectEdge) -> UIView.LayoutRegion { return _w(UIView.LayoutRegion.self, unsafeBitCast(_classImp(_class(self), 1627),\nThe first errors in it:\n/home/claude/tapsim/.sim/merge/uikit-bridge/Sources/UIKit/MoreNames.swift:89:23: error: invalid redeclaration of 'bar(onEdge:extent:)'\n/home/claude/tapsim/.sim/merge/uikit-bridge/Sources/UIKit/MoreNames.swift:91:23: error: invalid redeclaration of 'bar(onEdge:)'\n/home/claude/tapsim/.sim/merge/.sim/build/uikit/generated/Generated2.swift:1764:38: error: invalid redeclaration of 'bar(onEdge:extent:)'\n/home/claude/tapsim/.sim/merge/.sim/build/uikit/generated/Generated2.swift:1765:38: error: invalid redeclaration of 'bar(onEdge:)'\nerror: emit-module command failed with exit code 1 (use -v to see invocation)"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798881142.5235827,
-  "beat": 1798881142.5235827
+  "since": 1798881150.7641733,
+  "beat": 1798881150.7641733
  },
  "limit": 8,
  "runs": [
@@ -240,18 +232,6 @@
    ],
    "since": 1798880683.806888,
    "beat": 1798881116.958545
-  },
-  {
-   "by": "5d758d26",
-   "kind": "check",
-   "prs": [
-    1000369
-   ],
-   "shas": [
-    "37165d4173a0c4d1b81fb0431b65542d44fa56a0"
-   ],
-   "since": 1798880746.248806,
-   "beat": 1798881076.2701848
   },
   {
    "by": "200165ad",
