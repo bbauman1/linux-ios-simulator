@@ -1,3 +1,4 @@
+#if !SIM_OBJC_RUNTIME // GNUstep has these classes
 import Foundation
 import Glibc
 
@@ -55,7 +56,7 @@ private func problem(_ code: NetService.ErrorCode) -> [String: NSNumber] { [NetS
 private struct Teller: @unchecked Sendable {
   private let loop = RunLoop.current
   func callAsFunction(_ delay: TimeInterval = 0, _ body: @escaping @Sendable () -> Void) {
-    if delay == 0, loop === RunLoop.current { loop.perform(body) } else { loop.add(Timer(fire: Date(timeIntervalSinceNow: delay), interval: 0, repeats: false) { _ in body() }, forMode: .common) }
+    if delay == 0, loop === RunLoop.current { loop.perform(body) } else { loop.add(Timer(fire: Date(timeIntervalSinceNow: delay), interval: delay, repeats: false) { _ in body() }, forMode: .common) }
   }
 }
 
@@ -236,3 +237,4 @@ open class NetServiceBrowser: NSObject, @unchecked Sendable {
 }
 
 extension NSDate { public class var now: Date { Date() } }
+#endif
