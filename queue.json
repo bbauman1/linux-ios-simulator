@@ -162,7 +162,9 @@
    "sha": "77bf96c785e4e51cdf2b08af271c02a416c51564",
    "title": "Text fields keep their side, and separators start at the field",
    "body": "SwiftUI's text fields of one line, found by looking at pictures of open source apps while something typed into them:\n\n- A text longer than its field ended in \"\u2026\" while someone typed, and the cursor stood below the line, somewhere in the middle. The line now moves along so that the cursor stays in view, and only as far as it has to. Without the keyboard it ends in dots, as before.\n- `multilineTextAlignment(.trailing)` and `.center` were ignored in fields of one line, for the text and the placeholder. They are common in forms, for amounts.\n- The line below a list's row starts at the field's edge, wherever its text stands.\n\nTested with new tests (`FieldLineTests`), all 856 tests of SwiftUI before the last point and the tests of lists, rows and fields after it, and a form with every case as a picture.",
-   "since": 1798895472.4990687
+   "since": 1798895472.4990687,
+   "ok": "77bf96c785e4e51cdf2b08af271c02a416c51564",
+   "on": "642ca6adfc9419234a0f8b0dfd3084ca1c0bc867"
   },
   {
    "pr": 1000429,
@@ -210,8 +212,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798896699.9261773,
-  "beat": 1798896699.9261775
+  "since": 1798896710.7752953,
+  "beat": 1798896710.7752953
  },
  "limit": 8,
  "runs": [
@@ -250,18 +252,6 @@
    ],
    "since": 1798895350.641815,
    "beat": 1798896639.0244932
-  },
-  {
-   "by": "9daea973",
-   "kind": "check",
-   "prs": [
-    1000426
-   ],
-   "shas": [
-    "77bf96c785e4e51cdf2b08af271c02a416c51564"
-   ],
-   "since": 1798895477.9304266,
-   "beat": 1798896684.5279717
   },
   {
    "by": "5997f826",
