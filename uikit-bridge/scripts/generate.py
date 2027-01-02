@@ -134,7 +134,8 @@ LITERALS = {"UIColor": "init(_colorLiteralRed red: Float, green: Float, blue: Fl
             "UIImage": "init(imageLiteralResourceName name: String) { self.init(named: name)! }",
             "UICornerRadius": "init(floatLiteral value: Double) { self.init(fixedRadius: value) }\n  public required convenience init(integerLiteral value: Int) { self.init(fixedRadius: CGFloat(value)) }"}
 # Members written in Swift that apps override, so they must be in the class itself
-MEMBERS = {"UIResponder": "open var undoManager: UndoManager? { UIResponder._undoManager(of: self) }"}
+MEMBERS = {"UIResponder": "open var undoManager: UndoManager? { UIResponder._undoManager(of: self) }",
+           "UIWebView": "public private(set) var request: URLRequest?\n  open func loadRequest(_ request: URLRequest) { self.request = request; loadHTMLString(\"\", baseURL: nil) }"}
 # Initializers that extensions of apps use to conform to a protocol of theirs. Apple's are Objective-C, where every initializer can do that.
 REQUIRED = {("UIImage", "init(data:)")}
 CODER = {"CALayer", "UIView", "UIViewController", "UICollectionViewLayout", "NSTextStorage", "UIBarItem"}
@@ -979,7 +980,7 @@ class Generator:
         self.constants()
         self.class_decls, self.designated, self.primary = {}, {}, {}
         self.class_tables, self.protocol_tables, self.makers, self.pending = [], [], set(), []
-        self.line("// Written by scripts/generate.py from the headers in uikit/include.\nimport SimObjC\nimport Foundation\nimport CoreGraphics\n")
+        self.line("// Written by scripts/generate.py from the headers in uikit/include.\nimport SimObjC\nimport Foundation\nimport FoundationNetworking\nimport CoreGraphics\n")
         self.emit_types()
         for alias, text in self.w.aliases.items():
             if alias in HAND_ALIASES: continue
