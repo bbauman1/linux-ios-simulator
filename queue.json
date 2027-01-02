@@ -84,18 +84,6 @@
    "on": "642ca6adfc9419234a0f8b0dfd3084ca1c0bc867"
   },
   {
-   "pr": 1000433,
-   "branch": "apps/shrinking-labels",
-   "sha": "b8aee1ec9adbfe6371c722469f1cf462914c5767",
-   "title": "Labels with several lines shrink their text to fit",
-   "body": "A label with several lines and adjustsFontSizeToFitWidth shrinks its text, in quarters of a point, until all of it fits and no word is broken. Before, it kept its size and was cut off.\n\nMeasured on iOS 18.0 and 27.2. Test: TestShrinkingLines. Builds on apps/more-gaps.",
-   "since": 1798896886.5071657,
-   "hurry": false,
-   "ok": "b8aee1ec9adbfe6371c722469f1cf462914c5767",
-   "on": "3b4df3767763d7aabbc906034b419b5e3e7963b8",
-   "pull": 820
-  },
-  {
    "pr": 1000435,
    "branch": "metal/sprite-shaders",
    "sha": "5f196b8b7b13e5231dc75cc0e2c9601075e9b57b",
@@ -340,9 +328,6 @@
  ],
  "failed": [],
  "landed": [
-  1000241,
-  1000252,
-  1000253,
   1000266,
   1000263,
   1000266,
@@ -539,7 +524,10 @@
   1000417,
   1000401,
   1000438,
-  1000440
+  1000440,
+  1000438,
+  1000440,
+  1000433
  ],
  "last": 1000454,
  "pulls": {
