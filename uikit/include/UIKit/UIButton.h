@@ -59,7 +59,9 @@ typedef NS_ENUM(NSInteger, UIButtonConfigurationIndicator) { UIButtonConfigurati
 
 
 @class UIPointerStyle, UIPointerEffect, UIPointerShape, UIButton;
+#ifndef __swift__
 typedef UIPointerStyle *_Nullable (^UIButtonPointerStyleProvider)(UIButton *button, UIPointerEffect *proposedEffect, UIPointerShape *proposedShape);
+#endif
 @interface UIButton : UIControl
 + (instancetype)buttonWithType:(UIButtonType)type;
 + (instancetype)buttonWithType:(UIButtonType)type primaryAction:(nullable UIAction *)action;

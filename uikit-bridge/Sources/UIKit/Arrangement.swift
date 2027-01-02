@@ -15,14 +15,14 @@ extension UIArrangementViewController {
         /// Ours.
         var _object: _UIArrangement { get }
     }
-    public func updateArrangement<A: Arrangement>(_ arrangement: A, animated: Bool = false) { __update(arrangement._object, animated: animated) }
-    public func setViewController(_ viewController: UIViewController?, for placement: ViewPlacement, animated: Bool = false) { __setViewController(viewController, for: placement.object, animated: animated) }
-    public func viewController(for placement: ViewPlacement) -> UIViewController? { __viewController(for: placement.object) }
+    public func updateArrangement<A: Arrangement>(_ arrangement: A, animated: Bool = false) { _update(arrangement._object, animated: animated) }
+    public func setViewController(_ viewController: UIViewController?, for placement: ViewPlacement, animated: Bool = false) { _set(viewController, for: placement.object, animated: animated) }
+    public func viewController(for placement: ViewPlacement) -> UIViewController? { _page(for: placement.object) }
     public func placement(for viewController: UIViewController) -> ViewPlacement? {
-        switch __placement(for: viewController) { case .primary: .primary; case .secondary: .secondary; default: nil }
+        switch _placement(for: viewController) { case .primary: .primary; case .secondary: .secondary; default: nil }
     }
     public func state(for placement: ViewPlacement) -> ViewState? {
-        __state(for: placement.object).map { ViewState(isHidden: $0.isHidden, splitAxis: $0.splitAxis, zIndex: $0.zIndex) }
+        _state(for: placement.object).map { ViewState(isHidden: $0.isHidden, splitAxis: $0.splitAxis, zIndex: $0.zIndex) }
     }
 }
 extension UIArrangementViewController.Arrangement where Self == UISplitArrangement { public static var split: UISplitArrangement { .init() } }

@@ -65,12 +65,12 @@ NS_SWIFT_NAME(_UIArrangementViewState)
 
 /// Starts as a split.
 @interface UIArrangementViewController : UIViewController
-- (void)updateArrangement:(UIArrangement *)arrangement NS_REFINED_FOR_SWIFT;
-- (void)updateArrangement:(UIArrangement *)arrangement animated:(BOOL)animated NS_REFINED_FOR_SWIFT;
-- (void)setViewController:(nullable UIViewController *)viewController forPlacement:(UIArrangementViewControllerViewPlacement)placement NS_REFINED_FOR_SWIFT;
-- (void)setViewController:(nullable UIViewController *)viewController forPlacement:(UIArrangementViewControllerViewPlacement)placement animated:(BOOL)animated NS_REFINED_FOR_SWIFT;
-- (nullable UIViewController *)viewControllerForPlacement:(UIArrangementViewControllerViewPlacement)placement NS_REFINED_FOR_SWIFT;
-- (UIArrangementViewControllerViewPlacement)placementForViewController:(UIViewController *)viewController NS_REFINED_FOR_SWIFT;
-- (nullable UIArrangementViewState *)stateForPlacement:(UIArrangementViewControllerViewPlacement)placement NS_REFINED_FOR_SWIFT;
+- (void)updateArrangement:(UIArrangement *)arrangement NS_SWIFT_NAME(_update(_:));
+- (void)updateArrangement:(UIArrangement *)arrangement animated:(BOOL)animated NS_SWIFT_NAME(_update(_:animated:));
+- (void)setViewController:(nullable UIViewController *)viewController forPlacement:(UIArrangementViewControllerViewPlacement)placement NS_SWIFT_NAME(_set(_:for:));
+- (void)setViewController:(nullable UIViewController *)viewController forPlacement:(UIArrangementViewControllerViewPlacement)placement animated:(BOOL)animated NS_SWIFT_NAME(_set(_:for:animated:));
+- (nullable UIViewController *)viewControllerForPlacement:(UIArrangementViewControllerViewPlacement)placement NS_SWIFT_NAME(_page(for:));
+- (UIArrangementViewControllerViewPlacement)placementForViewController:(UIViewController *)viewController NS_SWIFT_NAME(_placement(for:));
+- (nullable UIArrangementViewState *)stateForPlacement:(UIArrangementViewControllerViewPlacement)placement NS_SWIFT_NAME(_state(for:));
 @end
 NS_ASSUME_NONNULL_END

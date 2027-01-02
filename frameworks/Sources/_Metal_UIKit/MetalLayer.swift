@@ -20,7 +20,7 @@ open class CAMetalLayer: CALayer, @unchecked Sendable {
   open var preferredDevice: (any MTLDevice)? { MTLCreateSystemDefaultDevice() }
   open var pixelFormat = MTLPixelFormat.bgra8Unorm
   open var colorspace: CGColorSpace?
-  open var framebufferOnly = true, presentsWithTransaction = false, allowsNextDrawableTimeout = true, displaySyncEnabled = true, wantsExtendedDynamicRangeContent = false
+  open var framebufferOnly = true, presentsWithTransaction = false, allowsNextDrawableTimeout = true, displaySyncEnabled = true
   open var edrMetadata: CAEDRMetadata?
   open var maximumDrawableCount = 3
   /// What the layer's drawables live in. Memory is always at hand here, so it stays empty.
