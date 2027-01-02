@@ -155,6 +155,14 @@
    "title": "Cancelling a request at the moment it ends no longer stops the app",
    "body": "MovieSwiftUI stopped in 1 of 15 starts without a network: \"Trying to access a behaviour for a task that in not in the registry.\"\n\nFoundation's `URLSessionTask.cancel()` reports to the request's client later, on the session's queue. If the request ends just before that, the session has already forgotten it, and Foundation stops the whole program. Any app that cancels requests can hit this, image loaders above all. It is rare.\n\nA request that is over now has no client to report to, for Foundation's own kinds of requests. `LateCancelTests` runs the line that `cancel()` runs then. Without the repair it stops with the message above. The race itself is too short to hit on purpose: I tried it about 260,000 times without success.\n\nOnly for apps with stock Swift. The Foundation for apps with Objective-C has its own requests.",
    "since": 1798900949.3789015
+  },
+  {
+   "pr": 1000447,
+   "branch": "compiler/one-hide",
+   "sha": "97fcb6e6ef9dfde6ba8b69ce56fcb677701b9f91",
+   "title": "Framework modules for apps with Objective-C build again",
+   "body": "The framework modules for apps with Objective-C build again. `build-frameworks.py` had two functions named `hide` since #815, so Security and CryptoKit stopped the whole build with a TypeError.",
+   "since": 1798901320.1794453
   }
  ],
  "refused": {
@@ -187,8 +195,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798901296.913539,
-  "beat": 1798901296.913539
+  "since": 1798901323.0601165,
+  "beat": 1798901323.0601168
  },
  "limit": 8,
  "runs": [
@@ -487,7 +495,7 @@
   1000417,
   1000401
  ],
- "last": 1000446,
+ "last": 1000447,
  "pulls": {
   "1000108": 587,
   "1000115": 588,
