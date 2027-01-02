@@ -81,6 +81,14 @@
    "title": "Old apps: small window without a launch screen, and Apple's own PNGs",
    "body": "Old and Objective-C apps: a small window without a launch screen, Apple's own PNGs, and names that example apps needed.\n\n- **Apps without a launch screen** (none of `UILaunchScreen`, `UILaunchScreens`, `UILaunchStoryboardName`) get what iOS 18 gives them: a screen of 320 x 480 points, scaled to the phone's width with black around it. Size, position, corners, status bar and home bar match a picture from Apple's simulator. iOS 27.2 gives them the whole screen, and so do we. Trees and touches keep using the device's points. On its side, the window's size is a guess.\n- **Xcode's own kind of PNG** (a `CgBI` chunk, premultiplied BGRA) is read. Some projects have such files in their asset catalogs, and those pictures were missing.\n- **Button titles** take several lines once their label is told to wrap by words or characters.\n- **A menu that opens under the finger** takes the touch from its button, which then gets a cancel and no tap.\n- **UIView's properties** are declared in categories, as in Apple's headers. Subclasses that declare `backgroundColor` again get a variable of their own, which pull-to-refresh libraries use.\n- **Every large class has its own `dealloc`**, so libraries that exchange it no longer exchange NSObject's.\n- **Names**: layout regions for bars, Objective-C names of corner configurations, restoration classes, coordinate spaces of focus containers, modal methods from before iOS 6, dynamic range names.\n- **Sizes** as measured with test app 30: a slider is 30 points high by itself on iOS 18, a compact date picker says it has no size of its own, and a bordered text field is 14 points wider than before.\n- **Names for Swift**: `CADisplayLink.frameInterval` and `notifyWhenInteractionEnds`. `HUGE` for Objective-C. Shadows of button titles have no offset by default.\n- Cells keep a transform that is set while they are filled, and a popover's bubble is dark when its page asks for dark.\n\nTried with the unedited examples of MJRefresh, iCarousel, RSKImageCropper, TOCropViewController, DGActivityIndicatorView, CalendarKit, SCLAlertView, ESPullToRefresh, MBProgressHUD and SVProgressHUD.\n\nTests: UIKit's Objective-C tests, the renderer's unit tests and the Swift side's 99 tests pass.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
    "since": 1798877149.9338503
+  },
+  {
+   "pr": 1000361,
+   "branch": "mapkit/realm",
+   "sha": "a57e88be7e43357a80e5f2d1174e339a75a61f3c",
+   "title": "Soundscape and the Realm database build from unedited projects",
+   "body": "Soundscape, an open source audio map for blind people, builds from its unedited project. It has 761 Swift files, and its database is Realm, which many other apps use too. So most of this is about Realm and applies to them as well.\n\n**Realm**\n- realm-core, realm-cocoa and RealmSwift compile unedited with the compiler for Objective-C. realm-core only knows Apple's systems and Linux without Objective-C, so the builder compiles it as for Apple's, with one header in front (`SIMAppleCxx.h`).\n- For that there are `sys/event.h` (kqueue, on top of epoll), `net/if_dl.h`, `Security/SecTrust.h`, `os/log.h` for C and C++, and more of Core Foundation's strings and run loops.\n- Clang puts private helpers of blocks into groups that the linker shares by name. Two files with a lambda in a block then failed to link (\"relocation refers to a discarded section\"). simbuild marks such groups as not shared before it links.\n\n**Objective-C and Foundation**\n- Sign in with Apple for Objective-C code.\n- Searches that ignore accents and widths, conditional expressions, `NSFastEnumerationIterator`, `NSMutableCharacterSet.alphanumeric()` and the others like it.\n- Links inside downloaded packages that only work where capitals don't matter.\n\n**Frameworks**\n- MapKit: optional map content in SwiftUI, `userTrackingMode` can be set, `CLGeocodeCompletionHandler`.\n- Subclasses of `AVAudioPlayer` inherit its initializers. Headphone motion with a handler (no headphones are ever connected). Remote command answers from Objective-C.\n- Speech written into buffers (`AVSpeechSynthesizer.write`) tells the delegate that it started and ended, and can be stopped. `AVAudioFile` also takes a path that was made into a URL without `file:`.\n- Motion & Fitness: activities and steps ask for permission with the system's question, and the answer stays. There is still nothing to find.\n\n**UIKit**\n- `searchBarPlacementAllowsToolbarIntegration = false` and a stacked placement keep the search field at the top on iOS 26 and later. The setting was also lost: getters that look up their value under `_cmd` don't find what was stored under `@selector(\u2026)`. `allowedTouchTypes` and `allowedPressTypes` had the same fault.\n\n**Checked**\n- On a merge with main from 07:20Z: UIKit's own tests (1,258 checks), MapKit (131 and 29), speech (44), motion (17) and all 164 tests of the builder. After joining main again at 08:25Z: the Foundation names for the Objective-C compiler.\n- Soundscape, before those merges: unedited, cut off from its servers, through its whole introduction (spoken callouts, permissions, audio beacon, terms) to the home page, and again after a restart. Saving, editing and deleting markers in its Realm database hasn't been tried yet.",
+   "since": 1798878524.297305
   }
  ],
  "refused": {
@@ -107,8 +115,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798878512.905675,
-  "beat": 1798878512.905675
+  "since": 1798878526.7679403,
+  "beat": 1798878526.7679405
  },
  "limit": 8,
  "runs": [
@@ -376,7 +384,7 @@
   1000352,
   1000352
  ],
- "last": 1000360,
+ "last": 1000361,
  "pulls": {
   "1000024": 533,
   "1000031": 534,
