@@ -146,7 +146,13 @@ public enum ToolSteps {
             setenv(autolinkVariable, tool, 1)
             setenv("SWIFT_DRIVER_SWIFT_AUTOLINK_EXTRACT_EXEC", try FileManager.default.destinationOfSymbolicLink(atPath: "/proc/self/exe"), 1)
         }
-        try replaceProcess(with: command)
+        try replaceProcess(with: command + librariesForObjectiveC(command))
+    }
+
+    /// Flags for frameworks that only Objective-C files import. Clang notes their libraries in the objects in a way that Linux's linker passes over.
+    static func librariesForObjectiveC(_ command: [String]) -> [String] {
+        let words = command.flatMap { $0.hasPrefix("@") ? splitWords(readText(String($0.dropFirst())) ?? "") : [$0] }
+        return Set(words.filter { $0.hasSuffix(".o") }.flatMap { linkedLibraries(of: $0) }.filter { $0.hasPrefix("swift") }).sorted().map { "-l" + $0 }
     }
 
     /// `usr/lib/swift` of the toolchain.
@@ -168,9 +174,7 @@ public enum ToolSteps {
         }
         guard let option = words.lastIndex(of: "-o"), option + 1 < words.count else { return 0 }
         var seen: Set<Substring> = []
-        // Frameworks that only Objective-C files import. Clang notes their libraries in another way, which Linux's linker passes over.
-        let noted = words.filter { $0.hasSuffix(".o") }.flatMap { linkedLibraries(of: $0) }.filter { $0.hasPrefix("swift") }.map { "-l" + $0 }
-        let lines = (String(decoding: try read(words[option + 1]), as: UTF8.self).split(separator: "\n") + noted.map { $0[...] }).filter { !$0.hasPrefix("-l") || seen.insert($0).inserted }
+        let lines = String(decoding: try read(words[option + 1]), as: UTF8.self).split(separator: "\n").filter { !$0.hasPrefix("-l") || seen.insert($0).inserted }
         try Data((lines.joined(separator: "\n") + "\n").utf8).write(to: URL(fileURLWithPath: words[option + 1]))
         return 0
     }

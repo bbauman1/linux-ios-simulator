@@ -186,5 +186,7 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         #expect(try runProcess(["clang", "-fmodules", "-fmodules-cache-path=" + folder, "-I", folder, "-c", folder + "/" + file, "-o", folder + "/" + object]).status == 0)
     }
     #expect(ToolSteps.linkedLibraries(of: folder + "/use.o") == ["swiftGadget"])
+    try "\"\(folder)/plain.o\"\n\"\(folder)/use.o\"\n".write(toFile: folder + "/objects.rsp", atomically: true, encoding: .utf8)
+    #expect(ToolSteps.librariesForObjectiveC(["swiftc", "@" + folder + "/objects.rsp", "-o", folder + "/app"]) == ["-lswiftGadget"])
     #expect(ToolSteps.linkedLibraries(of: folder + "/plain.o").isEmpty && ToolSteps.linkedLibraries(of: folder + "/use.m").isEmpty)
 }
