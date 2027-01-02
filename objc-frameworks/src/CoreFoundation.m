@@ -593,6 +593,31 @@ Boolean CFStringTransform(CFMutableStringRef string, CFRange *range, CFStringRef
 }
 @end
 NSString *const NSMetadataQueryAccessibleUbiquitousExternalDocumentsScope = @"NSMetadataQueryAccessibleUbiquitousExternalDocumentsScope";
+// GNUstep's own drops the ending of the name.
+@implementation NSURLResponse (SIMFoundation)
+- (NSString *)suggestedFilename {
+  NSString *name = nil;
+  if ([self isKindOfClass:[NSHTTPURLResponse class]]) {
+    NSDictionary *headers = [(NSHTTPURLResponse *)self allHeaderFields];
+    for (NSString *k in headers) {
+      if ([k caseInsensitiveCompare:@"Content-Disposition"] != NSOrderedSame) continue;
+      NSString *v = [headers objectForKey:k];
+      NSRange r = [v rangeOfString:@"filename=" options:NSCaseInsensitiveSearch];
+      if (!r.length) continue;
+      v = [v substringFromIndex:NSMaxRange(r)];
+      if ([v hasPrefix:@"\""]) { v = [v substringFromIndex:1]; r = [v rangeOfString:@"\""]; } else r = [v rangeOfString:@";"];
+      name = [[(r.length ? [v substringToIndex:r.location] : v) stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet] lastPathComponent];
+    }
+  }
+  if (!name.length) name = self.URL.path.lastPathComponent;
+  if (!name.length || [name isEqual:@"/"]) name = self.URL.host;
+  if (!name.length) name = @"Unknown";
+  if (name.pathExtension.length && ![name isEqual:self.URL.host]) return name;
+  NSString *end = [@{ @"text/html" : @"html", @"text/plain" : @"txt", @"text/css" : @"css", @"text/csv" : @"csv", @"application/json" : @"json", @"application/xml" : @"xml", @"application/pdf" : @"pdf", @"application/zip" : @"zip",
+                      @"image/png" : @"png", @"image/jpeg" : @"jpeg", @"image/gif" : @"gif", @"image/webp" : @"webp", @"image/svg+xml" : @"svg", @"audio/mpeg" : @"mp3", @"video/mp4" : @"mp4" } objectForKey:self.MIMEType.lowercaseString ?: @""];
+  return end ? [name stringByAppendingPathExtension:end] : name;
+}
+@end
 @implementation NSFileCoordinator (SIMFoundation)
 - (instancetype)initWithFilePresenter:(id<NSFilePresenter>)p { return [self init]; }
 @end

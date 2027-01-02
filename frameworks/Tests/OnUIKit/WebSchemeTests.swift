@@ -10,9 +10,11 @@ private final class Files: NSObject, WKURLSchemeHandler {
       const kind = "shelf:" === location.protocol ? 'app' : 'web';
       window.found = [location.protocol === 'shelf:', location.protocol !== 'shelf:', kind, location.href === 'shelf://home/index.html',
         isSecureContext, typeof crypto.randomUUID, 'serviceWorker' in navigator, 'shelf:' + 'x', window.early,
-        getComputedStyle(document.documentElement).color, document.characterSet].join(' ');
-      """ : look ? "html { color: rgb(1, 2, 3) }" : "<!doctype html><title>Shelf</title><link rel=stylesheet href=look><script src='app.js'></script>"
-    task.didReceive(URLResponse(url: url, mimeType: look ? nil : script ? "text/javascript" : "text/html", expectedContentLength: text.utf8.count, textEncodingName: "utf-8"))
+        getComputedStyle(document.documentElement).color, document.characterSet, new URL('/a', 'shelf://home/b/c').href === 'shelf://home/a', new Image().src = 'shelf://' + 'home/x'].join(' ');
+      """ : look ? "html { color: rgb(1, 2, 3) }" : "<!doctype html><meta http-equiv=Content-Security-Policy content=\"default-src 'none'; style-src shelf:; script-src 'self' 'unsafe-eval'\"><title>Shelf</title><link rel=stylesheet href=/look><script src='app.js'></script>"
+    // The page brings security rules, in its head and in a header. The style sheet has no type.
+    if !look, !script { task.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "style-src shelf://home; script-src shelf: 'unsafe-eval'"])!) }
+    else { task.didReceive(URLResponse(url: url, mimeType: look ? nil : "text/javascript", expectedContentLength: text.utf8.count, textEncodingName: "utf-8")) }
     task.didReceive(Data(text.utf8)); task.didFinish()
   }
   func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {}
@@ -35,7 +37,7 @@ private final class Retiring: NSObject, WKNavigationDelegate {
     web.load(URLRequest(url: URL(string: "shelf://home/index.html")!))
     var found: String?
     for _ in 0..<200 where found == nil { try await Task.sleep(for: .milliseconds(50)); found = try? await web.evaluateJavaScript("window.found") as? String }
-    let expected = "true false app true true function false shelf:x true rgb(1, 2, 3) UTF-8"
+    let expected = "true false app true true function false shelf:x true rgb(1, 2, 3) UTF-8 true http://shelf.scheme.tapsim.invalid/home/x"  // the last one is put together by the script
     same(found, expected, "what the page sees")
 
     // A tab that comes back in a later run: its pages are there again, and going to them loads them

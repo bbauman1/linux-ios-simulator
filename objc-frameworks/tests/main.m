@@ -404,6 +404,17 @@ static void Crypto(void) {
 }
 
 /// The two sides that web servers in apps open, also on a machine without IPv6.
+static NSString *FileName(NSString *url, NSString *type, NSString *disposition) {
+  NSMutableDictionary *h = [NSMutableDictionary dictionaryWithObject:type forKey:@"Content-Type"];
+  if (disposition) [h setObject:disposition forKey:@"Content-Disposition"];
+  return [[[NSHTTPURLResponse alloc] initWithURL:[NSURL URLWithString:url] statusCode:200 HTTPVersion:@"HTTP/1.1" headerFields:h] suggestedFilename];
+}
+static void FileNames(void) {
+  CHECK([FileName(@"https://a.example/x/seeds.zip?v=1.2", @"application/zip", nil) isEqual:@"seeds.zip"]);
+  CHECK([FileName(@"https://a.example/get", @"application/zip", @"attachment; filename=\"my list.tar.gz\"; size=3") isEqual:@"my list.tar.gz"]);
+  CHECK([FileName(@"https://a.example/get", @"text/plain", @"attachment; filename=../list.md") isEqual:@"list.md"]);
+  CHECK([FileName(@"https://a.example/page", @"text/html; charset=utf-8", nil) isEqual:@"page.html"]);
+}
 static void WebServerSockets(void) {
   struct sockaddr_in four = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
   const int a = socket(PF_INET, SOCK_STREAM, IPPROTO_TCP);
@@ -415,7 +426,8 @@ static void WebServerSockets(void) {
   close(a); close(b);
 }
 int main(void) {
-  @autoreleasepool { Bitmaps(); Core(); OpenGL(); RunLoop(); Gestures(); RuntimeMethods(); DynamicLayerProperties(); WeakTables(); AttributeRuns(); HTTPMessages(); Network(); WebServerSockets(); Timers(); Crypto(); }
+  @autoreleasepool { Bitmaps(); Core(); OpenGL(); RunLoop(); Gestures(); RuntimeMethods(); DynamicLayerProperties(); WeakTables(); AttributeRuns(); HTTPMessages(); Network(); FileNames();
+  WebServerSockets(); Timers(); Crypto(); }
   printf("%d passed, %d failed\n", passed, failed);
   return failed != 0;
 }

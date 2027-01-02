@@ -2008,6 +2008,29 @@ static UIButton *Plain(NSString *title, CGFloat y, UIView *in) {
   [b setTitle:title forState:UIControlStateNormal]; b.frame = CGRectMake(20, y, 200, 44); [in addSubview:b];
   return b;
 }
+// Apps reach these by names that no header has.
+static void TestAlertKeys(void) {
+  UIViewController *page = [UIViewController new], *inside = [UIViewController new];
+  gWindow.rootViewController = page;
+  UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Sure?" message:@"Really" preferredStyle:UIAlertControllerStyleAlert];
+  UIAlertAction *ok = [UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil];
+  [a addAction:ok];
+  CHECK(![ok valueForKey:@"__representer"]);
+  [ok setValue:UIColor.purpleColor forKey:@"titleTextColor"];
+  [ok setValue:[UIImage new] forKey:@"image"];
+  [a setValue:[[NSAttributedString alloc] initWithString:@"Colored" attributes:@{ NSForegroundColorAttributeName : UIColor.greenColor }] forKey:@"attributedTitle"];
+  inside.preferredContentSize = CGSizeMake(0, 77);
+  [a setValue:inside forKey:@"contentViewController"];
+  [page presentViewController:a animated:NO completion:nil];
+  [gWindow layoutIfNeeded];
+  UIControl *button = [ok valueForKey:@"__representer"];
+  CHECK([button isKindOfClass:[UIControl class]] && [((UILabel *)button.subviews.firstObject).textColor isEqual:UIColor.purpleColor]);
+  CHECK(inside.parentViewController == a && inside.view.bounds.size.height == 77 && inside.view.superview == button.superview && CGRectGetMinY(button.frame) >= CGRectGetMaxY(inside.view.frame), "%@ %@", inside.view, button);
+  UILabel *title = nil;
+  for (UILabel *l in button.superview.subviews) if ([l isKindOfClass:[UILabel class]] && [l.text isEqual:@"Colored"]) title = l;
+  CHECK(title && CGRectGetMaxY(title.frame) <= CGRectGetMinY(inside.view.frame));
+  [page dismissViewControllerAnimated:NO completion:nil];
+}
 static void TestCovered(void) {
   UIViewController *page = [UIViewController new], *sheet = [UIViewController new];
   gWindow.rootViewController = page;
@@ -13654,7 +13677,8 @@ int main(int argc, char **argv) {
     TestGeometryText();
     TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestOwnBars(); TestBarButtonWithoutTarget(); TestBarHiddenByApp(); TestInsetBeforeFirstLayout(); TestTurnedCells(); TestOwnDealloc(); TestBarRegions(); TestDynamicRangeNames(); TestRestlessLayout(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
-      TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
+      TestKeyboardOfKeyWindow(); TestOldLinks(); TestAlertKeys();
+  TestCovered();
       TestNextPageWhileOneLeaves();
     TestCollectionMembers(dir); TestUniformRows();
     TestNamesAgain(dir);

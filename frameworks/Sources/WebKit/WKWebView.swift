@@ -265,7 +265,7 @@ import Security
     pages[u.absoluteString] = (data, "\(mimeType); charset=\(characterEncodingName.isEmpty ? "utf-8" : characterEncodingName)")
     return begin(URLRequest(url: baseURL), .other) { self.navigate(u) }
   }
-  /*@objc(loadHTMLString:baseURL:)*/ @discardableResult open func loadHTMLString(_ string: String, baseURL: URL?) -> WKNavigation? { load(Data(inside(string, page: baseURL?.scheme ?? "about").utf8), mimeType: "text/html", characterEncodingName: "utf-8", baseURL: baseURL ?? URL(string: "about:blank")!) }
+  /*@objc(loadHTMLString:baseURL:)*/ @discardableResult open func loadHTMLString(_ string: String, baseURL: URL?) -> WKNavigation? { load(Data(inside(rules(inPage: string), page: baseURL?.scheme ?? "about").utf8), mimeType: "text/html", characterEncodingName: "utf-8", baseURL: baseURL ?? URL(string: "about:blank")!) }
   /*@objc(loadFileURL:allowingReadAccessToURL:)*/ @discardableResult open func loadFileURL(_ URL: URL, allowingReadAccessTo readAccessURL: URL) -> WKNavigation? { load(URLRequest(url: URL)) }
   @discardableResult open func loadFileRequest(_ request: URLRequest, allowingReadAccessTo readAccessURL: URL) -> WKNavigation { load(request) ?? WKNavigation() }
   @discardableResult open func loadSimulatedRequest(_ request: URLRequest, responseHTML string: String) -> WKNavigation { loadHTMLString(string, baseURL: request.url) ?? WKNavigation() }
@@ -295,28 +295,44 @@ import Security
     if let u = shown[s] { return u }
     guard let u = URL(string: s) else { return nil }
     guard let host = u.host, host.hasSuffix(".scheme.tapsim.invalid") else { return u }
-    let scheme = host.dropLast(".scheme.tapsim.invalid".count), rest = s.range(of: host).map { s[$0.upperBound...] } ?? ""  // Chromium may have made it https
+    var scheme = host.dropLast(".scheme.tapsim.invalid".count), rest = s.range(of: host).map { s[$0.upperBound...] } ?? ""  // Chromium may have made it https
+    if let own = configuration.schemes.keys.filter({ scheme.hasSuffix("." + $0) }).max(by: { $0.count < $1.count }) { rest = "/" + scheme.dropLast(own.count + 1) + rest; scheme = own[...] }
     return URL(string: scheme.hasSuffix(".plain") ? scheme.dropLast(".plain".count) + ":" + rest.dropFirst() : scheme + ":/" + rest)
   }
   /// The same for addresses in what the app gives the page: `app://host/path`, and `app:name`, which has a host of its own.
+  /// The app's host goes in front, `host.app.scheme.tapsim.invalid`, so that `/file` in a page means the same host. Where a script puts
+  /// the address together, the host isn't known yet: it becomes the first part of the path.
   /// A page whose own address is https gets https ones: Chromium keeps others out of it.
   private func inside(_ text: String, page: String? = nil) -> String {
     let web = (page ?? url?.scheme) == "https" ? "https" : "http"
     return configuration.schemes.keys.reduce(text) { text, s in
       guard text.range(of: s + ":", options: .caseInsensitive) != nil else { return text }
       let name = NSRegularExpression.escapedPattern(for: s), from = "(?i)(?<![a-z0-9+.-])" + name
-      return text.replacingOccurrences(of: from + "://", with: "\(web)://\(s).scheme.tapsim.invalid/", options: .regularExpression)
+      return text.replacingOccurrences(of: "(?<![A-Za-z0-9+.-])(?i:" + name + ")://(" + Self.host + ")(?=[/?#)\\s<&\\\\]|[\"'`](?!\\s*\\+)|$)", with: "\(web)://$1.\(s).scheme.tapsim.invalid", options: .regularExpression)
+        .replacingOccurrences(of: from + "://", with: "\(web)://\(s).scheme.tapsim.invalid/", options: .regularExpression)
         .replacingOccurrences(of: "(?i)(?<=[\"'(=])" + name + ":(?=[^\\s\"'/])", with: "\(web)://\(s).plain.scheme.tapsim.invalid/", options: .regularExpression)
         // Pages ask `location.protocol === 'app:'`, and the browser can only answer http:
         .replacingOccurrences(of: "(?i)(?<=[!=]=\\s{0,4}[\"'`])" + name + ":(?=[\"'`])", with: "\(web):", options: .regularExpression)
         .replacingOccurrences(of: "(?i)(?<=[\"'`])" + name + ":(?=[\"'`]\\s*[!=]==?[^=])", with: "\(web):", options: .regularExpression)
     }
   }
+  private static let host = "[a-z0-9][a-z0-9_-]*(?:\\.[a-z0-9_-]+)*"  // one that Chromium leaves as it is
+  /// A page's security rules name the app's schemes too, as `style-src app:`.
+  private func rules(_ text: String) -> String {
+    configuration.schemes.keys.reduce(text) { text, s in
+      text.replacingOccurrences(of: "(?i)(?<![a-z0-9+.-])\(NSRegularExpression.escapedPattern(for: s)):[^\\s;\"',]*", with: "\(s).scheme.tapsim.invalid *.\(s).scheme.tapsim.invalid \(s).plain.scheme.tapsim.invalid", options: .regularExpression)
+    }
+  }
+  private func rules(inPage text: String) -> String {
+    guard let tag = text.range(of: "(?i)<meta\\s[^>]*content-security-policy[^>]*>", options: .regularExpression) else { return text }
+    return text.replacingCharacters(in: tag, with: rules(String(text[tag])))
+  }
   /// `app://host/path` becomes an address that Chromium takes, and that a WKURLSchemeHandler answers.
   private func inside(_ u: URL) -> String {
     guard let s = u.scheme?.lowercased(), configuration.schemes[s] != nil else { return u.absoluteString }
     let rest = u.absoluteString.dropFirst(s.count + 1)
     if !rest.hasPrefix("/") { return "http://\(s).plain.scheme.tapsim.invalid/" + rest }
+    if let host = rest.range(of: "^//" + Self.host + "(?=[/?#]|$)", options: .regularExpression) { return "http://\(rest[host].dropFirst(2)).\(s).scheme.tapsim.invalid" + rest[host.upperBound...] }
     return "http://\(s).scheme.tapsim.invalid/" + rest.drop { $0 == "/" }
   }
   /// The page asked for a scheme that Chromium leaves to other programs. Chromium still goes through with that for a moment,
@@ -563,8 +579,10 @@ import Security
         let type = r?.mimeType ?? types[u.pathExtension.lowercased()]  // a style sheet without a type is one, and any other type isn't
         var data = data
         // The page's own full addresses have to take the detour too
-        if ["text/html", "text/css", "text/javascript", "application/javascript"].contains(type ?? ""), let d = data, let t = String(data: d, encoding: .utf8) { data = Data(inside(t).utf8) }
-        fulfil(data, type.map { t in (r?.textEncodingName).map { "\(t); charset=\($0)" } ?? t }, (r as? HTTPURLResponse)?.statusCode ?? 200, (r as? HTTPURLResponse)?.allHeaderFields as? [String: String] ?? [:])
+        if ["text/html", "text/css", "text/javascript", "application/javascript"].contains(type ?? ""), let d = data, let t = String(data: d, encoding: .utf8) { data = Data(inside(type == "text/html" ? rules(inPage: t) : t).utf8) }
+        var headers = (r as? HTTPURLResponse)?.allHeaderFields as? [String: String] ?? [:]
+        for (k, v) in headers where k.lowercased() == "content-security-policy" { headers[k] = rules(v) }
+        fulfil(data, type.map { t in (r?.textEncodingName).map { "\(t); charset=\($0)" } ?? t }, (r as? HTTPURLResponse)?.statusCode ?? 200, headers)
       }
       handler.webView(self, start: task)
       return true

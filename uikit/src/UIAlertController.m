@@ -4,6 +4,16 @@ static UIColor *Pair(UIColor *l, UIColor *d) { return [UIColor colorWithDynamicP
 
 #pragma mark Alerts
 
+// Names without a header that many apps reach by value(forKey:) and setValue(_:forKey:), so they can't stop an app here.
+@interface UIAlertAction ()
+@property(nonatomic) UIColor *titleTextColor, *imageTintColor;
+@property(nonatomic) UIImage *image;  // kept, not drawn
+@property(nonatomic) BOOL checked;    // the same
+@end
+@interface UIAlertController ()
+@property(nonatomic, copy) NSAttributedString *attributedTitle, *attributedMessage;
+@property(nonatomic) UIViewController *contentViewController;  // stands between the text and the buttons, as high as it prefers
+@end
 @implementation UIAlertAction { @package void (^_handler)(UIAlertAction *); __weak UIControl *_button; }
 + (instancetype)actionWithTitle:(NSString *)t style:(UIAlertActionStyle)s handler:(void (^)(UIAlertAction *))h {
   UIAlertAction *a = [self new];
@@ -11,6 +21,9 @@ static UIColor *Pair(UIColor *l, UIColor *d) { return [UIColor colorWithDynamicP
   return a;
 }
 - (void)setEnabled:(BOOL)e { _enabled = e; _button.enabled = e; }
+- (void)setTitleTextColor:(UIColor *)c { _titleTextColor = c; [_button tintColorDidChange]; }
+/// The view that shows the action. Apps give it an accessibility identifier.
+- (UIView *)__representer { return _button; }
 @end
 @interface _UIAlertButton : UIControl
 @property(nonatomic) UILabel *label;
@@ -40,7 +53,7 @@ static UIColor *Pair(UIColor *l, UIColor *d) { return [UIColor colorWithDynamicP
   [self tintColorDidChange];
 }
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simStateChanged]; }
-- (void)tintColorDidChange { _label.textColor = self.simPreferred && self.enabled ? UIColor.whiteColor : !self.enabled ? UIColor.tertiaryLabelColor : _action.style == UIAlertActionStyleDestructive ? UIColor.systemRedColor : self.simGlass ? UIColor.labelColor : self.tintColor; }
+- (void)tintColorDidChange { _label.textColor = self.simPreferred && self.enabled ? UIColor.whiteColor : !self.enabled ? UIColor.tertiaryLabelColor : _action.titleTextColor ?: (_action.style == UIAlertActionStyleDestructive ? UIColor.systemRedColor : self.simGlass ? UIColor.labelColor : self.tintColor); }
 - (void)layoutSubviews {
   [super layoutSubviews];
   CGSize s = _label.intrinsicContentSize, b = self.bounds.size;
@@ -104,6 +117,31 @@ static CGFloat GlassBubble(void) { return SIMIsPad() ? 288 : 240; }
     l.attributedText = [[NSAttributedString alloc] initWithString:l.text attributes:@{ NSFontAttributeName : l.font, NSForegroundColorAttributeName : l.textColor, NSParagraphStyleAttributeName : p }];
   }
 }
+- (void)setAttributedTitle:(NSAttributedString *)t { _attributedTitle = [t copy]; [self simStyle]; }
+- (void)setAttributedMessage:(NSAttributedString *)t { _attributedMessage = [t copy]; [self simStyle]; }
+- (void)simStyle {
+  if (_attributedTitle) _titleLabel.attributedText = _attributedTitle;
+  if (_attributedMessage) _messageLabel.attributedText = _attributedMessage;
+  [self.viewIfLoaded setNeedsLayout];
+}
+- (void)setContentViewController:(UIViewController *)c {
+  if (c == _contentViewController) return;
+  [_contentViewController willMoveToParentViewController:nil]; [_contentViewController.viewIfLoaded removeFromSuperview]; [_contentViewController removeFromParentViewController];
+  _contentViewController = c;
+  if (self.viewIfLoaded) [self simAddContent];
+}
+- (void)simAddContent {
+  if (!_contentViewController) return;
+  [self addChildViewController:_contentViewController]; [_panel addSubview:_contentViewController.view]; [_contentViewController didMoveToParentViewController:self];
+  [self.view setNeedsLayout];
+}
+- (void)preferredContentSizeDidChangeForChildContentContainer:(id<UIContentContainer>)c { [super preferredContentSizeDidChangeForChildContentContainer:c]; if (c == _contentViewController) [self.view setNeedsLayout]; }
+// Puts the content at y and returns where it ends.
+- (CGFloat)simPlaceContent:(CGFloat)y width:(CGFloat)w {
+  CGFloat h = _contentViewController.preferredContentSize.height;
+  _contentViewController.view.frame = CGRectMake(0, y, w, h);
+  return y + h;
+}
 - (void)addAction:(UIAlertAction *)a {
   if (a.style == UIAlertActionStyleCancel) for (UIAlertAction *b in _actions) if (b.style == UIAlertActionStyleCancel) [NSException raise:NSInternalInconsistencyException format:@"UIAlertController can only have one action with a style of UIAlertActionStyleCancel"];
   [_actions addObject:a];
@@ -159,6 +197,8 @@ static CGFloat GlassBubble(void) { return SIMIsPad() ? 288 : 240; }
     _messageLabel.accessibilityLabel = _message;
   }
   [self simSpace];
+  [self simStyle];
+  [self simAddContent];
   [self simFill];
 }
 // The fields and buttons. Apps may add them as late as in viewDidLoad.
@@ -228,6 +268,7 @@ static CGFloat GlassBubble(void) { return SIMIsPad() ? 288 : 240; }
   y += s.height;
   for (UITextField *f in _fields) { y += f == _fields.firstObject ? 62 / 3.0 : 6; f.frame = CGRectMake(15, y, w - 30, 92 / 3.0); y += 92 / 3.0; }
   if (t.height || s.height || _fields.count) y = ceil((y + (sheet ? (t.height && s.height ? 74 : 44) : _fields.count ? 36 : 62) / 3.0) / px - 1e-3) * px; else y = 0;
+  if (_contentViewController) y = [self simPlaceContent:y width:w];
   CGFloat row = sheet ? 57 : 44;
   BOOL pair = !sheet && _buttons.count == 2 && ({ BOOL fit = YES; for (_UIAlertButton *q in _buttons) fit &= q.label.intrinsicContentSize.width <= w / 2 - 16; fit; });
   for (NSUInteger i = 0; i < _buttons.count; i++) {
@@ -269,6 +310,7 @@ static CGFloat GlassBubble(void) { return SIMIsPad() ? 288 : 240; }
   y += s.height;
   for (UITextField *f in _fields) { y += f == _fields.firstObject ? 16 : 8; f.frame = CGRectMake(15, y, w - 30, 48); y += 48; }
   y = _fields.count ? y + 20 : t.height || s.height ? round((y + 61 / 3.0) / px) * px : 16;
+  if (_contentViewController) y = [self simPlaceContent:y width:w];
   BOOL pair = _buttons.count == 2 && !bubble;
   for (_UIAlertButton *q in _buttons) pair = pair && q.label.intrinsicContentSize.width <= 140 - 24;
   for (UIView *l in _lines) l.hidden = YES;
