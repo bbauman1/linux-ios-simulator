@@ -37,8 +37,8 @@ struct StackSolver {
                 })
                 let order = group.sorted { (flexibility[$0]!, -least[$0], $0) < (flexibility[$1]!, -least[$1], $1) }
                 for (position, index) in order.enumerated() {
-                    // A child that can't be as small as its share is offered what it needs, so that what fills it fits (offers-list, K).
-                    let share = max(0, budget / CGFloat(order.count - position), least[index])
+                    // Also to a child that can't be as small as that: the texts in it are cut (page labels of 30-core-swiftui).
+                    let share = max(0, budget / CGFloat(order.count - position))
                     proposals[index] = offer(share)
                     let taken = subviews[index].sizeThatFits(proposals[index])[axis]
                     budget -= taken
