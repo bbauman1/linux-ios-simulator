@@ -370,7 +370,7 @@ static double SpringAt(double speed, double damping, double t) {
   const CGFloat room = pad && subs ? kArrowRoom : 0, kWidth = _width = (pad && glass ? 224 : 250) + room;
   CGFloat y = 0, indent = marks ? 32 : 16, side = 16;
   if (pad && glass) { y = 8; side = 20; indent = icons ? (checks ? 67 : 55) : checks ? 32 : 20; }
-  else if (glass) { y = kGlassEnd; side = 24; indent = icons ? (checks ? 82 : 64) : checks ? 43 : 24; }  // icons beside check marks are a guess
+  else if (glass) { y = kGlassEnd; side = 24; indent = icons ? (checks ? 82 : 64) : checks ? 43 : 28 + 1.0 / 3; }  // icons beside check marks are a guess
   const CGFloat hair = 1 / UIScreen.mainScreen.scale;
   UIColor *line = Shade(0.26, 0.29, YES), *gap = Shade(0.08, 0.16, NO);
 #define BAND(h, c) { UIView *l = [UIView new]; l.userInteractionEnabled = NO; l.backgroundColor = c; l.frame = CGRectMake(0, y, kWidth, h); [_list addSubview:l]; y += h; }
@@ -668,7 +668,7 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
     UIView *still = [w snapshotViewAfterScreenUpdates:YES];
     [self->_backdrop addSubview:still];
     self->_dim = [[UIView alloc] initWithFrame:w.bounds];
-    self->_dim.backgroundColor = plain ? [UIColor colorWithWhite:0 alpha:0.2] : [UIColor colorWithRed:24 / 255.0 green:19 / 255.0 blue:42 / 255.0 alpha:0.212];
+    self->_dim.backgroundColor = plain ? [UIColor colorWithWhite:0 alpha:self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark ? 0.48 : 0.2] : [UIColor colorWithRed:24 / 255.0 green:19 / 255.0 blue:42 / 255.0 alpha:0.212];
     self->_dim.alpha = 0;
     self->_backdrop.userInteractionEnabled = self->_dim.userInteractionEnabled = self->_held.userInteractionEnabled = NO;
     [self addSubview:self->_backdrop];
@@ -731,12 +731,14 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
   if (Glass()) v.full = h;
   [UIView performWithoutAnimation:^{ v.frame = row; [self addSubview:v]; [v layoutIfNeeded]; }];
   under.userInteractionEnabled = NO;
-  Spring(^{
+  // Measured on iOS 18.0 and 27.2: 15.5 a second, damping 0.85.
+  [UIView animateWithSpringDuration:2 * M_PI / 15.5 bounce:0.15 initialSpringVelocity:0 delay:0 options:0 animations:^{
     v.frame = CGRectMake(row.origin.x, y, v.width, h);
     [v layoutIfNeeded];
-    under.list.alpha = 0.5; under.shadow.alpha = 0.5;  // measured
     [self sink:under to:Glass() ? 0.97 : 0.967];
-  }, nil);
+  } completion:nil];
+  // The menu below dims a little later.
+  [UIView animateWithDuration:0.25 delay:0.13 options:0 animations:^{ under.list.alpha = 0.5; under.shadow.alpha = 0.5; } completion:nil];
 }
 // On an iPad the first row of a submenu is beside the one that opened it, which stays lit.
 - (void)openBeside:(_UIContextMenuCell *)c {
@@ -878,6 +880,7 @@ _UIContextMenuContainerView *SIMShowMenu(UIMenu *menu, UIControl *from, CGRect t
   v.menu = menu;
   v.chosen = chosen;
   if (closing) v.closing = ^(UIAction *a) { closing(); };
-  [v openFrom:from title:title gap:1.0 / 3 reversible:reversible];
+  // A third of a point. The rest makes halves go down, as measured below a button that is 34.33 high.
+  [v openFrom:from title:title gap:0.36 reversible:reversible];
   return v;
 }

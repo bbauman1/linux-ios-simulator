@@ -202,6 +202,8 @@ struct SheetView: View {
         // On glass, below its full height, all of it is drawn smaller and 8 points from the edges. `float` is 1 there.
         let before = heights.last { $0.height < large - 1 }?.height
         let float = !usesGlass ? 0 : before.map { highest < large - 1 ? 1 : 1 - min(max((height - $0) / (large - $0), 0), 1) } ?? 0
+        // Halfway up the glass turns solid by itself, as recorded in test-apps/11-sheets-swiftui.
+        let glass: CGFloat = float < 0.5 ? 0 : 1
         let scale = 1 - 16 * float / max(width, 17), dimming = isOver ? 0 : usesGlass ? (scheme == .dark ? 0.48 : 0.2) : isInSheet || !isFull ? 0.12 : 0
         // As recorded on iOS 18.0, the screen behind moves with the sheet, from the last height below the full one on.
         let _ = depths?.values[item.id] = highest < large - 1 ? 0 : below > 0 ? 1 - min(below / max(large, 1), 1) : before.map { min(max((height - $0) / max(large - $0, 1), 0), 1) } ?? 1
@@ -210,8 +212,8 @@ struct SheetView: View {
             // The first sheet of full height turns the screen behind it into a card that is dimmed already.
             Color.black.opacity(letsTouchesThrough(heights, rest) ? 0 : dimming).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { _ = settings.leaves(item.dismiss) }
                 .allowsHitTesting(!letsTouchesThrough(heights, rest)).animation(.present, value: resting)
-            item.content.environment(\.sheetFloat, settings.background == nil ? float : 0).environment(\.isInPartialSheet, !isFull || usesGlass).frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard()
-                .background { if let background = settings.background { LatestBackgroundView(latest: background).ignoresSafeArea() } else { Color.systemBackground.opacity(1 - float).ignoresSafeArea() } }
+            item.content.environment(\.sheetFloat, settings.background == nil ? glass : 0).environment(\.isInPartialSheet, !isFull || usesGlass).frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard()
+                .background { if let background = settings.background { LatestBackgroundView(latest: background).ignoresSafeArea() } else { Color.systemBackground.opacity(1 - glass).animation(.sheetTurnsSolid, value: glass).ignoresSafeArea() } }
                 .overlay(alignment: .top) { if settings.indicator == .visible || (settings.indicator == .automatic && heights.count > 1) {
                     // A tap goes on to the next height, and from the last one to the first.
                     if heights.count > 1 {
@@ -222,6 +224,7 @@ struct SheetView: View {
                 .overlay { if usesGlass { Color.black.opacity(isBehind ? (scheme == .dark ? 0.3 : 0.12) : 0).ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true) } }
                 .modifyItems { [top = settings.cornerRadius ?? 38, bottom = float > 0 ? 54 : 62 as CGFloat, safe] in SheetCornersItem($0, id: $1, env: $2, top: top, bottom: bottom, safe: safe) }
                 .clipShape(shape)
+                .effect { [dark = usesGlass && before != nil && settings.background == nil && float > 0.5 ? scheme == .dark : nil] in $0.glassBelow = dark }
                 .background { if usesGlass, before != nil, settings.background == nil { Color.clear.glassEffect(.frosted, in: shape) } }
                 .frame(height: height)
                 .scaleEffect(scale, anchor: .bottom)
@@ -394,6 +397,7 @@ final class BubbleItem: UnaryItem {
         if usesGlass {
             back.content = .glass(GlassDrawing(kind: .frosted, isDark: isDark, shapes: [.init(rect: back.bounds, cornerRadius: radius, arrow: .init(at: tip, height: arrow.height, side: isSideways ? (isFar ? 8 : 4) : isFar ? 2 : 1))]))
             node.children = [back, content]
+            node.glassBelow = isDark
         } else { node.children = [.panelShadow(id: -id - (1 << 42), frame: node.bounds, cornerRadius: radius, isBubble: !isWide), back, content] }
         // Keeps taps beside the content from closing it.
         node.contentShape = Path(node.bounds)

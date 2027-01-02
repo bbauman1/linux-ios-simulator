@@ -80,6 +80,8 @@ extern SrTextLayout *SIMCreateTextLayout(NSAttributedString *text, CGSize limit,
 extern UIUserInterfaceStyle SIMSystemStyle(void);
 /// The iOS version being imitated: what SIM_IOS says, or else 18 on the iPhone 16 and 27 on others.
 extern int SIMSystemVersion(void);
+/// Rows that come, go or move: ease in and out on iOS 18, a spring on 27, both measured.
+extern void SIMAnimateRows(void (^changes)(void), void (^_Nullable done)(BOOL finished));
 /// Does the work of an object's method, and calls `changed` on the main thread when an @Observable model that it read is about to
 /// change, once for each time that it ran. SIMTrackModel skips methods that are UIKit's own. See SIMModels.m.
 extern void SIMTrackModel(NSObject *owner, SEL method, void (^work)(void), void (^changed)(void));
@@ -107,10 +109,11 @@ extern SrBlendMode SIMGlassBlend(UIView *view, UIColor *color);
 extern id SIMFilter(NSString *type);
 /// Grows and lights up a view with interactive glass while a finger is on it.
 extern void SIMReactToTouch(UIView *view, BOOL down, CGFloat radius, CGFloat tint);
+// The gray of a disabled button whose glass has this tint (UIButton.m).
+extern UIColor *SIMOffOnGlass(UIColor *tint, UITraitCollection *t);
 /// A piece of glass for UIKit's own bars and buttons: a capsule, except for the frosted kind.
 // The tabs of a wide window: names in a row at the top, or a list in a sidebar.
 @class UITabBarItem, UITab, UITabBarController;
-extern UIColor *SIMListLine(void);  // between rows
 extern CGFloat SIMTopRow(void);
 #define SIMTopTabsRow SIMTopRow()
 @interface SIMTopTabs : UIView
@@ -331,6 +334,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (BOOL)simBaseline:(CGFloat *)below last:(BOOL)last;
 /// Tells a label its width. YES when that changes its height.
 - (BOOL)simSetLayoutWidth:(CGFloat)w;
+- (CGFloat)simGivenWidth;  // the last one it was told
 - (BOOL)simWrapsText;  // over several lines, where its width allows less than one
 @end
 @interface UIView (SIMSafeArea)
@@ -372,6 +376,7 @@ UIScrollView *SIMScrollOf(UIViewController *c);
 /// Something inside is tied to what stays in place, such as the safe area, and is placed again on each move.
 @property(nonatomic) BOOL simHasPinned;
 /// Moves back at once when the content has become too short for the offset.
+- (CGFloat)simStiffWithin;
 - (void)simStayInside;
 /// A navigation bar follows this scroll view.
 @property(nonatomic, weak) UIViewController<SIMBarOwner> *simBarOwner;

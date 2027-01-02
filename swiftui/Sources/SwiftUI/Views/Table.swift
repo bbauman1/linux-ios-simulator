@@ -216,8 +216,8 @@ extension ForEach: TableRowContent where Content: TableRowContent {
     public typealias TableRowBody = Never
     public var tableRowBody: Never { fatalError() }
     public var _rows: [_TableRow<Content.TableRowValue>] { data.flatMap { content($0)._rows } }
-    public init(_ data: Data, id: KeyPath<Data.Element, ID>, @TableRowBuilder<Content.TableRowValue> content: @escaping (Data.Element) -> Content) { self.init(data: data, content: content, id: { $0[keyPath: id] }) }
-    public init<V>(_ data: Data, @TableRowBuilder<V> content: @escaping (Data.Element) -> Content) where Data.Element: Identifiable, ID == Data.Element.ID, V == Content.TableRowValue { self.init(data: data, content: content, id: { $0.id }) }
+    @_disfavoredOverload public init(_ data: Data, id: KeyPath<Data.Element, ID>, @TableRowBuilder<Content.TableRowValue> content: @escaping (Data.Element) -> Content) { self.init(data: data, content: content, id: { $0[keyPath: id] }) }
+    @_disfavoredOverload public init<V>(_ data: Data, @TableRowBuilder<V> content: @escaping (Data.Element) -> Content) where Data.Element: Identifiable, ID == Data.Element.ID, V == Content.TableRowValue { self.init(data: data, content: content, id: { $0.id }) }
 }
 extension Section: TableRowContent where Parent: View, Content: TableRowContent, Footer: View {
     public typealias TableRowValue = Content.TableRowValue
@@ -228,14 +228,14 @@ extension Section: TableRowContent where Parent: View, Content: TableRowContent,
     }
 }
 extension Section where Parent == EmptyView, Content: TableRowContent, Footer == EmptyView {
-    public init<V>(@TableRowBuilder<V> content: () -> Content) where V == Content.TableRowValue { self.init(header: EmptyView(), content: content(), footer: EmptyView()) }
+    @_disfavoredOverload public init<V>(@TableRowBuilder<V> content: () -> Content) where V == Content.TableRowValue { self.init(header: EmptyView(), content: content(), footer: EmptyView()) }
 }
 extension Section where Parent == Text, Content: TableRowContent, Footer == EmptyView {
-    public init<V>(_ title: LocalizedStringKey, @TableRowBuilder<V> content: () -> Content) where V == Content.TableRowValue { self.init(header: Text(title), content: content(), footer: EmptyView()) }
+    @_disfavoredOverload public init<V>(_ title: LocalizedStringKey, @TableRowBuilder<V> content: () -> Content) where V == Content.TableRowValue { self.init(header: Text(title), content: content(), footer: EmptyView()) }
     @_disfavoredOverload public init<V, S: StringProtocol>(_ title: S, @TableRowBuilder<V> content: () -> Content) where V == Content.TableRowValue { self.init(header: Text(title), content: content(), footer: EmptyView()) }
 }
 extension Section where Parent: View, Content: TableRowContent, Footer == EmptyView {
-    public init<V>(@TableRowBuilder<V> content: () -> Content, @ViewBuilder header: () -> Parent) where V == Content.TableRowValue { self.init(header: header(), content: content(), footer: EmptyView()) }
+    @_disfavoredOverload public init<V>(@TableRowBuilder<V> content: () -> Content, @ViewBuilder header: () -> Parent) where V == Content.TableRowValue { self.init(header: header(), content: content(), footer: EmptyView()) }
 }
 /// The rows of a table that was made from a collection.
 public struct TableForEachContent<Data: RandomAccessCollection>: TableRowContent where Data.Element: Identifiable {
@@ -420,15 +420,22 @@ extension Table {
     public init<Data: RandomAccessCollection, Sort: SortComparator>(_ data: Data, selection: Binding<Set<Value.ID>>, sortOrder: Binding<[Sort]>, @TableColumnBuilder<Value, Sort> columns: () -> Columns) where Rows == TableForEachContent<Data>, Data.Element == Value, Columns.TableColumnSortComparator == Sort, Sort.Compared == Value { self.init(TableForEachContent(data: data), columns(), ListSelection(set: selection), sortOrder) }
 }
 
-@MainActor @preconcurrency public protocol TableStyle {}
-public struct AutomaticTableStyle: TableStyle { public nonisolated init() {} }
-public struct InsetTableStyle: TableStyle { public nonisolated init() {} }
+/// What a table style gets: the table as it is.
+public struct TableStyleConfiguration { let table: AnyView }
+@MainActor @preconcurrency public protocol TableStyle {
+    associatedtype Body: View
+    typealias Configuration = TableStyleConfiguration
+    @ViewBuilder func makeBody(configuration: Configuration) -> Body
+}
+public struct AutomaticTableStyle: TableStyle { public nonisolated init() {}; public func makeBody(configuration: Configuration) -> some View { configuration.table } }
+public struct InsetTableStyle: TableStyle { public nonisolated init() {}; public func makeBody(configuration: Configuration) -> some View { configuration.table } }
 extension TableStyle where Self == AutomaticTableStyle { public static var automatic: Self { .init() } }
 extension TableStyle where Self == InsetTableStyle { public static var inset: Self { .init() } }
+private struct TableStyleBody<S: TableStyle, Table: View>: View { let style: S, table: Table; var body: some View { style.makeBody(configuration: .init(table: AnyView(table))) } }
 private struct TableHeadersKey: EnvironmentKey { static var defaultValue: Visibility { .automatic } }
 extension EnvironmentValues { fileprivate var tableHeaders: Visibility { get { self[TableHeadersKey.self] } set { self[TableHeadersKey.self] = newValue } } }
 extension View {
-    nonisolated public func tableStyle<S: TableStyle>(_ style: S) -> some View { self }
+    nonisolated public func tableStyle<S: TableStyle>(_ style: S) -> some View { TableStyleBody(style: style, table: self) }
     nonisolated public func tableColumnHeaders(_ visibility: Visibility) -> some View { environment(\.tableHeaders, visibility) }
 }
 

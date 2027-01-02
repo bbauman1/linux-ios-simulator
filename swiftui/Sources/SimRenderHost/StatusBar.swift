@@ -27,6 +27,8 @@ import Foundation
         // A phone on its side has no status bar.
         fits = safeTop > 0 && !hasWindowButtons && (size.height > size.width || insets.top > 20)  // an iPad's is 24 or 32
     }
+    /// Whether a frame has decided already.
+    private var hasLooked = false
     func update(_ new: StatusBarWish) {
         wish = new
         if let scheme = new.scheme { look = scheme == .dark ? 3 : 0 }
@@ -58,8 +60,8 @@ import Foundation
             isHomeLight = new
         }
         guard fits, !wish.isHidden, wish.scheme == nil else { return changes }
-        let new = sim_status_bar_wants_light(pixels, Int64(bytesPerRow), Double(scale), Double(width), Double(safeTop), Int32(version), look)
-        defer { look = new }
+        let new = sim_status_bar_wants_light(pixels, Int64(bytesPerRow), Double(scale), Double(width), Double(safeTop), Int32(version), hasLooked ? look : -1)
+        defer { (look, hasLooked) = (new, true) }
         return changes || new != look
     }
 }
