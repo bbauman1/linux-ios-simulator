@@ -131,6 +131,16 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(try runs("see [the **site**](https://a.co/x_(y) \"T\")!"), "see :0|the :0→https://a.co/x_(y)|site:2→https://a.co/x_(y)|!:0", "link"); same(try runs("1 \\* 2"), "1 * 2:0", "escape")
     same(try runs("<https://a.co> [x"), "https://a.co:0→https://a.co| [x:0", "autolink"); same(try runs("# Head\n\n- one\n- two", .full), "Head:0|one:0|two:0", "blocks")
     same(try runs("*a **b** c*"), "a :1|b:3| c:1", "nested"); same(try runs("a\n b", .full), "a:0| :64|b:0", "soft break"); same(try runs("a\n b", .inlineOnlyPreservingWhitespace), "a\n b:0", "white space kept")
+    let picture = try AttributedString(markdown: "see ![a *cat*](cat.png \"T\")", baseURL: URL(string: "https://a.co/")!)
+    same(String(picture.characters), "see a cat", "a picture's words"); same(picture.runs.last?.imageURL?.absoluteString, "https://a.co/cat.png", "its address"); same(picture.runs.last?.link, nil, "no link")
+    func blocks(_ text: String) throws -> String {
+      let result = try AttributedString(markdown: text)
+      return result.runs[AttributeScopes.FoundationAttributes.PresentationIntentAttribute.self].map { "\(String(result[$0.1].characters))<\(($0.0?.components ?? []).map { $0.kind.debugDescription }.joined(separator: " "))" }.joined(separator: "|")
+    }
+    same(try blocks("1. a\n   - b\n   - c\n2. d\n\ne"), "a<paragraph listItem 1 orderedList|b<paragraph listItem 1 unorderedList listItem 1 orderedList|c<paragraph listItem 2 unorderedList listItem 1 orderedList|d<paragraph listItem 2 orderedList|e<paragraph", "a list in a list")
+    same(try blocks("> a\nb\n>\n> - c\n\nd"), "a b<paragraph blockQuote|c<paragraph listItem 1 unorderedList blockQuote|d<paragraph", "a list in a quote")
+    same(try blocks("|a|b|\n|:-:|--:|\n|1|`x|y`|\n\nz"), "a<tableCell 0 tableHeaderRow table 2|b<tableCell 1 tableHeaderRow table 2|1<tableCell 0 tableRow 1 table 2|x|y<tableCell 1 tableRow 1 table 2|z<paragraph", "a table")
+    same(try blocks("- a\n\n  ```swift\n  x\n    y\n  ```\n- b\n\nT\n==\n\n    code"), "a<paragraph listItem 1 unorderedList|x\n  y\n<codeBlock 'swift' listItem 1 unorderedList|b<paragraph listItem 2 unorderedList|T<header 1|code\n<codeBlock ''", "code in a list and a heading by its line")
   }
 
   static func detector() throws {

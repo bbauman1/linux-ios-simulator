@@ -90,4 +90,16 @@ import Testing
         h.tap(h.element(label: "Outer"))
         #expect(last == "outer")
     }
+    /// Libraries read sizes of fonts this way.
+    @Test func fontsShowWhatTheyAreMadeOf() {
+        func type(_ value: Any?) -> String { value.map { String(describing: Mirror(reflecting: $0).subjectType) } ?? "" }
+        let bold = Mirror(reflecting: Font.system(size: 20, weight: .bold).italic()).descendant("provider", "base")
+        #expect(type(bold) == "StaticModifierProvider<ItalicModifier>")
+        let system = bold.flatMap { Mirror(reflecting: $0).descendant("base", "provider", "base") }.map(Mirror.init(reflecting:))
+        #expect(system?.descendant("size") as? CGFloat == 20 && system?.descendant("weight") as? Font.Weight == .bold)
+        let style = Mirror(reflecting: Font.title).descendant("provider", "base")
+        #expect(type(style) == "TextStyleProvider" && style.flatMap { Mirror(reflecting: $0).descendant("style") } as? Font.TextStyle == .title)
+        #expect(style.flatMap { Mirror(reflecting: $0).descendant("weight") } as? Font.Weight == nil)
+        #expect(type(Mirror(reflecting: Font.body.scaled(by: 2)).descendant("provider", "base")) == "ModifierProvider<ScalePointSizeModifier>")
+    }
 }
