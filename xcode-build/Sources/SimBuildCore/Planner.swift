@@ -430,7 +430,10 @@ public final class Planner {
 
         var swiftHeader: String?
         if !swift.isEmpty {
-            let result = try planSwift(target, layout, host: key.host, extraModules: output.extraModules, sources: swift, inputs: interface,
+            // The compiler for iOS leaves out by itself what ended with the app's lowest version.
+            let namesBindable = !toolchain.nativePlatformConditions && (Double(target.settings.string("IPHONEOS_DEPLOYMENT_TARGET").split(separator: ".").first ?? "") ?? 0) >= 17
+                && dependencyKeys.contains { graph.targets[$0.id]?.moduleName == "Perception" }
+            let result = try planSwift(target, layout, host: key.host, extraModules: output.extraModules, namesBindable: namesBindable, sources: swift, inputs: interface,
                                        clangFlags: clangFlags, macros: macros, hasClang: !clang.isEmpty, hasModule: headers.hasModule)
             output.objects += result.objects; output.classNames = result.classNames
             if let module = result.module { output.interface.append(module) }
@@ -698,7 +701,7 @@ public final class Planner {
         target.package.flatMap { toolchain.linuxPackageModulePaths[$0.identity.lowercased()] } ?? []
     }
 
-    private func planSwift(_ target: BuildTarget, _ layout: Layout, host: Bool, extraModules: Set<String>, sources: [String], inputs: [String],
+    private func planSwift(_ target: BuildTarget, _ layout: Layout, host: Bool, extraModules: Set<String>, namesBindable: Bool, sources: [String], inputs: [String],
                            clangFlags: [String], macros: [(executable: String, module: String)],
                            hasClang: Bool, hasModule: Bool) throws -> (objects: [String], module: String?, header: String?, classNames: [String]) {
         let settings = target.settings
@@ -855,6 +858,7 @@ public final class Planner {
                                             + (hasCamera ? ["--has-camera"] : toolchain.nativePlatformConditions ? ["--keep-conditions"] + (extraModules.contains("Darwin") ? ["--has-darwin"] : []) : [])
                                             + (toolchain.implicitImports.contains("FoundationNetworking") ? ["--separate-networking"] : [])
                                             + (extraModules.contains("Darwin") ? ["--hide-darwin"] : [])
+                                            + (namesBindable ? ["--names-bindable"] : [])
                                             + (hasUIKit ? ["--has-uikit"] + (checksMembers ? ["--checks-members"] : []) : [])
                                             + (swiftLanguageMode(settings.string("SWIFT_VERSION")) == "6" ? [] : ["--is-lenient"])
                                             + (rewrites ? ["--module", target.moduleName, "--"] + toolchain.sourceRewriter

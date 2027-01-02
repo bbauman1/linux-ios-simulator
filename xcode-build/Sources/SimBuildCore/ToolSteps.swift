@@ -281,7 +281,7 @@ public enum ToolSteps {
     /// The compiler only compiles files again that changed on disk, and does not see that the copy of another one did, as
     /// rewriting one file can depend on others. So the object file of each source with a new copy is deleted.
     public static func prepareSources(list: String, folder: String, overlay: String, outputMap: String = "", keepConditions: Bool = false, hasDarwin: Bool = true, hasCamera: Bool = false, separateNetworking: Bool = false, hasUIKit: Bool = false, checksMembers: Bool = false, isLenient: Bool = false, hideDarwin: Bool = false,
-                                      module: String = "", rewriter: [String] = []) throws {
+                                      namesBindable: Bool = false, module: String = "", rewriter: [String] = []) throws {
         let paths = splitWords(readText(list) ?? "")
         var copies: [String: String] = [:]
         let hasOwnBundle = paths.contains { $0.lastPathComponent == "resource_bundle_accessor.swift" }
@@ -313,7 +313,8 @@ public enum ToolSteps {
             let versions = rewriteVersionChecks(numbered ?? text, keepOpaque: rewriter.isEmpty) ?? numbered
             let actors = (isLenient ? relaxActors(versions ?? text) : nil) ?? versions
             let matches = enumerateAtOnce(actors ?? text) ?? actors
-            let bundles = nameBundle(matches ?? text, hasOwn: hasOwnBundle) ?? matches
+            let bindable = (namesBindable ? nameBindable(matches ?? text) : nil) ?? matches
+            let bundles = nameBundle(bindable ?? text, hasOwn: hasOwnBundle) ?? bindable
             guard let rewritten = (hasUIKit ? importUIKit(bundles ?? text, checksMembers: checksMembers) : nil) ?? bundles else { return }
             keep(rewritten)
         }
@@ -430,6 +431,14 @@ public enum ToolSteps {
         return lines.indices.contains { line in
             lines[line].contains("targetEnvironment(simulator)") && lines[max(0, line - 2)...min(lines.count - 1, line + 3)].contains { $0.contains("camera") || $0.contains("Camera") }
         }
+    }
+
+    /// The package swift-perception has a `Bindable` for older versions and marks it as obsoleted in iOS 17. Only a compiler for iOS understands
+    /// that, so a file that means SwiftUI's has to say so.
+    static func nameBindable(_ text: String) -> String? {
+        guard text.contains("Bindable"), ImportReport.imports("SwiftUI", text), !text.contains(#/(struct|class|enum|protocol|func|typealias) +Bindable\b/#) else { return nil }
+        let result = text.replacing(#/@Bindable\b(?!\.)/#, with: "@SwiftUI.Bindable").replacing(#/(^|[^\w.@])Bindable(?=[(<])/#.anchorsMatchLineEndings()) { "\($0.1)SwiftUI.Bindable" }
+        return result == text ? nil : result
     }
 
     /// The block that NSRegularExpression runs for each match doesn't outlive the call on Apple's systems, so it can use other blocks
