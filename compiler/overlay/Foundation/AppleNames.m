@@ -127,6 +127,9 @@ static BOOL Write(id list, NSURL *url, NSError **error) {
 - (NSDateComponents *)components:(NSCalendarUnit)units fromDateComponents:(NSDateComponents *)start toDateComponents:(NSDateComponents *)end options:(NSCalendarOptions)options {
   return [self components:units fromDate:[self dateFromComponents:start] toDate:[self dateFromComponents:end] options:options];
 }
+// Sent to the calendar of autoupdatingCurrentCalendar after every change of user defaults. GNUstep's version closes its ICU calendar twice,
+// and takes the time zone and calendar from defaults that iOS doesn't have. The region and time zone don't change while an app runs here.
+- (void)_defaultsDidChange:(NSNotification *)note {}
 @end
 @implementation NSURLCache (AppleNames)
 - (void)getCachedResponseForDataTask:(NSURLSessionDataTask *)task completionHandler:(void (^)(NSCachedURLResponse *))done { done([self cachedResponseForDataTask:task]); }

@@ -73,6 +73,14 @@ check(file.startAccessingSecurityScopedResource(), "access")
 check(Int(truncating: 3.7) == 3 && Int(exactly: 3.7 as NSNumber) == nil && Int(exactly: 4 as NSNumber) == 4, "Int")
 check(UInt8(truncating: 300) == 44 && UInt8(exactly: 300 as NSNumber) == nil && Double(truncating: 2) == 2 && Bool(truncating: 1), "others")
 check(NSCalendar(calendarIdentifier: .gregorian) != nil && NSCalendar.current == Calendar.current, "calendars")
+// A calendar that follows the settings hears of every change of user defaults. GNUstep's crashed then.
+let following = [Calendar.autoupdatingCurrent, NSCalendar.autoupdatingCurrent as Calendar]
+for i in 0..<5 { UserDefaults.standard.set(i, forKey: "calendars") }
+UserDefaults.standard.removeObject(forKey: "calendars")
+check(following.allSatisfy { $0.identifier == Calendar.current.identifier && $0.timeZone == Calendar.current.timeZone }, "calendars that follow the settings")
+// Like Apple's, these take an optional name: any notification.
+let noName: Notification.Name? = nil, hearsAll = NSObject()
+NotificationCenter.default.removeObserver(hearsAll, name: noName, object: nil)
 let info = ProcessInfo.processInfo; info.endActivity(info.beginActivity(options: .userInitiated, reason: "test")); check(!info.isiOSAppOnMac, "process")
 var lines: [String] = []; ("one\ntwo\n" as NSString).enumerateSubstrings(in: NSRange(location: 0, length: 8), options: .byLines) { l, _, _, _ in lines.append(l ?? "nil") }
 check(lines == ["one", "two"], "lines")
