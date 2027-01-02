@@ -210,6 +210,10 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(wait { done in picture.loadFileRepresentation(forTypeIdentifier: "public.png") { url, _ in done("\(url!.lastPathComponent) \((try? Data(contentsOf: url!))?.count ?? 0)") } }, "cat.png 2", "file")
     let link = NSItemProvider(item: URL(string: "https://a.co"), typeIdentifier: UTType.url.identifier)
     same((try await link.loadItem(forTypeIdentifier: "public.url") as? NSURL)?.absoluteString, "https://a.co", "link")
+    same(wait { done in link.loadItem(forTypeIdentifier: "public.url") { (item: NSSecureCoding?, _) in done(item as? URL) } } ?? nil, URL(string: "https://a.co"), "a link for a handler")
+    same(wait { done in NSItemProvider(item: "hello" as NSString, typeIdentifier: "public.plain-text").loadItem(forTypeIdentifier: "public.plain-text") { item, _ in done(item as? String) } } ?? nil, "hello", "a text for a handler")
+    same(wait { done in picture.loadItem(forTypeIdentifier: "public.png") { item, _ in done(item as? Data) } } ?? nil, Data([1, 2]), "data for a handler")
+    same(try? URL(fileURLWithPath: "/tmp").resourceValues(forKeys: [.isDirectoryKey, .fileProtectionKey]).fileProtection, URLFileProtection.none, "protection of a file")
     check(wait { done in link.loadDataRepresentation(forTypeIdentifier: "public.png") { data, error in done(data == nil && error != nil) } } == true, "missing form")
     struct Place: Codable, Equatable { var id = "a", floor: Int? = 2 }
     let visit = NSUserActivity(activityType: "visit"); try? visit.setTypedPayload(Place())

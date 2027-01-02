@@ -129,7 +129,12 @@ extension NIDeviceCapability {
   public var supportsDLTDOAMeasurement: Bool { false }
   public var supportsBluetoothChannelSounding: Bool { false }
 }
-open class NIDiscoveryToken: NSObject, @unchecked Sendable {
+open class NIDiscoveryToken: NSObject, NSSecureCoding, @unchecked Sendable {
+  public override init() {}
+  open class var supportsSecureCoding: Bool { true }
+  // Without a radio a token says nothing.
+  public required init?(coder: NSCoder) {}
+  open func encode(with coder: NSCoder) {}
   private var _deviceCapabilities: (any NIDeviceCapability)?; open var deviceCapabilities: any NIDeviceCapability { get { _deviceCapabilities ?? _missing() } set { _deviceCapabilities = newValue } }
 }
 public enum NIMotionActivityState: Int, Sendable {

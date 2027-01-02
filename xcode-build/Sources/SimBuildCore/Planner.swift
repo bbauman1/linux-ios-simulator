@@ -1051,9 +1051,9 @@ public final class Planner {
     }
 
     private static let cLibraryHeaders: Set<String> = Set("""
-        aio complex cpio ctype dirent dlfcn errno fcntl features fenv float fmtmsg fnmatch ftw glob grp iconv ifaddrs inttypes iso646 langinfo \
-        libgen libutil limits link locale math monetary netdb nl_types poll pthread pthread_np pty pwd regex sched search semaphore setjmp \
-        signal spawn stdarg stdbool stddef stdint stdio stdlib string strings syslog tar termios tgmath time ulimit unistd util utime utmp \
+        aio alloca assert byteswap complex cpio ctype dirent dlfcn endian err errno error execinfo fcntl features fenv float fmtmsg fnmatch ftw glob grp iconv ifaddrs inttypes iso646 langinfo \
+        libgen libutil limits link locale malloc math memory monetary netdb nl_types poll pthread pthread_np pty pwd regex sched search semaphore setjmp \
+        signal spawn stdalign stdarg stdatomic stdbool stddef stdint stdio stdlib stdnoreturn string strings syslog tar termios tgmath threads time uchar ulimit unistd util utime utmp \
         wait wchar wctype wordexp
         """.split(separator: " ").map { $0 + ".h" })
 

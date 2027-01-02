@@ -206,6 +206,7 @@ public struct URLThumbnailDictionaryItem: RawRepresentable, Hashable, Sendable {
   public static let NSThumbnail1024x1024SizeKey = Self(rawValue: "NSThumbnail1024x1024SizeKey")
 }
 extension URLResourceKey {
+  @_disfavoredOverload public static let fileProtectionKey = Self(rawValue: "NSURLFileProtectionKey")
   @_disfavoredOverload public static let volumeAvailableCapacityForImportantUsageKey = Self(rawValue: "NSURLVolumeAvailableCapacityForImportantUsageKey")
   @_disfavoredOverload public static let volumeAvailableCapacityForOpportunisticUsageKey = Self(rawValue: "NSURLVolumeAvailableCapacityForOpportunisticUsageKey")
 }
@@ -215,6 +216,8 @@ extension URLResourceValues {
     (try? FileManager.default.attributesOfFileSystem(forPath: NSHomeDirectory())[.systemFreeSize] as? NSNumber)?.int64Value
   }
   @_disfavoredOverload public var volumeAvailableCapacityForOpportunisticUsage: Int64? { volumeAvailableCapacityForImportantUsage }
+  /// Files aren't encrypted here.
+  @_disfavoredOverload public var fileProtection: URLFileProtection? { URLFileProtection.none }
 }
 #endif
 

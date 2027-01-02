@@ -35,6 +35,7 @@ extension NSProcessInfo {
   }
   public var isiOSAppOnMac: Bool { false }
   public var isMacCatalystApp: Bool { false }
+  public var isiOSAppOnVision: Bool { false }
   /// Nothing sleeps here, so an activity only has to be an object.
   public func beginActivity(options: ActivityOptions = [], reason: String) -> any NSObjectProtocol { NSObject() }
   public func performActivity(options: ActivityOptions = [], reason: String, using block: () -> Void) { block() }
