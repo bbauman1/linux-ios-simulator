@@ -12,6 +12,8 @@ import Foundation
     public let isUnderMenu: Bool
     /// Whether the app chose dark for the field, whatever the system's look is.
     public let isDark: Bool
+    /// Whether the return key is off as long as the field is empty, as in search fields.
+    public let needsText: Bool
 }
 struct KeyboardTraits: Hashable {
     var kind = KeyboardKind.text, returnKey = SubmitLabel.return, capitalization = TextInputAutocapitalization.sentences

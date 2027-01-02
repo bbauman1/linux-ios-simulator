@@ -45,7 +45,7 @@ public protocol _SIMTypedText: UIView {
     var _textBeforeCaret: String { get }
     /// No for a view that only follows the keys of a keyboard that is plugged in.
     var _wantsKeyboard: Bool { get }
-    var _keyboardWanted: (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType, suggests: Bool, isDark: Bool) { get }
+    var _keyboardWanted: (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType, suggests: Bool, isDark: Bool, needsText: Bool) { get }
 }
 @MainActor public func _simUseTypedText(_ v: any _SIMTypedText) {
     let text: @convention(c) (_P, _P) -> _P? = { o, _ in (_live(o) as? any _SIMTypedText).map { v in _ns(MainActor.assumeIsolated { v._textBeforeCaret }) } }
@@ -60,8 +60,10 @@ public protocol _SIMTypedText: UIView {
     so_add_method(_classes.objc(for: type(of: v)), so_sel("simWantsKeyboard"), unsafeBitCast(wants, to: _P.self), "C@:", nil)
     let secure: @convention(c) (_P, _P) -> UInt8 = { o, _ in wanted(o)?.isSecure == true ? 1 : 0 }
     so_add_method(_classes.objc(for: type(of: v)), so_sel("isSecureTextEntry"), unsafeBitCast(secure, to: _P.self), "C@:", nil)
+    let needsText: @convention(c) (_P, _P) -> UInt8 = { o, _ in wanted(o)?.needsText == true ? 1 : 0 }
+    so_add_method(_classes.objc(for: type(of: v)), so_sel("enablesReturnKeyAutomatically"), unsafeBitCast(needsText, to: _P.self), "C@:", nil)
 }
-private func wanted(_ o: _P) -> (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType, suggests: Bool, isDark: Bool)? {
+private func wanted(_ o: _P) -> (type: UIKeyboardType, returnKey: UIReturnKeyType, isSecure: Bool, capitalization: UITextAutocapitalizationType, suggests: Bool, isDark: Bool, needsText: Bool)? {
     guard let v = _live(o) as? any _SIMTypedText else { return nil }
     return MainActor.assumeIsolated { v._keyboardWanted }
 }
