@@ -4282,8 +4282,8 @@ static void TestWheelSettles(void) {
 static void TestSegmentWidths(void) {
   BOOL now = SIMSystemVersion() >= 26;
   UISegmentedControl *s = [[UISegmentedControl alloc] initWithItems:@[ @"All", @"Much longer", @"3" ]];
-  CGFloat longest = [@"Much longer" sizeWithAttributes:@{NSFontAttributeName : [UIFont systemFontOfSize:13 weight:now ? UIFontWeightMedium : UIFontWeightRegular]}].width;
-  CGFloat wide = (ceil(longest) + 18) * 3 + (now ? 0 : 2);
+  CGFloat longest = [@"Much longer" sizeWithAttributes:@{NSFontAttributeName : [UIFont systemFontOfSize:13 weight:now ? UIFontWeightMedium : UIFontWeightSemibold]}].width;
+  CGFloat wide = ceil(longest + (now ? 18 : 52 / 3.0)) * 3 + (now ? 0 : 2);
   NEAR(s.intrinsicContentSize.width, wide, 0.01);
   s.selectedSegmentIndex = 1; [s layoutIfNeeded];
   NEAR(s.intrinsicContentSize.width, wide, 0.01);
