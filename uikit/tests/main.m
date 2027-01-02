@@ -2756,6 +2756,7 @@ static void TestBarsAndCommands(void) {
   hiding.delegate = hiding;
   (void)hiding.view;
   [hiding pushViewController:[UIViewController new] animated:NO];
+  [hiding.view layoutIfNeeded];  // off the screen, a page is shown with the next layout
   CHECK(hiding.shows == 1, "a delegate that an app hides is still asked: %d", hiding.shows);
   HidingTextView *hidden = [[HidingTextView alloc] initWithFrame:CGRectMake(0, 0, 100, 50)];
   hidden.delegate = hidden;
@@ -10157,6 +10158,11 @@ static void TestServices(NSString *dir) {
   link.enabled = YES;
   SIMHostAdvance(0.5);
   CHECK(ticks >= 28 && ticks <= 32);
+  link.preferredFrameRateRange = CAFrameRateRangeMake(10, 20, 15);
+  ticks = 0;
+  SIMHostAdvance(1);
+  CHECK(ticks >= 14 && ticks <= 16);
+  link.preferredFrameRateRange = CAFrameRateRangeDefault;
   [v removeFromSuperview];
   int before = ticks;
   SIMHostAdvance(0.2);

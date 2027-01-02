@@ -49,8 +49,9 @@
 @implementation SIMUpdateTick
 - (BOOL)simFrameAtTime:(NSTimeInterval)now { return [_link simRun:now]; }
 - (BOOL)simNeverSettles { return YES; }
+- (NSInteger)simFrameStep { double want = _link.preferredFrameRateRange.preferred; return want > 0 ? MAX(1, (NSInteger)round(60 / want)) : 1; }
 @end
-@implementation UIUpdateLink { __weak UIView *_view; __weak UIWindowScene *_scene; BOOL _forView; NSMutableArray *_actions; SIMUpdateTick *_tick; }
+@implementation UIUpdateLink { __weak UIView *_view; __weak UIWindowScene *_scene; BOOL _forView; NSMutableArray *_actions; SIMUpdateTick *_tick; NSTimeInterval _ran; }
 + (instancetype)updateLinkForWindowScene:(UIWindowScene *)s { UIUpdateLink *l = [self new]; l->_scene = s; return l; }
 + (instancetype)updateLinkForView:(UIView *)v { UIUpdateLink *l = [self new]; l->_view = v; l->_forView = YES; return l; }
 + (instancetype)updateLinkForView:(UIView *)v actionHandler:(void (^)(UIUpdateLink *, UIUpdateInfo *))h { UIUpdateLink *l = [self updateLinkForView:v]; [l addActionWithHandler:h]; return l; }
@@ -71,6 +72,8 @@
 - (BOOL)simRun:(NSTimeInterval)now {
   if (!_enabled) return NO;
   if (_forView ? !_view.window : !_scene) return YES;
+  if (_ran > 0 && now - _ran < _tick.simFrameStep / 60.0 - 1 / 120.0) return YES;
+  _ran = now;
   UIUpdateInfo *i = [UIUpdateInfo new];
   i->_at = now;
   _currentUpdateInfo = i;

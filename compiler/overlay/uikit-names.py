@@ -149,7 +149,7 @@ for path in (inc / "UIKit").glob("*.h"):
         text, k = re.subn(r"^(@interface " + cls + r" : (?:(?!^@end).)*)(?=^@end)", lambda m: m[1] + lines, text, count=1, flags=re.M | re.S)
         also.update([cls] * k)
     # Pointers.swift has it, with the enums for effects and shapes.
-    text = re.sub(r"(UIButtonPointerStyleProvider\)\([^;]*) NS_SWIFT_NAME\([^)]*\);", r"\1;", text).replace("pointerStyleProvider;", "pointerStyleProvider __attribute__((swift_private));")
+    text = re.sub(r"^(typedef .*UIButtonPointerStyleProvider\)|@property.* UIButtonPointerStyleProvider )[^;]*;", r"#ifndef __swift__\n\g<0>\n#endif", text, flags=re.M)
     for start, swift in NAMED.items():
         text, k = re.subn(r"(^[-+] \([^()]*\)" + start + r"[^;]*);", rf'\1 __attribute__((swift_name("{swift}")));', text, flags=re.M)
         named.update([start] * k)

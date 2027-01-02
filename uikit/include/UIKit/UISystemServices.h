@@ -1,6 +1,7 @@
 #pragma once
 // Parts of UIKit that reach the system around the app. Where nothing on Linux can answer, they give
 // the answer a device gives when the service is missing, so apps take their other path.
+#import <QuartzCore/CAAnimation.h>
 #import <UIKit/UIView.h>
 #import <UIKit/UIViewController.h>
 #import <UIKit/UIControl.h>
@@ -47,6 +48,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// Without it, actions run only on frames that something else asked for. Here they run on each frame either way.
 @property(nonatomic) BOOL requiresContinuousUpdates;
 @property(nonatomic) BOOL wantsLowLatencyEventDispatch, wantsImmediatePresentation;
+/// Actions run as often as its preferred rate says, like those of a CADisplayLink.
+@property(nonatomic) CAFrameRateRange preferredFrameRateRange;
 @property(nullable, nonatomic, readonly) UIUpdateInfo *currentUpdateInfo;
 @end
 
