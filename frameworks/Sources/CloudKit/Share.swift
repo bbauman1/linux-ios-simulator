@@ -64,11 +64,6 @@ open class CKShare: CKRecord, @unchecked Sendable {
     fields[Self.people] = now; changed.insert(Self.people)
   }
 
-  /// The link that lets in this one person, once.
-  @available(iOS 18.0, *) open func oneTimeURL(for participantID: Participant.ID) -> URL? {
-    list.contains { $0.participantID == participantID } ? url.map { $0.appending(queryItems: [URLQueryItem(name: "participant", value: participantID)]) } : nil
-  }
-
   open class Participant: NSObject, NSCopying, Identifiable, @unchecked Sendable {
     public typealias ID = String
     /// Stays the same as long as the person is among the share's participants.
@@ -84,9 +79,6 @@ open class CKShare: CKRecord, @unchecked Sendable {
       let info = CKUserIdentity.LookupInfo(); info.emailAddress = person.email; info.phoneNumber = person.phone; info.userRecordID = person.record.map { CKRecord.ID(recordName: $0) }
       self.init(info); permission = .init(rawValue: person.permission) ?? .readOnly; role = .init(rawValue: person.role) ?? .privateUser; acceptanceStatus = .init(rawValue: person.status) ?? .pending; dateAddedToShare = person.added
     }
-    public typealias ID = String
-    /// The same each time the share is fetched: the person's own account, mail address or number.
-    public final var participantID: ID { let p = person; return p.record ?? p.email ?? p.phone ?? "_" }
     var person: Person {
       let info = userIdentity.lookupInfo
       return Person(email: info?.emailAddress, phone: info?.phoneNumber, record: userIdentity.userRecordID?.recordName, permission: permission.rawValue, role: role.rawValue, status: acceptanceStatus.rawValue, added: dateAddedToShare)
