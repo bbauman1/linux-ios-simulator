@@ -775,7 +775,9 @@ final class PackageLoader {
         }
 
         var publicFiles: [String] = []
-        for path in Files.walk(root, skip: { path in excluded.contains { inside(path, $0) } }) {
+        for path in Files.walk(root, skip: { path in excluded.contains { inside(path, $0) } },
+                                     // A package with a copy of another one in its folder can name single files of that as its own.
+                                     entersPackage: { path in only?.contains { $0.hasPrefix(path + "/") } == true }) {
             let full = root.appending(path: path)
             defer {
                 if ![target.sources.last?.path, target.headers.last?.path, target.resources.last?.path].contains(full) { target.otherFiles.append(full) }
