@@ -74,7 +74,9 @@ static UIFontDescriptor *Descriptor(NSString *family, CGFloat size, double weigh
 }
 - (UIFontDescriptor *)fontDescriptorWithSymbolicTraits:(UIFontDescriptorSymbolicTraits)t {
   double w = t & UIFontDescriptorTraitBold ? MAX(_weight, 600) : _weight >= 600 ? 400 : _weight;
-  return [self simCopy:Descriptor(_family, _pointSize, w, (t & UIFontDescriptorTraitItalic) != 0)];
+  UIFontDescriptorSymbolicTraits kind = t & UIFontDescriptorClassMask;
+  BOOL serif = kind >= UIFontDescriptorClassOldStyleSerifs && kind <= UIFontDescriptorClassFreeformSerifs && [_family hasPrefix:@"system"];
+  return [self simCopy:Descriptor(serif ? @"system-serif" : _family, _pointSize, w, (t & UIFontDescriptorTraitItalic) != 0)];
 }
 - (UIFontDescriptor *)fontDescriptorWithDesign:(UIFontDescriptorSystemDesign)d {
   if (![_family hasPrefix:@"system"]) return nil;
