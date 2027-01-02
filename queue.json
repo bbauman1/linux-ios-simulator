@@ -120,7 +120,7 @@
   {
    "pr": 1000281,
    "branch": "frameworks/system-modules",
-   "sha": "ab9453ea531f53223e02c186db03760d149cd679",
+   "sha": "d974f93f9c623e0a25a0ea7ab8d726be07e8c338",
    "title": "Mach statistics, tools for Siri, one-time share links, Vapor inside apps",
    "body": "More of Apple's system frameworks, found by building open source projects that use them.\n\n- **Darwin**: statistics of the processors together and one by one, of the app's threads, and `vm_allocate`/`vm_deallocate`. The network's first connection goes by a phone's name for Wi-Fi, `en0`, in `getifaddrs`, `if_nametoindex` and `NWPath`, so apps that show their own address find it.\n- **App Intents**: tools for Siri in iOS 27 (`@AppIntent(.tool)`, `@AppEntity(.generable)`, both also with a schema), and parameters that are called `title`.\n- **CloudKit**: one-time links for shares, participant identifiers.\n- **Core ML and Vision**: pictures as feature values by their constraint, `NLModel(mlModel:)`. Requests on turned photos of 20 megapixels take 0.06 to 0.2 seconds instead of up to 30.\n- **Foundation Models**: pictures from Core Image and pixel buffers in prompts.\n- `NSUserActivity` can be dragged and dropped; camera limits of maps by their Swift names; 11 types that are option sets at Apple are now.\n- **simbuild**: Vapor and its packages build inside an app; imports inside `#if` get the modules they need; older versions of The Composable Architecture build.",
    "since": 1798860040.4446266
@@ -150,8 +150,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798860141.812036,
-  "beat": 1798860141.8120363
+  "since": 1798860144.7046363,
+  "beat": 1798860144.7046363
  },
  "limit": 8,
  "runs": [
