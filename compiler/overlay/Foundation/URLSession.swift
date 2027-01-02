@@ -64,8 +64,6 @@ private final class RunningTask: @unchecked Sendable {
 
 extension URLSessionTaskTransactionMetrics {
   /// The connection's ends and its encryption aren't told.
-  public var localPort: Int? { nil }
-  public var remotePort: Int? { nil }
   public var negotiatedTLSProtocolVersion: tls_protocol_version_t? { nil }
   public var negotiatedTLSCipherSuite: tls_ciphersuite_t? { nil }
 }
