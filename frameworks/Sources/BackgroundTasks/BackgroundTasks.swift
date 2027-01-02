@@ -54,6 +54,10 @@ open class BGTaskScheduler: NSObject, @unchecked Sendable {
     public init(_ code: Code) { self.code = code }
     public static var errorDomain: String { BGTaskScheduler.errorDomain }
     public var errorCode: Int { code.rawValue }
+    public static var unavailable: Code { .unavailable }
+    public static var tooManyPendingTaskRequests: Code { .tooManyPendingTaskRequests }
+    public static var notPermitted: Code { .notPermitted }
+    public static var immediateRunIneligible: Code { .immediateRunIneligible }
   }
   private let lock = NSLock()
   private var handlers: [String: (DispatchQueue?, (BGTask) -> Void)] = [:], requests: [BGTaskRequest] = [], running: [String: BGTask] = [:]
@@ -105,3 +109,5 @@ open class BGTaskScheduler: NSObject, @unchecked Sendable {
     (queue ?? .global()).async { run(task) }
   }
 }
+/// For `catch BGTaskScheduler.Error.notPermitted`
+extension BGTaskScheduler.Error.Code { public static func ~= (code: Self, error: any Swift.Error) -> Bool { (error as? BGTaskScheduler.Error)?.code == code } }

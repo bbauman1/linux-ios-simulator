@@ -39,7 +39,11 @@ NSDictionary *SIMAssets(NSBundle *b) {
 NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection *t, CGFloat scale) {
   BOOL pad = SIMOnPad();
   NSDictionary *env = @{@"idiom" : pad ? @"ipad" : @"iphone", @"luminosity" : t.userInterfaceStyle == UIUserInterfaceStyleDark ? @"dark" : @"light",
-                        @"widthClass" : SIMIsPad() ? @"regular" : @"compact", @"heightClass" : @"regular"};
+                        @"widthClass" : SIMIsPad() ? @"regular" : @"compact", @"heightClass" : @"regular",
+                        @"direction" : SIMAppIsRightToLeft() ? @"right-to-left" : @"left-to-right"};
+  // A picture with one direction only is shown for both, and UIImageView turns it around for the other one.
+  NSMutableSet *directions = [NSMutableSet new];
+  for (NSDictionary *v in variants) if (v[@"traits"][@"direction"]) [directions addObject:v[@"traits"][@"direction"]];
   NSDictionary *best = nil;
   NSInteger bestTraits = 0;
   double bestCost = 0;
@@ -48,7 +52,7 @@ NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection 
     BOOL fits = YES;
     // What is only for the other kind of device comes last, so that an app without a picture for this one still shows something.
     BOOL other = [traits[@"idiom"] isEqual:pad ? @"iphone" : @"ipad"];
-    for (NSString *k in traits) if (![env[k] isEqual:traits[k]] && !(other && [k isEqual:@"idiom"])) fits = NO;
+    for (NSString *k in traits) if (![env[k] isEqual:traits[k]] && !(other && [k isEqual:@"idiom"]) && !(directions.count == 1 && [k isEqual:@"direction"])) fits = NO;
     if (!fits) continue;
     NSInteger count = (NSInteger)traits.count - (other ? 100 : 0);
     double s = [v[@"scale"] doubleValue] ?: 1;
@@ -259,6 +263,10 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
     i->_bundle = b; i->_name = [n copy];
     if ([entry[@"rendering"] isEqual:@"template"]) i->_renderingMode = UIImageRenderingModeAlwaysTemplate;
     if ([entry[@"rendering"] isEqual:@"original"]) i->_renderingMode = UIImageRenderingModeAlwaysOriginal;
+    if (r[@"traits"][@"direction"]) {
+      i->_flipsForRightToLeftLayoutDirection = YES;
+      for (NSDictionary *o in entry[@"renditions"]) if (o[@"traits"][@"direction"] && ![o[@"traits"][@"direction"] isEqual:r[@"traits"][@"direction"]]) i->_flipsForRightToLeftLayoutDirection = NO;
+    }
     NSDictionary *c = r[@"capInsets"];
     if (c) {
       i->_capInsets = UIEdgeInsetsMake([c[@"top"] doubleValue] / s, [c[@"left"] doubleValue] / s, [c[@"bottom"] doubleValue] / s, [c[@"right"] doubleValue] / s);
@@ -828,6 +836,8 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
 @end
 @implementation UIImage (UIImageForObjectiveC)
 - (CIImage *)CIImage { return nil; }
+@end
+@implementation UIImage (UIImageCoding)
 + (BOOL)supportsSecureCoding { return YES; }
 - (instancetype)initWithCoder:(NSCoder *)c {
   NSData *data = [c decodeObjectOfClass:[NSData class] forKey:@"SIMImageData"];
