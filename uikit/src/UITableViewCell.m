@@ -531,7 +531,10 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
 @end
 
 @implementation UITableViewHeaderFooterView { UIView<UIContentView> *_content; UILabel *_label; UIView *_plate; BOOL _stale; }
-- (instancetype)initWithFrame:(CGRect)f { return [self initWithReuseIdentifier:nil]; }
+- (instancetype)initWithFrame:(CGRect)f {
+  if ((self = [self initWithReuseIdentifier:nil])) self.frame = f;
+  return self;
+}
 - (instancetype)initWithReuseIdentifier:(NSString *)i {
   if ((self = [super initWithFrame:CGRectMake(0, 0, 320, 28)])) {
     _reuseIdentifier = [i copy];
