@@ -123,6 +123,54 @@ extension ContainerValues { fileprivate var tone: String { get { self[ToneKey.se
         h.advance(to: 103); h.advance(to: 105)
         #expect(!h.labels.contains("Finish") && (h.element(label: "Below")?.frame[1] ?? 0) > 700)
     }
+    /// Measured on iOS 27.2: the page's tint reaches the buttons on glass, a symbol that confirms is filled, and icons in a group are 30 points apart.
+    @Test func buttonsOnGlassInTheBars() {
+        struct Page: View {
+            let tint: Color?
+            var body: some View {
+                NavigationStack {
+                    Text("Page").toolbar {
+                        ToolbarItem { Button("Add", systemImage: "plus") {} }
+                        ToolbarItem { Button("Theme", systemImage: "star") {} }
+                        ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark") {} }
+                        ToolbarItem(placement: .bottomBar) { HStack { Button("Today") {}; Button("Inbox") {} } }
+                    }.tint(tint)
+                }
+            }
+        }
+        func glassTints(_ h: ViewHost) -> [Color.Resolved] {
+            var found: [Color.Resolved] = []
+            func visit(_ node: RenderNode) { if case .glass(let glass) = node.content, let tint = glass.tint { found.append(tint) }; node.children.forEach(visit) }
+            visit(h.render())
+            return found
+        }
+        let h = phone(Page(tint: .orange), ios: 27), plain = phone(Page(tint: nil), ios: 27)
+        var env = EnvironmentValues(); env.systemVersion = 27
+        #expect(glassTints(h) == [Color.orange.resolve(in: env)])
+        #expect(glassTints(plain) == [Color.blue.resolve(in: env)])
+        let add = h.element(label: "Add")?.frame ?? [], theme = h.element(label: "Theme")?.frame ?? [], done = h.element(label: "Done")?.frame ?? []
+        #expect(abs(theme[0] - add[0] - add[2] - 30) < 0.4)
+        #expect(done[2] < 48 && done[3] == 44)
+        let today = h.element(label: "Today")?.frame ?? [], inbox = h.element(label: "Inbox")?.frame ?? []
+        #expect(abs(inbox[0] - today[0] - today[2] - 8) < 0.4 && today[2] > 65)
+    }
+    @Test func labelsAboveTheKeyboardAreIcons() {
+        struct Page: View {
+            @State var text = ""
+            var body: some View {
+                NavigationStack {
+                    TextField("Note", text: $text).accessibilityIdentifier("note")
+                        .toolbar { ToolbarItemGroup(placement: .keyboard) { Button("A long name for bold", systemImage: "bold") {} } }
+                }
+            }
+        }
+        let h = phone(Page())
+        h.tap(h.element(identifier: "note"))
+        h.outsideKeyboardHeight = 300
+        h.advance(to: 100); h.advance(to: 102)
+        let button = h.element(label: "A long name for bold")
+        #expect(button != nil && (button?.frame[2] ?? 999) < 60)
+    }
     @Test func buttonsInTheBottomBar() {
         struct Page: View {
             @State var isHidden = false

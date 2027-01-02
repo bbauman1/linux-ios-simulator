@@ -145,7 +145,7 @@ final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Content: Vie
                     if traits.tag == nil { traits.tag = entry.id }
                     if let delete = view.delete { traits.delete = { delete(IndexSet(integer: index)) } }
                     if traits.isDeleteDisabled { traits.delete = nil }
-                    traits.rowDrop = Self.rowDrop(id, index, view, canMove: !traits.isMoveDisabled)
+                    traits.rowDrop = Self.rowDrop(id, index, view, canMove: !traits.isMoveDisabled) ?? traits.rowDrop
                 }
             }
             if defersRows {
@@ -214,7 +214,7 @@ private struct FoldingHeader<Header: View>: View {
     @Binding var isExpanded: Bool
     var body: some View {
         Button { withAnimation { isExpanded.toggle() } } label: {
-            HStack { header; Spacer(); Image(systemName: "chevron.right").rotationEffect(.degrees(isExpanded ? 90 : 0)).foregroundStyle(.tint).imageScale(.small).accessibilityHidden(true) }.contentShape(Rectangle())
+            HStack { header; Spacer(); Image(systemName: "chevron.forward").rotationEffect(.degrees(isExpanded ? 90 : 0)).foregroundStyle(.tint).imageScale(.small).accessibilityHidden(true) }.contentShape(Rectangle())
         }
         .buttonStyle(.plain).accessibilityValue(Text(isExpanded ? "Expanded" : "Collapsed"))
     }
@@ -269,6 +269,8 @@ struct ChildView: View, PrimitiveView, Identifiable {
 }
 final class ChildrenReaderNode<Content: View, Result: View>: EvaluatingNode {
     private var content: Node?, result: Node?
+    /// What the result was made from.
+    private var used: [LayoutItem]?
     override var children: [Node] { [content, result].compactMap { $0 } }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
@@ -276,13 +278,15 @@ final class ChildrenReaderNode<Content: View, Result: View>: EvaluatingNode {
         reevaluate()
     }
     override func reevaluate() {
-        let children = (content?.items ?? []).map(ChildView.init)
+        let items = content?.items ?? [], children = items.map(ChildView.init)
+        used = items
         let view: any View = apart { evaluate { (self.view as! ChildrenReader<Content, Result>).build(children) } }
         result = reconcile(result, view, env)
     }
     override func makeItems() -> [LayoutItem] {
-        // The children may have changed on their own since the last update.
-        reevaluate()
+        // The children may have changed on their own since the last update. Something in the result may have, too, but making all of it
+        // anew for that could go on forever: a tab's popover reports itself again whenever the bar with its button is made.
+        if used?.elementsEqual(content?.items ?? [], by: ===) != true { reevaluate() }
         return result?.items ?? []
     }
 }

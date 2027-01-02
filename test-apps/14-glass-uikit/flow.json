@@ -74,6 +74,10 @@
     { "args": ["-page", "press"], "steps": [{ "record": "press-move" }, { "wait": 0.5 }, { "drag": [70, 140, 170, 140, 0.6] }, { "wait": 1 }, { "drag": [280, 140, 280, 220, 0.6] }, { "wait": 1 }, { "drag": [201, 310, 201, 460, 0.6] }, { "wait": 1 }, { "drag": [201, 310, 221, 320, 0.6] }, { "wait": 1 }, { "drag": [105, 475, 105, 555, 0.6] }, { "wait": 1 }, { "drag": [146, 590, 40, 590, 0.6] }, { "wait": 1 }, { "drag": [295, 725, 295, 805, 0.6] }, { "wait": 1 }, { "stopRecord": true }] },
     {"args": ["-page", "keyboard-menu"], "keyboard": true, "steps": [{"tap": "message"}, {"wait": 1.5}, {"shot": "keyboard-menu-closed"}, {"record": "keyboard-menu"}, {"wait": 0.5}, {"tapLabel": "Attach"}, {"wait": 1.5}, {"shot": "keyboard-menu-open"}, {"tapLabel": "Second"}, {"wait": 1.5}, {"stopRecord": true}, {"shot": "keyboard-menu-after"}]},
     { "args": ["-page", "search-bars"], "steps": [{ "shot": "search-bars" }, { "tap": "Minimal" }, { "wait": 1.5 }, { "shot": "search-bars-active" }] },
+    { "args": ["-page", "bar-tint", "-tint", "none"], "steps": [{ "shot": "bar-tint-none" }] },
+    { "args": ["-page", "bar-tint", "-tint", "window"], "steps": [{ "shot": "bar-tint-window" }] },
+    { "args": ["-page", "bar-tint", "-tint", "bar"], "steps": [{ "shot": "bar-tint-bar" }] },
+    { "args": ["-page", "bar-tint", "-tint", "item"], "steps": [{ "shot": "bar-tint-item" }] },
     { "args": ["-page", "filled"], "steps": [{ "shot": "filled" }] },
     { "args": ["-page", "solid"], "steps": [{ "shot": "solid" }] },
     { "args": ["-page", "tinted"], "steps": [{ "shot": "tinted" }] }

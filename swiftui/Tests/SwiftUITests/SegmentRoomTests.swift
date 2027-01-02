@@ -42,4 +42,22 @@ import Testing
         h.tap(h.element(label: "Close")); commit(3)
         for time in [3.05, 3.2, 3.3] { try keepsColor(time) }
     }
+    @Test(arguments: [18, 27]) func popoversOfTabsComeToRest(ios: Int) {
+        struct Page: View {
+            @State var isOpen = false
+            @State var count = 0
+            var body: some View {
+                TabView {
+                    Tab("One", systemImage: "circle") { Button("Open") { isOpen = true } }
+                    Tab("Two", systemImage: "circle") { Text("2") }.popover(isPresented: $isOpen) { Button("Count \(count)") { count += 1 } }
+                }
+            }
+        }
+        let h = phone(Page(), ios: ios)
+        h.tap(h.element(label: "Open")); h.advance(to: 2)
+        #expect(h.labels.contains("Count 0") && h.unsettledUpdates == 0)
+        // What is open still follows the state.
+        h.tap(h.element(label: "Count 0")); h.advance(to: 3)
+        #expect(h.labels.contains("Count 1") && h.unsettledUpdates == 0)
+    }
 }

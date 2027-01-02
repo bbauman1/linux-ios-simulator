@@ -143,3 +143,13 @@ extension PHPickerViewController: UICollectionViewDataSource, UICollectionViewDe
   }
 }
 #endif
+
+/// The word on the button that takes the pictures (iOS 27.3)
+public enum PHPickerPrimaryButtonType: Int, Sendable { case automatic, hidden, add, choose, `continue`, done, edit, next, save
+  /// Nil when the picker decides
+  public var _title: String? { switch self { case .automatic, .hidden: nil; case .add: "Add"; case .choose: "Choose"; case .continue: "Continue"; case .done: "Done"; case .edit: "Edit"; case .next: "Next"; case .save: "Save" } }
+}
+/// The word on the button at the other side (iOS 27.3)
+public enum PHPickerSecondaryButtonType: Int, Sendable { case automatic, hidden, back, cancel, clear, close
+  public var _title: String? { switch self { case .automatic, .hidden: nil; case .back: "Back"; case .cancel: "Cancel"; case .clear: "Clear"; case .close: "Close" } }
+}

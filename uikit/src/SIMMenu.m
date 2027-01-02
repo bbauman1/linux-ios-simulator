@@ -180,7 +180,7 @@ static BOOL Tiled(UIMenu *m) { return m.options & UIMenuOptionsDisplayAsPalette 
 @end
 
 // One rounded card: a menu, or a submenu that lies over it.
-@interface _UIContextMenuView : UIView
+@interface _UIContextMenuView : UIView <SIMFrameClient>
 @property(nonatomic, readonly) UIView *card;
 @property(nonatomic, readonly) UIScrollView *list;
 @property(nonatomic, readonly) UIView *shadow;
@@ -193,8 +193,80 @@ static BOOL Tiled(UIMenu *m) { return m.options & UIMenuOptionsDisplayAsPalette 
 @property(nonatomic, readonly) CGFloat width;
 @property(nonatomic) _UIContextMenuCell *opened;  // the row whose submenu is open
 @property(nonatomic, copy) void (^late)(void);  // a deferred element has got its rows
+// On glass a menu falls out of its button as a round drop, or goes back into it. Turned upside down for menus that open upwards.
+- (void)simDropFrom:(CGRect)button to:(CGRect)place up:(BOOL)up leaving:(BOOL)leaving done:(void (^)(void))done;
+@property(nonatomic, readonly) BOOL simDrops;
+- (void)simEndDrop;
 @end
-@implementation _UIContextMenuView { SIMGlassView *_glass; UIView *_shadow; CAShapeLayer *_hole; UIMenu *_menu; BOOL _isSub, _reversed; }
+// The way of a spring from 0 to 1, after `t` seconds.
+static double SpringAt(double speed, double damping, double t) {
+  if (t <= 0) return 0;
+  if (damping >= 1) return 1 - (1 + speed * t) * exp(-speed * t);
+  const double turn = speed * sqrt(1 - damping * damping);
+  return 1 - exp(-damping * speed * t) * (cos(turn * t) + damping * speed / turn * sin(turn * t));
+}
+@implementation _UIContextMenuView {
+  SIMGlassView *_glass; UIView *_shadow; CAShapeLayer *_hole; UIMenu *_menu; BOOL _isSub, _reversed;
+  CGRect _button, _place;
+  BOOL _drops, _up, _leaving;
+  double _began, _fall, _away, _oldFall, _oldAway, _blur;  // _began: NAN until the first frame
+  void (^_dropped)(void);
+}
+- (BOOL)simDrops { return _drops; }
+- (void)simDropFrom:(CGRect)button to:(CGRect)place up:(BOOL)up leaving:(BOOL)leaving done:(void (^)(void))done {
+  // Closing in the middle of opening goes on from where it is.
+  _oldFall = _drops ? _fall : 0; _oldAway = _drops ? _away : leaving ? 0 : 1;
+  _button = button; _place = place; _up = up; _leaving = leaving; _dropped = [done copy]; _began = NAN;
+  self.full = place.size.height; self.centred = YES;
+  if (!_drops) { _drops = YES; SIMAddFrameClient(self); }
+  if (!leaving) [self simDrop:0];
+}
+- (void)simEndDrop {
+  if (!_drops || _leaving) return;
+  _drops = NO;
+  [self simBlur:0];
+  _list.alpha = 1; self.radius = Radius(); self.frame = _place;
+}
+- (void)simBlur:(double)r {
+  if (fabs(r - _blur) < 0.05 && (r > 0) == (_blur > 0)) return;
+  _blur = r;
+  id b = r > 0 ? SIMFilter(@"gaussianBlur") : nil;
+  [b setValue:@(r) forKey:@"inputRadius"];
+  _list.layer.filters = b ? @[b] : nil;
+}
+// Measured on iOS 27.2 from the recordings of test-apps/09-menus-uikit. One spring makes the drop larger and moves it. A second
+// one, a little later, takes back what it has fallen too far, and makes a panel of it. SwiftUI's Animator.drop is the same.
+- (void)simDrop:(double)t {
+  const CGRect f = _place, b = _button;
+  const double H = f.size.height, W = f.size.width, start = 10;
+  _away = _oldAway * (1 - SpringAt(_leaving ? 15.1 : 16.7, _leaving ? 1 : 0.76, t)) + (_leaving ? SpringAt(15.1, 1, t) : 0);
+  _fall = _leaving ? 2 * MIN(H, 400) * (SpringAt(32.5, 1, t) - SpringAt(28.2, 1, t - 0.002)) : MIN(17 + 0.226 * H, 100) * (SpringAt(16.7, 0.76, t) - SpringAt(16.1, 0.69, t - 0.075));
+  _fall += _oldFall * (1 + 30 * t) * exp(-30 * t);
+  const double w = MAX(W + (start - W) * _away, start), left = 1 - w / W, shape = MAX(W / H, 1);
+  // Wide menus begin round, so their height is ahead.
+  const double h = MAX(H * (left > 0 ? 1 - pow(left, shape) : 1 - left / shape), start);
+  const double x = CGRectGetMidX(f) + (CGRectGetMidX(b) - CGRectGetMidX(f)) * _away, y = CGRectGetMidY(f) + (CGRectGetMidY(b) - CGRectGetMidY(f)) * _away + (_up ? -_fall : _fall);
+  [UIView performWithoutAnimation:^{
+    self.radius = MAX(Radius() + self->_fall * (self->_leaving ? 0.7 : 3.9), 20);
+    self.frame = CGRectMake(x - w / 2, y - h / 2, w, h);
+    self.list.alpha = MAX(0, MIN(1, self->_leaving ? 1 - pow(MAX(2 * self->_away, 0), 1.3) : 1.3 - 1.2 * self->_away));
+    [self simBlur:MAX(0, MIN(5, self->_leaving ? 7 * self->_away : 3 * self->_away + self->_fall / 20))];
+    // At the end of its way back only the button is left.
+    if (self->_leaving) self.alpha = MAX(0, MIN(1, MIN((0.97 - self->_away) / 0.2, 1.25 - self->_away)));
+    [self layoutIfNeeded];
+  }];
+}
+- (BOOL)simFrameAtTime:(NSTimeInterval)now {
+  if (!_drops) return NO;
+  if (isnan(_began)) _began = now;
+  const double t = now - _began;
+  if (t < (_leaving ? 0.45 : 0.75)) { [self simDrop:t]; return YES; }
+  void (^done)(void) = _dropped;
+  _dropped = nil;
+  if (_leaving) _drops = NO; else [self simEndDrop];
+  if (done) done();
+  return NO;
+}
 - (instancetype)initWithMenu:(UIMenu *)m submenu:(BOOL)sub reversed:(BOOL)reversed late:(void (^)(void))late {
   if ((self = [super initWithFrame:CGRectZero])) {
     _menu = m; _isSub = sub; _reversed = reversed; _late = [late copy];
@@ -391,7 +463,8 @@ static BOOL Tiled(UIMenu *m) { return m.options & UIMenuOptionsDisplayAsPalette 
   CGPoint _firstTouch;
   BOOL _tracking, _moved, _shut, _reversed;
   UIView *_backdrop, *_dim, *_held, *_copyOf, *_covered;  // _covered: what the menu grew out of and lies over
-  CGRect _anchor;
+  CGRect _anchor, _place;  // _place: of a menu that came out of its button
+  BOOL _up;
   CGSize _screen;
 }
 - (BOOL)simBlocksBehind { return !_shut; }
@@ -448,6 +521,7 @@ static BOOL Tiled(UIMenu *m) { return m.options & UIMenuOptionsDisplayAsPalette 
   if (_open.count > 1) [self closeSubmenu];
   [v simFill];
   [self hook:v];
+  [v simEndDrop];
   CGRect a = self.area, f = v.frame;
   CGFloat h = MIN(v.wanted, a.size.height), bottom = CGRectGetMaxY(f);
   f.size.height = h;
@@ -458,6 +532,7 @@ static BOOL Tiled(UIMenu *m) { return m.options & UIMenuOptionsDisplayAsPalette 
 - (void)setMenu:(UIMenu *)m {
   _menu = m;
   if (!_open.count || _shut) return;
+  [_open.firstObject simEndDrop];
   _UIContextMenuView *old = _open.firstObject, *v = [self make:m submenu:NO];
   while (_open.count > 1) { [_open.lastObject removeFromSuperview]; [_open removeLastObject]; }
   v.layer.anchorPoint = old.layer.anchorPoint; v.shaded = old.shaded; v.frame = old.frame;
@@ -490,23 +565,35 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
   Spring(^{ v.transform = CGAffineTransformIdentity; }, nil);
   [UIView animateWithDuration:0.12 animations:^{ v.card.alpha = 1; }];
 }
-// On glass a card grows out of a small round drop in what it covers, drifts a little too far and settles.
+// The menu of a held view grows out of a round drop in it, drifts a little too far and settles.
 - (void)grow:(_UIContextMenuView *)v frame:(CGRect)f from:(CGRect)r {
-  CGFloat d = MIN(MIN(r.size.width, r.size.height), 44);
   [UIView performWithoutAnimation:^{
     v.full = f.size.height; v.centred = YES;
-    v.frame = CGRectMake(CGRectGetMidX(r) - d / 2, CGRectGetMidY(r) - d / 2, d, d);
+    v.frame = r;
     [self addSubview:v];
     [self->_open addObject:v];
     [v layoutIfNeeded];
     v.list.alpha = 0;
-    self->_covered.alpha = 0;
   }];
   UISpringTimingParameters *p = [[UISpringTimingParameters alloc] initWithMass:1 stiffness:320 damping:27 initialVelocity:CGVectorMake(0, 0)];
   UIViewPropertyAnimator *a = [[UIViewPropertyAnimator alloc] initWithDuration:0 timingParameters:p];
   [a addAnimations:^{ v.frame = f; [v layoutIfNeeded]; }];
   [a startAnimation];
   [UIView animateWithDuration:0.18 delay:0.04 options:0 animations:^{ v.list.alpha = 1; } completion:nil];
+}
+- (void)drop:(_UIContextMenuView *)v frame:(CGRect)f from:(CGRect)r up:(BOOL)up {
+  [UIView performWithoutAnimation:^{
+    v.full = f.size.height; v.centred = YES;
+    v.frame = f;
+    [self addSubview:v];
+    [self->_open addObject:v];
+    [v layoutIfNeeded];
+  }];
+  _place = f; _up = up;
+  UIView *under = _covered;
+  if (!UIView.areAnimationsEnabled) { under.alpha = 0; return; }
+  [v simDropFrom:r to:f up:up leaving:NO done:nil];
+  [UIView animateWithDuration:0.05 animations:^{ under.alpha = 0; }];
 }
 // The card lies over the control, with one side and the top or bottom in the same place.
 // The control, or the point that it names.
@@ -525,7 +612,7 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
   x = MAX(CGRectGetMinX(a), MIN(x, CGRectGetMaxX(a) - v.width));
   _anchor = r;
   _covered = control;
-  [self grow:v frame:CGRectMake(PX(x), PX(down ? CGRectGetMinY(r) : CGRectGetMaxY(r) - h), v.width, h) from:r];
+  [self drop:v frame:CGRectMake(PX(x), PX(down ? CGRectGetMinY(r) : CGRectGetMaxY(r) - h), v.width, h) from:r up:!down];
 }
 - (void)openFrom:(UIView *)control title:(CGRect)title gap:(CGFloat)gap reversible:(BOOL)reversible {
   UIWindow *w = control.window;
@@ -747,12 +834,24 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
   };
   if (_covered) {  // back into the control, which shows again half way
     UIView *under = _covered;
-    CGFloat d = MIN(MIN(_anchor.size.width, _anchor.size.height), 44);
-    CGRect to = CGRectMake(CGRectGetMidX(_anchor) - d / 2, CGRectGetMidY(_anchor) - d / 2, d, d);
-    [UIView animateWithDuration:0.1 animations:^{ for (_UIContextMenuView *v in self->_open) v.list.alpha = 0; }];
-    [UIView animateWithDuration:0.2 delay:0 options:UIViewAnimationOptionCurveEaseIn animations:^{
-      for (_UIContextMenuView *v in self->_open) { v.transform = CGAffineTransformIdentity; v.centred = YES; v.frame = to; [v layoutIfNeeded]; }
-    } completion:^(BOOL f) { under.alpha = 1; gone(); }];
+    _UIContextMenuView *v = _open.firstObject;
+    if (!UIView.areAnimationsEnabled) { under.alpha = 1; gone(); return; }
+    // A submenu that is open goes with it.
+    [UIView animateWithDuration:0.1 animations:^{ for (_UIContextMenuView *o in self->_open) if (o != v) o.alpha = 0; }];
+    if (!v.simDrops) _place.size.height = v.bounds.size.height, _place.origin.y = v.center.y + (0.5 - v.layer.anchorPoint.y) * v.bounds.size.height - _place.size.height / 2;
+    [UIView performWithoutAnimation:^{ v.transform = CGAffineTransformIdentity; v.list.alpha = 1; }];
+    [v simDropFrom:_anchor to:_place up:_up leaving:YES done:gone];
+    // The drop throws its button back, which comes to rest from there.
+    const CGFloat throw = _up ? 11 : -11;
+    CAMediaTimingFunction *even = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
+    CABasicAnimation *seen = [CABasicAnimation animationWithKeyPath:@"opacity"];
+    seen.fromValue = @0; seen.duration = 0.06; seen.beginTime = CACurrentMediaTime() + 0.16; seen.fillMode = kCAFillModeBackwards; seen.timingFunction = even;
+    CASpringAnimation *rest = [CASpringAnimation animationWithKeyPath:@"transform.translation.y"];
+    rest.mass = 1; rest.stiffness = 273; rest.damping = 33; rest.fromValue = @(throw); rest.toValue = @0;
+    rest.duration = rest.settlingDuration; rest.beginTime = CACurrentMediaTime() + 0.22; rest.fillMode = kCAFillModeBackwards;
+    under.alpha = 1;
+    [under.layer addAnimation:seen forKey:@"simShown"];
+    [under.layer addAnimation:rest forKey:@"simThrown"];
     return;
   }
   // The card falls back into where it came from in 0.15 s; a held view takes 0.25 s.

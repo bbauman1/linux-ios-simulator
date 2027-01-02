@@ -11,21 +11,6 @@ extension View {
     nonisolated public func writingDirection(strategy: Text.WritingDirectionStrategy) -> some View { self }
     /// Leaves a view out of a group in the toolbar.
     @ViewBuilder nonisolated public func toolbarItemHidden(_ hidden: Bool = true) -> some View { if !hidden { self } }
-    // Only menu commands and other windows would read these.
-    nonisolated public func focusedObject<T: ObservableObject>(_ object: T) -> some View { self }
-    nonisolated public func focusedObject<T: ObservableObject>(_ object: T?) -> some View { self }
-    nonisolated public func focusedSceneObject<T: ObservableObject>(_ object: T) -> some View { self }
-    nonisolated public func focusedSceneObject<T: ObservableObject>(_ object: T?) -> some View { self }
-}
-/// Always nil here, as `FocusedValue`.
-@propertyWrapper public struct FocusedObject<ObjectType: ObservableObject>: DynamicProperty {
-    nonisolated public init() {}
-    public var wrappedValue: ObjectType? { nil }
-    public var projectedValue: Wrapper? { nil }
-    @dynamicMemberLookup public struct Wrapper {
-        let object: ObjectType
-        public subscript<T>(dynamicMember keyPath: ReferenceWritableKeyPath<ObjectType, T>) -> Binding<T> { Binding(get: { object[keyPath: keyPath] }, set: { object[keyPath: keyPath] = $0 }) }
-    }
 }
 extension NavigationLink {
     /// Links that aren't detail links stay in their column. A phone has a single one.

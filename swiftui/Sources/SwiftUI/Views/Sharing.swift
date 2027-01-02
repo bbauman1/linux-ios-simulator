@@ -51,7 +51,7 @@ struct ShareHost: View {
         let close: @MainActor () -> Void = { [shared] in shared.set(nil, transaction: .current) }
         ZStack {
             if let current {
-                PresentationView(item: Presentation(id: 1, kind: .sheet, anchor: nil, content: AnyView(ShareSheet(items: current.items).transformEnvironment(\.self) { $0._useDismiss(isPresented: true, close); $0.isInSheet = true }), dismiss: close), setFull: { _ in })
+                PresentationView(opened: Presentation(id: 1, kind: .sheet, anchor: nil, content: AnyView(ShareSheet(items: current.items).transformEnvironment(\.self) { $0._useDismiss(isPresented: true, close); $0.isInSheet = true }), dismiss: close), setFull: { _ in })
             }
         }
         .animation(.present, value: current?.id)
@@ -202,12 +202,25 @@ extension ShareLink {
     public init(items: Data, subject: Text? = nil, message: Text? = nil, preview: @escaping (Data.Element) -> SharePreview<PreviewImage, PreviewIcon>, @ViewBuilder label: () -> Label) where Data: RandomAccessCollection { self.init(label(), all: items, preview) }
 }
 extension ShareLink where Label == DefaultShareLinkLabel {
+    public init(items: Data, subject: Text? = nil, message: Text? = nil, preview: @escaping (Data.Element) -> SharePreview<PreviewImage, PreviewIcon>) where Data: RandomAccessCollection { self.init(DefaultShareLinkLabel(), all: items, preview) }
+    public init(_ title: LocalizedStringKey, items: Data, subject: Text? = nil, message: Text? = nil, preview: @escaping (Data.Element) -> SharePreview<PreviewImage, PreviewIcon>) where Data: RandomAccessCollection { self.init(DefaultShareLinkLabel(title: Text(title)), all: items, preview) }
+    public init(_ title: Text, items: Data, subject: Text? = nil, message: Text? = nil, preview: @escaping (Data.Element) -> SharePreview<PreviewImage, PreviewIcon>) where Data: RandomAccessCollection { self.init(DefaultShareLinkLabel(title: title), all: items, preview) }
+    #if canImport(FoundationAdditions)
+    @_disfavoredOverload public init(_ title: LocalizedStringResource, items: Data, subject: Text? = nil, message: Text? = nil, preview: @escaping (Data.Element) -> SharePreview<PreviewImage, PreviewIcon>) where Data: RandomAccessCollection { self.init(DefaultShareLinkLabel(title: Text(title)), all: items, preview) }
+    #endif
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, items: Data, subject: Text? = nil, message: Text? = nil, preview: @escaping (Data.Element) -> SharePreview<PreviewImage, PreviewIcon>) where Data: RandomAccessCollection { self.init(DefaultShareLinkLabel(title: Text(title)), all: items, preview) }
     public init<I>(item: I, subject: Text? = nil, message: Text? = nil, preview: SharePreview<PreviewImage, PreviewIcon>) where Data == CollectionOfOne<I> { self.init(DefaultShareLinkLabel(), item: item, preview) }
     public init<I>(_ title: LocalizedStringKey, item: I, subject: Text? = nil, message: Text? = nil, preview: SharePreview<PreviewImage, PreviewIcon>) where Data == CollectionOfOne<I> { self.init(DefaultShareLinkLabel(title: Text(title)), item: item, preview) }
     public init<I>(_ title: Text, item: I, subject: Text? = nil, message: Text? = nil, preview: SharePreview<PreviewImage, PreviewIcon>) where Data == CollectionOfOne<I> { self.init(DefaultShareLinkLabel(title: title), item: item, preview) }
     @_disfavoredOverload public init<S: StringProtocol, I>(_ title: S, item: I, subject: Text? = nil, message: Text? = nil, preview: SharePreview<PreviewImage, PreviewIcon>) where Data == CollectionOfOne<I> { self.init(DefaultShareLinkLabel(title: Text(title)), item: item, preview) }
 }
 extension ShareLink where PreviewImage == Never, PreviewIcon == Never, Label == DefaultShareLinkLabel {
+    public init(_ title: LocalizedStringKey, items: Data, subject: Text? = nil, message: Text? = nil) where Data: RandomAccessCollection { self.init(DefaultShareLinkLabel(title: Text(title)), all: items) }
+    public init(_ title: Text, items: Data, subject: Text? = nil, message: Text? = nil) where Data: RandomAccessCollection { self.init(DefaultShareLinkLabel(title: title), all: items) }
+    #if canImport(FoundationAdditions)
+    @_disfavoredOverload public init(_ title: LocalizedStringResource, items: Data, subject: Text? = nil, message: Text? = nil) where Data: RandomAccessCollection { self.init(DefaultShareLinkLabel(title: Text(title)), all: items) }
+    #endif
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, items: Data, subject: Text? = nil, message: Text? = nil) where Data: RandomAccessCollection { self.init(DefaultShareLinkLabel(title: Text(title)), all: items) }
     public init<I>(item: I, subject: Text? = nil, message: Text? = nil) where Data == CollectionOfOne<I> { self.init(DefaultShareLinkLabel(), item: item) }
     public init(items: Data, subject: Text? = nil, message: Text? = nil) where Data: RandomAccessCollection { self.init(DefaultShareLinkLabel(), all: items) }
     public init<I>(_ title: LocalizedStringKey, item: I, subject: Text? = nil, message: Text? = nil) where Data == CollectionOfOne<I> { self.init(DefaultShareLinkLabel(title: Text(title)), item: item) }

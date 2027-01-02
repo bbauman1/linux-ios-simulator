@@ -320,3 +320,44 @@ final class TintedController: UIViewController {
         }
     }
 }
+
+/// Which buttons in bars take a tint color. `-tint window|bar|item|none` says where it is set.
+final class BarTintController: UINavigationController {
+    private let place = UserDefaults.standard.string(forKey: "tint") ?? "none"
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        let page = UIViewController()
+        page.view.backgroundColor = .systemBackground
+        page.title = "Tint"
+        func symbol(_ name: String) -> UIBarButtonItem { UIBarButtonItem(image: UIImage(systemName: name), style: .plain, target: nil, action: nil) }
+        let text = UIBarButtonItem(title: "Text", style: .plain, target: nil, action: nil), add = symbol("plus")
+        let menu = UIBarButtonItem(image: UIImage(systemName: "circle.lefthalf.filled"), menu: UIMenu(children: [UIAction(title: "First") { _ in }, UIAction(title: "Second", image: UIImage(systemName: "star")) { _ in }]))
+        let done = UIBarButtonItem(image: UIImage(systemName: "checkmark"), style: .prominent, target: nil, action: nil)
+        let share = symbol("square.and.arrow.up"), select = UIBarButtonItem(title: "Select", style: .plain, target: nil, action: nil)
+        page.navigationItem.leftBarButtonItem = text
+        page.navigationItem.rightBarButtonItems = [done, .fixedSpace(0), menu, add]
+        page.toolbarItems = [share, .flexibleSpace(), select]
+        let plain = UIButton(configuration: .plain()), glass = UIButton(configuration: .glass())
+        plain.setTitle("Plain", for: .normal)
+        glass.setTitle("Glass", for: .normal)
+        for (index, button) in [plain, glass].enumerated() {
+            button.frame = CGRect(x: 141, y: 380 + index * 70, width: 120, height: 44)
+            page.view.addSubview(button)
+        }
+        if place == "item" { for item in [text, add, menu, done, share, select] { item.tintColor = .systemOrange } }
+        if place == "bar" { navigationBar.tintColor = .systemOrange; toolbar.tintColor = .systemOrange }
+        setViewControllers([page], animated: false)
+        setToolbarHidden(false, animated: false)
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        if place == "window" { view.window?.tintColor = .systemOrange }
+    }
+
+    override func viewIsAppearing(_ animated: Bool) {
+        super.viewIsAppearing(animated)
+        if place == "window" { view.window?.tintColor = .systemOrange }
+    }
+}
