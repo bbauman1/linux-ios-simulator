@@ -813,6 +813,8 @@ public final class Planner {
             if !simulated, let index = flags.firstIndex(of: "-simulate-ios"), index > 0 { flags.removeSubrange(index - 1...index) }
             // A package's own lowest version is often below the app's. It may use its own Bindable, say, where the app has SwiftUI's.
             if simulated, toolchain.simulatesIOSVersion { flags += ["-Xfrontend", "-simulate-ios-version", "-Xfrontend", settings.string("IPHONEOS_DEPLOYMENT_TARGET")] }
+            // With it the compiler stops at weak references to a type of 16 or more class protocols.
+            if toolchain.objcInterop { flags += ["-Xfrontend", "-disable-large-loadable-types-reg2mem"] }
             arguments += flags
         }
         let bridging = settings.string("SWIFT_OBJC_BRIDGING_HEADER")
