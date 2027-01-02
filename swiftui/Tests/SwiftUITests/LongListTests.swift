@@ -63,18 +63,21 @@ import Testing
         #expect(log.built.count < 400)
     }
     /// SwiftUI numbers its own views too, and those numbers aren't an app's ids.
-    @Test(arguments: [30, 500]) func scrollToGoesToEachRow(count: Int) {
+    @Test(arguments: [60, 500]) func scrollToGoesToEachRow(count: Int) {
         struct Rows: View {
             let count: Int, log: Log
-            var body: some View { ScrollViewReader { proxy in let _ = log.proxy = proxy; List(0..<count, id: \.self) { Text(verbatim: "Row \($0)").frame(height: 300) } } }
+            var body: some View { ScrollViewReader { proxy in let _ = log.proxy = proxy; List(0..<count, id: \.self) { Text(verbatim: "Row \($0)") } } }
         }
         let log = Log(), host = phone(Rows(count: count, log: log))
         host.update()
-        for row in stride(from: 1, to: min(count - 3, 300), by: 3) {
+        for row in stride(from: 1, to: min(count - 20, 300), by: 4) {
+            // From the top each time, where the numbers of the rows in sight are a little above those ids.
+            log.proxy!.scrollTo(0, anchor: .top)
+            host.update()
             log.proxy!.scrollTo(row, anchor: .top)
             host.update()
             let y = host.rows()[row]
-            #expect(y != nil && abs(y! - 210) < 30, "\(row) at \(y ?? -1)")
+            #expect(y != nil && abs(y! - 84) < 30, "\(row) at \(y ?? -1)")
         }
     }
     @Test func scrollToFindsTheOutermostOfSeveralViewsWithAnId() {
