@@ -176,6 +176,12 @@ private let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent
               <string key="NSFrameSize">{320, 480}</string><bool key="IBUIResizesToFullScreen">YES</bool>
             </object>
             <object class="IBUIViewController" id="105"><string key="IBUINibName">First</string></object>
+            <object class="IBUITableViewCell" id="106">
+              <array class="NSMutableArray" key="NSSubviews">
+                <object class="IBUIView" id="107"><array class="NSMutableArray" key="NSSubviews"><object class="IBUILabel" id="108"><int key="IBUITag">2</int></object></array></object>
+              </array>
+              <reference key="IBUIContentView" ref="107"/>
+            </object>
           </array>
           <object class="IBObjectContainer" key="IBDocument.Objects">
             <array class="NSMutableArray" key="connectionRecords">
@@ -211,5 +217,7 @@ private let fixtures = URL(fileURLWithPath: #filePath).deletingLastPathComponent
         #expect(window?["subviews"]?[1]?["properties"]?["frame"] == .object(["rect": .array([.number(0), .number(0), .number(100), .number(21)])]))
         let controller = nib["objects"]?[1]
         #expect(controller?["customClass"] == .string("FirstController") && controller?["create"]?["nibName"] == .string("First"))
+        let cell = nib["objects"]?[2]  // its content view isn't there twice
+        #expect(cell?["properties"]?["contentView"]?["configure"]?["subviews"]?[0]?["properties"]?["tag"] == .int(2) && cell?["subviews"] == nil)
     }
 }

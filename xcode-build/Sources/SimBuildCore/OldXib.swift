@@ -193,7 +193,9 @@ struct OldXib {
         // Left out when they have their usual value. Newer files always have them.
         if kind == "slider" { for (name, usual) in [("value", "0.5"), ("minValue", "0.0"), ("maxValue", "1")] where attributes[name] == nil { attributes[name] = usual } }
 
-        let subviews = list(node, "NSSubviews").compactMap { object($0) }
+        // The views that have a name of their own are among the subviews too.
+        let named = Set(["IBUIContentView", "IBUITableHeaderView", "IBUITableFooterView", "IBUIAccessoryView", "IBUIBackgroundView"].compactMap { child(node, $0)?.attributes["id"] })
+        let subviews = list(node, "NSSubviews").filter { $0.attributes["id"].map(named.contains) != true }.compactMap { object($0) }
         if !subviews.isEmpty {
             let all = XMLTree(name: "subviews", attributes: [:])
             all.children = subviews
