@@ -67,8 +67,6 @@ open class AVAudioSession: NSObject, _SIMWatched, @unchecked Sendable {
   open func setActive(_ on: Bool, options: SetActiveOptions = []) throws { if on, SoundEvents.onCall { throw SoundEvents.busy } }
   open func activate(options: SetActiveOptions = []) async throws -> Bool { true }
   @preconcurrency open func activate(options: SetActiveOptions = [], completionHandler: @escaping @Sendable (Bool, (any Error)?) -> Void) { DispatchQueue.global().async { completionHandler(true, nil) } }
-  open func deactivate(options: SetActiveOptions = []) async throws -> Bool { true }
-  @preconcurrency open func deactivate(options: SetActiveOptions = [], completionHandler: @escaping @Sendable (Bool, (any Error)?) -> Void) { DispatchQueue.global().async { completionHandler(true, nil) } }
   open var isOtherAudioPlaying: Bool { false }
   open var secondaryAudioShouldBeSilencedHint: Bool { false }
   open var outputVolume: Float { 0.5 }

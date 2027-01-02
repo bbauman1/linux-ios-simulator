@@ -11,6 +11,7 @@
 		08B1CA2AD1E7E62DF0A6DE69 /* Bars.swift in Sources */ = {isa = PBXBuildFile; fileRef = E382ED94324099B0950FA67C /* Bars.swift */; };
 		00F06FF02925ABDA2EC3B824 /* Gestures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F459AC4E34C003C58AD5562 /* Gestures.swift */; };
 		F22FB83986BDFCDC81D1FE96 /* Looks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09C6CF4BF940318043BD8AB1 /* Looks.swift */; };
+		F23FC363D8374666AF07AE29 /* More.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52E8D4389CAB570E8A85AE29 /* More.swift */; };
 		F23FC363D8374666AF078E37 /* Rows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52E8D4389CAB570E8A8509C7 /* Rows.swift */; };
 		8D1220393232C84A66B08EFA /* Scrolling.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01DD36488EB140228C6EE49A /* Scrolling.swift */; };
 /* End PBXBuildFile section */
@@ -21,6 +22,7 @@
 		E382ED94324099B0950FA67C /* Bars.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bars.swift; sourceTree = "<group>"; };
 		3F459AC4E34C003C58AD5562 /* Gestures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Gestures.swift; sourceTree = "<group>"; };
 		09C6CF4BF940318043BD8AB1 /* Looks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Looks.swift; sourceTree = "<group>"; };
+		52E8D4389CAB570E8A85AE29 /* More.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = More.swift; sourceTree = "<group>"; };
 		52E8D4389CAB570E8A8509C7 /* Rows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Rows.swift; sourceTree = "<group>"; };
 		01DD36488EB140228C6EE49A /* Scrolling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Scrolling.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -49,6 +51,7 @@
 				E382ED94324099B0950FA67C /* Bars.swift */,
 				3F459AC4E34C003C58AD5562 /* Gestures.swift */,
 				09C6CF4BF940318043BD8AB1 /* Looks.swift */,
+				52E8D4389CAB570E8A85AE29 /* More.swift */,
 				52E8D4389CAB570E8A8509C7 /* Rows.swift */,
 				01DD36488EB140228C6EE49A /* Scrolling.swift */,
 			);
@@ -114,6 +117,7 @@
 				08B1CA2AD1E7E62DF0A6DE69 /* Bars.swift in Sources */,
 				00F06FF02925ABDA2EC3B824 /* Gestures.swift in Sources */,
 				F22FB83986BDFCDC81D1FE96 /* Looks.swift in Sources */,
+				F23FC363D8374666AF07AE29 /* More.swift in Sources */,
 				F23FC363D8374666AF078E37 /* Rows.swift in Sources */,
 				8D1220393232C84A66B08EFA /* Scrolling.swift in Sources */,
 			);

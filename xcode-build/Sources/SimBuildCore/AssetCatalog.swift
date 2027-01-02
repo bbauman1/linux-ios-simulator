@@ -276,7 +276,8 @@ final class AssetCatalogCompiler {
 /// `Image(.logo)` and `Color(.accent)`: the Swift names that Xcode generates for assets.
 enum AssetSymbols {
     static func swiftSource(_ assets: CompiledAssets, extensions: Bool, isPackage: Bool) -> String {
-        let colors = names(Array(assets.colors.keys))
+        // A new project has an accent color without a value. It gets no name, and apps often have an `accent` of their own.
+        let colors = names(assets.colors.filter { !$0.value.isEmpty }.map(\.key))
         let images = names(Array(Set(assets.images.keys).union(assets.symbols.keys)))
         let bundle = isPackage ? "Foundation.Bundle.module" : "Foundation.Bundle(for: ResourceBundleClass.self)"
         var text = """

@@ -149,7 +149,7 @@ extension Timer {
     guard mprotect(page, Int(getpagesize()), PROT_READ | PROT_WRITE) == 0 else { return }
     place.storeBytes(of: new, as: UnsafeMutableRawPointer.self)
   }
-  for (type, old, new) in methods + hashes + socketMethods {
+  for (type, old, new) in methods + hashes + socketMethods + protocolMethods {
     guard let old = dlsym(nil, old), let new = dlsym(nil, new) else { continue }
     let metadata = unsafeBitCast(type, to: UnsafeMutableRawPointer.self)
     let size = Int(metadata.load(fromByteOffset: 32, as: UInt32.self)) - Int(metadata.load(fromByteOffset: 36, as: UInt32.self))

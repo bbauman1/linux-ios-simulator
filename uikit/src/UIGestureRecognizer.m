@@ -173,6 +173,7 @@
 - (void)touchesMoved:(NSSet *)t withEvent:(UIEvent *)e {}
 - (void)touchesEnded:(NSSet *)t withEvent:(UIEvent *)e {}
 - (void)touchesCancelled:(NSSet *)t withEvent:(UIEvent *)e { self.state = UIGestureRecognizerStateCancelled; }
+- (void)touchesEstimatedPropertiesUpdated:(NSSet<UITouch *> *)touches {}
 
 - (NSUInteger)numberOfTouches { return _simTouches.count; }
 - (CGPoint)simWindowLocation {

@@ -60,7 +60,9 @@ open class JSContext: NSObject, @unchecked Sendable {
   /// What `jsValueRef` and the C functions gave out. It lives as long as the context, in place of Apple's garbage collector.
   private var given: [OpaquePointer] = []
   func give(_ value: OpaquePointer) -> JSValueRef { use { given.append(js_retain(raw, value)!); return given.last! } }
-  deinit { if !given.isEmpty { virtualMachine.use(raw) { for value in given { js_release(raw, value) } } }; if let thrown { virtualMachine.use(raw) { js_release(raw, thrown) } }; virtualMachine.freeContext(raw) }
+  /// The exported members of each class, or nil for classes without any. Only the pointers, as above.
+  var prototypes: [ObjectIdentifier: OpaquePointer?] = [:]
+  deinit { virtualMachine.use(raw) { for case let value? in prototypes.values { js_release(raw, value) } }; if !given.isEmpty { virtualMachine.use(raw) { for value in given { js_release(raw, value) } } }; if let thrown { virtualMachine.use(raw) { js_release(raw, thrown) } }; virtualMachine.freeContext(raw) }
   open var exception: JSValue! {
     get { thrown.map { old in JSValue(owned: use { js_retain(raw, old)! }, self) } }
     set { use { if let thrown { js_release(raw, thrown) }; thrown = newValue.map { js_retain(raw, $0.raw) } } }
@@ -91,17 +93,19 @@ open class JSContext: NSObject, @unchecked Sendable {
   }
   func failed() { let error = JSValue(owned: js_take_exception(raw), self); exceptionHandler?(self, error) }
   func function(_ call: @escaping ([JSValue]) throws -> Any?) -> OpaquePointer { js_new_function(raw, Unmanaged.passRetained(Held((), call, virtualMachine.drops)).toOpaque()) }
+  /// Another reference to what a value holds. The value itself has to live until then, which its pointer alone doesn't ensure.
+  func retained(_ value: JSValue) -> OpaquePointer { withExtendedLifetime(value) { js_retain(raw, value.raw) } }
   func wrapper(_ object: Any) -> OpaquePointer { js_new_wrapper(raw, Unmanaged.passRetained(Held(object, nil, virtualMachine.drops)).toOpaque()) }
   fileprivate func called(_ held: Held, _ this: OpaquePointer, _ arguments: [OpaquePointer], _ throwing: inout Bool) -> OpaquePointer {
     let values = arguments.map { JSValue(owned: js_retain(raw, $0), self) }, before = exception; exception = nil
     let frames = frames; frames.list.append(Frame(self, JSValue(owned: js_retain(raw, this), self), values)); defer { frames.list.removeLast(); exception = before }
     do {
       let result = try held.call!(values)
-      if let error = exception { throwing = true; return js_retain(raw, error.raw) }
+      if let error = exception { throwing = true; return retained(error) }
       return make(result)
     } catch {
       throwing = true; let text = (error as? Mismatch)?.text ?? "\(error)"
-      return js_retain(raw, JSValue(newErrorFromMessage: text, in: self, kind: error is Mismatch ? "TypeError" : "Error").raw)
+      return retained(JSValue(newErrorFromMessage: text, in: self, kind: error is Mismatch ? "TypeError" : "Error"))
     }
   }
 }
@@ -117,7 +121,7 @@ extension JSContext {
     while let maybe = object as? any Maybe, type(of: object) is any Maybe.Type { guard let inside = maybe.inside else { return js_new_undefined(raw) }; object = inside }
     func text(_ text: String) -> OpaquePointer { var text = text; return text.withUTF8 { utf8 in utf8.withMemoryRebound(to: CChar.self) { js_new_string(raw, $0.baseAddress ?? UnsafePointer(bitPattern: 1)!, utf8.count) } } }
     switch object {
-    case let value as JSValue: return js_retain(raw, value.raw)
+    case let value as JSValue: return retained(value)
     case is Void: return js_new_undefined(raw)
     case is NSNull: return js_new_null(raw)
     case let value as String: return text(value)
@@ -137,6 +141,9 @@ extension JSContext {
     case let value as Substring: return text(String(value))
     default:
       if let call = guessed(object) { return function(call) }
+      #if _runtime(_ObjC)
+      if let value = exported(object) { return value }
+      #endif
       return wrapper(object)
     }
   }

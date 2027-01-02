@@ -5,8 +5,6 @@ import Foundation
 public let JSPropertyDescriptorWritableKey = "writable", JSPropertyDescriptorEnumerableKey = "enumerable", JSPropertyDescriptorConfigurableKey = "configurable"
 public let JSPropertyDescriptorValueKey = "value", JSPropertyDescriptorGetKey = "get", JSPropertyDescriptorSetKey = "set"
 public typealias JSValueProperty = Any
-/// Only the name: the methods of an exported object are not seen by scripts. Give scripts functions instead.
-public protocol JSExport {}
 
 open class JSValue: NSObject, @unchecked Sendable {
   public let context: JSContext!

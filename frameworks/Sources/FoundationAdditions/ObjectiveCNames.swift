@@ -41,6 +41,14 @@ extension URLError {
 }
 
 extension Scanner {
+  @available(*, deprecated, renamed: "scanUInt64()")
+  @discardableResult
+  public func scanUnsignedLongLong(_ result: UnsafeMutablePointer<UInt64>?) -> Bool {
+    let before = currentIndex
+    guard let digits = scanCharacters(from: CharacterSet(charactersIn: "0123456789")) else { currentIndex = before; return false }
+    result?.pointee = UInt64(digits) ?? .max
+    return true
+  }
   /// Swift for Linux has this only for a String.
   @available(*, deprecated, renamed: "scanUpToString(_:)")
   @_disfavoredOverload  // for `into: nil`, which fits both
