@@ -107,6 +107,7 @@ The install gives you the latest release, and this page describes that one.
 | `tapsim restart language=ja date="2027-01-01 09:00"` | Starts the app again in another language, or on another day. `fresh=true` deletes what it saved |
 | `tapsim set_accessibility text_size=XXL` | Changes the text size and other accessibility settings |
 | `tapsim sounds` | Lists what the app played lately |
+| `tapsim now_playing` | What the app shows on the lock screen about its sound. `command=pause` or `next` presses its buttons there |
 | `tapsim stop` | Stops the app |
 | `tapsim help` | Lists everything else: typing, swiping, dark mode, links, logs. `tapsim help tap` explains one command |
 
@@ -138,11 +139,11 @@ Tests in Objective-C and the Home button don't work yet.
 | --- | --- |
 | SwiftUI apps | ✅ 18 test apps play their whole script: lists, forms, navigation, tabs, menus, sheets, grids, text editing, date pickers, gauges, charts, animations, saved data |
 | UIKit apps | ✅ 18 test apps play their whole script: tables, collection views, tabs, Auto Layout, navigation, controls, menus, sheets, text editing, calendars, notifications |
-| How much of SwiftUI | 🟡 About 8 in 10 of its names for iOS. Some of them are accepted but don't do anything yet |
+| How much of SwiftUI | ✅ 98% of its names for iOS. About 140 of them are accepted but don't do anything, such as haptics |
 | SwiftUI and UIKit in one app | ✅ Works in both directions |
-| Xcode projects | 🟡 Projects, workspaces, Swift packages, CocoaPods, asset catalogs and storyboards are read and built. [Unit tests and UI tests](#your-apps-tests) run |
+| Xcode projects | 🟡 Projects, workspaces, Swift Playgrounds apps, Swift packages, CocoaPods, asset catalogs and storyboards are read and built. [Unit tests and UI tests](#your-apps-tests) run |
 | Browser viewer and agent control | ✅ Live screen, taps, typing, element tree, screenshots, videos, logs, through the command line, HTTP or MCP |
-| System frameworks | 🟡 Swift Charts, SwiftData, Core Data, StoreKit, PDFKit, WebKit, MapKit, AVFoundation, CloudKit, HealthKit, EventKit and dozens more, [in part](frameworks). CloudKit, HealthKit and EventKit keep their data on your machine |
+| System frameworks | 🟡 Swift Charts (3D charts too), SwiftData, Core Data, StoreKit, PDFKit, WebKit, MapKit, AVFoundation, CloudKit, HealthKit, EventKit and dozens more, [in part](frameworks). CloudKit, HealthKit and EventKit keep their data on your machine |
 | SF Symbols | 🟡 About 1,650 names, drawn with [open icons](symbols) |
 | Liquid Glass (iOS 26 and later) | 🟡 Tab bars, toolbars, buttons, controls, alerts, menus, sheets, search, the keyboard and date pickers, in SwiftUI and UIKit. Glass reacts to a finger |
 | Networking | 🟡 HTTPS, WebSockets, and TCP, UDP and TLS connections. No Bonjour |
@@ -198,7 +199,6 @@ Everything below was drawn by tapsim on Linux.
 
 - [ ] Larger open source apps
 - [ ] More apps with Objective-C, Firebase included
-- [ ] The rest of SwiftUI
 - [ ] Speed: heavy Metal scenes
 - [ ] React Native
 
