@@ -5,5 +5,8 @@
     {"args": ["-page", "title-empty"], "steps": [{"shot": "title-empty"}, {"tapLabel": "Open sheet"}, {"wait": 1.5}, {"shot": "title-empty-sheet"}]},
     {"args": ["-page", "title-empty-inline"], "steps": [{"shot": "title-empty-inline"}, {"tapLabel": "Open sheet"}, {"wait": 1.5}, {"shot": "title-empty-inline-sheet"}]},
     {"args": ["-page", "title-none-inline"], "steps": [{"shot": "title-none-inline"}, {"tapLabel": "Open sheet"}, {"wait": 1.5}, {"shot": "title-none-inline-sheet"}]},
-    {"args": ["-page", "title-empty-keyboard"], "steps": [{"shot": "title-empty-keyboard"}, {"tapLabel": "Open sheet"}, {"wait": 1.5}, {"shot": "title-empty-keyboard-sheet"}]}
+    {"args": ["-page", "title-empty-keyboard"], "steps": [{"shot": "title-empty-keyboard"}, {"tapLabel": "Open sheet"}, {"wait": 1.5}, {"shot": "title-empty-keyboard-sheet"}]},
+    {"args": ["-page", "accessory-edges"], "devices": ["ios27"], "steps": [{"shot": "accessory-edges"}]},
+    {"args": ["-page", "bar-empty-item"], "steps": [{"shot": "bar-empty-item"}]},
+    {"args": ["-page", "editor-principal"], "steps": [{"shot": "editor-principal"}]}
   ]}

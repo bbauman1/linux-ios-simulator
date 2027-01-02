@@ -17,6 +17,9 @@ import SwiftUI
             case "tabs-split": SplitInTabs()
             case "tabs-accessory": AccessoryTabs(isAdaptable: false)
             case "tabs-accessory-sidebar": AccessoryTabs(isAdaptable: true)
+            case "accessory-edges": if #available(iOS 26, *) { AccessoryEdges() }
+            case "bar-empty-item": BarWithAnEmptyItem()
+            case "editor-principal": EditorWithAPrincipal()
             case "split-links": LinksInSidebar()
             case "tabs-bars": BarsInTabs()
             case "sheets": Sheets()
@@ -729,4 +732,53 @@ struct BarPopover: View {
         }
     }
     private var content: some View { Text("In the popover").padding(40) }
+}
+
+/// Does the accessory cut off what reaches past its rounded ends?
+@available(iOS 26, *)
+struct AccessoryEdges: View {
+    var body: some View {
+        TabView {
+            Tab("One", systemImage: "1.circle") { List(1..<30) { Text("Row \($0)") } }
+            Tab("Two", systemImage: "2.circle") { Text("Two") }
+        }
+        .tabViewBottomAccessory {
+            HStack { Text("Edges"); Spacer() }
+                .padding(.horizontal)
+                .frame(maxHeight: .infinity)
+                .background(.orange.opacity(0.3))
+                .overlay(alignment: .bottomLeading) { Rectangle().fill(.red).frame(height: 3) }
+        }
+    }
+}
+
+/// A bar item whose view decides to draw nothing, next to one that does.
+struct BarWithAnEmptyItem: View {
+    var body: some View {
+        NavigationStack {
+            List(1..<30) { Text("Row \($0)") }
+                .navigationTitle("Empty item")
+                .toolbar {
+                    ToolbarItem(placement: .automatic) { Nothing() }
+                    ToolbarItem(placement: .automatic) { Button("More", systemImage: "ellipsis") {} }
+                }
+        }
+    }
+}
+private struct Nothing: View {
+    @State private var isShown = false
+    var body: some View { if isShown { Button("Folder", systemImage: "folder") {} } }
+}
+
+/// A page of the editor kind with a view of its own in the middle.
+struct EditorWithAPrincipal: View {
+    var body: some View {
+        NavigationStack {
+            List(1..<30) { Text("Row \($0)") }
+                .navigationTitle("Editor")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbarRole(.editor)
+                .toolbar { ToolbarItem(placement: .principal) { Text("Middle").padding(6).background(.yellow) } }
+        }
+    }
 }
