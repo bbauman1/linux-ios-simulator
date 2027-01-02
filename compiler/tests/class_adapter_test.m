@@ -62,7 +62,7 @@ int main(void) { @autoreleasepool {
     [y tap:nil]; CHECK([y taps] == 1); CHECK(*field(y, extraOffset) == 99);
     CHECK([(Class<ButtonAPI>)s kind] == 7);
     CHECK([(id)y isKindOfClass:b]); CHECK([(id)y respondsToSelector:@selector(tap:)]);
-    CHECK([[(id)x description] hasPrefix:@"<_TtC4Demo6Button"]);
+    CHECK([[(id)x description] hasPrefix:@"<Demo.Button"]);
     Watcher *w = [Watcher new];
     [(id)x addObserver:w forKeyPath:@"taps" options:0 context:0];
     [x setTaps:5]; CHECK(w.hits == 1); CHECK([x taps] == 5);

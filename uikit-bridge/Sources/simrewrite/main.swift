@@ -1307,16 +1307,7 @@ final class Rewriter: SyntaxVisitor {
                 edits.append((range(n), "String(reflecting: \(name).self)"))
             }
         }
-        // `let read = await Task.detached { read() }.value`: up to Swift 6.3 the call in the closure means the constant, not the function
-        if let name = n.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text, !path.isEmpty, module[path.joined(separator: ".")]?.names.contains(where: { $0.hasPrefix(name + "(") }) == true {
-            var p = n.parent, isInside = false, isNamed = false
-            while let q = p, !q.is(FunctionDeclSyntax.self), !q.is(MemberBlockSyntax.self) {
-                if q.is(ClosureExprSyntax.self) { isInside = true }
-                if isInside, let b = q.as(PatternBindingSyntax.self), b.pattern.trimmedDescription == name { isNamed = true }
-                p = q.parent
-            }
-            if isNamed, let f = p?.as(FunctionDeclSyntax.self) { let at = range(n).lowerBound; edits.append((at..<at, f.modifiers.contains { ["static", "class"].contains($0.name.text) } ? "Self." : "self.")) }
-        }
+        if let edit = callOfOwnName(n, in: module[path.joined(separator: ".")]?.names ?? []) { edits.append(edit) }
         if n.calledExpression.trimmedDescription == "ProcessInfo", n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "ProcessInfo.processInfo")) }
         // The members of an unknown class, by name
         if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "value", n.arguments.count == 1, let label = n.arguments.first?.label, label.text == "forKey",
@@ -1479,6 +1470,10 @@ func fontCast(_ e: [ExprSyntax], _ i: Int, _ imports: Set<String>) -> [(Range<In
     guard let cast = e[i].as(UnresolvedAsExprSyntax.self) else { return nil }
     let to = e[i + 1].trimmedDescription, names = [to] + (aliases[to] ?? []), isUIFont = names.contains("UIFont") || names.contains("UIKit.UIFont")
     guard let mark = cast.questionOrExclamationMark else {
+        // `if case let font as UIFont = value` asks for the type, it casts nothing
+        var above = Syntax(cast).parent
+        while let p = above, p.is(ExprSyntax.self) || p.is(ExprListSyntax.self) || p.is(LabeledExprListSyntax.self) || p.is(LabeledExprSyntax.self) { above = p.parent }
+        if above?.is(PatternSyntax.self) == true || e[i - 1].is(PatternExprSyntax.self) { return nil }
         guard let property = names.contains("CTFont") ? "._ctFont" : isUIFont ? "._uiFont" : nil else { return nil }
         return [(range(e[i - 1]).upperBound..<range(e[i + 1]).upperBound, property)]
     }
@@ -1487,8 +1482,22 @@ func fontCast(_ e: [ExprSyntax], _ i: Int, _ imports: Set<String>) -> [(Range<In
     let from = range(e[i - 1])
     return [(from.lowerBound..<from.lowerBound, read + "("), (from.upperBound..<range(e[i + 1]).upperBound, ")" + (mark.text == "!" ? "!" : ""))]
 }
-/// All that the compiler that knows Objective-C needs
+/// `let read = await Task.detached { read() }.value`: up to Swift 6.3 the call in the closure means the constant, not the function.
+/// `members` are those of the type around it.
+func callOfOwnName(_ n: FunctionCallExprSyntax, in members: Set<String>) -> (Range<Int>, String)? {
+    guard let name = n.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text, members.contains(where: { $0.hasPrefix(name + "(") }) else { return nil }
+    var p = n.parent, isInside = false, isNamed = false
+    while let q = p, !q.is(FunctionDeclSyntax.self), !q.is(MemberBlockSyntax.self) {
+        if q.is(ClosureExprSyntax.self) { isInside = true }
+        if isInside, let b = q.as(PatternBindingSyntax.self), b.pattern.trimmedDescription == name { isNamed = true }
+        p = q.parent
+    }
+    guard isNamed, let f = p?.as(FunctionDeclSyntax.self) else { return nil }
+    let at = range(n).lowerBound
+    return (at..<at, f.modifiers.contains { ["static", "class"].contains($0.name.text) } ? "Self." : "self.")
+}
 let modeBits: Set = ["S_IFMT", "S_IFIFO", "S_IFCHR", "S_IFDIR", "S_IFBLK", "S_IFREG", "S_IFLNK", "S_IFSOCK"]
+/// All that the compiler that knows Objective-C needs
 final class FontCasts: SyntaxVisitor {
     let imports: Set<String>
     var edits: [(Range<Int>, String)] = []
@@ -1519,12 +1528,46 @@ final class FontCasts: SyntaxVisitor {
         for i in e.indices.dropFirst().dropLast() { edits += fontCast(e, i, imports) ?? [] }
         return .visitChildren
     }
+    /// A struct that Swift gives an initializer, with a CTFont in it: a second initializer takes a UIFont too.
+    override func visit(_ n: StructDeclSyntax) -> SyntaxVisitorContinueKind {
+        var given: [String] = [], set: [String] = [], hasFont = false
+        for m in n.memberBlock.members {
+            if m.decl.is(InitializerDeclSyntax.self) || m.decl.is(IfConfigDeclSyntax.self) { return .visitChildren }
+            guard let v = m.decl.as(VariableDeclSyntax.self), !v.modifiers.contains(where: { ["static", "lazy"].contains($0.name.text) }) else { continue }
+            for b in v.bindings where b.accessorBlock == nil {
+                if v.bindingSpecifier.text == "let", b.initializer != nil { continue }
+                guard v.attributes.isEmpty, !v.modifiers.contains(where: { ["private", "fileprivate"].contains($0.name.text) && $0.detail == nil }), v.bindings.count == 1,
+                      let id = b.pattern.as(IdentifierPatternSyntax.self)?.identifier.text, let type = b.typeAnnotation?.type, !"\(type)".contains("->") else { return .visitChildren }
+                let t = type.trimmedDescription, isFont = t == "CTFont" && b.initializer == nil
+                hasFont = hasFont || isFont
+                given.append("\(id): \(isFont ? "any _CTFontConvertible" : t)\(b.initializer.map { " = " + $0.value.trimmedDescription } ?? (v.bindingSpecifier.text == "var" && t.hasSuffix("?") ? " = nil" : ""))")
+                set.append("self.\(id) = \(id)\(isFont ? "._ctFont" : "")")
+            }
+        }
+        var path = [n.name.text], at = n.parent
+        while let up = at {
+            if up.is(FunctionDeclSyntax.self) || up.is(IfConfigDeclSyntax.self) || up.is(AccessorDeclSyntax.self) { return .visitChildren }
+            if let outer = up.as(ExtensionDeclSyntax.self)?.extendedType.trimmedDescription ?? (up.asProtocol(DeclGroupSyntax.self) as? any NamedDeclSyntax)?.name.text { path.insert(outer, at: 0) }
+            at = up.parent
+        }
+        if hasFont { added += "extension \(path.joined(separator: ".")) { @_disfavoredOverload init(\(given.joined(separator: ", "))) { \(set.joined(separator: "; ")) } }\n" }
+        return .visitChildren
+    }
+    /// What goes after the end of the file
+    var added = ""
     override func visit(_ n: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
         if !isOverride(n.modifiers), argument(of: n.attributes, "objc") == nil { edits += bothFonts(n.name.text, n.signature, n.body) }
         return .visitChildren
     }
     /// The delegate of a watch's session is a protocol of Swift here, whose optional methods all exist.
     override func visit(_ n: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+        var path: [String] = [], p = n.parent
+        while let q = p {
+            if let t = q.asProtocol(NamedDeclSyntax.self), q.isProtocol((any DeclGroupSyntax).self) { path.insert(t.name.text, at: 0) }
+            if let t = q.as(ExtensionDeclSyntax.self) { path.insert(t.extendedType.trimmedDescription, at: 0) }
+            p = q.parent
+        }
+        if let edit = callOfOwnName(n, in: all[path.joined(separator: ".")]?.names ?? []) { edits.append(edit) }
         if imports.contains("WatchConnectivity"), let c = n.calledExpression.as(OptionalChainingExprSyntax.self), let m = c.expression.as(MemberAccessExprSyntax.self), m.base != nil,
            ["sessionWatchStateDidChange", "sessionReachabilityDidChange", "session"].contains(m.declName.baseName.text) { edits.append((c.questionMark.positionAfterSkippingLeadingTrivia.utf8Offset..<c.questionMark.endPositionBeforeTrailingTrivia.utf8Offset, "")) }
         return .visitChildren
@@ -1766,8 +1809,8 @@ if onlyCasts {
            let core = tree.statements.lazy.compactMap({ $0.item.as(ImportDeclSyntax.self) }).first(where: { $0.path.first?.name.text == "CoreText" }) {
             v.edits.append((range(core).upperBound..<range(core).upperBound, "; import UIKit"))
         }
-        if v.edits.isEmpty && !map.isEmpty { return nil }
-        try save(String(decoding: applying(v.edits, to: bytes), as: UTF8.self), copyName(f))
+        if v.edits.isEmpty && v.added.isEmpty && !map.isEmpty { return nil }
+        try save(String(decoding: applying(v.edits, to: bytes), as: UTF8.self) + (v.added.isEmpty ? "" : "\n" + v.added), copyName(f))
         return (f, output + "/" + copyName(f))
     }) { copies[f] = copy }
     if !map.isEmpty { try JSONEncoder().encode(copies).write(to: URL(fileURLWithPath: map)) }

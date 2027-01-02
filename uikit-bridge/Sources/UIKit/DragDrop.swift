@@ -74,18 +74,35 @@ extension NSString: NSItemProviderReading, NSItemProviderWriting {
         String(describing: self).loadData(withTypeIdentifier: type, forItemProviderCompletionHandler: handler)
     }
 }
-
-/// The words alone: other apps, which could show the rest, don't exist here.
-extension NSAttributedString: NSItemProviderReading, NSItemProviderWriting {
-    public static var readableTypeIdentifiersForItemProvider: [String] { String.readableTypeIdentifiersForItemProvider }
-    public static var writableTypeIdentifiersForItemProvider: [String] { String.writableTypeIdentifiersForItemProvider }
+// For our own compiler these two lines are in compiler/overlay/Foundation/MoreNames.swift.
+#if canImport(FoundationAdditions)
+extension NSURL: NSItemProviderReading, NSItemProviderWriting {
+    public static var readableTypeIdentifiersForItemProvider: [String] { URL.readableTypeIdentifiersForItemProvider }
+    public static var writableTypeIdentifiersForItemProvider: [String] { URL.writableTypeIdentifiersForItemProvider }
     public static func object(withItemProviderData data: Data, typeIdentifier: String) throws -> Self {
-        let text = NSAttributedString(string: try String.object(withItemProviderData: data, typeIdentifier: typeIdentifier))
-        guard let result = (self == NSMutableAttributedString.self ? NSMutableAttributedString(attributedString: text) : text) as? Self else { throw NSError(domain: NSItemProvider.errorDomain, code: NSItemProvider.ErrorCode.unexpectedValueClassError.rawValue) }
-        return result
+        let url = try URL.object(withItemProviderData: data, typeIdentifier: typeIdentifier)
+        guard let made = NSURL(string: url.absoluteString) else { throw NSError(domain: NSItemProvider.errorDomain, code: NSItemProvider.ErrorCode.unexpectedValueClassError.rawValue) }
+        return unsafeDowncast(made, to: Self.self)
     }
     public func loadData(withTypeIdentifier type: String, forItemProviderCompletionHandler handler: @escaping @Sendable (Data?, Error?) -> Void) -> Progress? {
-        string.loadData(withTypeIdentifier: type, forItemProviderCompletionHandler: handler)
+        handler(Data((absoluteString ?? "").utf8), nil)
+        return nil
+    }
+}
+#endif
+/// Travels as RTF, which keeps fonts, sizes and colors, and as plain text for everything that reads only that.
+extension NSAttributedString: NSItemProviderReading, NSItemProviderWriting {
+    public static var readableTypeIdentifiersForItemProvider: [String] { ["public.rtf"] + String.readableTypeIdentifiersForItemProvider }
+    public static var writableTypeIdentifiersForItemProvider: [String] { ["public.rtf"] + String.writableTypeIdentifiersForItemProvider }
+    public static func object(withItemProviderData data: Data, typeIdentifier: String) throws -> Self {
+        let text = typeIdentifier == "public.rtf" ? try NSAttributedString(data: data, options: [.documentType: DocumentType.rtf], documentAttributes: nil)
+            : NSAttributedString(string: try String.object(withItemProviderData: data, typeIdentifier: typeIdentifier))
+        return unsafeDowncast(self == NSMutableAttributedString.self ? NSMutableAttributedString(attributedString: text) : text, to: Self.self)
+    }
+    public func loadData(withTypeIdentifier type: String, forItemProviderCompletionHandler handler: @escaping @Sendable (Data?, Error?) -> Void) -> Progress? {
+        guard type == "public.rtf" else { handler(Data(string.utf8), nil); return nil }
+        do { handler(try self.data(from: NSRange(location: 0, length: length), documentAttributes: [.documentType: DocumentType.rtf]), nil) } catch { handler(nil, error) }
+        return nil
     }
 }
 

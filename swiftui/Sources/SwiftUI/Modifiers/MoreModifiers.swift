@@ -16,7 +16,8 @@ public struct AccessibilityZoomGestureAction: Sendable { public enum Direction: 
 public struct AccessibilityActionCategory: Hashable, Sendable { let name: String; public static let `default` = Self(name: "default"), edit = Self(name: "edit"); public init(_ name: Text) { self.name = "custom" }; init(name: String) { self.name = name } }
 extension View {
     /// Moves and changes of size are always animated for a view and what is in it together.
-    nonisolated public func geometryGroup() -> some View { self }
+    /// What is inside moves along with this view as one, and only changes of place within it are animated by themselves.
+    nonisolated public func geometryGroup() -> some View { modifyItems { GeometryGroupItem($0, id: $1, env: $2) } }
     nonisolated public func onContinuousHover(coordinateSpace: CoordinateSpace = .local, perform action: @escaping (HoverPhase) -> Void) -> some View { self }
     nonisolated public func onContinuousHover(coordinateSpace: some CoordinateSpaceProtocol, perform action: @escaping (HoverPhase) -> Void) -> some View { self }
     /// Matters in wide windows, where an editor has its title at the leading end and its secondary actions in the middle.

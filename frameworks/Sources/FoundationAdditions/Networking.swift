@@ -42,6 +42,17 @@ extension URLSession {
   public func data(for request: URLRequest) async throws -> (Data, URLResponse) { try await data(for: request, delegate: nil) }
 }
 
+/// Nothing that was cut off can go on: Linux has no data to resume from. These end like a download with data that iOS can't use, with "unsupported URL".
+extension URLSession {
+  private static var nowhere: URLRequest { URLRequest(url: URL(string: "resume://nothing")!) }
+  public func uploadTask(withResumeData resumeData: Data) -> URLSessionUploadTask { uploadTask(with: Self.nowhere, from: Data()) }
+  public func uploadTask(withResumeData resumeData: Data, completionHandler: @escaping @Sendable (Data?, URLResponse?, (any Error)?) -> Void) -> URLSessionUploadTask {
+    uploadTask(with: Self.nowhere, from: Data(), completionHandler: completionHandler)
+  }
+  public func upload(resumeFrom resumeData: Data, delegate: (any URLSessionTaskDelegate)? = nil) async throws -> (Data, URLResponse) { try await data(for: Self.nowhere, delegate: delegate) }
+  public func download(resumeFrom resumeData: Data, delegate: (any URLSessionTaskDelegate)? = nil) async throws -> (URL, URLResponse) { try await download(for: Self.nowhere, delegate: delegate) }
+}
+
 // MARK: Responses that arrive piece by piece
 
 extension URLSession {
@@ -185,6 +196,11 @@ extension URLSessionConfiguration {
 extension URLSession {
   @_disfavoredOverload public var allTasks: [URLSessionTask] { get async { await withCheckedContinuation { done in getAllTasks { done.resume(returning: $0) } } } }
 }
+public struct URLThumbnailDictionaryItem: RawRepresentable, Hashable, Sendable {
+  public let rawValue: String
+  public init(rawValue: String) { self.rawValue = rawValue }
+  public static let NSThumbnail1024x1024SizeKey = Self(rawValue: "NSThumbnail1024x1024SizeKey")
+}
 extension URLResourceKey {
   @_disfavoredOverload public static let volumeAvailableCapacityForImportantUsageKey = Self(rawValue: "NSURLVolumeAvailableCapacityForImportantUsageKey")
   @_disfavoredOverload public static let volumeAvailableCapacityForOpportunisticUsageKey = Self(rawValue: "NSURLVolumeAvailableCapacityForOpportunisticUsageKey")
@@ -246,8 +262,10 @@ extension URLRequest.NetworkServiceType {
 }
 #endif
 
+#if !SIM_OBJC_RUNTIME
 // Linux's Foundation has the type of these tasks but can't make one. Libraries name them more often than apps use them.
 extension URLSession {
   public func streamTask(withHostName hostname: String, port: Int) -> URLSessionStreamTask { fatalError("tapsim has no stream tasks: \(hostname):\(port)") }
   public func streamTask(with service: NetService) -> URLSessionStreamTask { fatalError("tapsim has no stream tasks: \(service.name)") }
 }
+#endif

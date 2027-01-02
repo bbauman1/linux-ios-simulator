@@ -42,10 +42,16 @@ extern UICommand *SIMValidated(UICommand *command);
 /// Runs the key command for a key that no text input took. Keys are named as in simlink.h, or are one character.
 extern UIResponder *SIMKeyResponder(void);  // who gets keys first
 extern BOOL SIMPressKey(NSString *key, UIKeyModifierFlags flags);
+extern BOOL SIMPressSwiftUIKey(NSString *key, UIKeyModifierFlags flags);
+@interface UIView (SIMSwiftUIKeys)
+- (BOOL)simPressKeyNamed:(NSString *)name;  // only views that show SwiftUI have it
+@end
 /// Sends a press up the responder chain. NO when the first responder kept the key for itself.
 extern BOOL SIMSendPress(NSString *key, UIKeyModifierFlags flags);
 typedef NS_ENUM(NSInteger, SIMUndoStep) { SIMUndoRegister, SIMUndoForget, SIMUndoBack, SIMUndoAgain };
 extern BOOL SIMUndo(UIResponder *r, SIMUndoStep step, NSString *name, dispatch_block_t run);
+/// Hands what is on the pasteboard to a responder with a `pasteConfiguration`, or only asks whether it takes that.
+extern BOOL SIMPasteItems(UIResponder *r, BOOL paste);
 @protocol SIMUndoableText
 - (NSAttributedString *)simUndoText;
 - (NSRange)simUndoSelection;
@@ -304,6 +310,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 /// Content depends on size, so a resize must redraw.
 @property(nonatomic, readonly) BOOL simRedrawsOnResize;
 - (void)simSetWindow:(UIWindow *)window;
+- (void)simLeaveReleasedWindow:(UIViewController *)page;
 - (BOOL)simFocusInWindow;  // takes the keyboard once it is in a window, and returns NO
 /// Notices a new light or dark setting, here and below.
 - (void)simUpdateTraits;
@@ -379,6 +386,7 @@ void SIMTraitsChanged(id<UITraitEnvironment> who, UITraitCollection *old, UITrai
 /// The scroll view that fills a controller's view, if any.
 UIScrollView *SIMScrollOf(UIViewController *c);
 @interface UIScrollView () <SIMFrameClient, UIGestureRecognizerDelegate>
+@property(nonatomic, readonly) id<UIScrollViewDelegate> simDelegate;
 /// Something inside is tied to what stays in place, such as the safe area, and is placed again on each move.
 @property(nonatomic) BOOL simHasPinned;
 /// Moves back at once when the content has become too short for the offset.
@@ -691,6 +699,7 @@ extern NSDictionary *SIMStyling(NSAttributedString *text, NSDictionary *typing, 
 extern void SIMListenForBanners(void);
 extern UIWindow *_Nullable SIMQuestionWindow(void);
 extern void SIMShowQuestion(NSString *title, NSString *message, NSString *refuse, NSString *allow, void (^answer)(BOOL allowed));
+extern void SIMShowReview(void (^answer)(NSInteger stars));  // 0 without a rating
 /// The status bar, see SIMStatusBar.m.
 extern void SIMStatusBarChanged(void);  // the app is asked again before the next frame
 extern void SIMUpdateStatusBar(CALayer *screen);

@@ -1,4 +1,4 @@
-import AudioToolbox
+@_spi(Simulator) import AudioToolbox
 import CoreFoundation
 import Foundation
 
@@ -255,13 +255,15 @@ open class AVAudioSequencer: NSObject, @unchecked Sendable {
 
 // MARK: Playing a file
 
-/// Plays a MIDI file with the sound of our own that AVAudioUnitSampler has. Sound banks are not read.
+/// Plays a MIDI file with the instruments of a sound bank, or with a sound of our own if none is given.
 open class AVMIDIPlayer: NSObject, @unchecked Sendable {
   public typealias AVMIDIPlayerCompletionHandler = () -> Void
-  private let engine = AVAudioEngine(), sampler = AVAudioUnitSampler(), sequencer: AVAudioSequencer
+  private let engine = AVAudioEngine(), sampler = AVAudioUnitMIDIInstrument(), sequencer: AVAudioSequencer
   private var run = 0
   public convenience init(contentsOf inURL: URL, soundBankURL bankURL: URL?) throws { try self.init(data: Data(contentsOf: inURL), soundBankURL: bankURL) }
-  public init(data: Data, soundBankURL bankURL: URL?) throws { engine.attach(sampler); engine.connect(sampler, to: engine.mainMixerNode, format: nil); sequencer = AVAudioSequencer(audioEngine: engine); super.init(); try sequencer.load(from: data) }
+  public init(data: Data, soundBankURL bankURL: URL?) throws { engine.attach(sampler); engine.connect(sampler, to: engine.mainMixerNode, format: nil); sequencer = AVAudioSequencer(audioEngine: engine); super.init(); try sequencer.load(from: data)
+    if let bankURL { let status = sampler.synth.use(bank: bankURL); guard status == noErr else { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) } }
+  }
   open func prepareToPlay() { engine.prepare(); sequencer.prepareToPlay() }
   open func play(_ completionHandler: AVMIDIPlayerCompletionHandler? = nil) {
     guard !isPlaying else { return }; if currentPosition >= duration { currentPosition = 0 }

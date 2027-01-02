@@ -7,8 +7,8 @@ mapfile -t F < "$ov/flags"; export LD_LIBRARY_PATH=$SWIFT_LIB${LD_LIBRARY_PATH:+
 quiet() { "$@" > "$O/log" 2>&1 || { grep -E "error|undefined" "$O/log"; exit 1; }; }
 # Three at a time; the results are printed in order.
 one() { local t=$1; shift; { "$SWIFTC" "${F[@]}" -O "$@" "$t.swift" -o "$O/$t" > "$O/$t.log" 2>&1 && "$O/$t" > "$O/$t.out" 2>&1; } || echo "$t" >> "$O/failed"; }
-names=(interop_basic interop_foundation interop_apps interop_files interop_subclasses interop_predicates interop_names interop_text interop_corefoundation interop_units interop_protocols interop_generic_parents interop_delegates interop_threads interop_numbers interop_words interop_watching)
-whole=(interop_first_use interop_async interop_dispatch interop_memory interop_values interop_main_loop interop_messages)
+names=(interop_basic interop_foundation interop_apps interop_files interop_subclasses interop_predicates interop_names interop_text interop_corefoundation interop_units interop_protocols interop_generic_parents interop_delegates interop_threads interop_numbers interop_words interop_decimals interop_suites interop_watching)
+whole=(interop_sessions interop_first_use interop_async interop_dispatch interop_memory interop_values interop_main_loop interop_messages)
 for t in "${names[@]}" "${whole[@]}"; do
   while [ "$(jobs -rp | wc -l)" -ge "${JOBS:-3}" ]; do wait -n || true; done
   case " ${whole[*]} " in *" $t "*) one "$t" -parse-as-library & ;; *) one "$t" & ;; esac
@@ -27,6 +27,7 @@ echo "== many network requests"
 quiet "$SWIFTC" "${F[@]}" -O requests/main.swift -o "$O/requests"
 quiet "$SWIFTC" "${F[@]}" -swift-version 5 requests/protocols.swift -o "$O/protocols"
 quiet "$SWIFTC" "${F[@]}" -swift-version 5 -typecheck optionals.swift && echo "ok   optional members"
+quiet "$SWIFTC" "${F[@]}" -I "$ov/darwin/include" macho.swift -o "$O/macho" && "$O/macho"
 python3 -I requests/server.py > "$O/port" & server=$!
 for _ in $(seq 50); do [ -s "$O/port" ] && break; sleep 0.1; done
 "$O/requests" "$(cat "$O/port")" || { kill $server; exit 1; }
@@ -90,11 +91,16 @@ if [ -e "$ov/include/WebKit/WebKit.h" ] && [ -n "${UIKIT_LIB:-}" ] && [ -n "${OB
     -I"$ov/include" -I"$ov/essentials" -I../../objc-frameworks/include)
   quiet "${C[@]}" -c objc_frameworks.m -o "$O/objc_frameworks.o"; quiet "${C[@]}" -c web/Reader.m -o "$O/Reader.o"
   libs=$UIKIT_LIB:$OBJC_FRAMEWORKS:${RENDERING:-}/lib:${SYMBOLS:-}/lib; mkdir -p "$O/home"
-  L=(-L "$UIKIT_LIB" -L "$OBJC_FRAMEWORKS" -lUIKit -lswiftUIKit -lswiftWebKit -lswiftCoreLocation -lswiftUserNotifications -lswiftImageIO -lswiftCoreSpotlight -lswiftDeviceCheck -lswiftStoreKit -lCoreFoundation -lImageIO \
+  L=(-L "$UIKIT_LIB" -L "$OBJC_FRAMEWORKS" -lUIKit -lswiftUIKit -lswiftWebKit -lswiftCoreLocation -lswiftUserNotifications -lswiftImageIO -lswiftCoreSpotlight -lswiftAuthenticationServices -lswiftSafariServices -lswiftDeviceCheck -lswiftStoreKit -lswiftLocalAuthentication \
+    -lCoreFoundation -lImageIO -lCoreText -lMediaFrameworks \
     -Xlinker --allow-shlib-undefined)
   quiet "$SWIFTC" "${F[@]}" "$O/objc_frameworks.o" "${L[@]}" -o "$O/objc_frameworks"
+  quiet "${C[@]}" -c audio_toolbox.m -o "$O/audio_toolbox.o"; quiet "$SWIFTC" "${F[@]}" "$O/audio_toolbox.o" "${L[@]}" -lswiftAudioToolbox -ldispatch -lm -o "$O/audio_toolbox"
+  quiet "${C[@]}" -c c_streams.m -o "$O/c_streams.o"; quiet "$SWIFTC" "${F[@]}" "$O/c_streams.o" "${L[@]}" -lswiftAudioToolbox -lswiftAccelerate -ldispatch -lm -o "$O/c_streams"
   quiet "$SWIFTC" "${F[@]}" -I ../../objc-frameworks/include -import-objc-header web/Reader.h web/main.swift "$O/Reader.o" "${L[@]}" -o "$O/web"
   HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/objc_frameworks"
+  HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/audio_toolbox"
+  HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/c_streams"
   HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/web"
   if [ -e "$ov/include/Metal/Metal.h" ]; then
     quiet "${C[@]}" -Wno-deprecated-declarations -fsyntax-only metal/Painter.m  # with modules, as most apps are built
