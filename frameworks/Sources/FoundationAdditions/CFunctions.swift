@@ -38,3 +38,15 @@ public let INT_MIN = Int32.min, UINT_MAX = UInt32.max, LONG_MIN = Int.min, ULONG
 public func simulatorStream(_ number: Int32) -> UnsafeMutablePointer<FILE> {
   dlsym(nil, number == 0 ? "stdin" : number == 1 ? "stdout" : "stderr")!.load(as: UnsafeMutablePointer<FILE>.self)
 }
+
+// Errors that only Apple's systems have a number for, as the nearest of Linux
+extension POSIXErrorCode {
+  public static var EAUTH: Self { .EKEYREJECTED }
+  public static var ENEEDAUTH: Self { .ENOKEY }
+  public static var EFTYPE: Self { .EMEDIUMTYPE }
+  public static var ENOATTR: Self { .ENODATA }
+  public static var EDEVERR: Self { .EREMOTEIO }
+}
+@_transparent public func _OSSwapInt16(_ value: UInt16) -> UInt16 { value.byteSwapped }
+@_transparent public func _OSSwapInt32(_ value: UInt32) -> UInt32 { value.byteSwapped }
+@_transparent public func _OSSwapInt64(_ value: UInt64) -> UInt64 { value.byteSwapped }
