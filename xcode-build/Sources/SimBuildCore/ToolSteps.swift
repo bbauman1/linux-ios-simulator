@@ -837,7 +837,9 @@ public enum ToolSteps {
             changed = true
             // These parts are what connects the module with another one, and bring that along.
             if ["SceneKit.ModelIO", "MetalKit.ModelIO"].contains(match.2 + match.3) { return "\(match.1); import ModelIO" + line[match.range.upperBound...] }
-            return match.1 + String(repeating: " ", count: match.3.count) + line[match.range.upperBound...]
+            // A part may have another access level than the whole module has in the other files, but for Swift it is now the same module.
+            let start = String(match.1).replacing(#/\b(internal|fileprivate|private)(?=\s+import\b)/#) { "public" + String(repeating: " ", count: $0.1.count - 6) }
+            return start + String(repeating: " ", count: match.3.count) + line[match.range.upperBound...]
         }
         return changed ? lines.joined(separator: "\n") : nil
     }

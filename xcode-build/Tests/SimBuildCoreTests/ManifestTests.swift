@@ -128,6 +128,7 @@ import Testing
         #expect(ToolSteps.rewriteSubmoduleImports(text)
             == "import UIKit         // image\n@preconcurrency import Foundation      \nimport struct Foundation.URL\nimport Darwin.C\nimport os.log\nlet a = UIKit.UIImage()")
         #expect(ToolSteps.rewriteSubmoduleImports("import UIKit\n") == nil)
+        #expect(ToolSteps.rewriteSubmoduleImports("internal import CoreImage.CIFilterBuiltins") == "public   import CoreImage                 ")
         #expect(ToolSteps.rewriteSubmoduleImports("import SceneKit.ModelIO") == "import SceneKit; import ModelIO")
         #expect(ToolSteps.writeKeyPaths("a(#keyPath(AVPlayerItem.status), #keyPath(AVPlayer.currentItem.duration), #keyPath(Model.name))")
                 == "a(\"status\", \"currentItem.duration\", #keyPath(Model.name))")
