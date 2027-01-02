@@ -139,10 +139,12 @@ final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Content: Vie
         if view.data is any DeferredElements { return nodes.flatMap(\.node.items) }
         var items: [LayoutItem] = []
         let rows = Data.Element.self == ChildView.self ? Array(view.data) as? [ChildView] : nil, env = env, id = id
+        // Where SwiftUI goes through an app's views itself, the ids are its own numbers. An app's row can have the same number as id.
+        let isInner = Data.Element.self == ChildView.self || Data.Element.self == EnumeratedSequence<[ChildView]>.Element.self
         for (index, entry) in nodes.enumerated() {
             func finish(_ item: LayoutItem, _ number: Int) -> LayoutItem {
                 var base = item
-                if number == 0, let places = env.scrollPlaces { base = ScrollPlaceItem(item, id: item.id, env: env, places: places, key: entry.id) }
+                if number == 0, !isInner, let places = env.scrollPlaces { base = ScrollPlaceItem(item, id: item.id, env: env, places: places, key: entry.id) }
                 return TraitItem(base, id: base.id, env: env) { traits in
                     if traits.tag == nil { traits.tag = entry.id }
                     if let delete = view.delete { traits.delete = { delete(IndexSet(integer: index)) } }
