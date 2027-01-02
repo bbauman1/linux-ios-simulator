@@ -40,9 +40,9 @@ public struct DeviceActivitySchedule: Equatable, Codable, @unchecked Sendable {
   public var nextInterval: DateInterval? { next(after: Date()) }
   func next(after now: Date) -> DateInterval? {
     let calendar = intervalStart.calendar ?? intervalEnd.calendar ?? Calendar.current
-    guard let end = calendar.nextDate(after: now, matching: intervalEnd, matchingPolicy: .nextTime) else { return nil }
+    guard let end = calendar.nextDate(after: now, matching: intervalEnd, matchingPolicy: .strict) else { return nil }
     // The last start before that end, which may already be over.
-    guard let start = calendar.nextDate(after: end, matching: intervalStart, matchingPolicy: .nextTime, direction: .backward), start < end
+    guard let start = calendar.nextDate(after: end, matching: intervalStart, matchingPolicy: .strict, direction: .backward), start < end
     else { return nil }
     return DateInterval(start: start, end: end)
   }
