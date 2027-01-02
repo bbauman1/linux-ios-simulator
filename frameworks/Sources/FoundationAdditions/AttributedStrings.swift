@@ -50,12 +50,6 @@ extension NSAttributedString {
     for run in text.runs { all.append(NSAttributedString(string: String(text[run.range].characters), attributes: objcAttributes(run.attributes))) }
     self.init(attributedString: all)
   }
-  public convenience init(markdown: String, options: AttributedString.MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
-    self.init(try AttributedString(markdown: markdown, options: options, baseURL: baseURL))
-  }
-  public convenience init(markdown: Data, options: AttributedString.MarkdownParsingOptions = .init(), baseURL: URL? = nil) throws {
-    self.init(try AttributedString(markdown: markdown, options: options, baseURL: baseURL))
-  }
 }
 extension AttributedString {
   public init(_ text: NSAttributedString) {
