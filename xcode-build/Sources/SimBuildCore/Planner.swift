@@ -831,8 +831,7 @@ public final class Planner {
         arguments += ["-I", layout.modules]
         // The compiler's shared cache confuses modules of the same name from other builds.
         arguments += ["-module-cache-path", locations.intermediates.appending(path: "ModuleCache")]
-        arguments += settings.list("SWIFT_INCLUDE_PATHS")
-            .flatMap { ["-I", absolute($0, relativeTo: settings.string("SRCROOT"))] }
+        arguments += searchFolders("SWIFT_INCLUDE_PATHS", settings).flatMap { ["-I", $0] }
         for macro in macros { arguments += ["-load-plugin-executable", "\(macro.executable)#\(macro.module)"] }
 
         // As in Kingfisher: what fulfils a public protocol has to be public, and only Foundation's own function is.
