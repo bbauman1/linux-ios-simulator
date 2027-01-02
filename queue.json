@@ -1,18 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000334,
-   "branch": "ipad/apps-5",
-   "sha": "a812f44381b16dafb0eb16321a53361a0f27e9fd",
-   "title": "iPad: endless layouts, UIKit's column on the right, a view below the tabs",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9SiLJAcGa4xzzxkXwn6Qq6J)_\n\nFound by running a music player and a few other open source iPad apps unedited.\n\n- **Pages that laid out without end:** an app that changes its constraints in every layout pass, or that has a sidebar beside its tabs, could keep the main thread busy forever. Layout no longer climbs into views that are being laid out, and the tab sidebar makes its rows again only when a tab changes.\n- **Column on the right in UIKit:** `UISplitViewController` shows its inspector column, with widths, `isShowing`, and the delegate calls for columns that come and go. In a narrow window it is a sheet.\n- **An app's own view below the tabs on iPad:** `bottomAccessory` was missing where the tabs are at the top. Its exact place is a guess until there are pictures from Apple's simulator.\n- **Tints:** a tint for all views no longer changes the icons inside controls that have a tint of their own.\n- **Flipped layers:** `geometryFlipped` turns layers that hold only shapes, so level meters stand on the floor again.\n- **Names:** `UIBarContainerBehavior`, `#Preview` with traits in files that import only UIKit, text location offsets, animation signposts.\n\nThe two iPad test apps have new pages for the column and for the view below the tabs.\n\nChecked: UIKit's full test run (2,928 checks on an iPhone, 130 and 119 in an iPad's windows on iOS 27 and 18), and the UIKit iPad test pages against Apple's pictures upright on both versions. Landscape and SwiftUI's pages weren't compared again.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6qwi5P7MAP5JYpK34N",
-   "since": 1798872531.634655,
-   "hurry": false,
-   "ok": "a812f44381b16dafb0eb16321a53361a0f27e9fd",
-   "on": "8493900ccfcac0aaa01f46451fb83798bc3422b1",
-   "pull": 755
-  },
-  {
    "pr": 1000338,
    "branch": "glass/bars",
    "sha": "889947e9da945505b871e0484b6f5a3d0d30cf19",
@@ -71,17 +59,6 @@
    "since": 1798875598.2402906,
    "ok": "9551565fd648890015d9be829f8bb1eba226221e",
    "on": "8493900ccfcac0aaa01f46451fb83798bc3422b1"
-  },
-  {
-   "pr": 1000353,
-   "branch": "rendering/engine",
-   "sha": "08c6617a19b693d9fd52a0075d91988189861406",
-   "title": "Update only what changed on a SwiftUI page, and start large apps sooner",
-   "body": "Work that large apps repeated for every type, every node and every picture.\n\n**Starting, and showing views for the first time**\n\n- Swift looks through every conformance of every library the first time it is asked whether a type conforms to a protocol. Apps have thousands of view types, and most answers are no. A table made once from the same records now answers those, for SwiftUI and for UIKit's Swift classes. The cast still decides wherever the table can't be certain: classes, types from C, generic conditions.\n- Optionals and conditional views, of which every page has new kinds, are compared without asking Swift again for each kind.\n- Images in an asset catalog are unpacked on other cores while the app goes on (`sr_image_create_encoded_soon`). Whoever needs the pixels first waits for them, or unpacks them if nobody has begun.\n\n**Updating a page**\n\n- SwiftUI compares closures by their code and by what they hold, as Apple's does (`Runtime/Closures.swift`). The compiler describes the contents of each closure, and the runtime reads those types. Before, a view with a button, a modifier, `AnyView` or more than one view in it always counted as changed, so everything inside was worked out again. A list that gets a row now leaves the others alone: 1,663 updated nodes became 325 in one app.\n  - In a closure, objects have to be the same ones, and an app's own `==` doesn't count, since it may leave something out that the closure uses. Variables that the closure changes are never equal, unless one is all that it holds. Then its value is compared.\n- Nodes look at their view where it is (`look(_:as:)`). `view as! Stack<Content>` copied everything inside, two or three times for each level of a page.\n\n**Each picture**\n\n- A full-screen group of layers with materials or glass in it is drawn in strips on all cores. It was drawn beside the page, on one.\n- The animator's records are objects, so looking at a node that didn't change copies nothing.\n- Bounds of paths are worked out only where they are needed, and without following curves whose control points lie inside already.\n\nOn four cores, a large app with 152 libraries, debug build: main thread's work at the start 1,016 to about 700 ms, a full page with a moving background 26 to 18 ms of drawing while the machine was busy, scrolling a grid of cards 9.5 to 8.2 ms of layout.\n\n**Also**\n\n- An app's bitmap contexts draw on pixels that the renderer owns until somebody asks for them, so an image of a view needs one copy less: 6.2 to 4.5 ms for 1080 x 1920 pixels.\n- Fonts can show their OpenType features, such as small capitals and fractions (`sr_font_copy_with_features`), for UIKit's font descriptors. In fonts with digits of equal width, a lone 0 is no longer too wide.\n\nTests: closures of generic functions, closures in closures, weak references and views with modifiers are compared with the same and with different contents. The table is compared with Swift's own casts, kinds of generic types that are seen for the first time compare like those before them, and images for later have the same pixels whoever asks first.",
-   "since": 1798875673.7183256,
-   "ok": "08c6617a19b693d9fd52a0075d91988189861406",
-   "on": "8493900ccfcac0aaa01f46451fb83798bc3422b1",
-   "pull": 756
   },
   {
    "pr": 1000354,
@@ -295,9 +272,6 @@
  "failed": [],
  "landed": [
   1000155,
-  1000153,
-  1000154,
-  1000155,
   1000156,
   1000156,
   1000157,
@@ -493,7 +467,10 @@
   1000345,
   1000346,
   1000348,
-  1000327
+  1000327,
+  1000327,
+  1000334,
+  1000353
  ],
  "last": 1000358,
  "pulls": {
