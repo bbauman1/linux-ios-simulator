@@ -1,4 +1,6 @@
 import CoreGraphics
+import CoreImage
+import Metal
 import UIKit
 
 open class SKTexture: NSObject, NSCopying {
@@ -9,8 +11,11 @@ open class SKTexture: NSObject, NSCopying {
   /// Copies with the image's colors multiplied, by color.
   private var tints: [SIMD3<UInt8>: CGImage] = [:]
   lazy var alpha = AlphaMask(image)
+  var made: (any MTLTexture)?
 
   init(_ image: CGImage?, points: CGSize, part: CGRect = CGRect(x: 0, y: 0, width: 1, height: 1)) { (self.image, self.points, self.part) = (image, points, part) }
+  /// Empty: a sprite with it shows nothing.
+  public convenience override init() { self.init(nil, points: .zero) }
   public convenience init(image: UIImage) { self.init(image.cgImage, points: image.size) }
   public convenience init(cgImage image: CGImage) { self.init(image, points: CGSize(width: image.width, height: image.height)) }
   public convenience init(imageNamed name: String) {
@@ -45,7 +50,12 @@ open class SKTexture: NSObject, NSCopying {
   open func size() -> CGSize { points }
   open func textureRect() -> CGRect { part }
   open func cgImage() -> CGImage { image ?? Self.picture([0, 0, 0, 0], 1, 1)! }
-  open func applying(_ filter: Any) -> SKTexture { self }
+  open func applying(_ filter: CIFilter) -> SKTexture {
+    guard let image else { return self }
+    let given = CIImage(cgImage: image); filter.setValue(given, forKey: kCIInputImageKey)
+    guard let result = filter.outputImage, let made = CIContext().createCGImage(result, from: given.extent) else { return self }
+    let new = SKTexture(made, points: points); new.filteringMode = filteringMode; return new
+  }
   open func generatingNormalMap() -> SKTexture { self }
   open func preload(completionHandler done: @escaping () -> Void) { let done = UnsafeSend(done); DispatchQueue.main.async { done.value() } }
   open func preload() async {}
@@ -124,11 +134,15 @@ open class SKTextureAtlas: NSObject {
     var all: [String: [String: UIImage]] = [:]
     for case let path as String in FileManager.default.enumerator(atPath: Bundle.main.bundlePath) ?? .init() {
       let folder = (path as NSString).deletingLastPathComponent, file = (path as NSString).lastPathComponent
-      guard (folder as NSString).pathExtension == "atlas", ["png", "jpg", "jpeg"].contains((file as NSString).pathExtension.lowercased()) else { continue }
-      let name = base(file), atlas = ((folder as NSString).lastPathComponent as NSString).deletingPathExtension
+      // A folder inside an atlas belongs to it, whatever it is called.
+      let atlases = folder.split(separator: "/").filter { $0.hasSuffix(".atlas") }.map { String($0.dropLast(6)) }
+      guard !atlases.isEmpty, ["png", "jpg", "jpeg"].contains((file as NSString).pathExtension.lowercased()) else { continue }
+      let name = base(file)
       guard let image = UIImage(contentsOfFile: Bundle.main.bundlePath + "/" + path) else { continue }
-      if let known = all[atlas]?[name], known.scale >= image.scale { continue }
-      all[atlas, default: [:]][name] = image
+      for atlas in atlases {
+        if let known = all[atlas]?[name], known.scale >= image.scale { continue }
+        all[atlas, default: [:]][name] = image
+      }
     }
     // Atlases in an asset catalog. A folder with a namespace puts its name in front of the image's.
     let index = Bundle.main.bundlePath + "/Assets.simassets/index.json"

@@ -204,6 +204,8 @@ private func _setOwn(_ object: NSObject, _ path: String, _ value: Any?) {
         o = next
         if o is _SIMObject { return o.setValue(value, forKey: last) }
     }
+    // A dictionary sets the entry, and removes it for nil.
+    if let all = o as? NSMutableDictionary { if let value { all[last] = value } else { all.removeObject(forKey: last) }; return }
     let name = "set" + last.prefix(1).uppercased() + last.dropFirst() + ":"
     guard _action(o, name) != nil else { fatalError("\(type(of: o)) can't set the property \"\(last)\" by its name here") }
     _ = _perform(o, Selector(name), [value])

@@ -20,6 +20,8 @@ struct TypeInfo { var hasDesignated = false, hasPlain = false; var isClass = fal
     var extended: [String] = [], replaced: Set<String> = [], replacedInExtension: Set<String> = []
     /// Methods with @objc in extensions, which Objective-C's subclasses can override.
     var added: Set<String> = []
+    /// All methods that extensions of it have, also those that don't say that they are Objective-C's
+    var extensionMethods: Set<String> = []
     /// `open` members in extensions of an app's own class, which classes of other modules can override at Apple: the lines that put them in the
     /// class's body, and what the file imports. And the members for which that is done.
     var opened: [(name: String, line: String, condition: String, imports: Set<String>)] = [], lifted: Set<String> = [], imports: Set<String> = []
@@ -202,7 +204,11 @@ final class Collector: SyntaxVisitor {
     override func visitPost(_ n: ExtensionDeclSyntax) { leave() }
     override func visit(_ n: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind {
         declared.insert(n.name.text)
-        for m in n.memberBlock.members {
+        // Some of them may stand inside `#if os(iOS)`.
+        func members(_ list: MemberBlockItemListSyntax) -> [MemberBlockItemSyntax] {
+            list.flatMap { m in m.decl.as(IfConfigDeclSyntax.self)?.clauses.flatMap { c in c.elements?.as(MemberBlockItemListSyntax.self).map(members) ?? [] } ?? [m] }
+        }
+        for m in members(n.memberBlock.members) {
             if let f = m.decl.as(FunctionDeclSyntax.self), takesFont(f.signature) { fonts.insert(f.name.text) }
             if m.decl.as(InitializerDeclSyntax.self).map({ takesFont($0.signature) }) == true { fonts.insert("init") }
             if let f = m.decl.as(FunctionDeclSyntax.self), isOptional(f.modifiers) {
@@ -275,6 +281,9 @@ final class Collector: SyntaxVisitor {
         // The methods of a delegate are Objective-C's without saying so, so that a class of the app can override them where an extension has them.
         if !isOverride(n.modifiers), !n.modifiers.contains(where: { ["static", "class", "private", "fileprivate"].contains($0.name.text) }),
            extensionAround(n)?.inheritanceClause?.inheritedTypes.contains(where: { $0.type.trimmedDescription.hasPrefix("UI") && ["Delegate", "DataSource"].contains(where: $0.type.trimmedDescription.hasSuffix) }) == true { types[key]!.added.insert(swiftName(base, l)) }
+        // So are those that an @objc protocol asks for. What a class of the app overrides must be one.
+        if !isOverride(n.modifiers), extensionAround(n) != nil, n.genericParameterClause == nil, n.signature.effectSpecifiers?.asyncSpecifier == nil,
+           !n.modifiers.contains(where: { ["static", "class", "private", "fileprivate"].contains($0.name.text) }) { types[key]!.extensionMethods.insert(swiftName(base, l)) }
         if isObjC(n.attributes), !isUnavailable(n), argument(of: n.attributes, "nonobjc") == nil, argument(of: n.attributes, "NSManaged") == nil, n.signature.effectSpecifiers?.asyncSpecifier == nil, n.genericParameterClause == nil,
            !n.signature.parameterClause.parameters.contains(where: { $0.type.trimmedDescription.hasPrefix("inout") || $0.type.trimmedDescription.contains("->") }) {
             if extensionAround(n) != nil, !isOverride(n.modifiers) { types[key]!.added.insert(swiftName(base, l)) }
@@ -648,13 +657,16 @@ final class Rewriter: SyntaxVisitor {
     /// Defaults of the optional members of this file's @objc protocols.
     var defaults = ""
     private func fill(_ n: some SyntaxProtocol, _ attributes: AttributeListSyntax, _ modifiers: DeclModifierListSyntax, _ declaration: String, _ body: String) -> SyntaxVisitorContinueKind {
-        guard let p = n.parent?.parent?.parent?.parent?.as(ProtocolDeclSyntax.self) else { return .visitChildren }
+        var up = n.parent?.parent?.parent
+        while let clause = up?.as(IfConfigClauseSyntax.self) { up = clause.parent?.parent?.parent?.parent?.parent }
+        guard let p = (up?.as(MemberBlockSyntax.self)?.parent)?.as(ProtocolDeclSyntax.self) else { return .visitChildren }
         let old = attributes.contains { $0.trimmedDescription.hasPrefix("@available") && ["(*, unavailable", "(iOS, unavailable", "(swift, unavailable", "(swift, obsoleted"].contains(where: $0.trimmedDescription.contains) }
         if old, argument(of: p.attributes, "objc") != nil { blank(n); return .skipChildren }
         guard isOptional(modifiers) else { return .visitChildren }
         for m in modifiers where m.name.text == "optional" { blank(m) }
         let access = p.modifiers.map(\.trimmedDescription).filter { ["public", "package", "fileprivate", "private"].contains($0) }.map { ($0 == "private" ? "fileprivate" : $0) + " " }.joined()
-        defaults += "extension \((path + [p.name.text]).joined(separator: ".")) { \(access)\(declaration.replacingOccurrences(of: "\n", with: " ")) { \(body) } }\n"
+        let line = "extension \((path + [p.name.text]).joined(separator: ".")) { \(access)\(declaration.replacingOccurrences(of: "\n", with: " ")) { \(body) } }\n", condition = condition(n)
+        defaults += condition.isEmpty ? line : "#if \(condition)\n\(line)#endif\n"
         return .visitChildren
     }
     override func visit(_ n: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind {
@@ -1873,7 +1885,7 @@ for (f, text, tree, c) in try spread(files, { f in
         m.opened += t.opened.map { ($0.name, $0.line, $0.condition, imports) }
         m.isClass = m.isClass || t.isClass; m.isGeneric = m.isGeneric || t.isGeneric; m.isPrivate = m.isPrivate || t.isPrivate; m.inherits = m.inherits || t.inherits
         m.overloaded.formUnion(t.overloaded); m.overloaded.formUnion(m.names.intersection(t.names).filter { $0.hasSuffix(":)") })
-        m.names.formUnion(t.names); m.hasInit = m.hasInit || t.hasInit; m.hasDesignated = m.hasDesignated || t.hasDesignated; m.hasPlain = m.hasPlain || t.hasPlain; m.actions += t.actions; m.late += t.late; m.outlets += t.outlets; m.values += t.values; m.overrides += t.overrides; m.added.formUnion(t.added); m.replaced.formUnion(t.replaced); m.replacedInExtension.formUnion(t.replacedInExtension); if t.isClass { m.parent = t.parent }; m.extended += t.extended; m.replaced.formUnion(t.replaced)
+        m.names.formUnion(t.names); m.hasInit = m.hasInit || t.hasInit; m.hasDesignated = m.hasDesignated || t.hasDesignated; m.hasPlain = m.hasPlain || t.hasPlain; m.actions += t.actions; m.late += t.late; m.outlets += t.outlets; m.values += t.values; m.overrides += t.overrides; m.added.formUnion(t.added); m.extensionMethods.formUnion(t.extensionMethods); m.replaced.formUnion(t.replaced); m.replacedInExtension.formUnion(t.replacedInExtension); if t.isClass { m.parent = t.parent }; m.extended += t.extended; m.replaced.formUnion(t.replaced)
         all[name] = m
     }
 }
@@ -1900,6 +1912,16 @@ for (name, t) in all where t.isClass && !t.isGeneric && !isFramework(name) {
     guard !fit.isEmpty else { continue }
     all[name]!.lifted = Set(fit.map(\.name)); all[name]!.added.subtract(all[name]!.lifted)
     all[name]!.overrides += fit.map { ($0.name, $0.line, $0.condition) }
+}
+// Swift lets a class override what an extension has only if that is Objective-C's. So whatever the app overrides this way is, said or not.
+for (name, t) in all where t.isClass && !isFramework(name) {
+    for method in t.replaced.union(t.overrides.map(\.0)) {
+        var seen: Set<String> = [name], at = t.parent
+        while !at.isEmpty, seen.insert(at).inserted, let owner = all[at], !isFramework(at) {
+            if owner.extensionMethods.contains(method), !owner.lifted.contains(method) { all[at]!.added.insert(method) }
+            at = owner.parent
+        }
+    }
 }
 // An override in an extension normally moves into the class. It can't when it overrides what another extension adds.
 for (name, t) in all where t.isClass && !t.overrides.isEmpty {

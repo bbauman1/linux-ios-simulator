@@ -107,6 +107,8 @@ void malloc_zone_statistics(malloc_zone_t *zone, malloc_statistics_t *statistics
 
 #define TASK_THREAD_TIMES_INFO 3   // here with the time of threads that have ended
 #define TASK_BASIC_INFO_64 5
+#define TASK_BASIC_INFO TASK_BASIC_INFO_64
+#define TASK_INFO_MAX 1024
 #define MACH_TASK_BASIC_INFO 20
 #define TASK_VM_INFO 22
 #pragma pack(push, 4)
@@ -151,6 +153,44 @@ typedef struct task_vm_info task_vm_info_data_t;
 #define TASK_VM_INFO_COUNT ((mach_msg_type_number_t)(sizeof(task_vm_info_data_t) / sizeof(natural_t)))
 // Only the four kinds above, and only for this process.
 kern_return_t task_info(task_name_t task, task_flavor_t flavor, task_info_t info, mach_msg_type_number_t *count);
+
+// Threads, by the numbers that Linux gives them. Apps add up their use of the processor.
+typedef thread_act_t *thread_act_array_t;
+typedef thread_act_t *thread_act_port_array_t;
+typedef natural_t thread_flavor_t;
+typedef integer_t *thread_info_t;
+#define THREAD_BASIC_INFO 3
+#define THREAD_INFO_MAX 32
+#define TH_USAGE_SCALE 1000
+#define TH_STATE_RUNNING 1
+#define TH_STATE_STOPPED 2
+#define TH_STATE_WAITING 3
+#define TH_STATE_UNINTERRUPTIBLE 4
+#define TH_STATE_HALTED 5
+#define TH_FLAGS_SWAPPED 1
+#define TH_FLAGS_IDLE 2
+struct thread_basic_info {
+  time_value_t user_time, system_time;
+  integer_t cpu_usage;
+  policy_t policy;
+  integer_t run_state, flags, suspend_count, sleep_time;
+};
+typedef struct thread_basic_info thread_basic_info_data_t;
+typedef struct thread_basic_info *thread_basic_info_t;
+#define THREAD_BASIC_INFO_COUNT ((mach_msg_type_number_t)(sizeof(thread_basic_info_data_t) / sizeof(natural_t)))
+/// The list is the caller's, to be given back with `vm_deallocate`.
+kern_return_t task_threads(task_t task, thread_act_array_t *list, mach_msg_type_number_t *count);
+/// `cpu_usage` is that since the last time somebody asked about this thread, or since it began.
+kern_return_t thread_info(thread_act_t thread, thread_flavor_t flavor, thread_info_t info, mach_msg_type_number_t *count);
+/// Only for lists that functions here gave out.
+kern_return_t vm_deallocate(task_t task, vm_address_t address, vm_size_t size);
+
+double __sinpi(double x);
+double __cospi(double x);
+double __tanpi(double x);
+float __sinpif(float x);
+float __cospif(float x);
+float __tanpif(float x);
 
 #define HOST_VM_INFO64 4
 struct vm_statistics64 {

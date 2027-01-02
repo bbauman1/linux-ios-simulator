@@ -30,6 +30,8 @@ extension SKSceneDelegate {
   weak var over: UIView?
   open private(set) lazy var physicsWorld = SKPhysicsWorld(self)
   private var loaded = false
+  /// Seconds that it ran, for shaders
+  var elapsed: TimeInterval = 0
 
   @preconcurrency @MainActor public override init() { super.init(); start() }
   public init(size: CGSize) { super.init(); self.size = size; start() }
@@ -89,6 +91,7 @@ extension SKSceneDelegate {
   func frame(_ now: TimeInterval, _ seconds: Double) {
     guard !isPaused else { return }
     let seconds = seconds * Double(speed)
+    elapsed += seconds
     update(now); delegate?.update(now, for: self)
     evaluateActions(seconds / max(Double(speed), 1e-9))
     didEvaluateActions(); delegate?.didEvaluateActions(for: self)
@@ -125,6 +128,9 @@ extension SKSceneDelegate {
   }
   private static func seen(_ node: SKNode) -> Bool { !node.isHidden && node.alpha > 0.002 && (type(of: node) != SKNode.self || node.children.contains(where: seen)) }
   private static func group(_ item: Item, _ context: CGContext) {
+    if let node = item.node as? SKEffectNode, EffectPainter.wanted(node) {
+      context.saveGState(); context.concatenate(item.transform); EffectPainter.draw(node, context, alpha: item.alpha); context.restoreGState(); return
+    }
     let mask = (item.node as? SKCropNode)?.maskNode
     guard item.node.children.contains(where: seen) else { return }
     context.saveGState()
@@ -273,7 +279,9 @@ open class SKTransition: NSObject, NSCopying {
       if scene.camera == nil { context.clip(to: scene.frame.applying(t)) }
       context.setFillColor(scene.backgroundColor.cgColor); context.fill(bounds)
     }
-    Painter.paint(scene, context, t, scene.alpha, itself: false)
+    if EffectPainter.wanted(scene) {
+      context.saveGState(); context.concatenate(t); EffectPainter.draw(scene, context, alpha: scene.alpha, background: scene.backgroundColor); context.restoreGState()
+    } else { Painter.paint(scene, context, t, scene.alpha, itself: false) }
     if showsPhysics { outlinePhysics(scene, context, t) }
     context.restoreGState()
   }

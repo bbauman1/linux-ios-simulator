@@ -57,6 +57,7 @@ open class SKWarpGeometryGrid: SKWarpGeometry, @unchecked Sendable {
   var subdivisionLevels: Int { get set }
 }
 extension SKSpriteNode: SKWarpable {}
+extension SKEffectNode: SKWarpable {}
 
 extension SKAction {
   open class func warp(to warp: SKWarpGeometry, duration: TimeInterval) -> SKAction? { animate(withWarps: [warp], times: [NSNumber(value: duration)]) }

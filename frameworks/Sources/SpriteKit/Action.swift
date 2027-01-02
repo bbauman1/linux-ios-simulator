@@ -326,7 +326,7 @@ struct UnsafeSend<T>: @unchecked Sendable { let value: T; init(_ value: T) { sel
 
 /// A path as short straight lines, with the way walked up to each point.
 final class Track {
-  private var points: [(point: CGPoint, way: CGFloat)] = []
+  private(set) var points: [(point: CGPoint, way: CGFloat)] = []
   var length: CGFloat { points.last?.way ?? 0 }
   init(_ path: CGPath) { for piece in outlines(path) { for point in piece { add(point) } } }
   private init(points: [CGPoint]) { points.forEach(add) }

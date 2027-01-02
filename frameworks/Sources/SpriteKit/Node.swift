@@ -1,4 +1,5 @@
 @_exported import CoreGraphics
+import CoreImage
 @_exported import UIKit
 @_exported import simd
 
@@ -28,6 +29,8 @@
   public weak var _entity: AnyObject?
   /// Set when the app or an action moves the node, so that physics takes the new place.
   var moved = true
+  /// For shaders, from the kinds of nodes that have them
+  var attributes: [String: SKAttributeValue] = [:]
   var running: [(key: String?, runner: ActionRunner)] = []
 
   @preconcurrency @MainActor public override init() { super.init() }
@@ -234,6 +237,7 @@
     (position, zPosition, zRotation, xScale, yScale) = (other.position, other.zPosition, other.zRotation, other.xScale, other.yScale)
     (alpha, isHidden, name, speed, isPaused) = (other.alpha, other.isHidden, other.name, other.speed, other.isPaused)
     (isUserInteractionEnabled, constraints) = (other.isUserInteractionEnabled, other.constraints)
+    attributes = other.attributes.mapValues { $0.copy() as! SKAttributeValue }
     userData = other.userData?.mutableCopy() as? NSMutableDictionary
     physicsBody = other.physicsBody?.copy() as? SKPhysicsBody
     for child in other.children { if let copy = child.copy() as? SKNode { addChild(copy) } }
@@ -277,12 +281,15 @@ extension UITouch {
 /// Draws its children as one picture.
 @preconcurrency @MainActor open class SKEffectNode: SKNode {
   open var shouldEnableEffects = true, shouldRasterize = false, shouldCenterFilter = true, blendMode = SKBlendMode.alpha
-  open var shader: SKShader?
+  open var shader: SKShader?, filter: CIFilter?
+  /// Pulls its children's picture out of shape
+  open var warpGeometry: SKWarpGeometry?, subdivisionLevels = 0
   override func blank() -> SKNode { SKEffectNode() }
   override func take(_ other: SKNode) {
     super.take(other)
     guard let other = other as? SKEffectNode else { return }
     (shouldEnableEffects, shouldRasterize, shouldCenterFilter, blendMode, shader) = (other.shouldEnableEffects, other.shouldRasterize, other.shouldCenterFilter, other.blendMode, other.shader)
+    (filter, warpGeometry, subdivisionLevels) = (other.filter?.copy() as? CIFilter, other.warpGeometry, other.subdivisionLevels)
   }
 }
 

@@ -39,7 +39,8 @@ import UIKit
     guard let other = other as? SKSpriteNode else { return }
     (texture, color) = (other.texture, other.color)
     (colorBlendFactor, blendMode, anchorPoint, centerRect, base) = (other.colorBlendFactor, other.blendMode, other.anchorPoint, other.centerRect, other.base)
-    (warpGeometry, subdivisionLevels) = (other.warpGeometry, other.subdivisionLevels)
+    (warpGeometry, subdivisionLevels, shader, normalTexture) = (other.warpGeometry, other.subdivisionLevels, other.shader, other.normalTexture)
+    (lightingBitMask, shadowCastBitMask, shadowedBitMask) = (other.lightingBitMask, other.shadowCastBitMask, other.shadowedBitMask)
   }
 
   override var contentBounds: CGRect { CGRect(x: -anchorPoint.x * base.width, y: -anchorPoint.y * base.height, width: base.width, height: base.height) }
@@ -50,6 +51,10 @@ import UIKit
       isWarping = true; defer { isWarping = false }; return grid.draw(bounds, in: context) { draw($0, alpha: alpha) }
     }
     context.setBlendMode(_SKOverlay.painting && texture == nil && blendMode == .add ? .normal : blendMode.cg)
+    if let shader {
+      let c = rgba(color), f = texture == nil ? 1 : Float(min(max(colorBlendFactor, 0), 1)), all = SIMD4<Float>(repeating: 1 - f) + SIMD4<Float>(c) * f
+      if ShaderPainter.draw(shader, self, texture: texture, mix: SIMD4(all.x * all.w, all.y * all.w, all.z * all.w, all.w) * Float(alpha), in: bounds, context) { return }
+    }
     guard let texture else {
       context.setAlpha(alpha); context.setFillColor(color.cgColor); context.fill(bounds)
       return
@@ -126,6 +131,7 @@ import UIKit
     guard let other = other as? SKShapeNode else { return }
     (path, fillColor, strokeColor, lineWidth, glowWidth) = (other.path, other.fillColor, other.strokeColor, other.lineWidth, other.glowWidth)
     (lineCap, lineJoin, blendMode, fillTexture) = (other.lineCap, other.lineJoin, other.blendMode, other.fillTexture)
+    (strokeTexture, fillShader, strokeShader, miterLimit) = (other.strokeTexture, other.fillShader, other.strokeShader, other.miterLimit)
   }
 
   override var contentBounds: CGRect {
@@ -135,11 +141,19 @@ import UIKit
   override func draw(_ context: CGContext, alpha: CGFloat) {
     guard let path else { return }
     context.setBlendMode(blendMode.cg); context.setAlpha(alpha)
-    if let image = fillTexture?.tinted(SIMD3(rgba(fillColor).x, rgba(fillColor).y, rgba(fillColor).z)) {
+    func premultiplied(_ color: UIColor) -> SIMD4<Float> { let c = rgba(color); return SIMD4(c.x * c.w, c.y * c.w, c.z * c.w, c.w) * Float(alpha) }
+    func shaded(_ shader: SKShader, _ texture: SKTexture?, _ color: UIColor, _ box: CGRect, _ track: ShaderPainter.Path? = nil) -> Bool {
+      context.saveGState(); defer { context.restoreGState() }
+      context.addPath(path); if track != nil { context.replacePathWithStrokedPath() }; context.clip()
+      return ShaderPainter.draw(shader, self, texture: texture, mix: premultiplied(color), in: box, context, path: track)
+    }
+    if let fillShader, shaded(fillShader, fillTexture, fillColor, path.boundingBoxOfPath) {
+    } else if let image = fillTexture?.tinted(SIMD3(rgba(fillColor).x, rgba(fillColor).y, rgba(fillColor).z)) {
       context.saveGState(); context.addPath(path); context.clip(); context.draw(image, in: path.boundingBoxOfPath); context.restoreGState()
     } else if fillColor.cgColor.alpha > 0 { context.addPath(path); context.setFillColor(fillColor.cgColor); context.fillPath() }
-    guard strokeColor.cgColor.alpha > 0, lineWidth > 0 || glowWidth > 0 else { return }
-    context.setLineCap(lineCap); context.setLineJoin(lineJoin); context.setMiterLimit(miterLimit)
+    guard strokeColor.cgColor.alpha > 0 || strokeShader != nil, lineWidth > 0 || glowWidth > 0 else { return }
+    context.setLineCap(lineCap); context.setLineJoin(lineJoin); context.setMiterLimit(miterLimit); context.setLineWidth(max(lineWidth, 1))
+    if let strokeShader, shaded(strokeShader, strokeTexture, strokeColor, contentBounds, .init(path)) { return }
     if glowWidth > 0 {
       context.saveGState(); context.setShadow(offset: .zero, blur: glowWidth * 2, color: strokeColor.cgColor)
       context.setLineWidth(max(lineWidth, 1)); context.setStrokeColor(strokeColor.cgColor); context.addPath(path); context.strokePath(); context.restoreGState()

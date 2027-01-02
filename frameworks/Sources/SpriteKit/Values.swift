@@ -132,30 +132,5 @@ open class SKKeyframeSequence: NSObject, NSCopying {
 }
 
 public enum SKUniformType: Int, Sendable { case none, float, floatVector2, floatVector3, floatVector4, floatMatrix2, floatMatrix3, floatMatrix4, texture }
-open class SKUniform: NSObject {
-  public let name: String
-  open var uniformType = SKUniformType.none, floatValue: Float = 0, textureValue: SKTexture?
-  open var vectorFloat2Value = SIMD2<Float>(), vectorFloat3Value = SIMD3<Float>(), vectorFloat4Value = SIMD4<Float>()
-  public init(name: String) { self.name = name }
-  public convenience init(name: String, float value: Float) { self.init(name: name); floatValue = value; uniformType = .float }
-  public convenience init(name: String, texture: SKTexture?) { self.init(name: name); textureValue = texture; uniformType = .texture }
-  public convenience init(name: String, vectorFloat2 value: SIMD2<Float>) { self.init(name: name); vectorFloat2Value = value; uniformType = .floatVector2 }
-  public convenience init(name: String, vectorFloat3 value: SIMD3<Float>) { self.init(name: name); vectorFloat3Value = value; uniformType = .floatVector3 }
-  public convenience init(name: String, vectorFloat4 value: SIMD4<Float>) { self.init(name: name); vectorFloat4Value = value; uniformType = .floatVector4 }
-}
-/// Kept but not run: nodes with a shader show their normal picture.
-open class SKShader: NSObject {
-  open var source: String?, uniforms: [SKUniform] = []
-  public override init() {}
-  public init(source: String) { self.source = source }
-  public init(source: String, uniforms: [SKUniform]) { self.source = source; self.uniforms = uniforms }
-  public convenience init(fileNamed name: String) {
-    let base = name.hasSuffix(".fsh") ? String(name.dropLast(4)) : name
-    self.init(source: Bundle.main.url(forResource: base, withExtension: "fsh").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "")
-  }
-  open func addUniform(_ uniform: SKUniform) { uniforms.append(uniform) }
-  open func uniformNamed(_ name: String) -> SKUniform? { uniforms.first { $0.name == name } }
-  open func removeUniformNamed(_ name: String) { uniforms.removeAll { $0.name == name } }
-}
 
 public typealias SKColor = UIColor

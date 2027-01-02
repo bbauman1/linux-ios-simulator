@@ -67,13 +67,14 @@ import UIKit
       number(node.transform); all.combine(node.alpha); all.combine(node.zPosition); all.combine(node.children.count)
       switch node {
       case let n as SKSpriteNode:
-        if n.warpGeometry != nil { known = false }
+        if n.warpGeometry != nil || n.shader != nil { known = false }
         object(n.texture); all.combine(n.color); all.combine(n.colorBlendFactor); all.combine(n.blendMode)
         for v in [n.size.width, n.size.height, n.anchorPoint.x, n.anchorPoint.y, n.centerRect.minX, n.centerRect.minY, n.centerRect.width, n.centerRect.height] { all.combine(v) }
       case let n as SKLabelNode:
         all.combine(n.text); all.combine(n.attributedText); all.combine(n.fontName); all.combine(n.fontColor); all.combine(n.color); all.combine(n.blendMode); all.combine(n.numberOfLines)
         for v in [n.fontSize, n.preferredMaxLayoutWidth, n.colorBlendFactor, CGFloat(n.horizontalAlignmentMode.rawValue), CGFloat(n.verticalAlignmentMode.rawValue), CGFloat(n.lineBreakMode.rawValue)] { all.combine(v) }
       case let n as SKShapeNode:
+        if n.fillShader != nil || n.strokeShader != nil { known = false }
         object(n.path); object(n.fillTexture); object(n.strokeTexture); all.combine(n.fillColor); all.combine(n.strokeColor); all.combine(n.blendMode)
         let box = n.path?.boundingBox ?? .zero
         for v in [n.lineWidth, n.glowWidth, n.miterLimit, CGFloat(n.lineCap.rawValue), CGFloat(n.lineJoin.rawValue), box.minX, box.minY, box.width, box.height] { all.combine(v) }

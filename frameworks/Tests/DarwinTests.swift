@@ -74,6 +74,18 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     var times = task_thread_times_info(); small = mach_msg_type_number_t(MemoryLayout<task_thread_times_info>.size / 4)
     let timed = withUnsafeMutablePointer(to: &times) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(small)) { task_info(mach_task_self_, task_flavor_t(TASK_THREAD_TIMES_INFO), $0, &small) } }
     check(timed == KERN_SUCCESS && times.user_time.seconds + times.user_time.microseconds + times.system_time.microseconds > 0, "thread times")
+    // Threads, as apps add up their use of the processor
+    var list: thread_act_array_t?, threads: mach_msg_type_number_t = 0
+    let spinUntil = Date().addingTimeInterval(0.15); while Date() < spinUntil {}
+    same(task_threads(mach_task_self_, &list, &threads), KERN_SUCCESS, "task_threads"); check(threads >= 1, "threads")
+    var total = 0
+    for i in 0..<Int(threads) {
+      var info = [integer_t](repeating: 0, count: Int(THREAD_INFO_MAX)), length = mach_msg_type_number_t(THREAD_INFO_MAX)
+      same(thread_info(list![i], thread_flavor_t(THREAD_BASIC_INFO), &info, &length), KERN_SUCCESS, "thread_info"); total += Int(info[4])
+    }
+    check(total > 100 && total <= 1000 * Int(threads), "the threads' use of the processor: \(total)")
+    same(vm_deallocate(mach_task_self_, vm_address_t(bitPattern: list), vm_size_t(threads) * 4), KERN_SUCCESS, "vm_deallocate")
+    check(__sinpi(1) == 0 && __sinpi(0.5) == 1 && __cospi(1.5) == 0 && abs(__sinpi(1.0 / 6) - 0.5) < 1e-12, "sinpi")
     var host = vm_statistics64(), hostCount = mach_msg_type_number_t(MemoryLayout<vm_statistics64>.size / 4)
     let hostResult = withUnsafeMutablePointer(to: &host) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(hostCount)) {
       host_statistics64(mach_host_self(), HOST_VM_INFO64, $0, &hostCount) } }
