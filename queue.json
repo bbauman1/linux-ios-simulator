@@ -1,6 +1,15 @@
 {
  "waiting": [
   {
+   "pr": 1000432,
+   "branch": "apps/objc-again",
+   "sha": "9488dbfe03e20f43f676596cb1949805ffe99ea8",
+   "title": "Apps with Objective-C packages build again",
+   "body": "Apps with Objective-C packages stopped building on main. With that compiler, 23 frameworks were missing and Firebase didn't compile:\n\n- mach.h and Darwin.h both declared vm_allocate and vm_deallocate. Darwin's are used where it is there, and give shared memory, which vm_remap needs\n- Network uses Interfaces.swift, which Foundation for that compiler left out\n- ModelIO: methods whose result inherits from a generic class can't be in Objective-C\n- PaperKit's private `editing` hid UIViewController's; RealityKit didn't import Metal; PHASE's `new()` replaces NSObject's\n\nChecked by compiling all of them with the Objective-C compiler. Builds on apps/more-gaps.",
+   "since": 1798896753.6039534,
+   "hurry": true
+  },
+  {
    "pr": 1000421,
    "branch": "rendering/engine",
    "sha": "0eec1ac4888ef626238dbe662402ed5702dfbd22",
@@ -189,14 +198,6 @@
    "body": "Measured on new pictures from iOS 27.2 (in the test apps' reference folders):\n\n- The glass around a single symbol in a bar is 12 points wider than the symbol, and a circle if that is less than 44 (48 in the bottom bar). Ours was 20 points wider.\n- With `toolbarColorScheme`, the chosen tab is black or white even if the app has a tint.\n- Labels on tinted buttons in bars turn black only from a brightness of about 0.77.\n- The status bar turns light a little earlier on dark pages.\n- Gray text on thin material has its own numbers.\n\nMore apps build unedited:\n\n- Image I/O's names work as keys of Core Image's options (`kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption`).\n- ContactsUI and Contacts no longer both declare `CNContactProperty`.\n- `Slider` takes `neutralValue` or `enabledBounds` without a `currentValueLabel`.\n- The delegate of VisionKit's document camera runs on the main actor.\n\nTest apps 14 have new pages: wide symbols, tall buttons, bars with a scheme and a tint, tints between white and black labels, and gray text on three more materials.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
    "since": 1798896017.5536706,
    "hurry": false
-  },
-  {
-   "pr": 1000432,
-   "branch": "apps/objc-again",
-   "sha": "9488dbfe03e20f43f676596cb1949805ffe99ea8",
-   "title": "Apps with Objective-C packages build again",
-   "body": "Apps with Objective-C packages stopped building on main. With that compiler, 23 frameworks were missing and Firebase didn't compile:\n\n- mach.h and Darwin.h both declared vm_allocate and vm_deallocate. Darwin's are used where it is there, and give shared memory, which vm_remap needs\n- Network uses Interfaces.swift, which Foundation for that compiler left out\n- ModelIO: methods whose result inherits from a generic class can't be in Objective-C\n- PaperKit's private `editing` hid UIViewController's; RealityKit didn't import Metal; PHASE's `new()` replaces NSObject's\n\nChecked by compiling all of them with the Objective-C compiler. Builds on apps/more-gaps.",
-   "since": 1798896753.6039534
   }
  ],
  "refused": {
