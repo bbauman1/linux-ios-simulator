@@ -1,6 +1,7 @@
 #import <Foundation/Foundation.h>
 #ifndef __swift__
 #import <CoreFoundation/CoreFoundation.h>
+#import <CoreGraphics/CoreGraphics.h>
 #define COREVIDEO_SUPPORTS_COLORSPACE 1
 #define COREVIDEO_SUPPORTS_DIRECT3D 0
 #define COREVIDEO_SUPPORTS_DISPLAYLINK 0
