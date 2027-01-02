@@ -146,3 +146,6 @@ public let O_EVTONLY: Int32 = O_RDONLY
 @_alwaysEmitIntoClient public func sysconf(_ name: Int) -> Int { sysconf(Int32(truncatingIfNeeded: name)) }
 @_alwaysEmitIntoClient public func pathconf(_ path: UnsafePointer<CChar>!, _ name: Int) -> Int { pathconf(path, Int32(truncatingIfNeeded: name)) }
 @_alwaysEmitIntoClient public func fpathconf(_ file: Int32, _ name: Int) -> Int { fpathconf(file, Int32(truncatingIfNeeded: name)) }
+
+/// C keeps the names of this argument apart from its type.
+public func getrusage(_ who: __rusage_who, _ usage: UnsafeMutablePointer<rusage>!) -> Int32 { Glibc.getrusage(Int32(truncatingIfNeeded: who.rawValue), usage) }

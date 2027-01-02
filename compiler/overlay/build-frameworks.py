@@ -279,7 +279,9 @@ if fresh:
         modules('libxml'); shutil.copytree('/usr/include/libxml2/libxml', f'{inc}/libxml', dirs_exist_ok=True)
 
 def build(n):
-    d = f'{tmp}/{n}'; shutil.rmtree(d, ignore_errors=True); shutil.copytree(folder(n), d); log = open(f'{tmp}/{n}.log', 'w')
+    d = f'{tmp}/{n}'; shutil.rmtree(d, ignore_errors=True); shutil.copytree(folder(n), d)
+    if n == 'CFNetwork': os.remove(d + '/Hosts.swift')   # Foundation has it
+    log = open(f'{tmp}/{n}.log', 'w')
     try: extra = SPECIAL.get(n, list)()
     except subprocess.CalledProcessError as e: log.write(f'{e}: error: {e.stderr or ""}'); return False
     if extra is None: return True
