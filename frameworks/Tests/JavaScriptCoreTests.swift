@@ -52,6 +52,49 @@ final class Thing { let name: String; init(_ name: String) { self.name = name };
     same(Thing.gone, 2, "all freed"); let other = JSContext(virtualMachine: js.virtualMachine)!; other.evaluateScript("var x = 5"); check(js.evaluateScript("typeof x").toString() == "undefined", "apart"); js.setObject(other.evaluateScript("({y: 6})"), forKeyedSubscript: "shared" as NSString); same(js.evaluateScript("shared.y").toInt32(), 6, "shared")
     js.evaluateScript("var n = 0"); await withTaskGroup(of: Void.self) { group in for _ in 0..<8 { group.addTask { for _ in 0..<200 { _ = js.evaluateScript("n = n + 1; ({a: [n]})").toDictionary() } } } }; same(js.evaluateScript("n").toInt32(), 1600, "many threads")
     let start = Date(); js.evaluateScript("function fib(n) { return n < 2 ? n : fib(n - 1) + fib(n - 2) }; fib(25)"); print("  fib(25) in \(Int(Date().timeIntervalSince(start) * 1000)) ms")
+    #if SIM_OBJC_RUNTIME
+    exports()
+    #endif
     finish("JavaScriptCore")
   }
 }
+
+#if SIM_OBJC_RUNTIME
+@objc protocol Named: JSExport { var name: String { get set }; var size: Double { get } }
+@objc protocol Pet: Named {
+  var isTame: Bool { get }; var owner: String? { get }
+  func add(_ whole: Int, to part: Double) -> Double
+  func tell(_ value: JSValue, loud: Bool) -> String
+  func write(_ text: String?, more: [String: Any]?, number: NSNumber) -> String
+  func half(_ number: Float) -> Float
+  func later() -> JSValue
+  @objc optional func missing()
+  static func make(_ name: String) -> Pet
+}
+final class Cat: NSObject, Pet {
+  nonisolated(unsafe) static var gone = 0
+  @objc var name = "Mia"; var size = 2.5, isTame = true, owner: String?; @objc let secret = 1
+  func add(_ whole: Int, to part: Double) -> Double { Double(whole) + part }
+  func tell(_ value: JSValue, loud: Bool) -> String { value.forProperty("word").toString() + (loud ? "!" : "") }
+  func write(_ text: String?, more: [String: Any]?, number: NSNumber) -> String { "\(text ?? "none") \(more?.count ?? -1) \(number)" }
+  func half(_ number: Float) -> Float { number / 2 }
+  func later() -> JSValue { JSValue(newPromiseIn: JSContext.current()) { done, _ in done!.call(withArguments: [["a": 1]]) } }
+  class func make(_ name: String) -> Pet { let new = Cat(); new.name = name; return new }
+  deinit { Cat.gone += 1 }
+}
+/// Scripts see what a protocol adds to JSExport, and nothing else.
+func exports() {
+  do {
+    let js = JSContext()!, cat = Cat(); js.setObject(cat, forKeyedSubscript: "cat" as NSString); js.setObject(Cat.self, forKeyedSubscript: "Cat" as NSString)
+    func text(_ script: String) -> String { js.evaluateScript(script).toString() }
+    same(text("cat.name + cat.size + cat.isTame + cat.owner + cat.secret"), "Mia2.5truenullundefined", "properties"); js.evaluateScript("cat.name = 'Tom'"); same(cat.name, "Tom", "a property set")
+    same(text("cat.addTo(3, 1.5) + cat.half(5)"), "7", "numbers"); same(text("cat.tellLoud({word: 'hi'}, true)"), "hi!", "a value as it is")
+    same(text("cat.writeMoreNumber(5, {a: 1}, 7)"), "5 1 7", "objects"); same(text("cat.writeMoreNumber(null, undefined, 2)"), "none -1 2", "no objects")
+    same(text("typeof cat.missing + typeof cat.toString"), "undefinedfunction", "only what the class has"); same(text("Cat.make('New').name"), "New", "a method of the class")
+    js.evaluateScript("var got; cat.later().then(x => { got = x.a })"); same(js.objectForKeyedSubscript("got").toInt32(), 1, "a promise")
+    js.evaluateScript("cat.addTo.call({}, 1)"); check(js.exception?.toString().hasPrefix("TypeError") == true, "called on another object")
+    check(js.objectForKeyedSubscript("cat").toObject() as AnyObject === cat, "the same object")
+  }
+  same(Cat.gone, 2, "exported objects freed")
+}
+#endif
