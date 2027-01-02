@@ -138,6 +138,6 @@ extension Animation {
     static let rest = Animation.spring(response: 2 * .pi / 8, dampingFraction: 1)
 }
 extension AnyTransition {
-    /// The title and buttons of a bar are gone long before its search field has taken their place. That they come back as late is a guess.
+    /// The title and buttons of a bar are gone long before its search field has taken their place. That they come back as late is a guess, and so is all of it on glass.
     static var beforeSearch: AnyTransition { .asymmetric(insertion: .opacity.animation(.linear(duration: 0.07).delay(0.23)), removal: .opacity.animation(.linear(duration: 0.07))) }
 }

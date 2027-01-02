@@ -596,6 +596,8 @@ private struct NavigationBarHost: View {
                 .transformPreference(StatusBarKey.self) { if isOverContent, let scheme = content.scheme { $0.scheme = scheme } }
                 // On iPhones with a Dynamic Island the bar starts a little above the safe area.
                 .padding(.top, isInSheet || usesGlass || hasSmallTitles || isWide ? 0 : -5 - 1 / 3)
+                // With the field at the bottom, a search takes the whole bar away.
+                .transition(floats ? .beforeSearch : .opacity)
         } else if !content.isHidden, let search = content.search, let scopes = content.scopes {
             // The field is at the bottom, and the choice stays at the top.
             ScopeBar(scopes: scopes, search: search).padding(.top, 8)
@@ -838,7 +840,7 @@ struct NavigationBar: View {
             .frame(height: isInSheet && !usesGlass ? 56 : isPad ? 50 : 44)
             .frame(height: topTabsHeight > 0 && !usesGlass ? topTabsHeight : nil, alignment: .top)
             .padding(EdgeInsets(top: usesGlass && isInSheet ? (isWide ? 10 : 16) : 0, leading: 0, bottom: usesGlass ? 10 : 0, trailing: 0))
-            .transition(usesGlass ? .opacity : .beforeSearch)
+            .transition(.beforeSearch)
             }
             if isLarge, collapsed < titleHeight - 1, let title = bar.title {
                 // Measured on iOS 27.2. The subtitle reaches into the title's line.
@@ -857,7 +859,7 @@ struct NavigationBar: View {
                     .frame(height: collapsed > 0 ? titleHeight - collapsed : (isWide || hasWindowButtons) && !typeSize.isAccessibilitySize ? titleHeight : nil, alignment: .bottom).clipped()
                     // It comes down with a page that is pulled down.
                     .offset(y: search.pull.get())
-                    .transition(usesGlass ? .opacity : .beforeSearch)
+                    .transition(.beforeSearch)
             }
             if let content = bar.search, !floats, !hasInlineSearch, fold < search.searchHeight {
                 // Searching replaces the title and buttons until Cancel.
