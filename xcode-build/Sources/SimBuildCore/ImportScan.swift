@@ -68,6 +68,7 @@ public struct ImportReport: Codable {
             return condition.split(separator: "||").contains { $0.split(separator: "&&").allSatisfy { term in
                 let isNegated = term.hasPrefix("!"), name = term.drop { $0 == "!" }
                 if name.hasPrefix("os("), name.hasSuffix(")") { return (name == "os(iOS)") != isNegated }
+                if name == "DEBUG" { return !isNegated }  // apps are built for debugging
                 return !isNegated && ["UIKit", "SwiftUI", "Foundation", "Network", "CryptoKit"].contains { name == "canImport(\($0))" }
             } }
         }

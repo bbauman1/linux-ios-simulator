@@ -187,7 +187,7 @@ public func CFHostCreateWithName(_ a: CFAllocator?, _ b: CFString) -> Unmanaged<
 public func CFHostGetAddressing(_ a: CFHost, _ b: UnsafeMutablePointer<DarwinBoolean>?) -> Unmanaged<CFArray>? { _idle(); return nil }
 public func CFHostGetNames(_ a: CFHost, _ b: UnsafeMutablePointer<DarwinBoolean>?) -> Unmanaged<CFArray>? { _idle(); return nil }
 public func CFHostGetReachability(_ a: CFHost, _ b: UnsafeMutablePointer<DarwinBoolean>?) -> Unmanaged<CFData>? { _idle(); return nil }
-public func CFHostGetTypeID() -> CFTypeID { _missing("CFHostGetTypeID") }
+public func CFHostGetTypeID() -> CFTypeID { _cfTypeID(of: CFHost.self) }
 public func CFHostScheduleWithRunLoop(_ a: CFHost, _ b: CFRunLoop, _ c: CFString) { _idle() }
 public func CFHostStartInfoResolution(_ a: CFHost, _ b: CFHostInfoType, _ c: UnsafeMutablePointer<CFStreamError>?) -> Bool { _idle(); return false }
 public func CFHostUnscheduleFromRunLoop(_ a: CFHost, _ b: CFRunLoop, _ c: CFString) { _idle() }
@@ -235,7 +235,7 @@ public func CFHTTPAuthenticationCopyDomains(_ a: CFHTTPAuthentication) -> Unmana
 public func CFHTTPAuthenticationCopyMethod(_ a: CFHTTPAuthentication) -> Unmanaged<CFString> { _missing("CFHTTPAuthenticationCopyMethod") }
 public func CFHTTPAuthenticationCopyRealm(_ a: CFHTTPAuthentication) -> Unmanaged<CFString> { _missing("CFHTTPAuthenticationCopyRealm") }
 public func CFHTTPAuthenticationCreateFromResponse(_ a: CFAllocator?, _ b: CFHTTPMessage) -> Unmanaged<CFHTTPAuthentication> { _missing("CFHTTPAuthenticationCreateFromResponse") }
-public func CFHTTPAuthenticationGetTypeID() -> CFTypeID { _missing("CFHTTPAuthenticationGetTypeID") }
+public func CFHTTPAuthenticationGetTypeID() -> CFTypeID { _cfTypeID(of: CFHTTPAuthentication.self) }
 public func CFHTTPAuthenticationIsValid(_ a: CFHTTPAuthentication, _ b: UnsafeMutablePointer<CFStreamError>?) -> Bool { _idle(); return false }
 public func CFHTTPAuthenticationRequiresAccountDomain(_ a: CFHTTPAuthentication) -> Bool { _idle(); return false }
 public func CFHTTPAuthenticationRequiresOrderedRequests(_ a: CFHTTPAuthentication) -> Bool { _idle(); return false }
@@ -264,7 +264,7 @@ public func CFNetDiagnosticCreateWithURL(_ a: CFAllocator, _ b: CFURL) -> Unmana
 public func CFNetDiagnosticSetName(_ a: CFNetDiagnostic, _ b: CFString) { _idle() }
 public func CFNetServiceBrowserInvalidate(_ a: CFNetServiceBrowser) { _idle() }
 public func CFNetServiceBrowserScheduleWithRunLoop(_ a: CFNetServiceBrowser, _ b: CFRunLoop, _ c: CFString) { _idle() }
-public func CFNetServiceBrowserGetTypeID() -> CFTypeID { _missing("CFNetServiceBrowserGetTypeID") }
+public func CFNetServiceBrowserGetTypeID() -> CFTypeID { _cfTypeID(of: CFNetServiceBrowser.self) }
 public func CFNetServiceBrowserSearchForDomains(_ a: CFNetServiceBrowser, _ b: Bool, _ c: UnsafeMutablePointer<CFStreamError>?) -> Bool { _idle(); return false }
 public func CFNetServiceBrowserSearchForServices(_ a: CFNetServiceBrowser, _ b: CFString, _ c: CFString, _ d: UnsafeMutablePointer<CFStreamError>?) -> Bool { _idle(); return false }
 public func CFNetServiceBrowserStopSearch(_ a: CFNetServiceBrowser, _ b: UnsafeMutablePointer<CFStreamError>?) { _idle() }
@@ -281,8 +281,8 @@ public func CFNetServiceGetPortNumber(_ a: CFNetService) -> Int32 { _idle(); ret
 public func CFNetServiceGetTXTData(_ a: CFNetService) -> Unmanaged<CFData>? { _idle(); return nil }
 public func CFNetServiceGetTargetHost(_ a: CFNetService) -> Unmanaged<CFString>? { _idle(); return nil }
 public func CFNetServiceGetType(_ a: CFNetService) -> Unmanaged<CFString> { _missing("CFNetServiceGetType") }
-public func CFNetServiceGetTypeID() -> CFTypeID { _missing("CFNetServiceGetTypeID") }
-public func CFNetServiceMonitorGetTypeID() -> CFTypeID { _missing("CFNetServiceMonitorGetTypeID") }
+public func CFNetServiceGetTypeID() -> CFTypeID { _cfTypeID(of: CFNetService.self) }
+public func CFNetServiceMonitorGetTypeID() -> CFTypeID { _cfTypeID(of: CFNetServiceMonitor.self) }
 public func CFNetServiceMonitorInvalidate(_ a: CFNetServiceMonitor) { _idle() }
 public func CFNetServiceMonitorScheduleWithRunLoop(_ a: CFNetServiceMonitor, _ b: CFRunLoop, _ c: CFString) { _idle() }
 public func CFNetServiceMonitorStart(_ a: CFNetServiceMonitor, _ b: CFNetServiceMonitorType, _ c: UnsafeMutablePointer<CFStreamError>?) -> Bool { _idle(); return false }

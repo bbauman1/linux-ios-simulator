@@ -182,6 +182,9 @@ open class AVMetadataItem: NSObject, AVAsynchronousKeyValueLoading, @unchecked S
   open var value: (any NSCopying & NSObjectProtocol)? { item.value }
   open var extendedLanguageTag: String? { item.language }
   open var extraAttributes: [AVMetadataExtraAttributeKey: Any]? { extra }
+  /// What kind of value it holds, by Core Media's names
+  open var dataType: String? { kind ?? (value is NSString ? "com.apple.metadata.datatype.UTF-8" : value is NSData ? "com.apple.metadata.datatype.raw-data" : nil) }
+  fileprivate var kind: String?
   fileprivate var extra: [AVMetadataExtraAttributeKey: Any]?
   open var stringValue: String? { (value as? NSString).map { $0 as String } }
   open var numberValue: NSNumber? { value as? NSNumber }
@@ -201,6 +204,7 @@ open class AVMutableMetadataItem: AVMetadataItem, @unchecked Sendable {
   }
   open override var identifier: AVMetadataIdentifier? { get { item.id } set { item.id = newValue } }
   open override var value: (any NSCopying & NSObjectProtocol)? { get { item.value } set { item.value = newValue } }
+  open override var dataType: String? { get { super.dataType } set { kind = newValue } }
   open override var extendedLanguageTag: String? { get { item.language } set { item.language = newValue } }
   open override var extraAttributes: [AVMetadataExtraAttributeKey: Any]? { get { extra } set { extra = newValue } }
 }
