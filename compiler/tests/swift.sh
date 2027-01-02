@@ -97,6 +97,7 @@ if [ -e "$ov/include/WebKit/WebKit.h" ] && [ -n "${UIKIT_LIB:-}" ] && [ -n "${OB
   HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/objc_frameworks"
   HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/web"
   if [ -e "$ov/include/Metal/Metal.h" ]; then
+    quiet "${C[@]}" -Wno-deprecated-declarations -fsyntax-only metal/Painter.m  # with modules, as most apps are built
     quiet "${C[@]}" -fno-modules -Wno-deprecated-declarations -c metal/Painter.m -o "$O/Painter.o"
     quiet "$SWIFTC" "${F[@]}" -Xcc -I"$ov/include" -Xcc -I"$ov/essentials" -Xcc -I../../objc-frameworks/include -I metal metal/main.swift "$O/Painter.o" \
       -L "$UIKIT_LIB" -L "$OBJC_FRAMEWORKS" -lUIKit -lMediaFrameworks -lCoreFoundation -lswiftMetalPerformanceShaders -Xlinker --allow-shlib-undefined -o "$O/metal"

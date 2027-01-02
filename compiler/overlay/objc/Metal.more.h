@@ -27,6 +27,6 @@ NS_ASSUME_NONNULL_END
 #ifdef __swift__
 @class CAMetalLayer;
 @protocol CAMetalDrawable;
-#elif __has_include(<_Metal_UIKit/_Metal_UIKit.h>)
-#import <_Metal_UIKit/_Metal_UIKit.h>
+#elif __has_include(<_Metal_UIKit/_Metal_UIKitForMetal.h>)
+#import <_Metal_UIKit/_Metal_UIKitForMetal.h>
 #endif

@@ -103,6 +103,8 @@ def shared(n, files=None):
     read = lambda p: open(p).read() if os.path.exists(p) else ''
     return share.Shared({f: re.sub(r'^#if !canImport\(\w+\)\n(?:(?!#(?:else|if|endif)).*\n)*#endif\n', '', open(f).read(), flags=re.M) for f in files or swift_files(folder(n))}, read(f'{here}/objc/{n}.names'), read(own(n)), [shared(o) for o in SHARED[n]], n == 'Metal')
 OBJC |= set(SHARED)
+# Objective-C has what's in this module in the other one's header. Two modules can't import each other.
+INSIDE = {'_Metal_UIKit': 'Metal'}
 # Modules that objc-frameworks/ has for Objective-C code. A header that Swift reads through another one gets only objc/NAME.h, because the rest are C's forms
 # of what the Swift module has.
 IN_C = {'CoreText', 'ImageIO', 'MobileCoreServices'}
@@ -168,6 +170,11 @@ def header(n, files):
             f.write(f'// {n} for Objective-C. The classes are Swift ones.\n#import <Foundation/Foundation.h>\n' + (f'#import <{n}/{n}Types.h>\n' if has else '') + before + f'#import <{n}/{n}-Swift.h>\n')
             if head: f.write('#ifndef __swift__  // Swift has these from its own module.\n' + '\n'.join(head) + '\n#endif\n')
             if os.path.exists(more): f.write(open(more).read())
+        if n in INSIDE:
+            hs = [f'{n}.h', *([f'{n}Types.h'] if has else []), f'{n}-Swift.h']; o = INSIDE[n]
+            whole = ''.join(re.sub(rf'^(@import {o};|#import <({n}|{o})/.*)\n', '', open(f'{d}/{h}').read(), flags=re.M) for h in hs[1:] + hs[:1])
+            with open(f'{d}/{n}For{o}.h', 'w') as f: f.write('#pragma once\n' + before.replace(f'#import <{o}/{o}.h>\n', '') + re.sub(r'^#if __has_include.*\n(#import.*\n)?#endif\n', '', whole, flags=re.M))
+            for h in hs: t = open(f'{d}/{h}').read(); open(f'{d}/{h}', 'w').write(f'#ifdef __swift__\n{t}\n#else\n#import <{o}/{o}.h>\n#endif\n')
         module(f'{n}.h', *([f'{n}Types.h'] if has else []), f'{n}-Swift.h')
     return [*flags, '-emit-objc-header-path', f'{d}/{n}-Swift.h'], finish
 def subclassed(n, text):
