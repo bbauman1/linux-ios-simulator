@@ -88,8 +88,8 @@
    "title": "iPad: what twelve more apps need",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9SiLJAcGa4xzzxkXwn6Qq6J)_\n\nThe third part of running open source iPad apps unedited. What twelve more of them miss:\n\n- **Taps:** a tap that SwiftUI takes is none for a tap recognizer of a UIKit view around it, such as one on a scroll view that ends editing (Productivity-Pro).\n- **Own languages:** subclasses of `Bundle` can be built, and `object_setClass` on a bundle works, which is how apps switch their language (sketchbook-app).\n- **Class names:** `NSStringFromClass` gives nested, private and generic classes a name instead of stopping the app (OwlLuna).\n- **Opened once:** only the view that `ViewThatFits` chooses opens sheets, popovers and alerts. Before, each one it tried did. A crowded bar on iPad works that way, and Productivity-Pro's inspector opened eight times on top of itself.\n- **Turning the screen:** the old `UIDevice` way does nothing, as since iOS 16, instead of stopping the app (sketchbook-app).\n- **Bars on iPad:** the small view below the tabs isn't dimmed by an open sidebar (Apple's picture: 2.2% of pixels apart before, 0.4% now). A bar with the editor role shows its main item once.\n- **SwiftUI:** preferences that are handed over unread (`_delay`, `_force`), and no second capsule behind a sidebar row with a background of its own.\n- **UIKit:** `UIUpdateLink` with phases, and estimated touches.\n- **Foundation and the C library:** where Markdown comes from in its source, aliases, the trash, paths with a tilde, `statfs`, a thread's stack, sine and cosine together.\n- **Project builder:** compiled frameworks without a module map, OpenSSL from Linux, compiled frameworks that need one from another package, two copies of one package with the same C module, and generic code for `BitwiseCopyable` points, which needs the Objective-C compiler.\n\nMost have a test. Not the last three in the project builder, and not the editor's bar, which was looked at by eye.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6qwi5P7MAP5JYpK34N",
    "since": 1798888917.4744408,
-   "ok": "d3780dfc2a7a5ead45c8dcd69196ec636bf3a505",
-   "on": "5042144bf456bf281b9c162b5490d4c9f6b0b742",
+   "ok": "3648c3016391365869cba7b486a8a4d15fd658c3",
+   "on": "194cee95dc1bce0bd63a1f2beecbd4b5b88015a5",
    "hurry": false
   },
   {
@@ -278,8 +278,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798898036.127115,
-  "beat": 1798898036.127115
+  "since": 1798898044.983161,
+  "beat": 1798898044.983161
  },
  "limit": 8,
  "runs": [
@@ -310,18 +310,6 @@
    ],
    "since": 1798896476.9750202,
    "beat": 1798898017.1196206
-  },
-  {
-   "by": "728e358e",
-   "kind": "check",
-   "prs": [
-    1000398
-   ],
-   "shas": [
-    "3648c3016391365869cba7b486a8a4d15fd658c3"
-   ],
-   "since": 1798896511.5801885,
-   "beat": 1798897936.8025057
   },
   {
    "by": "9daea973",
