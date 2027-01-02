@@ -785,10 +785,90 @@ UIView *SIMViewOfTab(id tab) {
 - (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)p { _chosen(_pages[(NSUInteger)p.row]); }
 @end
 
+/// Opens from Edit in the "More" list: all tabs that may move, above the bar that they are dragged to.
+/// There is no picture of Apple's page yet, so its sizes are a guess.
+@interface _UITabArrangeItem : UIView
+@property(nonatomic, strong) UIViewController *page;
+@end
+@implementation _UITabArrangeItem
+- (instancetype)initWithPage:(UIViewController *)c {
+  if ((self = [super initWithFrame:CGRectMake(0, 0, 76, 60)])) {
+    _page = c;
+    UITabBarItem *item = c.tabBarItem;
+    UIImage *image = Glass() || item.simFills ? item.image.simFilled : item.image;
+    if (image.symbolImage) image = [image imageByApplyingSymbolConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:22 weight:UIImageSymbolWeightMedium]];
+    UIImageView *i = [[UIImageView alloc] initWithImage:image];
+    i.frame = CGRectMake(20, 2, 36, 36);
+    i.contentMode = image.symbolImage ? UIViewContentModeCenter : UIViewContentModeScaleAspectFit;
+    UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(0, 42, 76, 14)];
+    l.text = item.title;
+    l.font = [UIFont systemFontOfSize:11 weight:UIFontWeightMedium];
+    l.textAlignment = NSTextAlignmentCenter;
+    for (UIView *v in @[ i, l ]) [self addSubview:v];
+    self.accessibilityLabel = item.accessibilityLabel ?: item.title;
+  }
+  return self;
+}
+- (BOOL)isAccessibilityElement { return YES; }
+- (NSString *)simAccessibilityRole { return @"button"; }
+@end
+
+@interface _UITabArrangeController : UIViewController
+@property(nonatomic, copy) NSArray<UIViewController *> *movable;
+@property(nonatomic, copy) void (^dropped)(UIViewController *page, CGPoint inWindow);
+@property(nonatomic, copy) dispatch_block_t finished;
+@end
+@implementation _UITabArrangeController { NSMutableArray<_UITabArrangeItem *> *_items; UILabel *_hint; _UITabArrangeItem *_carried; }
+- (void)viewDidLoad {
+  [super viewDidLoad];
+  self.view.backgroundColor = UIColor.systemBackgroundColor;
+  _items = [NSMutableArray new];
+  for (UIViewController *c in _movable) {
+    _UITabArrangeItem *i = [[_UITabArrangeItem alloc] initWithPage:c];
+    [i addGestureRecognizer:[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(simCarry:)]];
+    [_items addObject:i];
+    [self.view addSubview:i];
+  }
+  _hint = [UILabel new];
+  _hint.text = @"Drag the icons to\norganize tabs.";
+  _hint.numberOfLines = 2;
+  _hint.textAlignment = NSTextAlignmentCenter;
+  _hint.textColor = UIColor.secondaryLabelColor;
+  _hint.font = [UIFont systemFontOfSize:17];
+  [self.view addSubview:_hint];
+}
+- (void)viewDidLayoutSubviews {
+  [super viewDidLayoutSubviews];
+  CGFloat w = self.view.bounds.size.width, top = self.view.safeAreaInsets.top + 20, cell = (w - 32) / 4;
+  for (NSUInteger n = 0; n < _items.count; n++) {
+    NSUInteger column = self.view.simRTL ? 3 - n % 4 : n % 4;
+    _items[n].center = CGPointMake(16 + cell * (column + 0.5), top + 30 + 84 * (n / 4));
+  }
+  _hint.frame = CGRectMake(16, top + 84 * ((_items.count + 3) / 4) + 24, w - 32, 44);
+}
+- (void)simCarry:(UIPanGestureRecognizer *)g {
+  UIView *over = self.view.window;
+  CGPoint p = [g locationInView:over];
+  if (g.state == UIGestureRecognizerStateBegan) {
+    _carried = [[_UITabArrangeItem alloc] initWithPage:((_UITabArrangeItem *)g.view).page];
+    _carried.transform = CGAffineTransformMakeScale(1.2, 1.2);
+    _carried.userInteractionEnabled = NO;
+    [over addSubview:_carried];
+  }
+  _carried.center = CGPointMake(p.x, p.y - 20);
+  if (g.state == UIGestureRecognizerStateBegan || g.state == UIGestureRecognizerStateChanged) return;
+  UIViewController *c = _carried.page;
+  [_carried removeFromSuperview];
+  _carried = nil;
+  if (c && g.state == UIGestureRecognizerStateEnded) _dropped(c, p);
+}
+- (void)simDone { _finished(); }
+@end
+
 @interface UITabBarController () <UINavigationControllerDelegate>
 @end
 @implementation UITabBarController { NSHashTable<UITabBarItem *> *_visited; NSInteger _batch; BOOL _batchChanged; CGFloat _kept; __weak UIViewController *_keptBy; dispatch_block_t _endSwitch; __weak UIViewController *_inFront;  // whose view is in the container
-  UINavigationController *_more; _UIMoreListController *_moreList; UITabBarItem *_moreItem; BOOL _inMore; UIViewController *_lent; __weak UIViewController *_lastOfMore; NSArray<UIViewController *> *_lentStack; UITabBarControllerSidebar *_sidebar; UIView *_container; UIView *_carrier; NSUInteger _index; CGFloat _scrolled; UITabBarItem *_last; UISearchBar *_field; BOOL _starts; SIMTopTabs *_top; SIMTabSidebar *_side; UIControl *_shade; int _turn; }
+  UINavigationController *_more; _UIMoreListController *_moreList; UITabBarItem *_moreItem; BOOL _inMore; UINavigationController *_arranging; NSMutableArray<UIViewController *> *_order; UIViewController *_lent; __weak UIViewController *_lastOfMore; NSArray<UIViewController *> *_lentStack; UITabBarControllerSidebar *_sidebar; UIView *_container; UIView *_carrier; NSUInteger _index; CGFloat _scrolled; UITabBarItem *_last; UISearchBar *_field; BOOL _starts; SIMTopTabs *_top; SIMTabSidebar *_side; UIControl *_shade; int _turn; }
 - (UIViewController *)childViewControllerForStatusBarStyle { return self.selectedViewController; }
 - (UIViewController *)childViewControllerForStatusBarHidden { return self.selectedViewController; }
 @synthesize viewControllers = _viewControllers;
@@ -1139,8 +1219,79 @@ UIView *SIMViewOfTab(id tab) {
 - (NSUInteger)selectedIndex { return _index; }
 #pragma mark More
 - (void)setCustomizableViewControllers:(NSArray *)c { _customizableViewControllers = [c copy]; [self simOfferEdit]; }
-// The page for arranging the tabs isn't there yet.
-- (void)simOfferEdit { _moreList.navigationItem.rightBarButtonItem = _customizableViewControllers.count ? [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemEdit target:nil action:NULL] : nil; }
+- (void)simOfferEdit { _moreList.navigationItem.rightBarButtonItem = _customizableViewControllers.count ? [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemEdit target:self action:@selector(simArrange)] : nil; }
+// The bar stays in front and shows each change. The pages themselves move when the person is done.
+- (void)simArrange {
+  if (_arranging) return;
+  NSMutableArray *movable = [NSMutableArray new];
+  for (UIViewController *c in _viewControllers) if ([_customizableViewControllers containsObject:c]) [movable addObject:c];
+  if ([self.delegate respondsToSelector:@selector(tabBarController:willBeginCustomizingViewControllers:)]) [self.delegate tabBarController:self willBeginCustomizingViewControllers:movable];
+  _order = [_viewControllers mutableCopy];
+  _UITabArrangeController *page = [_UITabArrangeController new];
+  page.movable = movable;
+  page.navigationItem.title = @"Configure";
+  page.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:page action:@selector(simDone)];
+  __weak UITabBarController *me = self;
+  page.dropped = ^(UIViewController *c, CGPoint p) { [me simDrop:c at:p]; };
+  page.finished = ^{ [me simEndArranging]; };
+  _arranging = [[UINavigationController alloc] initWithRootViewController:page];
+  [self addChildViewController:_arranging];
+  UIView *v = _arranging.view;
+  v.frame = self.view.bounds;
+  v.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+  [self.view insertSubview:v aboveSubview:_container];
+  [_arranging didMoveToParentViewController:self];
+  _tabBar.userInteractionEnabled = NO;
+  v.transform = CGAffineTransformMakeTranslation(0, v.bounds.size.height);
+  [UIView animateWithDuration:0.4 delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{ v.transform = CGAffineTransformIdentity; } completion:^(BOOL f) { if (self->_arranging) self->_container.hidden = YES; }];
+}
+- (void)simDrop:(UIViewController *)c at:(CGPoint)p {
+  if (!_order || ![_tabBar pointInside:[_tabBar convertPoint:p fromView:nil] withEvent:nil]) return;
+  NSUInteger from = [_order indexOfObjectIdenticalTo:c], places = self.simRoom - 1, to = NSNotFound;
+  CGFloat best = CGFLOAT_MAX;
+  for (NSUInteger n = 0; n < places && n < _order.count; n++) {
+    UIView *b = [_tabBar simButtonOf:_order[n].tabBarItem];
+    if (!b) continue;
+    CGFloat away = fabs([b convertPoint:CGPointMake(CGRectGetMidX(b.bounds), 0) toView:nil].x - p.x);
+    if (away < best) { best = away; to = n; }
+  }
+  if (from == NSNotFound || to == NSNotFound || from == to || ![_customizableViewControllers containsObject:_order[to]]) return;
+  [_order exchangeObjectAtIndex:from withObjectAtIndex:to];
+  NSMutableArray *items = [NSMutableArray new];
+  for (NSUInteger n = 0; n < places; n++) [items addObject:_order[n].tabBarItem];
+  [items addObject:_moreItem];
+  _tabBar.items = items;
+  _tabBar.selectedItem = _moreItem;
+}
+- (void)simEndArranging {
+  if (!_arranging) return;
+  NSArray<UIViewController *> *order = _order;
+  const BOOL changed = ![order isEqualToArray:_viewControllers];
+  _order = nil;
+  if ([self.delegate respondsToSelector:@selector(tabBarController:willEndCustomizingViewControllers:changed:)]) [self.delegate tabBarController:self willEndCustomizingViewControllers:order changed:changed];
+  if (changed) {
+    NSArray *movable = _customizableViewControllers;
+    if (_tabs.count) {
+      _tabs = [_tabs sortedArrayUsingComparator:^NSComparisonResult(UITab *a, UITab *b) {
+        NSUInteger x = [order indexOfObject:a.viewController], y = [order indexOfObject:b.viewController];
+        return x < y ? NSOrderedAscending : x > y ? NSOrderedDescending : NSOrderedSame;
+      }];
+    }
+    self.viewControllers = order;
+    self.customizableViewControllers = movable;
+    [self simShowMore];
+  }
+  UINavigationController *n = _arranging;
+  _arranging = nil;
+  _tabBar.userInteractionEnabled = YES;
+  _container.hidden = NO;
+  [UIView animateWithDuration:0.35 delay:0 options:UIViewAnimationOptionCurveEaseIn animations:^{ n.view.transform = CGAffineTransformMakeTranslation(0, n.view.bounds.size.height); } completion:^(BOOL f) {
+    [n willMoveToParentViewController:nil];
+    [n.view removeFromSuperview];
+    [n removeFromParentViewController];
+  }];
+  if ([self.delegate respondsToSelector:@selector(tabBarController:didEndCustomizingViewControllers:changed:)]) [self.delegate tabBarController:self didEndCustomizingViewControllers:order changed:changed];
+}
 // How many places the bar has. The last one opens the list if there are more pages.
 - (NSUInteger)simRoom { return self.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular ? NSUIntegerMax : 5; }
 - (BOOL)simOverflows:(NSUInteger)i { return i != NSNotFound && _viewControllers.count > self.simRoom && i >= self.simRoom - 1; }

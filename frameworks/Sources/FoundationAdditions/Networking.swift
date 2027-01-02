@@ -200,6 +200,11 @@ extension URLSessionConfiguration {
 extension URLSession {
   @_disfavoredOverload public var allTasks: [URLSessionTask] { get async { await withCheckedContinuation { done in getAllTasks { done.resume(returning: $0) } } } }
 }
+public struct URLThumbnailDictionaryItem: RawRepresentable, Hashable, Sendable {
+  public let rawValue: String
+  public init(rawValue: String) { self.rawValue = rawValue }
+  public static let NSThumbnail1024x1024SizeKey = Self(rawValue: "NSThumbnail1024x1024SizeKey")
+}
 extension URLResourceKey {
   @_disfavoredOverload public static let volumeAvailableCapacityForImportantUsageKey = Self(rawValue: "NSURLVolumeAvailableCapacityForImportantUsageKey")
   @_disfavoredOverload public static let volumeAvailableCapacityForOpportunisticUsageKey = Self(rawValue: "NSURLVolumeAvailableCapacityForOpportunisticUsageKey")

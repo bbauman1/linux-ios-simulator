@@ -63,6 +63,50 @@ UIActivityType const UIActivityTypePostToTencentWeibo = @"com.apple.UIKit.activi
 - (void)performActivity { for (id i in self.items) if ([i isKindOfClass:[UIImage class]]) UIImageWriteToSavedPhotosAlbum(i, nil, NULL, NULL); [self activityDidFinish:YES]; }
 @end
 
+/// Stands for another app in the row of apps. The simulator's Reminders takes what is shared, and nothing is saved anywhere.
+@interface SIMOtherAppActivity : SIMActivity
+@end
+@implementation SIMOtherAppActivity
++ (UIActivityCategory)activityCategory { return UIActivityCategoryShare; }
+- (UIActivityType)activityType { return @"com.apple.reminders.sharingextension"; }
+- (NSString *)activityTitle { return @"Reminders"; }
+- (UIImage *)activityImage { return [[UIImage systemImageNamed:@"checklist"] imageWithTintColor:UIColor.systemOrangeColor renderingMode:UIImageRenderingModeAlwaysOriginal]; }
+- (BOOL)canPerformWithActivityItems:(NSArray *)items { return YES; }
+@end
+
+/// One app in the row of an iPad's share sheet: its icon and its name. Measured on 18.0 and 27.2.
+@interface _SIMShareApp : UIControl
+@end
+@implementation _SIMShareApp
+- (instancetype)initWithTitle:(NSString *)title image:(UIImage *)image at:(NSUInteger)n {
+  const BOOL round = Glass();
+  const CGFloat side = round ? 63 : 60, step = round ? 85.5 : 86;
+  if ((self = [super initWithFrame:CGRectMake((round ? 15.75 : 2) + step * n, round ? 122.5 : 94, step, round ? 86 : 80)])) {
+    self.accessibilityLabel = title;
+    UIImageView *i = [[UIImageView alloc] initWithFrame:CGRectMake((step - side) / 2, 0, side, side)];
+    i.layer.cornerRadius = round ? 15 : 13.5;
+    i.clipsToBounds = !image.symbolImage;
+    i.backgroundColor = UIColor.secondarySystemGroupedBackgroundColor;
+    i.layer.shadowOpacity = 0.08;
+    i.layer.shadowRadius = 5;
+    i.layer.shadowOffset = CGSizeZero;
+    i.tintColor = UIColor.secondaryLabelColor;
+    if (image.symbolImage) image = [image imageByApplyingSymbolConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:30 weight:UIImageSymbolWeightRegular]];
+    i.image = image;
+    i.contentMode = image.symbolImage ? UIViewContentModeCenter : UIViewContentModeScaleAspectFill;
+    UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(2, round ? 71 : 65, step - 4, 15)];
+    l.text = title;
+    l.font = [UIFont systemFontOfSize:round ? 12 : 11];
+    l.textAlignment = NSTextAlignmentCenter;
+    for (UIView *v in @[ i, l ]) [self addSubview:v];
+  }
+  return self;
+}
+- (BOOL)isAccessibilityElement { return YES; }
+- (NSString *)simAccessibilityRole { return @"button"; }
+- (void)setHighlighted:(BOOL)h { [super setHighlighted:h]; self.alpha = h ? 0.4 : 1; }
+@end
+
 /// One action of an iPad's share sheet: a row on iOS 18, a round button with its name below on iOS 27. Measured on 18.0 and 27.2.
 @interface _SIMShareAction : UIControl
 @end
@@ -70,7 +114,7 @@ UIActivityType const UIActivityTypePostToTencentWeibo = @"com.apple.UIKit.activi
 + (CGFloat)wide { return 85.5; }
 - (instancetype)initWithActivity:(UIActivity *)a at:(NSUInteger)n {
   const BOOL round = Glass();
-  if ((self = [super initWithFrame:round ? CGRectMake(15.75 + self.class.wide * (n % 4), 123.5 + 118 * (n / 4), self.class.wide, 104) : CGRectMake(16, 88 + 60.5 * n, 343, 50)])) {
+  if ((self = [super initWithFrame:round ? CGRectMake(15.75 + self.class.wide * (n % 4), 241.5 + 118 * (n / 4), self.class.wide, 104) : CGRectMake(16, 200 + 60.5 * n, 343, 50)])) {
     self.accessibilityLabel = a.activityTitle;
     CGFloat w = self.bounds.size.width;
     _plate = [[UIView alloc] initWithFrame:round ? CGRectMake((w - 65) / 2, 0, 65, 65) : self.bounds];
@@ -126,7 +170,8 @@ UIActivityType const UIActivityTypePostToTencentWeibo = @"com.apple.UIKit.activi
   self.view.backgroundColor = UIColor.systemGroupedBackgroundColor;
   NSArray *items = [self simItemsFor:nil];
   NSMutableArray *shown = [NSMutableArray new];
-  for (UIActivity *a in [@[ [SIMCopyActivity new], [SIMSaveActivity new] ] arrayByAddingObjectsFromArray:_own ?: @[]])
+  NSArray *ours = SIMIsPad() ? @[ [SIMCopyActivity new], [SIMSaveActivity new], [SIMOtherAppActivity new] ] : @[ [SIMCopyActivity new], [SIMSaveActivity new] ];
+  for (UIActivity *a in [ours arrayByAddingObjectsFromArray:_own ?: @[]])
     if (!(a.activityType && [_excludedActivityTypes containsObject:a.activityType]) && [a canPerformWithActivityItems:items]) [shown addObject:a];
   _shown = shown;
   CGFloat w = self.view.bounds.size.width;
@@ -163,7 +208,7 @@ UIActivityType const UIActivityTypePostToTencentWeibo = @"com.apple.UIKit.activi
   for (UIView *v in @[ icon, label, close ]) [_head addSubview:v];
   for (UIView *v in @[ _table, _head ]) [self.view addSubview:v];
 }
-/// The sheet in an iPad's popover, without a button to close it. Apple's also has a row of other apps, which the simulator doesn't have.
+/// The sheet in an iPad's popover, without a button to close it: a row of apps, where the app's own activities for sharing are too, then the actions.
 - (void)simFillPopover:(NSString *)title url:(NSURL *)url image:(UIImage *)image {
   const BOOL round = Glass(), text = !url && !image;
   self.view.backgroundColor = UIColor.clearColor;
@@ -193,18 +238,34 @@ UIActivityType const UIActivityTypePostToTencentWeibo = @"com.apple.UIKit.activi
   UIView *line = [[UIView alloc] initWithFrame:round ? CGRectMake(26, 106.5, 323, 1) : CGRectMake(0, 72, 375, 0.5)];
   line.backgroundColor = round ? [UIColor.labelColor colorWithAlphaComponent:0.09] : UIColor.separatorColor;
   for (UIView *v in @[ icon, name, more, line ]) [_page addSubview:v];
+  UIScrollView *apps = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, 375, round ? 225 : 184)];
+  apps.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+  apps.showsHorizontalScrollIndicator = NO;
+  [_page insertSubview:apps atIndex:0];
   CGFloat end = 0;
+  NSUInteger app = 0, action = 0;
   for (NSUInteger n = 0; n < _shown.count; n++) {
-    _SIMShareAction *b = [[_SIMShareAction alloc] initWithActivity:_shown[n] at:n];
+    const BOOL shares = [_shown[n].class activityCategory] == UIActivityCategoryShare;
+    UIControl *b = shares ? [[_SIMShareApp alloc] initWithTitle:_shown[n].activityTitle image:_shown[n].activityImage at:app++] : [[_SIMShareAction alloc] initWithActivity:_shown[n] at:action++];
     __weak UIActivityViewController *me = self;
     [b addAction:[UIAction actionWithHandler:^(UIAction *a) { [me simChoose:n]; }] forControlEvents:UIControlEventTouchUpInside];
-    [_page addSubview:b];
-    end = CGRectGetMaxY(b.frame);
+    [shares ? apps : _page addSubview:b];
+    if (!shares) end = CGRectGetMaxY(b.frame);
   }
-  end = (end ?: CGRectGetMaxY(line.frame)) + 16;
+  // Apple's lists the apps that were left out. Here there are none.
+  _SIMShareApp *others = [[_SIMShareApp alloc] initWithTitle:@"More" image:[UIImage systemImageNamed:@"ellipsis"] at:app];
+  others.userInteractionEnabled = NO;
+  [apps addSubview:others];
+  apps.contentSize = CGSizeMake(CGRectGetMaxX(others.frame) + 2, apps.bounds.size.height);
+  if (round && action) {
+    UIView *second = [[UIView alloc] initWithFrame:CGRectMake(26, 224.5, 323, 1)];
+    second.backgroundColor = line.backgroundColor;
+    [_page addSubview:second];
+  }
+  end = (end ?: CGRectGetMaxY(apps.frame)) + (round ? 13.5 : 16);
   _page.contentSize = CGSizeMake(375, end);
   [self.view addSubview:_page];
-  if (self.preferredContentSize.height <= 0) self.preferredContentSize = CGSizeMake(375, MIN(end, 640));
+  if (self.preferredContentSize.height <= 0) self.preferredContentSize = CGSizeMake(375, round ? MIN(end, 640) : MAX(556, MIN(end, 640)));
 }
 - (void)viewDidLayoutSubviews {
   [super viewDidLayoutSubviews];

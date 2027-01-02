@@ -240,6 +240,14 @@ static const CGFloat kLead = 38, kGrip = 42;  // as in tables
 - (void)prepareForReuse { [super prepareForReuse]; self.simSwipe = 0; self.simActions = nil; }
 - (UIListContentConfiguration *)defaultContentConfiguration {
   SIMListRow r = self.simRow;
+  if (r.look >= UICollectionLayoutListAppearanceSidebar && !r.footer) {
+    if (!r.header) return [UIListContentConfiguration sidebarCellConfiguration];
+    UIListContentConfiguration *h = [UIListContentConfiguration sidebarHeaderConfiguration];
+    // The first item of a section has the section's own margins around it. A header beside the items doesn't.
+    NSDirectionalEdgeInsets m = h.directionalLayoutMargins;
+    if (r.on && SIMIsPad() && !Now()) { m.leading = m.trailing = 8; h.directionalLayoutMargins = m; }
+    return h;
+  }
   UIListContentConfiguration *c = !r.header && !r.footer ? [UIListContentConfiguration cellConfiguration]
       : r.footer ? r.look == UICollectionLayoutListAppearancePlain ? [UIListContentConfiguration plainFooterConfiguration] : [UIListContentConfiguration groupedFooterConfiguration]
       : r.look == UICollectionLayoutListAppearancePlain ? [UIListContentConfiguration plainHeaderConfiguration] : [UIListContentConfiguration groupedHeaderConfiguration];
@@ -263,6 +271,8 @@ static const CGFloat kLead = 38, kGrip = 42;  // as in tables
   _arrow.arrow.transform = Turn(open);
 }
 - (UIAccessibilityTraits)accessibilityTraits { return super.accessibilityTraits | (self.simTapToggles ? UIAccessibilityTraitButton : 0); }
+// Rows under the header of a sidebar start where other rows do (an app's picture from iOS 14).
+- (CGFloat)simIndent { return MAX(0, _indentationLevel - (self.simRow.headed && _indentationLevel == _level ? 1 : 0)) * _indentationWidth; }
 - (void)setIndentationLevel:(NSInteger)l { _indentationLevel = l; [self.layer setNeedsLayout]; }
 - (void)setAccessories:(NSArray *)a animated:(BOOL)animated { self.accessories = a; }
 - (void)setAccessories:(NSArray<UICellAccessory *> *)a {
@@ -380,7 +390,7 @@ static const CGFloat kLead = 38, kGrip = 42;  // as in tables
 - (UICollectionViewLayoutAttributes *)preferredLayoutAttributesFittingAttributes:(UICollectionViewLayoutAttributes *)a {
   if (!a.simSelfHeight || a.simSelfWidth) return [super preferredLayoutAttributesFittingAttributes:a];
   SIMListRow r = a.simRow;
-  CGFloat in = _indentationLevel * _indentationWidth, h = SIMFitHeight([self simFitted], [self simContentWidth:a.size.width] - in);
+  CGFloat in = MAX(0, _indentationLevel - (r.headed && _indentationLevel == _level ? 1 : 0)) * _indentationWidth, h = SIMFitHeight([self simFitted], [self simContentWidth:a.size.width] - in);
   h = SIMCeilToPixel(MAX(h, r.on && !r.header && !r.footer ? (Now() && !(SIMIsPad() && r.look == UICollectionLayoutListAppearanceSidebar) ? 52 : 44) : 0));
   a = [a copy];
   if (h > 0) a.size = CGSizeMake(a.size.width, h);
@@ -427,7 +437,7 @@ static BOOL PadSidebar(void) { return SIMIsPad(); }
 - (void)simPlaceUICollectionViewListCell {
   [super layoutSubviews];
   CGRect b = self.bounds;
-  CGFloat k = UIScreen.mainScreen.scale, in = _indentationLevel * _indentationWidth, dx = -_simSwipe;
+  CGFloat k = UIScreen.mainScreen.scale, in = [self simIndent], dx = -_simSwipe;
 #define PX(v) (round((v) * k) / k)
   _back.frame = CGRectOffset(self.simRow.look == UICollectionLayoutListAppearanceSidebar ? CGRectInset(b, PadSidebar() ? 0 : 8, 0) : b, dx, 0);
   if (PadSidebar() && Now() && self.simRow.look == UICollectionLayoutListAppearanceSidebar) _back.layer.cornerRadius = MIN(22, b.size.height / 2);
@@ -439,11 +449,16 @@ static BOOL PadSidebar(void) { return SIMIsPad(); }
     if ([v isKindOfClass:[SIMAccessoryButton class]]) { v.frame = CGRectMake(at + 9, 0, 44, b.size.height); at += kLead; }
     else { v.frame = CGRectMake(PX(at + 16), PX((b.size.height - s.height) / 2), s.width, s.height); at += s.width + 12; }
   }
-  CGFloat x = b.size.width - 20 + dx;
+  CGFloat x = b.size.width - 20 + dx, uneven = 0;
+  // The arrow of a header is beside its text, which often is below the middle.
+  if (self.simRow.header && [_content isKindOfClass:[UIListContentView class]]) {
+    NSDirectionalEdgeInsets m = ((UIListContentConfiguration *)((UIListContentView *)_content).configuration).directionalLayoutMargins;
+    uneven = m.top - m.bottom;
+  }
   if (_grip) { _grip.frame = CGRectMake(b.size.width - kGrip - 8 + dx, 0, kGrip, b.size.height); x -= kGrip - 4; }
   for (UIView *v in _extras.reverseObjectEnumerator) {
     CGSize s = v.bounds.size;
-    if (v == _arrow) { v.frame = CGRectMake(PX(x - 29), PX((b.size.height - 44) / 2), 44, 44); x -= 35; continue; }
+    if (v == _arrow) { v.frame = CGRectMake(PX(x - 29), PX((b.size.height + uneven) / 2 - 22), 44, 44); x -= 35; continue; }
     v.frame = CGRectMake(PX(x - s.width), PX((b.size.height - s.height) / 2), s.width, s.height);
     x -= s.width + 10;
   }

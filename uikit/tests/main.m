@@ -10146,6 +10146,21 @@ static void TestMoreTabs(NSString *dir) {
   SIMHostTap(CGPointMake(353, y));
   SIMHostAdvance(1);
   CHECK(t.selectedIndex == NSNotFound && t.moreNavigationController.viewControllers.count == 1 && six.viewControllers.count == 1);
+  // Edit opens the page for arranging the tabs. Dragged to the bar, a tab changes places with the one that is there.
+  SIMHostTap(CGPointMake(361, 75));
+  SIMHostAdvance(0.6);
+  CHECK(SIMHostFindElement(@"Configure") && !SIMHostFindElement(@"Edit"));
+  WriteOutput(dir, @"more-tab-configure");
+  CGRect seven = FrameOf(@"Seven");
+  SIMHostSwipe(CGPointMake(CGRectGetMidX(seven), CGRectGetMidY(seven)), CGPointMake(197, y), 0.4);
+  SIMHostAdvance(0.3);
+  CHECK([t.tabBar.items[2].title isEqualToString:@"Seven"] && t.viewControllers[2] == pages[2]);
+  SIMHostTap(CGPointMake(361, 75));
+  SIMHostAdvance(0.6);
+  CHECK(!SIMHostFindElement(@"Configure") && t.viewControllers[2] == pages[6] && t.viewControllers[6] == pages[2]);
+  CHECK(SIMHostFindElement(@"Three") && t.selectedViewController == t.moreNavigationController);
+  t.viewControllers = pages;
+  SIMHostAdvance(0.3);
   SIMHostTap(CGPointMake(40, y));
   SIMHostAdvance(0.5);
   // A new item for a page behind the list leaves the bar as it is.
@@ -11961,11 +11976,11 @@ static void TestSharingOnAPad(void) {
   SIMHostAdvance(0.1);
   CGRect f = [share.view convertRect:share.view.bounds toView:nil];
   if (SIMSystemVersion() < 26) CHECK(fabs(f.origin.y - 64) < 1.5 || fabs(f.origin.y - 77) < 1.5);  // it points at the symbol, not at the whole button
-  CHECK(f.size.width >= 375 && f.size.width < 400 && CGRectGetMaxX(f) > 780 && f.origin.y < 120 && f.size.height < 300);
+  CHECK(f.size.width >= 375 && f.size.width < 400 && CGRectGetMaxX(f) > 780 && f.origin.y < 120 && (SIMSystemVersion() >= 26 ? f.size.height == 359 : f.size.height == 569));  // on iOS 18 with its arrow
   // Closed by a tap outside, so without a button for it. Places from Apple's pictures of page share, test app 24.
   UIControl *copy = (UIControl *)Spoken(share.view, @"Copy");
   CGRect at = [copy convertRect:copy.bounds toView:copy.superview];
-  CHECK(copy && !Spoken(share.view, @"Close") && (SIMSystemVersion() >= 26 ? fabs(CGRectGetMidX(at) - 58.5) < 0.6 && at.origin.y == 123.5 : at.origin.x == 16 && at.size.width == 343 && at.size.height == 50));
+  CHECK(copy && !Spoken(share.view, @"Close") && (SIMSystemVersion() >= 26 ? fabs(CGRectGetMidX(at) - 58.5) < 0.6 && at.origin.y == 241.5 : at.origin.x == 16 && at.origin.y == 200 && at.size.width == 343 && at.size.height == 50));
   __block UIActivityType chosen = nil;
   share.completionWithItemsHandler = ^(UIActivityType t, BOOL done, NSArray *r, NSError *x) { if (done) chosen = t; };
   [copy sendActionsForControlEvents:UIControlEventTouchUpInside];
@@ -12514,6 +12529,7 @@ int main(int argc, char **argv) {
       if (argc > 3) {  // one test alone, while working on it
         gWindow = UIApplication.sharedApplication.keyWindow ?: gWindow;
         if (!strcmp(argv[3], "title")) TestTitleMenu(dir);
+        if (!strcmp(argv[3], "more")) TestMoreTabs(dir);
         if (!strcmp(argv[3], "hole")) TestScaledHole(dir);
         if (!strcmp(argv[3], "centers")) TestCrowdedCenters();
         if (!strcmp(argv[3], "reload")) TestReloadKeepsViews();

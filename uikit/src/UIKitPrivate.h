@@ -42,10 +42,16 @@ extern UICommand *SIMValidated(UICommand *command);
 /// Runs the key command for a key that no text input took. Keys are named as in simlink.h, or are one character.
 extern UIResponder *SIMKeyResponder(void);  // who gets keys first
 extern BOOL SIMPressKey(NSString *key, UIKeyModifierFlags flags);
+extern BOOL SIMPressSwiftUIKey(NSString *key, UIKeyModifierFlags flags);
+@interface UIView (SIMSwiftUIKeys)
+- (BOOL)simPressKeyNamed:(NSString *)name;  // only views that show SwiftUI have it
+@end
 /// Sends a press up the responder chain. NO when the first responder kept the key for itself.
 extern BOOL SIMSendPress(NSString *key, UIKeyModifierFlags flags);
 typedef NS_ENUM(NSInteger, SIMUndoStep) { SIMUndoRegister, SIMUndoForget, SIMUndoBack, SIMUndoAgain };
 extern BOOL SIMUndo(UIResponder *r, SIMUndoStep step, NSString *name, dispatch_block_t run);
+/// Hands what is on the pasteboard to a responder with a `pasteConfiguration`, or only asks whether it takes that.
+extern BOOL SIMPasteItems(UIResponder *r, BOOL paste);
 @protocol SIMUndoableText
 - (NSAttributedString *)simUndoText;
 - (NSRange)simUndoSelection;
