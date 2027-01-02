@@ -71,14 +71,6 @@
    "since": 1798860183.2445552
   },
   {
-   "pr": 1000284,
-   "branch": "uikit-bridge/mastodon",
-   "sha": "abda0168024cfcf3fd0f6062c26444849954f1dd",
-   "title": "Fixes found with Mastodon's own app and RichText",
-   "body": "Fixes found with Mastodon's own app, which builds from its unedited project and signs in, browses and posts on a made-up server. Most of them matter to other apps too.\n\nFor every app:\n- Watching a view's `frame`, `bounds`, `center`, insets or `transform` with key-value observing filled them with garbage when they were set.\n- An `ObservableObject` without `@Published` properties had a new `objectWillChange` on each access, so nobody heard its `send()`. SDWebImageSwiftUI's pictures stayed grey because of that.\n- UIKit labels and text views inside SwiftUI get the height that their wrapped text needs.\n- Each view class has a `dealloc` of its own, for libraries that exchange it.\n- A text field's left or right view gets the size that its constraints ask for.\n- `UIButton.Configuration` has `activityIndicatorColorTransformer` and `indicatorColorTransformer`, size categories convert between UIKit and SwiftUI, and `searchCompletion` takes a token.\n- A UIKit view inside SwiftUI that grows by itself, such as an editor while one types, gets its new size.\n- An object may go away while its key paths are still watched.\n- From the RichText package: an app's own attribute scopes convert between `AttributedString` and `NSAttributedString`, `UIFont` and `CTFont` work in place of each other in more places, a text storage counts as an attributed string, and an extension may have a convenience initializer like one of UIKit's.\n\nFor apps with Objective-C:\n- Date formatters, number formatters and calendars can be shared between threads, and ISO 8601 dates have a formatter of their own, which writes them as Apple's does.\n- Core Data finds entities by name in merged models.\n- A rebuild of the modules could load WebKit's classes twice, and every such app then crashed at its start. Fresh installs weren't affected.\n- swift-nio compiles, `NSURLComponents.path` is optional, and members of configurations work without `self`.\n\nTested, in a build that also had Swift 6.4.4 and main of about 03:00 UTC: 645 SwiftUI tests, the bridge tests for wrapped text, text storages, fonts, overrides in extensions, conversions and hosted cells, and the tests of Foundation's additions, Core Data and web sockets. uikit's own tests passed except TestButtonBaselines, which failed on main as well.\nNot tested: the Objective-C modules rebuilt from scratch with these changes, and Mastodon once more with the last of them.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
-   "since": 1798860958.7252667
-  },
-  {
    "pr": 1000285,
    "branch": "apps/untried-swiftui-6",
    "sha": "ba8dbf1e7c6704448dc984e78fc2a7d7e072c5a8",
@@ -106,13 +98,14 @@
   "1000222": "it conflicts with main in compiler/overlay/UIKit/UIKit.swift, swiftui/Sources/SwiftUI/Style/Color.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/Planner.swift, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
   "1000223": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Controls.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
   "1000224": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h, compiler/overlay/build-frameworks.py, compiler/overlay/make-foundation-headers.py, compiler/overlay/objc/DeviceCheck.h, compiler/tests/objc_frameworks.m, compiler/tests/swift.sh, frameworks/Sources/DeviceCheck/DeviceCheck.swift, objc-frameworks/include/Security/Security.h. Merge origin/main into your branch, commit, and run this again",
-  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000284": "setup or the test apps fail on your branch together with main at f2cc663. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt renderer in 78 s\nCould not build frameworks. The end of /root/work/next/.sim/merge/.sim/logs/frameworks.log:\n\nSources/ImageIO/Rest.swift:529:1: warning: 'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type 'CFString' (aka 'NSString'), consider removing it\n527 | nonisolated(unsafe) public let kCGImagePropertyPVREncoder: CFString = \"Encoder\"\n528 | nonisolated(unsafe) public let kCGImageProviderPreferredTileHeight: CFString = \"kCGImageProviderPreferredTileHeight\"\n529 | nonisolated(unsafe) public let kCGImageProviderPreferredTileWidth: CFString = \"kCGImageProviderPreferredTileWidth\"\n    | `- warning: 'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type 'CFString' (aka 'NSString'), consider removing it\n530 | nonisolated(unsafe) public let kCGImageSourceGenerateImageSpecificLumaScaling: CFString = \"kCGImageSourceGenerateImageSpecificLumaScaling\"\n531 | nonisolated(unsafe) public let kCGImageSourcePrioritizeQuality: CFString = \"kCGImageSourcePrioritizeQuality\"\n\nSources/ImageIO/Rest.swift:530:1: warning: 'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type 'CFString' (aka 'NSString'), consider removing it\n528 | nonisolated(unsafe) public let kCGImageProviderPreferredTileHeight: CFString = \"kCGImageProviderPreferredTileHeight\"\n529 | nonisolated(unsafe) public let kCGImageProviderPreferredTileWidth: CFString = \"kCGImageProviderPreferredTileWidth\"\n530 | nonisolated(unsafe) public let kCGImageSourceGenerateImageSpecificLumaScaling: CFString = \"kCGImageSourceGenerateImageSpecificLumaScaling\"\n    | `- warning: 'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type 'CFString' (aka 'NSString'), consider removing it\n531 | nonisolated(unsafe) public let kCGImageSourcePrioritizeQuality: CFString = \"kCGImageSourcePrioritizeQuality\"\n532 | \n\nSources/ImageIO/Rest.swift:531:1: warning: 'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type 'CFString' (aka 'NSString'), consider removing it\n529 | nonisolated(unsafe) public let kCGImageProviderPreferredTileWidth: CFString = \"kCGImageProviderPreferredTileWidth\"\n530 | nonisolated(unsafe) public let kCGImageSourceGenerateImageSpecificLumaScaling: CFString = \"kCGImageSourceGenerateImageSpecificLumaScaling\"\n531 | nonisolated(unsafe) public let kCGImageSourcePrioritizeQuality: CFString = \"kCGImageSourcePrioritizeQuality\"\n    | `- warning: 'nonisolated(unsafe)' is unnecessary for a constant with 'Sendable' type 'CFString' (aka 'NSString'), consider removing it\n532 | \n\n[#ImplementationOnlyDeprecated]: <https://docs.swift.org/compiler/documentation/diagnostics/implementation-only-deprecated>\nThe first errors in it:\nSources/ImageIO/Metadata.swift:66:67: error: missing argument label 'grouping:' in call\nBuilt simbuild in 248 s"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798861296.9259946,
-  "beat": 1798861296.9259946
+  "since": 1798861299.9610198,
+  "beat": 1798861299.96102
  },
  "limit": 8,
  "runs": [
@@ -127,18 +120,6 @@
    ],
    "since": 1798860800.7362516,
    "beat": 1798861236.9532907
-  },
-  {
-   "by": "f94f3f42",
-   "kind": "check",
-   "prs": [
-    1000284
-   ],
-   "shas": [
-    "abda0168024cfcf3fd0f6062c26444849954f1dd"
-   ],
-   "since": 1798860965.2720027,
-   "beat": 1798861296.9259927
   },
   {
    "by": "8b637775",
