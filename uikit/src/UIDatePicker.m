@@ -388,9 +388,10 @@ static NSInteger Base(NSInteger n) { return 5000 - 5000 % n; }  // looping colum
     CGFloat w = MIN(b.size.width, self.simCompactWidth);
     _compact.frame = CGRectMake(b.size.width - w, 0, w, b.size.height);  // against the trailing edge
   }
-  CGFloat d = _compact.day.hidden ? 0 : _compact.day.wanted, h = _compact.bounds.size.height;
-  _compact.day.frame = CGRectMake(0, 0, d, h);
-  _compact.time.frame = CGRectMake(d > 0 ? d + 4 : 0, 0, _compact.time.wanted, h);
+  // In a picker that an app makes taller, the fields keep their height and stand in the middle.
+  CGFloat d = _compact.day.hidden ? 0 : _compact.day.wanted, room = _compact.bounds.size.height, h = _month ? room : MIN(room, self.simLayoutIntrinsicSize.height), y = (room - h) / 2;
+  _compact.day.frame = CGRectMake(0, y, d, h);
+  _compact.time.frame = CGRectMake(d > 0 ? d + 4 : 0, y, _compact.time.wanted, h);
   if (_compact.day && _compact.time) [_compact simMirrorParts:@[ _compact.day, _compact.time ]];
 }
 
@@ -407,7 +408,7 @@ static NSInteger Base(NSInteger n) { return 5000 - 5000 % n; }  // looping colum
   _UIDatePickerOverlay *o = [[_UIDatePickerOverlay alloc] initWithFrame:w.bounds];
   o.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
   o.tintColor = self.tintColor;
-  CGRect at = [_compact convertRect:_compact.bounds toView:w];
+  CGRect at = [_compact convertRect:CGRectMake(0, field.frame.origin.y, _compact.bounds.size.width, field.frame.size.height) toView:w];
   UIEdgeInsets safe = w.safeAreaInsets;
   CGFloat x = MAX(16, MIN(w.bounds.size.width - 16 - size.width, self.simRTL ? CGRectGetMaxX(at) - size.width : at.origin.x)), y = CGRectGetMaxY(at) - 12;
   if (y + size.height > w.bounds.size.height - safe.bottom - 8 && at.origin.y + 12 - size.height > safe.top) y = at.origin.y + 12 - size.height;

@@ -544,6 +544,9 @@ extern id SIMDropPlaceholder(UIScrollView *list, SIMPlaceholders *places, UIDrag
 - (void)simDrag:(UITableViewCell *)cell by:(UITouch *)touch;
 - (void)simPerform:(UIContextualAction *)action from:(UIView *)source;
 @end
+@interface UITableViewController (SIMRefresh)
+- (void)simPlaceRefreshControl;  // one that was given before the table was there
+@end
 @interface UITableViewCell ()
 @property(nonatomic, copy) NSString *simReuse;
 /// Room for the index bar.
@@ -636,6 +639,8 @@ UIView *SIMViewOfTab(id tab);  // a UITab or UITabBarItem
 @end
 @interface UIAlertController ()
 - (void)simTappedOutside;
+/// A question of the system, in the system's language and not in the app's.
+@property(nonatomic) BOOL simIsSystems;
 /// Shown as a popover beside its source (action sheets on iOS 26 and later).
 @property(nonatomic, readonly) BOOL simInPopover;
 @property(nonatomic, readonly) NSArray<UIView *> *simParts;
