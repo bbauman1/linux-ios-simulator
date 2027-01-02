@@ -1,6 +1,11 @@
 #import "UIKitPrivate.h"
 #import "SIMSolver.h"
 
+extern void SIMAddToPool(id) __asm__("objc_retainAutorelease");
+// As on iOS, a new constraint lives until the turn ends, also when only a weak outlet gets it. The runtime gives a returned object that is on
+// top of the pool to the caller instead, so something else goes on top.
+static void KeepForTurn(id object) { SIMAddToPool(object); SIMAddToPool(NSNull.null); }
+
 #pragma mark Expressions
 
 // A linear expression over solver variables. Real constraints touch a handful
@@ -636,6 +641,7 @@ static CGPoint OffPixel(UIView *root) {
   n.secondAttribute = b ? ba : NSLayoutAttributeNotAnAttribute;
   n.multiplier = m;
   n->_constant = c;
+  KeepForTurn(n);
   return n;
 }
 - (instancetype)init { if ((self = [super init])) { _priority = UILayoutPriorityRequired; _multiplier = 1; } return self; }

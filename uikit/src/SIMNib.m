@@ -38,6 +38,7 @@ UINibOptionsKey const UINibExternalObjects = @"UINibExternalObjects";
 - (void)decode:(NSDictionary *)node into:(id)object;
 - (void)finish;
 - (BOOL)loadView:(NSDictionary *)node;
+- (id)value:(id)v;
 @end
 
 @interface SIMSegueTrigger : NSObject
@@ -143,6 +144,28 @@ static UIViewController *UnwindTarget(UIViewController *c, SEL action, UIViewCon
   return nil;
 }
 
+/// Text that is set to Attributed in Interface Builder. Its attributes have the names that NSAttributedString uses.
+static NSAttributedString *Styled(SIMNibContext *nib, NSArray *fragments) {
+  NSMutableAttributedString *out = [NSMutableAttributedString new];
+  for (NSDictionary *fragment in fragments) {
+    NSMutableDictionary *attributes = [NSMutableDictionary new];
+    for (NSString *key in fragment) {
+      if ([key isEqual:@"string"]) continue;
+      NSDictionary *style = [fragment[key] isKindOfClass:NSDictionary.class] ? fragment[key][@"paragraphStyle"] : nil;
+      if (style) {
+        NSMutableParagraphStyle *p = [NSMutableParagraphStyle new];
+        for (NSString *name in style) @try { [p setValue:style[name] forKey:name]; } @catch (NSException *e) { Missing(@"paragraphs have no %@", name); }
+        attributes[NSParagraphStyleAttributeName] = p;
+        continue;
+      }
+      NSString *name = [key isEqual:@"NSFont"] ? NSFontAttributeName : [key isEqual:@"NSColor"] ? NSForegroundColorAttributeName : key;
+      attributes[name] = [nib value:fragment[key]];
+    }
+    [out appendAttributedString:[[NSAttributedString alloc] initWithString:fragment[@"string"] attributes:attributes]];
+  }
+  return out;
+}
+
 @implementation SIMNibContext
 
 - (instancetype)init {
@@ -202,6 +225,7 @@ static UIViewController *UnwindTarget(UIViewController *c, SEL action, UIViewCon
     UIEdgeInsets i = UIEdgeInsetsMake(N(a, 0), N(a, 1), N(a, 2), N(a, 3));  // NSDirectionalEdgeInsets has the same layout
     return [NSValue valueWithBytes:&i objCType:@encode(UIEdgeInsets)];
   }
+  if (v[@"attributedString"]) return Styled(self, v[@"attributedString"]);
   Missing(@"values of the kind %@ are not supported yet", [[v allKeys] componentsJoinedByString:@", "]);
   return nil;
 }

@@ -51,123 +51,16 @@ extension CKFetchRecordZoneChangesOperation { open class ZoneOptions: NSObject, 
 } }
 extension CKNotification { open class ID: NSObject, @unchecked Sendable {
 } }
-open class CKSyncEngine: NSObject, @unchecked Sendable {
-  private var _state: CKSyncEngine.State?; open var state: CKSyncEngine.State { get { if let it = _state { return it }; let it: CKSyncEngine.State = CKSyncEngine.State(); _state = it; return it } set { _state = newValue } }
-  public convenience init(_ a: CKSyncEngine.Configuration) { self.init() }
-  open func fetchChanges(_ a: CKSyncEngine.FetchChangesOptions) async throws { throw _unavailable() }
-  open func sendChanges(_ a: CKSyncEngine.SendChangesOptions) async throws { throw _unavailable() }
-  open func cancelOperations() async { _idle() }
-}
-extension CKSyncEngine { public struct Configuration: @unchecked Sendable {
-  private var _delegate: (any CKSyncEngineDelegate)?; public var delegate: any CKSyncEngineDelegate { get { _delegate ?? _missing() } set { _delegate = newValue } }
-  public var automaticallySync: Bool = false
-  public var stateSerialization: CKSyncEngine.State.Serialization? = nil
-  init() {}
-} }
-public protocol CKSyncEngineDelegate: NSObjectProtocol {
-  func handleEvent(_ a: CKSyncEngine.Event, syncEngine: CKSyncEngine) async
-  func nextRecordZoneChangeBatch(_ a: CKSyncEngine.SendChangesContext, syncEngine: CKSyncEngine) async -> CKSyncEngine.RecordZoneChangeBatch?
-  func nextFetchChangesOptions(_ a: CKSyncEngine.FetchChangesContext, syncEngine: CKSyncEngine) async -> CKSyncEngine.FetchChangesOptions
-}
-extension CKSyncEngineDelegate {
-  public func handleEvent(_ a: CKSyncEngine.Event, syncEngine: CKSyncEngine) async {  }
-  public func nextRecordZoneChangeBatch(_ a: CKSyncEngine.SendChangesContext, syncEngine: CKSyncEngine) async -> CKSyncEngine.RecordZoneChangeBatch? { nil }
-  public func nextFetchChangesOptions(_ a: CKSyncEngine.FetchChangesContext, syncEngine: CKSyncEngine) async -> CKSyncEngine.FetchChangesOptions { CKSyncEngine.FetchChangesOptions() }
-}
-extension CKSyncEngine { public enum Event: Sendable {
-  case accountChange(CKSyncEngine.Event.AccountChange)
-  case willFetchChanges(CKSyncEngine.Event.WillFetchChanges)
-  case fetchedDatabaseChanges(CKSyncEngine.Event.FetchedDatabaseChanges)
-  case didFetchChanges(CKSyncEngine.Event.DidFetchChanges)
-  case willFetchRecordZoneChanges(CKSyncEngine.Event.WillFetchRecordZoneChanges)
-  case fetchedRecordZoneChanges(CKSyncEngine.Event.FetchedRecordZoneChanges)
-  case didFetchRecordZoneChanges(CKSyncEngine.Event.DidFetchRecordZoneChanges)
-  case willSendChanges(CKSyncEngine.Event.WillSendChanges)
-  case sentDatabaseChanges(CKSyncEngine.Event.SentDatabaseChanges)
-  case sentRecordZoneChanges(CKSyncEngine.Event.SentRecordZoneChanges)
-  case didSendChanges(CKSyncEngine.Event.DidSendChanges)
-  case stateUpdate(CKSyncEngine.Event.StateUpdate)
-} }
-extension CKSyncEngine.Event { public struct AccountChange: @unchecked Sendable {
-  private var _changeType: CKSyncEngine.Event.AccountChange.ChangeType?; public var changeType: CKSyncEngine.Event.AccountChange.ChangeType { get { _changeType ?? _missing() } set { _changeType = newValue } }
-  init() {}
-} }
-extension CKSyncEngine.Event.AccountChange { public enum ChangeType: Sendable {
-  case signIn(currentUser: CKRecord.ID)
-  case signOut(previousUser: CKRecord.ID)
-  case switchAccounts(previousUser: CKRecord.ID, currentUser: CKRecord.ID)
-} }
 public enum CKSyncEngineAccountChangeType: Int, Sendable {
   case signIn
   case signOut
   case switchAccounts
 }
-extension CKSyncEngine.Event { public struct WillFetchChanges: @unchecked Sendable {
-  private var _context: CKSyncEngine.FetchChangesContext?; public var context: CKSyncEngine.FetchChangesContext { get { _context ?? CKSyncEngine.FetchChangesContext() } set { _context = newValue } }
-  init() {}
-} }
-extension CKSyncEngine.Event { public struct FetchedDatabaseChanges: @unchecked Sendable {
-  public var deletions: [CKDatabase.DatabaseChange.Deletion] = []
-  public var modifications: [CKDatabase.DatabaseChange.Modification] = []
-  init() {}
-} }
 public enum CKSyncEngineZoneDeletionReason: Int, Sendable {
   case deleted = 0
   case encryptedDataReset = 2
   case purged = 1
 }
-extension CKSyncEngine.Event { public struct DidFetchChanges: @unchecked Sendable {
-  private var _context: CKSyncEngine.FetchChangesContext?; public var context: CKSyncEngine.FetchChangesContext { get { _context ?? CKSyncEngine.FetchChangesContext() } set { _context = newValue } }
-  init() {}
-} }
-extension CKSyncEngine.Event { public struct WillFetchRecordZoneChanges: @unchecked Sendable {
-  private var _zoneID: CKRecordZone.ID?; public var zoneID: CKRecordZone.ID { get { _zoneID ?? CKRecordZone.ID() } set { _zoneID = newValue } }
-  init() {}
-} }
-extension CKSyncEngine.Event { public struct FetchedRecordZoneChanges: @unchecked Sendable {
-  public var deletions: [CKDatabase.RecordZoneChange.Deletion] = []
-  public var modifications: [CKDatabase.RecordZoneChange.Modification] = []
-  init() {}
-} }
-extension CKSyncEngine.Event { public struct DidFetchRecordZoneChanges: @unchecked Sendable {
-  private var _zoneID: CKRecordZone.ID?; public var zoneID: CKRecordZone.ID { get { _zoneID ?? CKRecordZone.ID() } set { _zoneID = newValue } }
-  public var error: CKError? = nil
-  init() {}
-} }
-extension CKSyncEngine.Event { public struct WillSendChanges: @unchecked Sendable {
-  private var _context: CKSyncEngine.SendChangesContext?; public var context: CKSyncEngine.SendChangesContext { get { _context ?? CKSyncEngine.SendChangesContext() } set { _context = newValue } }
-  init() {}
-} }
-extension CKSyncEngine.Event { public struct SentDatabaseChanges: @unchecked Sendable {
-  public var deletedZoneIDs: [CKRecordZone.ID] = []
-  public var savedZones: [CKRecordZone] = []
-  public var failedZoneDeletes: [CKRecordZone.ID : CKError] = [:]
-  public var failedZoneSaves: [CKSyncEngine.Event.SentDatabaseChanges.FailedZoneSave] = []
-  init() {}
-} }
-extension CKSyncEngine.Event.SentDatabaseChanges { public struct FailedZoneSave: @unchecked Sendable {
-  private var _error: CKError?; public var error: CKError { get { _error ?? _missing() } set { _error = newValue } }
-  init() {}
-} }
-extension CKSyncEngine.Event { public struct SentRecordZoneChanges: @unchecked Sendable {
-  public var deletedRecordIDs: [CKRecord.ID] = []
-  public var savedRecords: [CKRecord] = []
-  public var failedRecordDeletes: [CKRecord.ID : CKError] = [:]
-  public var failedRecordSaves: [CKSyncEngine.Event.SentRecordZoneChanges.FailedRecordSave] = []
-  init() {}
-} }
-extension CKSyncEngine.Event.SentRecordZoneChanges { public struct FailedRecordSave: @unchecked Sendable {
-  private var _error: CKError?; public var error: CKError { get { _error ?? _missing() } set { _error = newValue } }
-  init() {}
-} }
-extension CKSyncEngine.Event { public struct DidSendChanges: @unchecked Sendable {
-  private var _context: CKSyncEngine.SendChangesContext?; public var context: CKSyncEngine.SendChangesContext { get { _context ?? CKSyncEngine.SendChangesContext() } set { _context = newValue } }
-  init() {}
-} }
-extension CKSyncEngine.Event { public struct StateUpdate: @unchecked Sendable {
-  private var _stateSerialization: CKSyncEngine.State.Serialization?; public var stateSerialization: CKSyncEngine.State.Serialization { get { _stateSerialization ?? CKSyncEngine.State.Serialization() } set { _stateSerialization = newValue } }
-  init() {}
-} }
 public enum CKSyncEngineEventType: Int, Sendable {
   case stateUpdate
   case accountChange
@@ -182,88 +75,18 @@ public enum CKSyncEngineEventType: Int, Sendable {
   case willSendChanges
   case didSendChanges
 }
-extension CKSyncEngine { public struct SendChangesContext: @unchecked Sendable {
-  public var reason: CKSyncEngine.SyncReason = .scheduled
-  private var _options: CKSyncEngine.SendChangesOptions?; public var options: CKSyncEngine.SendChangesOptions { get { _options ?? CKSyncEngine.SendChangesOptions() } set { _options = newValue } }
-  init() {}
-} }
-extension CKSyncEngine { public enum SyncReason: Sendable {
-  case scheduled
-  case manual
-} }
 public enum CKSyncEngineSyncReason: Int, Sendable {
   case scheduled
   case manual
 }
-extension CKSyncEngine { public struct SendChangesOptions: @unchecked Sendable {
-  private var _operationGroup: CKOperationGroup?; public var operationGroup: CKOperationGroup { get { _operationGroup ?? CKOperationGroup() } set { _operationGroup = newValue } }
-  public var scope: CKSyncEngine.SendChangesOptions.Scope = .all
-  public init(scope: CKSyncEngine.SendChangesOptions.Scope, operationGroup: CKOperationGroup? = nil) { self.scope = scope }
-  init() {}
-} }
-extension CKSyncEngine.SendChangesOptions { public enum Scope: Sendable {
-  case all
-  case allExcluding([CKRecordZone.ID])
-  case recordIDs([CKRecord.ID])
-  case zoneIDs([CKRecordZone.ID])
-  public func contains(_ a: CKRecord.ID) -> Bool { _idle(); return false }
-  public func contains(_ a: CKSyncEngine.PendingRecordZoneChange) -> Bool { _idle(); return false }
-} }
-extension CKSyncEngine { public struct RecordZoneChangeBatch: @unchecked Sendable {
-  public var atomicByZone: Bool = false
-  public var recordIDsToDelete: [CKRecord.ID] = []
-  public var recordsToSave: [CKRecord] = []
-  public init?(pendingChanges: [CKSyncEngine.PendingRecordZoneChange], recordProvider: @escaping (CKRecord.ID) async -> CKRecord?) async {  }
-  public init(recordsToSave: [CKRecord], recordIDsToDelete: [CKRecord.ID], atomicByZone: Bool) { self.recordsToSave = recordsToSave; self.recordIDsToDelete = recordIDsToDelete; self.atomicByZone = atomicByZone }
-  init() {}
-} }
-extension CKSyncEngine { public enum PendingRecordZoneChange: Sendable {
-  case deleteRecord(CKRecord.ID)
-  case saveRecord(CKRecord.ID)
-} }
 public enum CKSyncEnginePendingRecordZoneChangeType: Int, Sendable {
   case deleteRecord = 1
   case saveRecord = 0
 }
-extension CKSyncEngine { open class State: NSObject, @unchecked Sendable {
-  open var hasPendingUntrackedChanges: Bool = false
-  open var pendingDatabaseChanges: [CKSyncEngine.PendingDatabaseChange] = []
-  open var pendingRecordZoneChanges: [CKSyncEngine.PendingRecordZoneChange] = []
-  open var zoneIDsWithUnfetchedServerChanges: [CKRecordZone.ID] = []
-  open func add(pendingDatabaseChanges: [CKSyncEngine.PendingDatabaseChange]) { _idle() }
-  open func remove(pendingDatabaseChanges: [CKSyncEngine.PendingDatabaseChange]) { _idle() }
-  open func add(pendingRecordZoneChanges: [CKSyncEngine.PendingRecordZoneChange]) { _idle() }
-  open func remove(pendingRecordZoneChanges: [CKSyncEngine.PendingRecordZoneChange]) { _idle() }
-} }
-extension CKSyncEngine { public enum PendingDatabaseChange: Sendable, Equatable {
-  case deleteZone(CKRecordZone.ID)
-  case saveZone(CKRecordZone)
-} }
 public enum CKSyncEnginePendingDatabaseChangeType: Int, Sendable {
   case deleteZone = 1
   case saveZone = 0
 }
-extension CKSyncEngine.State { public struct Serialization: @unchecked Sendable {
-  init() {}
-} }
-extension CKSyncEngine { public struct FetchChangesOptions: @unchecked Sendable {
-  private var _operationGroup: CKOperationGroup?; public var operationGroup: CKOperationGroup { get { _operationGroup ?? CKOperationGroup() } set { _operationGroup = newValue } }
-  public var prioritizedZoneIDs: [CKRecordZone.ID] = []
-  public var scope: CKSyncEngine.FetchChangesOptions.Scope = .all
-  public init(scope: CKSyncEngine.FetchChangesOptions.Scope, operationGroup: CKOperationGroup? = nil) { self.scope = scope }
-  init() {}
-} }
-extension CKSyncEngine.FetchChangesOptions { public enum Scope: Sendable {
-  case all
-  case allExcluding([CKRecordZone.ID])
-  case zoneIDs([CKRecordZone.ID])
-  public func contains(_ a: CKRecordZone.ID) -> Bool { _idle(); return false }
-} }
-extension CKSyncEngine { public struct FetchChangesContext: @unchecked Sendable {
-  private var _options: CKSyncEngine.FetchChangesOptions?; public var options: CKSyncEngine.FetchChangesOptions { get { _options ?? CKSyncEngine.FetchChangesOptions() } set { _options = newValue } }
-  public var reason: CKSyncEngine.SyncReason = .scheduled
-  init() {}
-} }
 extension CKShare { public enum ParticipantAcceptanceStatus: Int, Sendable {
   case unknown = 0
   case pending = 1
