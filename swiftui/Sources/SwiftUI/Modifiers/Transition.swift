@@ -1,7 +1,7 @@
 import Foundation
 
 /// One way in which a view that is not there yet, or not any more, differs from one that is.
-@_spi(Host) public enum TransitionPart: Hashable, Sendable {
+@_spi(Host) public indirect enum TransitionPart: Hashable, Sendable {
     case opacity
     case blur(CGFloat)
     case scale(x: CGFloat, y: CGFloat, anchor: UnitPoint)
@@ -40,6 +40,8 @@ import Foundation
     /// The app's own, until it is laid out, and after that.
     case custom(CustomTransition)
     case blend(TransitionBlend)
+    /// A part with an animation of its own.
+    case timed(TransitionPart, Animation)
 }
 @_spi(Host) public struct NodeTransition: Hashable, Sendable {
     public var insertion: [TransitionPart], removal: [TransitionPart]
@@ -54,6 +56,8 @@ import Foundation
     /// How the view goes in a change with this animation. A transition's own modifiers can say something else.
     func animation(leaving: Bool, in change: Animation?) -> Animation? {
         (leaving ? removalAnimation ?? animation : animation) ?? (leaving ? removal : insertion).reduce(change) { if case .blend(let b) = $1, let change = b.change { change($0) } else { $0 } }
+            // Outside of an animation, the parts that bring one still move.
+            ?? (leaving ? removal : insertion).lazy.compactMap { if case .timed(_, let own) = $0 { own } else { nil } }.first
     }
     static let standard = NodeTransition(insertion: [.opacity], removal: [.opacity])
 }
@@ -80,7 +84,24 @@ public struct AnyTransition: Sendable {
         .init(NodeTransition(insertion: insertion.value.insertion, removal: removal.value.removal, animation: insertion.value.animation, removalAnimation: .some(removal.value.leaving)))
     }
     public func combined(with other: AnyTransition) -> AnyTransition {
-        .init(NodeTransition(insertion: value.insertion + other.value.insertion, removal: value.removal + other.value.removal, animation: value.animation ?? other.value.animation, removalAnimation: .some(value.leaving ?? other.value.leaving)))
+        let comes = Self.join((value.insertion, value.animation), (other.value.insertion, other.value.animation)), goes = Self.join((value.removal, value.leaving), (other.value.removal, other.value.leaving))
+        return .init(NodeTransition(insertion: comes.parts, removal: goes.parts, animation: comes.animation, removalAnimation: .some(goes.animation)))
+    }
+    /// Each side keeps its own animation, and one without any follows the change.
+    private static func join(_ a: (parts: [TransitionPart], animation: Animation?), _ b: (parts: [TransitionPart], animation: Animation?)) -> (parts: [TransitionPart], animation: Animation?) {
+        func timed(_ side: (parts: [TransitionPart], animation: Animation?)) -> [TransitionPart]? {
+            guard let animation = side.animation else { return side.parts }
+            let own = side.parts.compactMap { part -> TransitionPart? in
+                switch part {
+                case .opacity, .blur, .scale, .offset, .move: .timed(part, animation)
+                case .timed: part
+                default: nil
+                }
+            }
+            return own.count == side.parts.count ? own : nil
+        }
+        guard a.animation != b.animation, let first = timed(a), let second = timed(b) else { return (a.parts + b.parts, a.animation ?? b.animation) }
+        return (first + second, nil)
     }
     public func animation(_ animation: Animation?) -> AnyTransition { var copy = value; (copy.animation, copy.removalAnimation) = (animation, nil); return .init(copy) }
     static func parts(insertion: [TransitionPart], removal: [TransitionPart]) -> AnyTransition { .init(NodeTransition(insertion: insertion, removal: removal)) }
@@ -108,6 +129,7 @@ extension [TransitionPart] {
             switch $0 {
             case .move(let edge): .move(flip(edge))
             case .window(let edge, let part): .window(flip(edge), part)
+            case .timed(.move(let edge), let animation): .timed(.move(flip(edge)), animation)
             default: $0
             }
         }
@@ -122,8 +144,8 @@ extension Animation {
     static func push(onGlass: Bool) -> Animation { onGlass ? .spring(response: 2 * .pi / 22, dampingFraction: 1) : .present }
     /// Rows of a list, whatever animation the app asks for. Measured on iOS 18.0 and 27.2.
     static func rows(onGlass: Bool) -> Animation { onGlass ? .spring(response: 0.3, dampingFraction: 1) : .easeInOut(duration: 0.3) }
-    /// A search field that opens or closes. Measured on iOS 18.0, and an estimate on glass.
-    static func search(onGlass: Bool) -> Animation { onGlass ? .spring(response: 0.35, dampingFraction: 1) : .easeInOut(duration: 0.3) }
+    /// A search field at the top that opens or closes. Measured on iOS 18.0 and 27.2 with test app 03.
+    static func search(onGlass: Bool) -> Animation { onGlass ? .spring(response: 0.349, dampingFraction: 0.8) : .easeInOut(duration: 0.3) }
     /// An estimate by eye.
     static let snap = Animation.spring(response: 0.39, dampingFraction: 1)
     static let sheetTurnsSolid = Animation.easeInOut(duration: 0.3)
@@ -137,7 +159,16 @@ extension Animation {
     /// A view with a context menu grows while a finger rests on it. Measured on both.
     static let rest = Animation.spring(response: 2 * .pi / 8, dampingFraction: 1)
 }
+/// What a search does to the rest of its bar. Measured on iOS 18.0 and 27.2 with test app 03.
 extension AnyTransition {
-    /// The title and buttons of a bar are gone long before its search field has taken their place. That they come back as late is a guess, and so is all of it on glass.
-    static var beforeSearch: AnyTransition { .asymmetric(insertion: .opacity.animation(.linear(duration: 0.07).delay(0.23)), removal: .opacity.animation(.linear(duration: 0.07))) }
+    /// The bar's buttons and small title are gone long before the field takes their place, and come back in the middle of its way.
+    static func besideSearch(onGlass: Bool) -> AnyTransition {
+        .asymmetric(insertion: .opacity.animation(onGlass ? .easeInOut(duration: 0.15).delay(0.11) : .easeOut(duration: 0.11).delay(0.1)),
+                    removal: .opacity.animation(onGlass ? .easeOut(duration: 0.1).delay(0.02) : .linear(duration: 0.06)))
+    }
+    /// The large title moves with the field. On iOS 27 it comes back fully visible from under the status bar.
+    static func aboveSearch(onGlass: Bool) -> AnyTransition {
+        let beside = besideSearch(onGlass: onGlass)
+        return .asymmetric(insertion: onGlass ? .offset(y: -104) : .offset(y: -89).combined(with: beside), removal: .offset(y: onGlass ? -104 : -89).combined(with: beside))
+    }
 }

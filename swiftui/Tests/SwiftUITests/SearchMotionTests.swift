@@ -31,3 +31,25 @@ private struct Songs: View {
         #expect(abs((cancel[0].origin.y - fields[0]) - (cancel[1].origin.y - fields[1])) < 0.5)
     }
 }
+private struct Arriving: View {
+    @State private var isHere = false
+    var body: some View {
+        VStack {
+            Color.clear.frame(width: 200, height: 1)
+            Button("Go") { withAnimation(.linear(duration: 1)) { isHere.toggle() } }
+            if isHere { Text("Guest").transition(.offset(x: 100).combined(with: .opacity.animation(.linear(duration: 0.5).delay(1)))) }
+        }
+    }
+}
+extension SearchMotionTests {
+    /// The text arrives with the change, and only then starts to show. It goes the same way.
+    @Test func partsOfATransitionKeepTheirAnimations() throws {
+        let h = phone(Arriving(), ios: 18), player = Player(h)
+        func go() { player.commit(at: 0); h.tap(h.element(label: "Go")); player.commit(at: 0) }
+        func guest(_ time: Double) -> (origin: CGPoint, opacity: Double)? { place(player.animator.frame(at: time), "Guest") }
+        go()
+        let half = try #require(guest(0.5)), later = try #require(guest(1.25)), end = try #require(guest(2))
+        #expect(abs(half.origin.x - end.origin.x - 50) < 1 && half.opacity < 0.01)
+        #expect(abs(later.origin.x - end.origin.x) < 1 && abs(later.opacity - 0.5) < 0.02 && end.opacity == 1)
+    }
+}
