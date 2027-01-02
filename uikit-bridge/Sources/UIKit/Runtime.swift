@@ -262,15 +262,27 @@ public func _new(_ type: AnyClass) -> AnyObject {
     return Unmanaged<AnyObject>.fromOpaque(so_make(_symbol(_anyInit)!, unsafeBitCast(type, to: _P.self))).takeRetainedValue()
 }
 /// The same for a view, as `[[cls alloc] initWithFrame:frame]`.
-@MainActor public func _new(_ type: UIView.Type, frame: CGRect) -> UIView { let v = _new(type) as! UIView; v.frame = frame; return v }
+@preconcurrency @MainActor public func _new(_ type: UIView.Type, frame: CGRect) -> UIView { let v = _new(type) as! UIView; v.frame = frame; return v }
 /// `[[cls alloc] initWithFrame:frame collectionViewLayout:layout]`, and the same for tables, whose class is only known when the app runs.
-@MainActor public func _new(_ type: UICollectionView.Type, frame: CGRect, collectionViewLayout layout: UICollectionViewLayout) -> UICollectionView {
+@preconcurrency @MainActor public func _new(_ type: UICollectionView.Type, frame: CGRect, collectionViewLayout layout: UICollectionViewLayout) -> UICollectionView {
     let p = so_alloc(_classes.objc(for: type)), s = so_sel("initWithFrame:collectionViewLayout:")
     return _made(unsafeBitCast(so_lookup(p, nil, s), to: (@convention(c) (_P, _P, SO4, _P?) -> _P?).self)(p, s, _c4(frame), layout._o))
 }
-@MainActor public func _new(_ type: UITableView.Type, frame: CGRect, style: UITableView.Style) -> UITableView {
+@preconcurrency @MainActor public func _new(_ type: UITableView.Type, frame: CGRect, style: UITableView.Style) -> UITableView {
     let p = so_alloc(_classes.objc(for: type)), s = so_sel("initWithFrame:style:")
     return _made(unsafeBitCast(so_lookup(p, nil, s), to: (@convention(c) (_P, _P, SO4, Int) -> _P?).self)(p, s, _c4(frame), style.rawValue))
+}
+@preconcurrency @MainActor public func _new(_ type: UIStoryboardSegue.Type, identifier: String?, source: UIViewController, destination: UIViewController) -> UIStoryboardSegue {
+    let p = so_alloc(_classes.objc(for: type)), s = so_sel("initWithIdentifier:source:destination:")
+    return _made(unsafeBitCast(so_lookup(p, nil, s), to: (@convention(c) (_P, _P, _P?, _P?, _P?) -> _P?).self)(p, s, _any(identifier), source._o, destination._o))
+}
+@preconcurrency @MainActor public func _new(_ type: UITableViewHeaderFooterView.Type, reuseIdentifier: String?) -> UITableViewHeaderFooterView {
+    let p = so_alloc(_classes.objc(for: type)), s = so_sel("initWithReuseIdentifier:")
+    return _made(unsafeBitCast(so_lookup(p, nil, s), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(p, s, _any(reuseIdentifier)))
+}
+@preconcurrency @MainActor public func _new(_ type: UITableViewCell.Type, style: UITableViewCell.CellStyle, reuseIdentifier: String?) -> UITableViewCell {
+    let p = so_alloc(_classes.objc(for: type)), s = so_sel("initWithStyle:reuseIdentifier:")
+    return _made(unsafeBitCast(so_lookup(p, nil, s), to: (@convention(c) (_P, _P, Int, _P?) -> _P?).self)(p, s, style.rawValue, _any(reuseIdentifier)))
 }
 private func _made<T>(_ new: _P?) -> T { let o = _wrap(new!) as! T; so_release(new!); return o }
 func _symbol(_ name: String) -> _P? { dlsym(nil, name) }

@@ -125,6 +125,8 @@ class Page: UIViewController, PHPickerViewControllerDelegate, UIImagePickerContr
 
         // The old one shows the same library
         let old = UIImagePickerController(); old.delegate = self
+        old.imageExportPreset = .current; old.videoExportPreset = "passthrough"
+        check("export presets are kept", old.imageExportPreset == .current && old.videoExportPreset == "passthrough")
         present(old, animated: false); try? await Task.sleep(nanoseconds: 300_000_000)
         if let g = grid(old.view) { check("old picker", g.numberOfItems(inSection: 0) == 8, g.numberOfItems(inSection: 0)); g.delegate?.collectionView?(g, didSelectItemAt: IndexPath(item: 0, section: 0)) } else { check("old picker's grid", false) }
         check("old picker's image", info?[.originalImage] is UIImage)

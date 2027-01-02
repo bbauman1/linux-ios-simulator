@@ -36,7 +36,7 @@ private final class Player: @unchecked Sendable {
     let solo = sequence.tracks.contains(where: \.isSolo)
     var due: [(time: Double, end: Bool, act: () -> Void)] = []
     for track in sequence.tracks where !track.isMuted && (!solo || track.isSolo) {
-      for event in track.events { for time in track.times(event, from, now) { due.append((time, false, { [self] in play(event, track, time) })) } }
+      for (event, time) in track.due(from, now) { due.append((time, false, { [self] in play(event, track, time) })) }
     }
     for note in sounding where note.end <= now { due.append((note.end, true, { [self] in send(note.track, 0x80 | note.channel, note.key, note.release) })) }
     sounding.removeAll { $0.end <= now }
