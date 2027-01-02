@@ -134,9 +134,9 @@ kern_return_t task_info(task_name_t task, task_flavor_t flavor, task_info_t info
 }
 
 // Exact at halves, as Apple's are
-double __sinpi(double x) { double r = fmod(x, 2); if (r == 0 || fabs(r) == 1) return copysign(0, x); if (fabs(r) == 0.5) return r > 0 ? 1 : -1; if (fabs(r) == 1.5) return r > 0 ? -1 : 1; return sin(r * M_PI); }
-double __cospi(double x) { double r = fabs(fmod(x, 2)); if (r == 0.5 || r == 1.5) return 0; return cos(r * M_PI); }
-double __tanpi(double x) { return __sinpi(x) / __cospi(x); }
+static double __sinpi(double x) { double r = fmod(x, 2); if (r == 0 || fabs(r) == 1) return copysign(0, x); if (fabs(r) == 0.5) return r > 0 ? 1 : -1; if (fabs(r) == 1.5) return r > 0 ? -1 : 1; return sin(r * M_PI); }
+static double __cospi(double x) { double r = fabs(fmod(x, 2)); if (r == 0.5 || r == 1.5) return 0; return cos(r * M_PI); }
+static double __tanpi(double x) { return __sinpi(x) / __cospi(x); }
 float __sinpif(float x) { return (float)__sinpi(x); }
 float __cospif(float x) { return (float)__cospi(x); }
 float __tanpif(float x) { return (float)__tanpi(x); }
