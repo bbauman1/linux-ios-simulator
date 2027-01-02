@@ -140,7 +140,9 @@
    "title": "Run Firefox for iOS",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nFirefox for iOS builds from its unmodified project and works against made-up web pages: welcome pages, home page, suggestions, search, links, bookmarks, history, find in page, tabs, private tabs, settings and the dark theme. What that took:\n\n- **Mozilla's Rust library from source.** Firefox gets its bookmarks, history, logins and search from a library that Mozilla only offers compiled for Apple's systems. tapsim builds it from its public source, once, and keeps the result in its cache.\n- **Scripts of a project** get their lists of input and output files (`.xcfilelist`), and find the Mac's `grep` and `unzip` behavior as well as its `sed`.\n- **Linking**: frameworks that only hold packages, Mac libraries named with a version, and SQLite for code that includes `<sqlite3.h>`.\n- **Stand-ins** for libraries without source make the objects that apps keep, so an app that reads `Library.shared` starts.\n- **UIKit**: a page presented while another one leaves comes after it, popovers stay above the keyboard, hints that are measured after their layout keep their lines, constraints outlive a move to a neighbor view, rows find their height from views outside the content view, search fields show an app's own clear picture. Also pasting item providers, function keys, `uniformAcrossSiblings`, and smaller names.\n- **WebKit**: style sheets that a scheme handler gives without naming a type, the navigation answer that only keeps links out of other apps counts as allowed, and the old page's title is gone before the new address is told.\n- **Web servers inside apps** start on machines without IPv6, such as most containers.\n- **Foundation and others**: CFNetwork's errors, Markdown for `NSAttributedString`, Dispatch sources are `Sendable` by their protocol, proxies and the HTTPS policy of web pages, identities for password managers, tent blurs in Accelerate, and smaller names.\n\nMozilla's statistics and crash reports are stand-ins that do nothing.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
    "since": 1798907723.8186877,
-   "hurry": false
+   "hurry": false,
+   "ok": "852477f7e2e1f8ae7eaa6b243125500408485a31",
+   "on": "1ebd36aaeff897f5d07cd85cd6fdc5b8b22fa506"
   }
  ],
  "refused": {
@@ -176,8 +178,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798907998.0231252,
-  "beat": 1798907998.0231252
+  "since": 1798908014.431885,
+  "beat": 1798908014.431885
  },
  "limit": 8,
  "runs": [
@@ -278,18 +280,6 @@
    ],
    "since": 1798907579.2688615,
    "beat": 1798907798.4064572
-  },
-  {
-   "by": "0584a405",
-   "kind": "check",
-   "prs": [
-    1000471
-   ],
-   "shas": [
-    "852477f7e2e1f8ae7eaa6b243125500408485a31"
-   ],
-   "since": 1798907727.9017553,
-   "beat": 1798907939.9729428
   },
   {
    "by": "65a817f4",
