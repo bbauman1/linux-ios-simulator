@@ -151,10 +151,6 @@ extension UIViewControllerTransitionCoordinator {
     @discardableResult public func animate(alongsideTransition animation: ((any UIViewControllerTransitionCoordinatorContext) -> Void)?) -> Bool { animate(alongsideTransition: animation, completion: nil) }
 }
 
-extension UIApplication {
-  @available(iOS, introduced: 2.0, deprecated: 10.0, renamed: "open(_:options:completionHandler:)")
-  @discardableResult public func openURL(_ url: URL) -> Bool { guard canOpenURL(url) else { return false }; open(url); return true }
-}
 extension UICalendarView.Decoration {
   public class func image(_ image: UIImage?, color: UIColor? = nil) -> Self { self.image(image, color: color, size: .medium) }
   public class func image(_ image: UIImage?, size: UICalendarView.DecorationSize) -> Self { self.image(image, color: nil, size: size) }

@@ -76,7 +76,7 @@ final class Rows: NSObject, UITabBarController.Sidebar.Delegate {
   if let l = first.frame(in: two.view), let r = second.frame(in: two.view) { check(l.minY > 700 && l.midX < r.midX && !l.isEmpty) } else { check(false) }
   check(two.view.frame(in: window)?.width == 393)
   window.isHidden = true
-  let round = UIView(); round.cornerConfiguration = .uniformCorners(radius: .fixed(9)); round.cornerConfiguration = .uniformEdges(topRadius: .fixed(4), bottomRadius: nil)
+  let round = UIView(); round.cornerConfiguration = .uniformCorners(radius: .fixed(9)); check(UICornerRadius(floatLiteral: 9) == .fixed(9)); round.cornerConfiguration = .corners(radius: 9); round.cornerConfiguration = .uniformEdges(topRadius: .fixed(4), bottomRadius: nil)
 
   let text = UITextView()
   text.isFindInteractionEnabled = true

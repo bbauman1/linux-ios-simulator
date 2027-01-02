@@ -101,6 +101,14 @@ public struct StandIn {
         return (classes, constants, superclasses)
     }
 
+    /// Open libraries that apps carry as finished frameworks. Linux has the same ones, and they come with ffmpeg, so these stand-ins work.
+    var systemLibraries: [String] {
+        guard !hasSwift, headers != nil else { return [] }
+        let files = ["ogg": ["libogg.so.0"], "vorbis": ["libvorbis.so.0", "libvorbisfile.so.3"], "opus": ["libopus.so.0"]][module] ?? []
+        let folders = ["/usr/lib/x86_64-linux-gnu", "/usr/lib/aarch64-linux-gnu", "/usr/lib64", "/usr/lib"]
+        return files.allSatisfy { file in folders.contains { Files.exists($0.appending(path: file)) } } ? files : []
+    }
+
     /// Writes everything into a folder. What is no longer needed goes away.
     func write(to folder: String) throws {
         if let headers {
@@ -110,6 +118,19 @@ public struct StandIn {
             }
         }
         for (name, text) in files { try Files.writeIfChanged(text, to: folder.appending(path: name)) }
+        // Its headers ask for this one everywhere but on Apple's systems, which is why it isn't among them.
+        if module == "ogg", headers != nil {
+            try Files.writeIfChanged("""
+                #include <stdint.h>
+                typedef int16_t ogg_int16_t;
+                typedef uint16_t ogg_uint16_t;
+                typedef int32_t ogg_int32_t;
+                typedef uint32_t ogg_uint32_t;
+                typedef int64_t ogg_int64_t;
+                typedef uint64_t ogg_uint64_t;
+
+                """, to: folder.appending(path: headerPlace + "/config_types.h"))
+        }
     }
 }
 

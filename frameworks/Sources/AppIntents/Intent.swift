@@ -115,13 +115,23 @@ public protocol _ResultThatOpens { var opensIntent: (any AppIntent)? { get } }
 extension IntentResultContainer: _ResultThatOpens {}
 public protocol OpensIntent: IntentResult {}
 /// Its other types say what the result opens, shows and says: `Never` for nothing.
-public struct IntentResultContainer<Value, Opened, Snippet, Dialog>: ReturnsValue, ProvidesDialog, ShowsSnippetView, ShowsSnippetIntent, OpensIntent, @unchecked Sendable {
+public struct IntentResultContainer<Value, Opened, Snippet, Dialog>: ReturnsValue, ProvidesDialog, ShowsSnippetIntent, OpensIntent, @unchecked Sendable {
   public var value: Value?, dialog: IntentDialog?, opensIntent: (any AppIntent)?, snippetIntent: (any AppIntent)?, actionButtonIntent: (any AppIntent)?, activityIdentifier: String?
   /// A SwiftUI view, or nil.
   public let _view: Any?
   public init(_value value: Value?, dialog: IntentDialog? = nil, opensIntent: (any AppIntent)? = nil, view: Any? = nil, snippet: (any AppIntent)? = nil, action: (any AppIntent)? = nil, activity: String? = nil) {
     self.value = value; self.dialog = dialog; self.opensIntent = opensIntent; _view = view; snippetIntent = snippet; actionButtonIntent = action; activityIdentifier = activity
   }
+}
+/// Stands for any view, so that a function can return one view or another.
+public struct _SnippetView: Sendable {}
+extension IntentResultContainer: ShowsSnippetView where Snippet == _SnippetView {}
+/// A function that shows a view in the end can return early without one.
+extension IntentResult {
+  @_disfavoredOverload public static func result() -> Self where Self == IntentResultContainer<Never, Never, _SnippetView, Never> { Self(_value: nil) }
+  @_disfavoredOverload public static func result(dialog: IntentDialog) -> Self where Self == IntentResultContainer<Never, Never, _SnippetView, IntentDialog> { Self(_value: nil, dialog: dialog) }
+  @_disfavoredOverload public static func result<V>(value: V) -> Self where Self == IntentResultContainer<V, Never, _SnippetView, Never> { Self(_value: value) }
+  @_disfavoredOverload public static func result<V>(value: V, dialog: IntentDialog) -> Self where Self == IntentResultContainer<V, Never, _SnippetView, IntentDialog> { Self(_value: value, dialog: dialog) }
 }
 extension IntentResult {
   public static func result() -> Self where Self == IntentResultContainer<Never, Never, Never, Never> { Self(_value: nil) }
