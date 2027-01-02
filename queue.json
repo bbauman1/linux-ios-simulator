@@ -1,6 +1,15 @@
 {
  "waiting": [
   {
+   "pr": 1000447,
+   "branch": "compiler/one-hide",
+   "sha": "97fcb6e6ef9dfde6ba8b69ce56fcb677701b9f91",
+   "title": "Framework modules for apps with Objective-C build again",
+   "body": "The framework modules for apps with Objective-C build again. `build-frameworks.py` had two functions named `hide` since #815, so Security and CryptoKit stopped the whole build with a TypeError.",
+   "since": 1798901320.1794453,
+   "hurry": true
+  },
+  {
    "pr": 1000415,
    "branch": "xcode-build/more-apps-3",
    "sha": "737c483f71a9dbc7ddb627d72df7a2fbd0939c5f",
@@ -107,7 +116,8 @@
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\nSwift's VideoToolbox knew only JPEG. With the libavcodec that comes with ffmpeg it now\n\n- makes H.264: bit rate, frame rate, profile, level, distance between key frames, forced key frames, quality. One picture comes out for each that goes in, without B frames. `VTCompressionSessionGetPixelBufferPool` gives a pool of the right kind;\n- reads H.264, HEVC, MPEG-4, AV1 and VP9, with the settings in a box (from files) or as parameter sets (from a network);\n- answers `VTCopySupportedPropertyDictionaryForEncoder`, so that apps that ask for HEVC fall back to H.264 instead of taking an error for a yes.\n\nWithout ffmpeg only JPEG works, as before.\n\nAlso: decoding into full range pixel buffers (420f) kept the numbers of the limited range, so colors were a little pale, in Objective-C too. And two notification names of AVSampleBufferDisplayLayer.\n\nTested: the new `VideoCodecTests` makes 16 pictures in two pixel formats and reads them back in two ways and two formats, comparing colors, times and key frames. One picture each of HEVC, MPEG-4, AV1 and VP9, made with ffmpeg, came out in the right color.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
    "since": 1798898503.9302826,
    "ok": "ffeba246e37ff56815a8691f68fe9bf6ab5a1949",
-   "on": "272b7f05d9cd7e3b76707e409cb82d9c2d26bf33"
+   "on": "272b7f05d9cd7e3b76707e409cb82d9c2d26bf33",
+   "hurry": false
   },
   {
    "pr": 1000443,
@@ -115,7 +125,8 @@
    "sha": "77558db8638c56bfa5f39fc56d6122fffbb46e51",
    "title": "Swift 6.4.4 for apps without Objective-C",
    "body": "The normal route, for apps without Objective-C, moves from Swift 6.3.3 to 6.4.4. Newer apps already need it: `any Type?` without parentheses is an error in 6.3.3, and some long arithmetic that 6.3.3 gives up on compiles in a second or two.\n\n- The toolchain comes from the official image swift:6.4.4-noble, pinned by its digest for both kinds of machine, as before.\n- Our small changes to Foundation apply to the source of 6.4.4. One is new: `#Predicate` of 6.4 accepts `localizedStandardContains`, `caseInsensitiveCompare` and one more only in Apple's Foundation, so we build that macro ourselves with them allowed.\n- The source rewriter leaves out what 6.4 does by itself.\n- Apps with Objective-C stay on their own compiler with Swift 6.3.3 for now. So code that both compile (swiftui/, frameworks/, parts of uikit-bridge/) must stay within 6.3. The check before each merge builds the shared parts with that compiler.\n\nThe first setup after this change builds everything again. scripts/fetch-swift.py replaces the older version, which it used to keep. The compiler for Objective-C is still built with 6.3.3.\n\nOur macros (SwiftUI's and SwiftData's) are built with 6.4.4 but also loaded by the compiler for apps with Objective-C. A protocol of swift-syntax that only the newer one has stopped that, so they throw a plain error now.\n\nTested with main of about 11:30 UTC together with uikit-bridge/entity-search:\n- All parts build, also those for apps with Objective-C.\n- All 107 programs of uikit-bridge/Tests and all tests of the frameworks pass.\n- The test apps give the usual results.\n- All apps of scripts/outside-apps.txt build and open.\n- An app with Objective-C packages (Mastodon's official one) built and opened with main of 07:40 UTC.\n\nNot tested: a setup on an ARM machine.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
-   "since": 1798900417.0855758
+   "since": 1798900417.0855758,
+   "hurry": false
   },
   {
    "pr": 1000446,
@@ -123,15 +134,8 @@
    "sha": "773668d44cd1443840676d2e5af6136b37dccd8a",
    "title": "Cancelling a request at the moment it ends no longer stops the app",
    "body": "MovieSwiftUI stopped in 1 of 15 starts without a network: \"Trying to access a behaviour for a task that in not in the registry.\"\n\nFoundation's `URLSessionTask.cancel()` reports to the request's client later, on the session's queue. If the request ends just before that, the session has already forgotten it, and Foundation stops the whole program. Any app that cancels requests can hit this, image loaders above all. It is rare.\n\nA request that is over now has no client to report to, for Foundation's own kinds of requests. `LateCancelTests` runs the line that `cancel()` runs then. Without the repair it stops with the message above. The race itself is too short to hit on purpose: I tried it about 260,000 times without success.\n\nOnly for apps with stock Swift. The Foundation for apps with Objective-C has its own requests.",
-   "since": 1798900949.3789015
-  },
-  {
-   "pr": 1000447,
-   "branch": "compiler/one-hide",
-   "sha": "97fcb6e6ef9dfde6ba8b69ce56fcb677701b9f91",
-   "title": "Framework modules for apps with Objective-C build again",
-   "body": "The framework modules for apps with Objective-C build again. `build-frameworks.py` had two functions named `hide` since #815, so Security and CryptoKit stopped the whole build with a TypeError.",
-   "since": 1798901320.1794453
+   "since": 1798900949.3789015,
+   "hurry": false
   },
   {
    "pr": 1000448,
@@ -139,7 +143,8 @@
    "sha": "34d611c80360bf965b141a34e032debc79f1ab13",
    "title": "Sliding pages are drawn only as large as they show",
    "body": "Pages that slide or shrink with round corners, such as a page that moves aside for a menu, got slower since December 31. Two causes, both fixed here.\n\n- A layer that gets a picture of its own was given room for all that its contents hold, also what their clips cut away. A page of 1206 pixels cut to its round shape took a picture of 1663 x 3079, although about 600 pixels of it showed. The pass that numbers a layer's contents now also says how far they reach, and the picture is cut to that.\n- A material inside a fading group has nothing behind it there, so it is one color. It no longer needs a picture of its own, and is drawn in strips with the rest.\n\nMeasured with a page that slides aside for a menu, iPhone 17, iOS 27 look, debug build, four cores, old and new in turns on a quiet machine: median drawing time 19.8 and 20.2 ms a picture before, 14.5 to 15.5 now. About a third of the pictures still take longer than 16.7 ms.\n\nChecks: all drawing checks pass, with a new one for a material in a fading group. The glass, sheets and menus test apps differ from Apple's pictures as much as before (1.0%, 0.5 to 0.6% and 0.4% of pixels in the middle shot).\n\nTried without gain and left out: drawing a masked group with a material right on the page.",
-   "since": 1798901429.4738166
+   "since": 1798901429.4738166,
+   "hurry": false
   },
   {
    "pr": 1000449,
@@ -147,7 +152,8 @@
    "sha": "c3a2a6a32c2fb7962ff275591aae323cfe1300f7",
    "title": "iPad: fixes from seven more apps, covers with a clear background and tabs in sheets",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9SiLJAcGa4xzzxkXwn6Qq6J)_\n\nThe fourth part of running open source iPad apps unedited.\n\n- **JavaScript:** apps can hand their own objects to scripts (`JSExport`), and a value passed from a script stays alive (Zavala).\n- **JSON:** the looser kind, JSON5, is read in apps with Objective-C too (legado).\n- **Text views:** a tap recognizer that shares its touches no longer stops a text view from being edited (Nextcloud Notes). An app hears about changes in a text view's storage (Neon Vision Editor, whose text was reset).\n- **Keyboard:** a bar above it that leaves its place to constraints is as wide as the keyboard.\n- **Bars:** a color for a navigation bar that has neither a title nor buttons doesn't make one appear.\n- **iPhone bars:** the main item of an editor's bar stands at the left edge on iOS 27.2, as in Apple's picture.\n- **Names:** more audio ports, and queries for Siri in modules that are on the main actor (Blankie).\n- **Sheets on iPad:** a tab bar inside a sheet is no longer cut off at the bottom, in SwiftUI and UIKit.\n- **Covers:** a full-screen cover with a clear background shows the page below it (Manicule's menus).\n- **Text fields:** the \"Paste\" menu closes with any touch beside it.\n- **Split views:** the sidebar button works when the app gives a constant for which columns show (ShoppingList).\n- **SharePlay:** the observer, the state and the sharing sheet have Apple's types, so that apps with them build (Softcover).\n\nApple's pictures, added here, confirm the colored bars and the clear covers on iPhones with iOS 18.0 and 27.2. Two things are still guesses, and the test app has pages for both: how far the tab bar stands from a sheet's edge, and the sidebar button with a constant.\n\nTests cover each of the changes in SwiftUI, UIKit and the frameworks.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6qwi5P7MAP5JYpK34N",
-   "since": 1798901509.5988421
+   "since": 1798901509.5988421,
+   "hurry": false
   },
   {
    "pr": 1000450,
@@ -155,7 +161,8 @@
    "sha": "feb2aafa57727a70325a99f77ced538269df4d2a",
    "title": "Untried apps: about 30 more open, faster vector math, and 75 more icon names",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95vVtcJjeHBU3dA7Jdg8QvL)_\n\nMore gaps that open source apps showed when built and opened unedited.\n\nBuilding\n- An expression that Swift gives up on as too long is tried once more with the compiler's earlier rules for choosing overloads. When two files need different rules, each gets its own\n- Long arithmetic on vectors compiles up to 40 times faster in files that import simd or Metal\n- Keys of string catalogs get the names that Xcode gives them (`SECURITY_TEXT` is `securityText`)\n- Scripts that need a program which is missing here, and only make resources, leave an empty file and a warning instead of stopping the build\n- `import MachO.dyld`, packages that bring a URLSession of their own for Linux, and plain C folders with an umbrella header\n- Metal shader files that have functions of the same name are linked together. Shaders of one name in two namespaces stay apart. Shaders that a build plugin compiles find headers in other folders\n- Packages that offer one library twice (Sentry), compiled libraries that build on each other (Vorbis and Ogg), and files that import Foundation only on Windows (ZIPFoundation)\n- Apps that look up C functions with Core Foundation's objects, or use a `UIFont` as a `CTFont`, get the compiler that knows Objective-C\n- A constant that hides a property of the same name in closures above it means the property there, as with Apple's newest compiler\n- Custom symbols whose weights share a shape\n\nNames\n- SwiftUI: pages of several views in a UIKit host lie below each other, `LabeledContent` outside the main actor, `Color.Resolved` in animations, `RectangleMark()` for a whole chart\n- Core Graphics: `CGAffineTransformComponents`. MapKit: shapes have a `coordinate` that apps can override\n- Darwin: network interfaces, Mach-O headers, a process's start time, comparing texts kept as bytes\n- Objective-C: MessageUI, `import VideoToolbox`, the list of WebKit's content rules, `Progress.userInfo` as a property, preferences in Core Foundation, the older names of writing directions, and `_` is free as a name\n- `NSMutableString(string:)` with an `NSString` in apps with Objective-C packages\n- App Intents entities in Spotlight, `UIPasteboard.DetectionPattern`, a Vision request's devices, the Watch's corner widget as an unavailable case\n- Copies of a Core Animation layer keep their contents, which Lottie needs\n- `#Preview` with one trait, heading levels in attributed text, previews and link details of shared items\n- Memory calls of the kernel (`vm_allocate`, `vm_remap`) are the same in C, Objective-C and Swift\n- simd: a number wins over one that isn't a number in `min`, `max` and `clamp`\n\nFixes\n- A background, overlay or `onGeometryChange` on several views at once applies to each view by itself. A page that read its scroll position that way never settled\n- Shaders whose parameter is a struct that names its own textures and samplers no longer draw black\n- Two tests no longer depend on a used folder or on the old order of colors in pictures\n- Short web pages stay clear of the navigation bar\n\nIcons\n- 2,633 names, with three sliders in `slider.horizontal.3`. Names that Apple does not have are gone\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r2GvZLYRi5JvbZWe6",
-   "since": 1798901535.6029284
+   "since": 1798901535.6029284,
+   "hurry": false
   }
  ],
  "refused": {
