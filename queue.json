@@ -195,14 +195,6 @@
    "since": 1798895345.630145
   },
   {
-   "pr": 1000425,
-   "branch": "viewer/package-check",
-   "sha": "e9d337f7662c0f3f836352b5718b96e3cc33d696",
-   "title": "Apple's packages are in the checks, and Core Foundation takes raw pointers",
-   "body": "Apps that use Apple's swift-http-types broke without a check noticing. Two things:\n\n- `scripts/packages-app` is a small app that uses swift-http-types, swift-collections, swift-algorithms, swift-async-algorithms and swift-log, at fixed versions, and shows whether each one works. It is in the list of apps that are built and opened before each release, and in the quick check before each merge (about 30 s). It fails with main as it was at 33f808cec and passes with the repair from rendering/engine, so it has to land after that one.\n- C functions accept raw pointers where they want bytes. Swift allows that only for functions imported from C, and our Core Foundation functions are written in Swift. Version 1.3 of swift-http-types counts on it. The 26 functions concerned stand in `RawBytes.swift` once more with raw pointers, and `RawBytesTests` tries them.",
-   "since": 1798895462.267453
-  },
-  {
    "pr": 1000426,
    "branch": "viewer/field-lines",
    "sha": "77bf96c785e4e51cdf2b08af271c02a416c51564",
@@ -234,13 +226,14 @@
   "1000396": "it conflicts with main in xcode-build/Sources/SimBuildCore/Planner.swift. Merge origin/main into your branch, commit, and run this again",
   "1000402": "it conflicts with main in frameworks/Sources/CoreImage/Rest.swift. Merge origin/main into your branch, commit, and run this again",
   "1000411": "it conflicts with main in uikit-bridge/Sources/UIKit/MoreNames.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000413": "it conflicts with main in frameworks/Sources/Darwin/Control.swift, frameworks/Sources/FoundationAdditions/AppleFoundation.swift, uikit-bridge/Sources/UIKit/MoreNames.swift, uikit/src/UIApplication.m. Merge origin/main into your branch, commit, and run this again"
+  "1000413": "it conflicts with main in frameworks/Sources/Darwin/Control.swift, frameworks/Sources/FoundationAdditions/AppleFoundation.swift, uikit-bridge/Sources/UIKit/MoreNames.swift, uikit/src/UIApplication.m. Merge origin/main into your branch, commit, and run this again",
+  "1000425": "setup or the test apps fail on your branch together with main at 642ca6a. If main alone fails too, tell the thread that owns the part. The end of the output:\nCould not build swift. The end of /tmp/qg/.sim/merge/.sim/logs/swift.log:\nTraceback (most recent call last):\n  File \"/tmp/qg/.sim/merge/scripts/fetch-swift.py\", line 67, in <module>\n    subprocess.run([\"tar\", \"-xzf\", file.name, \"-C\", partial, \"--no-same-owner\", \"usr\"], check=True)\n    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.13/subprocess.py\", line 578, in run\n    raise CalledProcessError(retcode, process.args,\n                             output=stdout, stderr=stderr)\nsubprocess.CalledProcessError: Command '['tar', '-xzf', '/tmp/qg/.sim/merge/.sim/tmpi6dz6tuz', '-C', PosixPath('/tmp/qg/.sim/merge/.sim/tmpc_04iv95'), '--no-same-owner', 'usr']' returned non-zero exit"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798895501.0705132,
-  "beat": 1798895501.0705135
+  "since": 1798895515.667937,
+  "beat": 1798895515.667937
  },
  "limit": 8,
  "runs": [
@@ -365,18 +358,6 @@
    ],
    "since": 1798895350.641815,
    "beat": 1798895457.0439367
-  },
-  {
-   "by": "68d534f3",
-   "kind": "check",
-   "prs": [
-    1000425
-   ],
-   "shas": [
-    "e9d337f7662c0f3f836352b5718b96e3cc33d696"
-   ],
-   "since": 1798895468.970484,
-   "beat": 1798895468.9704843
   },
   {
    "by": "9daea973",
