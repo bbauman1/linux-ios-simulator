@@ -77,11 +77,108 @@ static char kConditions;
 - (UIKeyModifierFlags)initialModifierFlags { return 0; }
 @end
 
+@interface UIDocumentBrowserAction ()
+@property(nonatomic, readonly) void (^simHandler)(NSArray<NSURL *> *);
+@end
 @interface UIDocumentBrowserViewController () <UITableViewDataSource, UITableViewDelegate>
+- (UIView *)simRowOf:(NSURL *)u;
+@end
+NSErrorDomain const UIDocumentBrowserErrorDomain = @"UIDocumentBrowserErrorDomain";
+
+@implementation UIDocumentBrowserAction
+- (instancetype)initWithIdentifier:(NSString *)i localizedTitle:(NSString *)t availability:(UIDocumentBrowserActionAvailability)a handler:(void (^)(NSArray<NSURL *> *))h {
+  if ((self = [super init])) { _identifier = [i copy]; _localizedTitle = [t copy]; _availability = a; _simHandler = [h copy]; _supportedContentTypes = @[ @"public.item" ]; _supportsMultipleItems = YES; }
+  return self;
+}
+@end
+
+@implementation UIDocumentBrowserTransitionController { __weak UIDocumentBrowserViewController *_browser; NSURL *_url; UIProgressView *_bar; NSTimer *_timer; CGRect _place; }
+- (instancetype)initWithBrowser:(UIDocumentBrowserViewController *)b url:(NSURL *)u { if ((self = [super init])) { _browser = b; _url = u; } return self; }
+- (void)dealloc { [_timer invalidate]; [_bar removeFromSuperview]; }
+- (void)setLoadingProgress:(NSProgress *)p {
+  _loadingProgress = p;
+  [_timer invalidate]; _timer = nil;
+  [_bar removeFromSuperview]; _bar = nil;
+  UIView *row = p && p.fractionCompleted < 1 ? [_browser simRowOf:_url] : nil;
+  if (!row) return;
+  _bar = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
+  _bar.frame = CGRectMake(16, row.bounds.size.height - 6, row.bounds.size.width - 32, 4);
+  [row addSubview:_bar];
+  __weak UIDocumentBrowserTransitionController *me = self;
+  _timer = [NSTimer scheduledTimerWithTimeInterval:0.1 repeats:YES block:^(NSTimer *t) { [me simShow]; }];
+}
+- (double)simLoadingFraction { return _loadingProgress ? _loadingProgress.fractionCompleted : 1; }
+- (void)setSimLoadingFraction:(double)f {
+  if (!(f < 1)) { self.loadingProgress = nil; return; }
+  if (!_loadingProgress) self.loadingProgress = [NSProgress progressWithTotalUnitCount:1000];
+  _loadingProgress.completedUnitCount = (int64_t)(MAX(f, 0) * 1000);
+}
+- (void)simShow { _bar.progress = (float)_loadingProgress.fractionCompleted; if (_bar.progress >= 1) self.loadingProgress = nil; }
+- (NSTimeInterval)transitionDuration:(id<UIViewControllerContextTransitioning>)c { return 0.4; }
+- (void)animateTransition:(id<UIViewControllerContextTransitioning>)c {
+  UIViewController *to = [c viewControllerForKey:UITransitionContextToViewControllerKey], *from = [c viewControllerForKey:UITransitionContextFromViewControllerKey];
+  BOOL opens = to.presentingViewController == from || (from.presentingViewController == nil && to != _browser);
+  UIView *page = opens ? [c viewForKey:UITransitionContextToViewKey] ?: to.view : [c viewForKey:UITransitionContextFromViewKey] ?: from.view, *box = c.containerView, *under = opens ? nil : [c viewForKey:UITransitionContextToViewKey];
+  if (opens) { page.frame = [c finalFrameForViewController:to]; [box addSubview:page]; [page layoutIfNeeded]; }
+  else if (under) { under.frame = [c finalFrameForViewController:to]; [box insertSubview:under atIndex:0]; }
+  UIView *row = [_browser simRowOf:_url], *target = _targetView && [_targetView isDescendantOfView:page] ? _targetView : page;
+  CGRect whole = page.frame, part = [target convertRect:target.bounds toView:page], small = row ? [row convertRect:row.bounds toView:box] : !CGRectIsEmpty(_place) ? _place : CGRectInset(whole, whole.size.width * 0.25, whole.size.height * 0.25);
+  _place = small;  // the list isn't back yet when the page closes
+  // The target ends as large as the row is high, in its place. The rest of the page follows it.
+  CGFloat scale = part.size.height > 0 ? MAX(0.05, small.size.height / part.size.height) : 0.1;
+  CGAffineTransform away = CGAffineTransformMakeTranslation(CGRectGetMidX(small) - (whole.origin.x + whole.size.width / 2) - scale * (CGRectGetMidX(part) - whole.size.width / 2),
+                                                            CGRectGetMidY(small) - (whole.origin.y + whole.size.height / 2) - scale * (CGRectGetMidY(part) - whole.size.height / 2));
+  away = CGAffineTransformScale(away, scale, scale);
+  if (opens) { page.transform = away; page.alpha = 0; }
+  [UIView animateWithDuration:[self transitionDuration:c] delay:0 options:UIViewAnimationOptionCurveEaseInOut animations:^{
+    page.transform = opens ? CGAffineTransformIdentity : away;
+    page.alpha = opens ? 1 : 0;
+  } completion:^(BOOL done) {
+    page.transform = CGAffineTransformIdentity; page.alpha = 1;
+    if (!opens && !c.transitionWasCancelled) [page removeFromSuperview];
+    [c completeTransition:!c.transitionWasCancelled];
+  }];
+}
 @end
 @implementation UIDocumentBrowserViewController { UITableViewController *_list; NSArray<NSURL *> *_files; }
+@synthesize allowedContentTypes = _allowedContentTypes, localizedCreateDocumentActionTitle = _localizedCreateDocumentActionTitle;
 - (instancetype)initWithNibName:(NSString *)n bundle:(NSBundle *)b { if ((self = [super initWithNibName:n bundle:b])) { _allowsDocumentCreation = YES; _additionalLeadingNavigationBarButtonItems = _additionalTrailingNavigationBarButtonItems = @[]; } return self; }
-- (instancetype)initForOpeningContentTypes:(NSArray *)t { return [self initWithNibName:nil bundle:nil]; }
+- (instancetype)initForOpeningContentTypes:(NSArray *)t { if ((self = [self initWithNibName:nil bundle:nil])) _allowedContentTypes = [t copy] ?: @[]; return self; }
+- (NSArray<NSString *> *)recentDocumentsContentTypes { return _recentDocumentsContentTypes ?: self.allowedContentTypes; }
+- (NSString *)localizedCreateDocumentActionTitle { return _localizedCreateDocumentActionTitle ?: @"Create Document"; }
+- (void)setLocalizedCreateDocumentActionTitle:(NSString *)t { _localizedCreateDocumentActionTitle = [t copy]; [self simBar]; }
+/// An app says in its Info.plist which types its documents have. A browser that isn't given any shows those.
+- (NSArray<NSString *> *)allowedContentTypes {
+  if (_allowedContentTypes) return _allowedContentTypes;
+  NSMutableArray *all = [NSMutableArray new];
+  for (NSDictionary *d in [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleDocumentTypes"]) [all addObjectsFromArray:d[@"LSItemContentTypes"] ?: @[]];
+  return all;
+}
+- (UIView *)simRowOf:(NSURL *)u {
+  for (NSUInteger i = 0; i < _files.count; i++)
+    if ([_files[i].path isEqual:u.path]) return _list.viewIfLoaded.window ? [_list.tableView cellForRowAtIndexPath:[NSIndexPath indexPathForRow:(NSInteger)i inSection:0]] : nil;
+  return nil;
+}
+- (UIDocumentBrowserTransitionController *)transitionControllerForDocumentAtURL:(NSURL *)u { return [[UIDocumentBrowserTransitionController alloc] initWithBrowser:self url:u]; }
+- (void)importDocumentAtURL:(NSURL *)u nextToDocumentAtURL:(NSURL *)near mode:(UIDocumentBrowserImportMode)m completionHandler:(void (^)(NSURL *, NSError *))done {
+  if (m == UIDocumentBrowserImportModeNone) { if (done) done(u, nil); return; }
+  [self simImport:u to:near.URLByDeletingLastPathComponent move:m == UIDocumentBrowserImportModeMove done:done];
+}
+- (UIContextMenuConfiguration *)tableView:(UITableView *)t contextMenuConfigurationForRowAtIndexPath:(NSIndexPath *)p point:(CGPoint)at {
+  NSURL *u = _files[(NSUInteger)p.row];
+  __weak UIDocumentBrowserViewController *me = self;
+  NSMutableArray *all = [NSMutableArray new];
+  for (UIDocumentBrowserAction *a in _customActions) {
+    if (!(a.availability & UIDocumentBrowserActionAvailabilityMenu)) continue;
+    UIAction *x = [UIAction actionWithTitle:a.localizedTitle image:a.image identifier:a.identifier handler:^(UIAction *b) { a.simHandler(@[ u ]); }];
+    [all addObject:x];
+  }
+  UIAction *gone = [UIAction actionWithTitle:@"Delete" image:[UIImage systemImageNamed:@"trash"] identifier:nil handler:^(UIAction *b) { [NSFileManager.defaultManager removeItemAtURL:u error:NULL]; [me simRead]; }];
+  gone.attributes = UIMenuElementAttributesDestructive;
+  [all addObject:gone];
+  UIMenu *menu = [UIMenu menuWithTitle:@"" children:all];
+  return [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil actionProvider:^UIMenu *(NSArray *s) { return menu; }];
+}
 - (NSURL *)folder { return [NSFileManager.defaultManager URLsForDirectory:NSDocumentDirectory inDomains:NSUserDomainMask].firstObject; }
 - (void)viewDidLoad {
   [super viewDidLoad];
@@ -105,7 +202,7 @@ static char kConditions;
 }
 - (void)simBar {
   UIBarButtonItem *add = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAdd target:self action:@selector(simCreate)];
-  add.accessibilityLabel = @"Create Document";
+  add.accessibilityLabel = self.localizedCreateDocumentActionTitle;
   _list.navigationItem.leftBarButtonItems = _additionalLeadingNavigationBarButtonItems;
   _list.navigationItem.rightBarButtonItems = [_allowsDocumentCreation ? @[ add ] : @[] arrayByAddingObjectsFromArray:_additionalTrailingNavigationBarButtonItems];
 }
@@ -126,11 +223,11 @@ static char kConditions;
 }
 - (void)simCreate {
   if (![_delegate respondsToSelector:@selector(documentBrowser:didRequestDocumentCreationWithHandler:)]) return;
-  [_delegate documentBrowser:self didRequestDocumentCreationWithHandler:^(NSURL *u, UIDocumentBrowserImportMode m) { if (u && m != UIDocumentBrowserImportModeNone) [self simImport:u move:m == UIDocumentBrowserImportModeMove done:nil]; }];
+  [_delegate documentBrowser:self didRequestDocumentCreationWithHandler:^(NSURL *u, UIDocumentBrowserImportMode m) { if (u && m != UIDocumentBrowserImportModeNone) [self simImport:u to:self.folder move:m == UIDocumentBrowserImportModeMove done:nil]; }];
 }
-- (void)simImport:(NSURL *)u move:(BOOL)move done:(void (^)(NSURL *, NSError *))done {
+- (void)simImport:(NSURL *)u to:(NSURL *)folder move:(BOOL)move done:(void (^)(NSURL *, NSError *))done {
   NSFileManager *m = NSFileManager.defaultManager;
-  NSURL *folder = self.folder, *to = [folder URLByAppendingPathComponent:u.lastPathComponent];
+  NSURL *to = [folder URLByAppendingPathComponent:u.lastPathComponent];
   NSString *base = u.lastPathComponent.stringByDeletingPathExtension, *ext = u.pathExtension;
   for (int i = 2; [m fileExistsAtPath:to.path]; i++) { NSString *n = [NSString stringWithFormat:@"%@ %d", base, i]; to = [folder URLByAppendingPathComponent:ext.length ? [n stringByAppendingPathExtension:ext] : n]; }
   NSError *e = nil;
@@ -141,8 +238,16 @@ static char kConditions;
   if (!ok && [_delegate respondsToSelector:@selector(documentBrowser:failedToImportDocumentAtURL:error:)]) [_delegate documentBrowser:self failedToImportDocumentAtURL:u error:e];
   if (done) done(ok ? to : nil, e);
 }
+- (void)renameDocumentAtURL:(NSURL *)u proposedName:(NSString *)name completionHandler:(void (^)(NSURL *, NSError *))done {
+  NSString *ext = u.pathExtension, *file = !ext.length || [name.pathExtension caseInsensitiveCompare:ext] == NSOrderedSame ? name : [name stringByAppendingPathExtension:ext];
+  NSURL *to = [u.URLByDeletingLastPathComponent URLByAppendingPathComponent:file];
+  NSError *e = nil;
+  BOOL ok = [to.path isEqual:u.path] || [NSFileManager.defaultManager moveItemAtURL:u toURL:to error:&e];
+  [self simRead];
+  if (done) dispatch_async(dispatch_get_main_queue(), ^{ done(ok ? to : nil, e); });
+}
 - (void)revealDocumentAtURL:(NSURL *)u importIfNeeded:(BOOL)import completion:(void (^)(NSURL *, NSError *))done {
-  if (import && ![u.path.stringByStandardizingPath hasPrefix:self.folder.path.stringByStandardizingPath]) { [self simImport:u move:NO done:done]; return; }
+  if (import && ![u.path.stringByStandardizingPath hasPrefix:self.folder.path.stringByStandardizingPath]) { [self simImport:u to:self.folder move:NO done:done]; return; }
   [self simRead];
   if (done) done(u, nil);
 }

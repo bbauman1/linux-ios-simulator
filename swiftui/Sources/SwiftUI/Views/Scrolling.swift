@@ -429,7 +429,7 @@ extension EnvironmentValues { var scrollBarMargins: EdgeInsets { get { self[Scro
 
 // MARK: - List
 
-struct ListTraits { var insets: EdgeInsets?; var insetEdges: [Edge: CGFloat] = [:]; var indexLabel: Text?; var sectionMargins: [Edge: CGFloat] = [:]; var background: AnyView?; var hidesSeparator = false, separatorTint: Color?; /** The lines around a whole section. */ var hidesSectionTop = false, hidesSectionBottom = false, sectionTint: Color?, hidesTopSeparator = false, topTint: Color?, sectionTopTint: Color?, isNotSelectable = false, isOpen = false; var badge: RowBadgeLabel?, showsBadge = false; /** How far the row is moved in, inside open groups. */ var indent: CGFloat = 0 }
+struct ListTraits { /* The value of the row's link, which a list can select too. */ var link: AnyHashable?; var insets: EdgeInsets?; var insetEdges: [Edge: CGFloat] = [:]; var indexLabel: Text?; var sectionMargins: [Edge: CGFloat] = [:]; var background: AnyView?; var hidesSeparator = false, separatorTint: Color?; /** The lines around a whole section. */ var hidesSectionTop = false, hidesSectionBottom = false, sectionTint: Color?, hidesTopSeparator = false, topTint: Color?, sectionTopTint: Color?, isNotSelectable = false, isOpen = false; var badge: RowBadgeLabel?, showsBadge = false; /** How far the row is moved in, inside open groups. */ var indent: CGFloat = 0 }
 public enum _ListStyleKind: Sendable { case automatic, plain, grouped, insetGrouped, sidebar }
 private struct ListStyleKey: EnvironmentKey { static var defaultValue: _ListStyleKind { .automatic } }
 private struct ListRowSpacingKey: EnvironmentKey { static var defaultValue: CGFloat? { nil } }
@@ -551,7 +551,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         let isPlain = style == .plain || isMiddle, isInset = !isPlain && style != .grouped && !isSidebar
         let edge: CGFloat = usesGlass && isSidebar ? 16 : usesGlass || !isWide ? 20 : isSidebar ? 8 : 16, look = RowLook(margin: edge, isBare: isSidebar || isMiddle, isMiddle: isMiddle, floats: columnFloats)
         let top: CGFloat = isPlain || hasSmallTitles || title?.isLarge.get() == true && !(usesGlass && title?.isSearching.get() == true) ? 0 : 20
-        let hasBar = isWide && !usesGlass || title.map { !$0.hasNoBar.get() } ?? false, hasCards = isInset && (rowSpacing ?? 0) > 0, radius: CGFloat = usesGlass ? 26 : 10
+        let hasBar = title.map { !$0.hasNoBar.get() } ?? (isWide && !usesGlass), hasCards = isInset && (rowSpacing ?? 0) > 0, radius: CGFloat = usesGlass ? 26 : 10
         // Above and below, the app's margins come on top of the list's own. At the sides they take their place (from memory).
         let around = EdgeInsets(top: margins.top, leading: isPlain ? margins.leading : 0, bottom: margins.bottom, trailing: isPlain ? margins.trailing : 0)
         ScrollContainer(margins: around, axes: .vertical, content: ChildrenReader(content.environment(\.scrollMargins, EdgeInsets()).environment(\.sidebarChosen, isSidebar && !(usesGlass && isFirstOfThree) ? selection?.chosen : nil).environment(\.isInList, true).environment(\.appearsWhenDrawn, true)) { children in
@@ -791,7 +791,7 @@ private struct ListRow: View {
         }
         let _ = insets.leading += traits.list.indent
         let picks = isEditing && selection?.isMultiple == true && !traits.list.isNotSelectable, deletes = isEditing && !picks && traits.delete != nil
-        let isChosen = selection.flatMap { chosen in traits.tag.map { chosen.chosen.contains($0) } } ?? traits.list.isOpen
+        let isChosen = selection.flatMap { chosen in traits.tag == nil && traits.list.link == nil ? nil : [traits.tag, traits.list.link].contains { $0.map { chosen.chosen.contains($0) } == true } } ?? traits.list.isOpen
         content(picks: picks, deletes: deletes, isChosen: isChosen)
             .padding(insets)
             .frame(minHeight: usesGlass && minimumHeight == 44 ? 52 : minimumHeight)

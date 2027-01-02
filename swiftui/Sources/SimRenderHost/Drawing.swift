@@ -922,6 +922,8 @@ extension SrRect {
 
 /// Reads images straight from an uncompiled asset catalog, picking the closest scale.
 @MainActor final class AssetCatalog {
+    /// Whether the screen is an iPad's, which has pictures and colors of its own. Hosts set it before they load any.
+    static var isOnPad = false
     private let folder: URL?, scale: CGFloat
     private var cache: [String: OpaquePointer?] = [:]
     /// The catalog that `simbuild` compiled into the app, described in contracts/compiled-assets.md.
@@ -949,16 +951,19 @@ extension SrRect {
             do { compiled = try JSONDecoder().decode(Compiled.self, from: data) } catch { print("Cannot read \(index.path): \(error)"); compiled = nil }
         } else { compiled = nil }
     }
-    /// Nil when a trait contradicts the environment, otherwise how many match.
+    /// Nil when a trait contradicts the environment, otherwise how many match. What is only for the other kind of device ranks last,
+    /// so that an app without a picture for this one still shows something.
     private func rank(_ traits: [String: Compiled.Trait]?, isDark: Bool) -> Int? {
         var matches = 0
         for (name, value) in traits ?? [:] {
             switch name {
             case "luminosity": guard value.text == (isDark ? "dark" : "light") else { return nil }
-            case "idiom": guard value.text == "iphone" || value.text == "universal" else { return nil }
+            case "idiom":
+                guard ["iphone", "ipad", "universal"].contains(value.text) else { return nil }
+                if value.text == (Self.isOnPad ? "iphone" : "ipad") { matches -= 100 }
             case "highContrast": return nil
             case "gamut": guard value.text != "display-P3" else { continue }
-            case "widthClass": guard value.text == "compact" else { return nil }
+            case "widthClass": guard value.text == (Self.isOnPad ? "regular" : "compact") else { return nil }
             case "heightClass": guard value.text == "regular" else { return nil }
             default: continue
             }

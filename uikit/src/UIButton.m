@@ -570,7 +570,9 @@ UIColor *SIMOffOnGlass(UIColor *tint, UITraitCollection *t) {
   CGFloat block = t.height + u.height + (_sub ? c.titlePadding : 0), y = (e.top - e.bottom) / 2 - block / 2;
   if (stacked) y += (side & NSDirectionalRectEdgeTop ? 1 : -1) * (i.height + c.imagePadding) / 2;
   if (!c) y += (_titleEdgeInsets.top - _titleEdgeInsets.bottom) / 2;
-  *below = !last ? y + _label.simFirstBaseline : y + block - (_sub ? _sub.simLastBaseline : _label.simLastBaseline);
+  // Counted from the first line, so that a title of one line has one baseline whatever its height is rounded to.
+  const CGFloat line = _label.font.lineHeight, more = line > 0 ? MAX(0, round(t.height / line) - 1) * line : 0;
+  *below = !last ? y + _label.simFirstBaseline : _sub ? y + block - _sub.simLastBaseline : y + _label.simFirstBaseline + more;
   return YES;
 }
 - (CGRect)backgroundRectForBounds:(CGRect)b { return b; }
@@ -583,6 +585,7 @@ UIColor *SIMOffOnGlass(UIColor *tint, UITraitCollection *t) {
 - (NSString *)accessibilityLabel {
   if (super.accessibilityLabel) return super.accessibilityLabel;
   NSString *t = _configuration ? self.simTitle : self.currentAttributedTitle.string ?: self.currentTitle;
+  if (!t.length && !_configuration.subtitle.length) return SIMSpokenSymbol(_configuration.image ?: self.currentImage) ?: t;
   return _configuration.subtitle.length ? [NSString stringWithFormat:@"%@, %@", t ?: @"", _configuration.subtitle] : t;
 }
 @end

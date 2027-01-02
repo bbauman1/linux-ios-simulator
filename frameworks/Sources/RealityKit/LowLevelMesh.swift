@@ -3,7 +3,7 @@ import SceneKit
 import simd
 
 /// A mesh whose bytes the app lays out and writes itself. Models that show it follow when the bytes change.
-public final class LowLevelMesh: @unchecked Sendable {
+@MainActor public final class LowLevelMesh: @unchecked Sendable {
   public enum VertexSemantic: Hashable, Sendable { case position, normal, tangent, bitangent, color, uv0, uv1, uv2, uv3, uv4, uv5, uv6, uv7, unspecified }
   public struct Attribute: Hashable, Sendable {
     public var semantic: VertexSemantic, format: MTLVertexFormat, layoutIndex: Int, offset: Int

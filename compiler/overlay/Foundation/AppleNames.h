@@ -125,6 +125,10 @@ typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
 - (void)cancelByProducingResumeData:(void (^)(NSData *_Nullable resumeData))completionHandler __attribute__((swift_name("cancel(byProducingResumeData:)")));
 @end
 
+@interface NSExpression (AppleNames)
++ (NSExpression *)expressionForConditional:(NSPredicate *)predicate trueExpression:(NSExpression *)trueExpression falseExpression:(NSExpression *)falseExpression;
+@end
+
 /// The times of one request. Only its start and end are measured.
 __attribute__((swift_name("URLSessionTaskTransactionMetrics"))) GS_EXPORT_CLASS
 @interface NSURLSessionTaskTransactionMetrics : NSObject
@@ -138,6 +142,10 @@ __attribute__((swift_name("URLSessionTaskTransactionMetrics"))) GS_EXPORT_CLASS
 @property(readonly, getter=isCellular) BOOL cellular;
 @property(readonly, getter=isExpensive) BOOL expensive;
 @property(readonly, getter=isConstrained) BOOL constrained;
+@property(readonly, getter=isMultipath) BOOL multipath;
+@property(readonly) int64_t countOfRequestHeaderBytesSent, countOfRequestBodyBytesSent, countOfRequestBodyBytesBeforeEncoding,
+    countOfResponseHeaderBytesReceived, countOfResponseBodyBytesReceived, countOfResponseBodyBytesAfterDecoding;
+@property(copy, readonly, nullable) NSString *localAddress, *remoteAddress;
 @end
 __attribute__((swift_name("URLSessionTaskMetrics"))) GS_EXPORT_CLASS
 @interface NSURLSessionTaskMetrics : NSObject
@@ -288,6 +296,18 @@ extern NSNotificationName const NSUndoManagerDidCloseUndoGroupNotification;
 #define __nullable _Nullable
 #define __null_unspecified _Null_unspecified
 
+// Property lists that say why they can't be read or written
+@interface NSDictionary (SIMListErrors)
++ (nullable instancetype)dictionaryWithContentsOfURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
+- (nullable instancetype)initWithContentsOfURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
+- (BOOL)writeToURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
+@end
+@interface NSArray (SIMListErrors)
++ (nullable instancetype)arrayWithContentsOfURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
+- (nullable instancetype)initWithContentsOfURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
+- (BOOL)writeToURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
+@end
+
 @interface NSOperation (AppleNames)
 @property(copy, nullable) NSString *name;
 @end
@@ -305,7 +325,7 @@ FOUNDATION_EXPORT void objc_msgSendSuper_stret(struct objc_super *super, SEL sel
 NS_ASSUME_NONNULL_BEGIN
 @interface NSObject (NSErrorRecoveryAttempting)
 - (BOOL)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex;
-- (void)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex delegate:(nullable id)delegate didRecoverSelector:(nullable SEL)didRecoverSelector contextInfo:(nullable void *)contextInfo;
+- (void)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex delegate:(nullable id)delegate didRecoverSelector:(nullable SEL)didRecoverSelector contextInfo:(nullable void *)contextInfo NS_SWIFT_NAME(attemptRecovery(fromError:optionIndex:delegate:didRecoverSelector:contextInfo:));
 @end
 NS_ASSUME_NONNULL_END
 NS_ASSUME_NONNULL_BEGIN
