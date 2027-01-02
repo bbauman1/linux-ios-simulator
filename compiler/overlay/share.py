@@ -58,7 +58,7 @@ class Member:
         if not m: return
         s.attributes, s.modifiers, s.kind = m[1], m[2].split(), m[3]; rest = t[m.end():]; s.at = len(text) - len(t) + m.start(2)
         if s.kind in ('func', 'init', 'subscript'):
-            s.name = s.kind if s.kind != 'func' else re.match(r'[^\s(<]+', rest)[0].strip('`'); i = rest.find('('); s.generic = '<' in rest[:i]; j = close(rest, i)
+            s.name = s.kind if s.kind != 'func' else re.match(r'[-+*/=<>!&|^~%]+(?= )|[^\s(<]+', rest)[0].strip('`'); i = rest.find('('); s.generic = '<' in rest[:i]; j = close(rest, i)
             for p in split(rest[i + 1:j], ','):
                 if not p.strip(): continue
                 n, ty = p.split(':', 1); n = n.split(); ty = split(ty, '=')[0].strip(); s.params.append((n[0], n[-1], ty))
@@ -209,7 +209,7 @@ class Shared:
             if raw == 'String': s.words[d.name] = d.name
     def named(s, type, case): return s.names.get(type, {}).get(case) or type + case[0].upper() + case[1:]
     def structure(s, d):
-        if set(d.parents) - {'Sendable', 'Hashable', 'Equatable'}: return False
+        if set(d.parents) - {'Sendable', 'Hashable', 'Equatable', 'Codable'}: return False
         fields, rest = [], []
         for m in d.members:
             if m.kind in ('var', 'let') and 'static' not in m.modifiers and '{' not in m.code:
