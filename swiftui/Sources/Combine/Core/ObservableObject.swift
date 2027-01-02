@@ -58,7 +58,39 @@ extension ObservableObject where ObjectWillChangePublisher == ObservableObjectPu
             }
             reflection = aClass.superclassMirror
         }
-        return installedPublisher ?? ObservableObjectPublisher()
+        return installedPublisher ?? OwnPublishers.publisher(of: self)
+    }
+}
+
+// An object without @Published properties has nowhere to keep its publisher,
+// and it must be the same one each time: whoever watches it has to hear
+// its own `objectWillChange.send()`.
+private enum OwnPublishers {
+    private struct Entry {
+        weak var object: AnyObject?
+        let publisher: ObservableObjectPublisher
+    }
+    private static let lock = UnfairLock.allocate()
+    nonisolated(unsafe) private static var entries = [ObjectIdentifier: Entry]()
+    nonisolated(unsafe) private static var limit = 64
+
+    static func publisher(of object: AnyObject) -> ObservableObjectPublisher {
+        let id = ObjectIdentifier(object)
+        // Let go of after unlocking, as that can run code that comes back here.
+        var gone = [ObjectIdentifier: Entry]()
+        defer { withExtendedLifetime(gone) {} }
+        lock.lock()
+        defer { lock.unlock() }
+        // A new object can have the address of one that is gone.
+        if let entry = entries[id], entry.object === object { return entry.publisher }
+        if entries.count >= limit {
+            gone = entries.filter { $0.value.object == nil }
+            for id in gone.keys { entries[id] = nil }
+            limit = max(64, entries.count * 2)
+        }
+        let publisher = ObservableObjectPublisher()
+        if let old = entries.updateValue(Entry(object: object, publisher: publisher), forKey: id) { gone[id] = old }
+        return publisher
     }
 }
 

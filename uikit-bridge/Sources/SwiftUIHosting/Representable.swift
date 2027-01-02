@@ -200,6 +200,12 @@ private struct ViewLayout: Layout {
             return v.contentCompressionResistancePriority(for: axis).rawValue >= 750 ? content : offered
         }
         let content = v.intrinsicContentSize
-        return CGSize(width: side(content.width, proposal.width, .horizontal), height: side(content.height, proposal.height, .vertical))
+        let width = side(content.width, proposal.width, .horizontal)
+        var height = content.height
+        // Text that gets less than the width of its one line wraps, and needs more height.
+        if width > 0, width < content.width, height >= 0, v is UILabel || v is UITextView {
+            height = v.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        }
+        return CGSize(width: width, height: side(height, proposal.height, .vertical))
     }
 }
