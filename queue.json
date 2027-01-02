@@ -167,6 +167,14 @@
    "body": "## What changes\nFound with open source apps made for iOS 26 and 27, opened unedited.\n\n**Speed**\n- Glass over a page where only a little moves, such as falling dots or a small animation, is worked out again only in the tiles that read what changed. A page with many glass cards over moving dots takes 6 ms a picture instead of 17. The result is at most one step of 255 off while something moves, and exact once it rests.\n\n**Fixes**\n- `ProcessInfo.operatingSystemVersion`, `operatingSystemVersionString` and `isOperatingSystemAtLeast(_:)` tell the version of iOS in apps without Objective-C too. They told that of Linux, such as 6.18, so apps turned off features of newer systems.\n- SwiftUI views hosted with `sizingOptions = .intrinsicContentSize` get their new room also when something asked for their size before the next frame. A chat's messages stayed invisible until the screen was touched.\n- Permission questions keep to the left in apps written from right to left: they are in the system's language.\n\n**Test pages** in app 14, for Apple's pictures\n- `beyond-safe-area`: what a border, mask, overlay or background after `ignoresSafeArea` covers.\n- `light-tints`: labels of prominent buttons in light tints, also in bars.\n\n## Checks\nRenderer 11,128 checks, SwiftUI 837 tests, UIKit 1,288 (iOS 27) and 2,990 (iOS 18), Foundation additions 257, all passing. New tests compare glass that was kept with glass drawn afresh, for five kinds of glass.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
    "since": 1798884448.6650052,
    "hurry": false
+  },
+  {
+   "pr": 1000386,
+   "branch": "viewer/refresh-in-storyboard",
+   "sha": "f30bffa5ef7573935ddb9371786013e14f37a27f",
+   "title": "Storyboard tables with pull-to-refresh keep their cells",
+   "body": "A storyboard sets a table page's `refreshControl` before the page has its view. tapsim then asked the page for its table, which loaded an empty one in place of the storyboard's, so its prototype cells were missing. Alamofire's example app ended when a download finished. The control now waits until the table is there.\n\nFound by tapping through the apps of the README with the public release.",
+   "since": 1798884974.9293723
   }
  ],
  "refused": {
@@ -193,8 +201,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798884972.85746,
-  "beat": 1798884972.85746
+  "since": 1798884977.1989899,
+  "beat": 1798884977.19899
  },
  "limit": 8,
  "runs": [
@@ -557,7 +565,7 @@
   1000377,
   1000376
  ],
- "last": 1000385,
+ "last": 1000386,
  "pulls": {
   "1000050": 545,
   "1000051": 546,
