@@ -66,7 +66,7 @@ open class PDFAnnotation: NSObject, NSSecureCoding {
     get { ["Highlight": .highlight, "StrikeOut": .strikeOut, "Underline": .underline][type ?? ""] ?? .redact }
     set { type = [.highlight: "Highlight", .strikeOut: "StrikeOut", .underline: "Underline"][newValue] ?? "Redact" }
   }
-  open var fieldName: String?, widgetStringValue: String?, widgetFieldType = "", caption: String?, isReadOnly = false
+  open var fieldName: String?, widgetStringValue: String?, widgetFieldType = PDFAnnotationWidgetSubtype(rawValue: ""), caption: String?, isReadOnly = false
   private var values: [PDFAnnotationKey: Any] = [:]
 
   public init(bounds: CGRect, forType type: PDFAnnotationSubtype, withProperties properties: [AnyHashable: Any]?) {
@@ -165,7 +165,7 @@ open class PDFAnnotation: NSObject, NSSecureCoding {
     contents = text { sim_pdf_annot_text(handle, "Contents", $0, $1) }
     userName = text { sim_pdf_annot_text(handle, "T", $0, $1) }
     modificationDate = text { sim_pdf_annot_text(handle, "M", $0, $1) }.flatMap(pdfDate)
-    if kind == 20 { fieldName = userName; widgetStringValue = text { sim_pdf_annot_text(handle, "V", $0, $1) }; widgetFieldType = "/" + (text { sim_pdf_annot_text(handle, "FT", $0, $1) } ?? "Tx") }
+    if kind == 20 { fieldName = userName; widgetStringValue = text { sim_pdf_annot_text(handle, "V", $0, $1) }; widgetFieldType = .init(rawValue: "/" + (text { sim_pdf_annot_text(handle, "FT", $0, $1) } ?? "Tx")) }
     let line = PDFBorder(); line.lineWidth = CGFloat(sim_pdf_annot_width(handle)); border = line
     let quads = (0..<sim_pdf_annot_quads(handle)).flatMap { i -> [NSValue] in
       var q = [Double](repeating: 0, count: 8)

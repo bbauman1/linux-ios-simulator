@@ -59,11 +59,11 @@ extension HKWorkoutBuilder {
   public func updateActivity(uuid: UUID, adding metadata: [String: Any]) async throws { try part(uuid).extra.merge(metadata) { $1 } }
   public func updateActivity(uuid: UUID, end: Date) async throws { let one = try part(uuid); guard end >= one.startDate else { throw HKError(.errorInvalidArgument) }; one.endDate = end }
   private func part(_ id: UUID) throws -> HKWorkoutActivity { try active(); guard let one = workoutActivities.first(where: { $0.uuid == id }) else { throw HKError(.errorInvalidArgument) }; return one }
-  public func addMetadata(_ new: [String: Any], completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { let box = Box(new); run(completion) { try await self.addMetadata(box.value) } }
-  public func addWorkoutEvents(_ events: [HKWorkoutEvent], completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) { try await self.addWorkoutEvents(events) } }
-  public func addWorkoutActivity(_ activity: HKWorkoutActivity, completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) { try await self.addWorkoutActivity(activity) } }
-  public func updateActivity(uuid: UUID, adding metadata: [String: Any], completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { let box = Box(metadata); run(completion) { try await self.updateActivity(uuid: uuid, adding: box.value) } }
-  public func updateActivity(uuid: UUID, end: Date, completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) { try await self.updateActivity(uuid: uuid, end: end) } }
+  @preconcurrency public func addMetadata(_ new: [String: Any], completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { let box = Box(new); run(completion) { try await self.addMetadata(box.value) } }
+  @preconcurrency public func addWorkoutEvents(_ events: [HKWorkoutEvent], completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) { try await self.addWorkoutEvents(events) } }
+  @preconcurrency public func addWorkoutActivity(_ activity: HKWorkoutActivity, completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) { try await self.addWorkoutActivity(activity) } }
+  @preconcurrency public func updateActivity(uuid: UUID, adding metadata: [String: Any], completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { let box = Box(metadata); run(completion) { try await self.updateActivity(uuid: uuid, adding: box.value) } }
+  @preconcurrency public func updateActivity(uuid: UUID, end: Date, completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) { try await self.updateActivity(uuid: uuid, end: end) } }
   public func setCustomZoneConfiguration(_ configuration: HKWorkoutZoneConfiguration?, for type: HKQuantityType) async throws { throw _unavailable() }
   public func zoneConfiguration(for type: HKQuantityType) async throws -> HKWorkoutZoneConfiguration? { nil }
 }

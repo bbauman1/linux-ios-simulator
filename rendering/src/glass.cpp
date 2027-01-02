@@ -1051,7 +1051,7 @@ struct Shade {
     float plain[5];  // see kPlain
     float glare;     // how much more rim light there is over a bright backdrop, on clear glass
     float edge[3];   // the rim light of other glass: strength, how much of it bright glass loses, and how vivid it is
-    float tint[4], tint_base[3], tint_gain[3];
+    float tint[4], tint_base[3], tint_gain[3], tint_chroma = 0;
     bool clear, frosted, dark;  // clear: reads S only
     float glow;      // for pick_up(), 0 for none
     float alpha;
@@ -1173,7 +1173,8 @@ SR_CLONES void shade(const Shade &f, const Run &q, bool solid, uint32_t *out) {
             if (f.glow > 0 && !solid) for (int i = 0; i < kRun; i++) c[ch][i] += q.glow[ch][i];
             if (t <= 0) continue;
             const float base = t * f.tint_base[ch], gain = t * f.tint_gain[ch];
-            for (int i = 0; i < kRun; i++) c[ch][i] = rest * std::min(std::max(c[ch][i], 0.f), 1.f) + base + gain * (plane[7][i] + 0.35f * a[i]);
+            const float chroma = t * f.tint_chroma;
+            for (int i = 0; i < kRun; i++) c[ch][i] = rest * std::min(std::max(c[ch][i], 0.f), 1.f) + base + gain * (plane[7][i] + 0.35f * a[i]) + chroma * (s[ch][i] - a[i]);
         }
     }
     if (solid) {
@@ -1510,14 +1511,23 @@ static Shade prepare_frame(GlassCache::Data &d, const View &back) {
     // Tinted glass keeps the tint's hue; the backdrop only moves its brightness. Dark glass mixes in some light gray, light glass
     // makes the tint a little stronger. Measured with blue, green, yellow, orange and pink. Clear glass has the bare tint over white.
     const float gray = 0.2126f * tint[0] + 0.7152f * tint[1] + 0.0722f * tint[2];
-    const float colorless = 1 - unit((std::max({tint[0], tint[1], tint[2]}) - std::min({tint[0], tint[1], tint[2]})) / 0.15f);
+    const float most = std::max({tint[0], tint[1], tint[2]}), least = std::min({tint[0], tint[1], tint[2]});
+    // On light glass half opaque grays, as on turned-off buttons (page glass-off of test app 18), are like other tints. White and black aren't.
+    const float middle = 1 - std::pow(2 * most - 1, 4.f);
+    const float colorless = (1 - unit((most - least) / 0.15f)) * (style.dark ? 1 : 1 - middle * (1 - unit((tint[3] - 0.45f) / 0.55f)));
+    // Pale tints get more colour on light glass and less on dark glass. Measured with one, (0.6, 0.9, 0.7), on page light-tints;
+    // purple with a quarter of white doesn't do it yet.
+    const float pale = unit((least / std::max(most, 0.01f) - 0.3f) / 0.365f);
     for (int i = 0; i < 3; i++) {
         f.tint_base[i] = clear ? tint[i] * 0.808f : style.dark ? tint[i] : tint[i] * 0.772f + 0.065f * (tint[i] - gray);
         f.tint_gain[i] = clear ? tint[i] * 0.192f : style.dark ? 0.118f - 0.142f * tint[i] : tint[i] * 0.198f;
+        if (!clear) f.tint_base[i] += pale * (style.dark ? 0.154f - 0.147f * tint[i] : 0.27f * (tint[i] - gray) + 0.02f * tint[i]);
         // White tints shine a little brighter than white, and the backdrop doesn't move white or black ones. Measured with white
-        // and black (-page tinted); that it ends at nearly gray tints is a guess.
-        if (!clear) f.tint_base[i] = mix(f.tint_base[i], tint[i] * 1.08f, colorless), f.tint_gain[i] *= 1 - colorless;
+        // and black (-page tinted) and a gray of 0.6 (light-tints); that it ends at nearly gray tints is a guess.
+        if (!clear) f.tint_base[i] = mix(f.tint_base[i], tint[i] * (1.08f + (style.dark ? 0 : 0.235f * (1 - tint[i]))), colorless), f.tint_gain[i] *= 1 - colorless;
     }
+    // They let a quarter of the page's colour through, without its brightness.
+    if (!clear) f.tint_chroma = 0.27f * colorless * (style.dark ? unit(most * 4) : 1);  // in dark mode black stays black
     auto &table = kResponse[style.dark ? 1 : 0];
     f.deep = big;
     f.large = kLarge[f.frosted ? 2 + style.dark : !style.dark];

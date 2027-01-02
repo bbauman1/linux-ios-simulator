@@ -4,6 +4,9 @@ import Foundation
 public protocol NSFastEnumeration { var _items: [Any] { get } }
 extension NSArray: NSFastEnumeration { public var _items: [Any] { map { $0 } } }
 extension NSSet: NSFastEnumeration { public var _items: [Any] { map { $0 } } }
+extension NSOrderedSet: NSFastEnumeration { public var _items: [Any] { map { $0 } } }
+extension NSDictionary: NSFastEnumeration { public var _items: [Any] { allKeys } }
+extension NSEnumerator: NSFastEnumeration { public var _items: [Any] { allObjects } }
 extension Array: NSFastEnumeration { public var _items: [Any] { self } }
 extension Set: NSFastEnumeration { public var _items: [Any] { Array(self) } }
 #if !SIM_OBJC_RUNTIME

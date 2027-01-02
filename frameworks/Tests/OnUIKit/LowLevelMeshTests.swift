@@ -21,8 +21,8 @@ struct Vertex { var position: SIMD3<Float>, normal: SIMD3<Float>, uv: SIMD2<Floa
     low.parts.replaceAll([.init(indexCount: 6, bounds: box), .init(indexOffset: 12, indexCount: 4, topology: .triangleStrip, materialIndex: 1, bounds: box)])
     let mesh = try MeshResource(from: low), parts = mesh.contents.models.first!.parts
     same(mesh.expectedMaterialCount, 2, "materials"); same(mesh.bounds, box, "bounds")
-    same(parts.first?.positions.count ?? 0, 8, "both parts' corners")
-    same(parts.first?.triangleIndices?.count ?? 0, 12, "four triangles")
+    same(parts.count, 2, "parts"); same(parts.map(\.positions.count), [4, 4], "both parts' corners")
+    same(parts.map { $0.triangleIndices?.count ?? 0 }, [6, 6], "four triangles"); same(parts.map(\.materialIndex), [0, 1], "their materials")
     // Changes arrive in what shows the mesh
     let e = ModelEntity(mesh: mesh, materials: [UnlitMaterial(color: .red)])
     quad(3)

@@ -24,7 +24,7 @@ open class INPreferences: NSObject {
     default: INSiriAuthorizationStatus(rawValue: UserDefaults.standard.integer(forKey: key)) ?? .notDetermined
     }
   }
-  open class func requestSiriAuthorization(_ handler: @escaping @Sendable (INSiriAuthorizationStatus) -> Void) {
+  @preconcurrency open class func requestSiriAuthorization(_ handler: @escaping @Sendable (INSiriAuthorizationStatus) -> Void) {
     let now = siriAuthorizationStatus()
     guard now == .notDetermined else { DispatchQueue.global().async { handler(now) }; return }
     simulatorAsk(forAccessTo: "siri", purposes: ["NSSiriUsageDescription"], title: "Would You Like to Use “\(simulatorAppName)” with Siri?") { allowed in
@@ -40,7 +40,7 @@ open class INFocusStatusCenter: NSObject, @unchecked Sendable {
   /// SIM_FOCUS=on|off says whether a Focus is on, and allows the app to know.
   open var authorizationStatus: INFocusStatusAuthorizationStatus { setting("SIM_FOCUS") != nil ? .authorized : INFocusStatusAuthorizationStatus(rawValue: UserDefaults.standard.integer(forKey: Self.key)) ?? .notDetermined }
   open var focusStatus: INFocusStatus { INFocusStatus(isFocused: authorizationStatus == .authorized ? ["on", "yes", "1"].contains(setting("SIM_FOCUS")) : nil) }
-  open func requestAuthorization(completionHandler: (@Sendable (INFocusStatusAuthorizationStatus) -> Void)? = nil) {
+  @preconcurrency open func requestAuthorization(completionHandler: (@Sendable (INFocusStatusAuthorizationStatus) -> Void)? = nil) {
     let now = authorizationStatus
     guard now == .notDetermined else { DispatchQueue.global().async { completionHandler?(now) }; return }
     simulatorAsk(forAccessTo: "focus", purposes: ["NSFocusStatusUsageDescription"], title: "Allow “\(simulatorAppName)” to share that you have notifications silenced when using Focus?") { allowed in
@@ -262,7 +262,7 @@ open class INInteraction: NSObject, NSCopying, @unchecked Sendable {
     }
     return at
   }
-  open func donate(completion: (@Sendable ((any Error)?) -> Void)? = nil) {
+  @preconcurrency open func donate(completion: (@Sendable ((any Error)?) -> Void)? = nil) {
     var entry: [String: Any] = ["identifier": identifier, "direction": direction.rawValue, "date": Date(), "intent": pack(intent) ?? [:]]
     if let groupIdentifier { entry["group"] = groupIdentifier }
     if let intentResponse { entry["response"] = pack(intentResponse) }
@@ -275,9 +275,9 @@ open class INInteraction: NSObject, NSCopying, @unchecked Sendable {
     Kept.lock.withLock { Kept.write(Kept.read("donations.plist").filter { !which($0) }, "donations.plist") }
     DispatchQueue.global().async { completion?(nil) }
   }
-  open class func deleteAll(completion: (@Sendable ((any Error)?) -> Void)? = nil) { drop(completion) { _ in true } }
-  open class func delete(with identifiers: [String], completion: (@Sendable ((any Error)?) -> Void)? = nil) { drop(completion) { ($0["identifier"] as? String).map(identifiers.contains) ?? false } }
-  open class func delete(with groupIdentifier: String, completion: (@Sendable ((any Error)?) -> Void)? = nil) { drop(completion) { $0["group"] as? String == groupIdentifier } }
+  @preconcurrency open class func deleteAll(completion: (@Sendable ((any Error)?) -> Void)? = nil) { drop(completion) { _ in true } }
+  @preconcurrency open class func delete(with identifiers: [String], completion: (@Sendable ((any Error)?) -> Void)? = nil) { drop(completion) { ($0["identifier"] as? String).map(identifiers.contains) ?? false } }
+  @preconcurrency open class func delete(with groupIdentifier: String, completion: (@Sendable ((any Error)?) -> Void)? = nil) { drop(completion) { $0["group"] as? String == groupIdentifier } }
   open class func deleteAll() async throws { await withCheckedContinuation { done in deleteAll { _ in done.resume() } } }
   open class func delete(with identifiers: [String]) async throws { await withCheckedContinuation { done in delete(with: identifiers) { _ in done.resume() } } }
   open class func delete(with groupIdentifier: String) async throws { await withCheckedContinuation { done in delete(with: groupIdentifier) { _ in done.resume() } } }
@@ -335,9 +335,9 @@ open class INVoiceShortcutCenter: NSObject, @unchecked Sendable {
       Kept.lock.withLock { Kept.write(list, "shortcuts.plist") }
     }
   }
-  open func getAllVoiceShortcuts(completion completionHandler: @escaping @Sendable ([INVoiceShortcut]?, (any Error)?) -> Void) { let all = lock.withLock { self.all }; DispatchQueue.global().async { completionHandler(all, nil) } }
+  @preconcurrency open func getAllVoiceShortcuts(completion completionHandler: @escaping @Sendable ([INVoiceShortcut]?, (any Error)?) -> Void) { let all = lock.withLock { self.all }; DispatchQueue.global().async { completionHandler(all, nil) } }
   open func allVoiceShortcuts() async throws -> [INVoiceShortcut] { lock.withLock { all } }
-  open func getVoiceShortcut(with identifier: UUID, completion completionHandler: @escaping @Sendable (INVoiceShortcut?, (any Error)?) -> Void) {
+  @preconcurrency open func getVoiceShortcut(with identifier: UUID, completion completionHandler: @escaping @Sendable (INVoiceShortcut?, (any Error)?) -> Void) {
     let one = lock.withLock { all.first { $0.identifier == identifier } }
     DispatchQueue.global().async { completionHandler(one, one == nil ? INIntentError(.voiceShortcutGetFailed) : nil) }
   }
@@ -368,7 +368,7 @@ open class INRelevantShortcut: NSObject, @unchecked Sendable {
 open class INRelevantShortcutStore: NSObject, @unchecked Sendable {
   open class var `default`: INRelevantShortcutStore { one }
   private static let one = INRelevantShortcutStore()
-  open func setRelevantShortcuts(_ shortcuts: [INRelevantShortcut], completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) { DispatchQueue.global().async { completionHandler?(nil) } }
+  @preconcurrency open func setRelevantShortcuts(_ shortcuts: [INRelevantShortcut], completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) { DispatchQueue.global().async { completionHandler?(nil) } }
   open func setRelevantShortcuts(_ shortcuts: [INRelevantShortcut]) async throws {}
 }
 open class INUpcomingMediaManager: NSObject, @unchecked Sendable {
