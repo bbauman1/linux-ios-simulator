@@ -59,11 +59,16 @@ static BOOL Grows(UIView *v) {
 // A view with a frame of its own is solved alone with all that is in it, up to the next such views, unless constraints reach into it
 // from outside. So a new cell doesn't have the whole window solved again.
 BOOL SIMSolveWhole;  // for a test: always the whole window
+/// A list gives its cells their frames, and the keyboard a bar above it, also when their own code has switched its translatesAutoresizingMaskIntoConstraints off.
+static BOOL IsPlaced(UIView *v) {
+  UIView *list = v.superview;
+  return list.simPlacesSubviews || ([v isKindOfClass:[UICollectionReusableView class]] && [list isKindOfClass:[UICollectionView class]]) || ([v isKindOfClass:[UITableViewCell class]] && [list isKindOfClass:[UITableView class]]);
+}
 static BOOL IsRoot(UIView *v) {
   if (!v.simLayoutSuperview) return YES;
   if (SIMSolveWhole) return NO;
   SIMLayoutState *s = v.simLayoutIfLoaded;
-  return (!s || (s->_translates && !s->_crossed)) && !Grows(v);
+  return (!s || ((s->_translates || IsPlaced(v)) && !s->_crossed)) && !Grows(v);
 }
 static UIView *RootOf(UIView *v) { while (!IsRoot(v)) v = v.simLayoutSuperview; return v; }
 static BOOL UsesLayout(UIView *v) {
@@ -317,10 +322,11 @@ static CGPoint Floating(UIView *v, UIView *outside) {
 - (Expr)attribute:(NSLayoutAttribute)a of:(id)item other:(id)other flipped:(BOOL)flip {
   if (a == NSLayoutAttributeNotAnAttribute || !item) return Constant(0);
   BOOL size = a == NSLayoutAttributeWidth || a == NSLayoutAttributeHeight;
-  // From its own subviews, a scroll view's edges mean its content's edges.
+  // From its own subviews, a scroll view's edges mean its content's edges. Its center stays that of its frame.
   UIView *o = ViewOf(other);
   BOOL inside = [item isKindOfClass:[UIScrollView class]] && o && (o != item || other != item) && [o isDescendantOfView:item];
-  Box b = inside && !size ? [self content:item] : [self box:item];
+  BOOL center = a == NSLayoutAttributeCenterX || a == NSLayoutAttributeCenterY || a == NSLayoutAttributeCenterXWithinMargins || a == NSLayoutAttributeCenterYWithinMargins;
+  Box b = inside && !size && !center ? [self content:item] : [self box:item];
   // What stays in place while the content moves, such as the safe area, is somewhere else in the content after each step.
   if ([item isKindOfClass:[UILayoutGuide class]] && !size && o) {
     UILayoutGuide *g = item;
@@ -472,6 +478,7 @@ static CGFloat Pixel(CGFloat v) { CGFloat s = UIScreen.mainScreen.scale; return 
 - (void)simSolve;
 @end
 @implementation UIView (SIMLayoutEngine)
+- (BOOL)simPlacesSubviews { return NO; }
 - (SIMLayoutState *)simLayout {
   if (!self.simLayoutIfLoaded) {
     SIMLayoutState *state = [SIMLayoutState new];

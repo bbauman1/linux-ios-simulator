@@ -1,6 +1,7 @@
 // TLS isn't here yet: no context can be made, and every call answers errSecUnimplemented.
 #pragma once
 #include <Security/SecBase.h>
+#include <Security/SecTrust.h>
 typedef CF_ENUM(int, SSLProtocol) {
   kSSLProtocolUnknown = 0, kTLSProtocol1 = 4, kTLSProtocol11 = 7, kTLSProtocol12 = 8, kDTLSProtocol1 = 9, kTLSProtocol13 = 10,
   kSSLProtocol2 = 1, kSSLProtocol3 = 2, kSSLProtocol3Only = 3, kTLSProtocol1Only = 5, kSSLProtocolAll = 6,
@@ -10,13 +11,15 @@ typedef struct SIM_CF(id) SSLContext *SSLContextRef;
 typedef const void *SSLConnectionRef;
 typedef CF_ENUM(int, SSLProtocolSide) { kSSLServerSide, kSSLClientSide };
 typedef CF_ENUM(int, SSLConnectionType) { kSSLStreamType, kSSLDatagramType };
-enum { errSSLProtocol = -9800, errSSLWouldBlock = -9803, errSSLClosedGraceful = -9805, errSSLClosedAbort = -9806 };
+enum { errSSLProtocol = -9800, errSSLWouldBlock = -9803, errSSLClosedGraceful = -9805, errSSLClosedAbort = -9806,
+  errSSLXCertChainInvalid = -9807, errSSLBadCert = -9808, errSSLClosedNoNotify = -9816 };
 enum { errSSLPeerBadCert = -9825, errSSLPeerAuthCompleted = -9841, errSSLServerAuthCompleted = errSSLPeerAuthCompleted, errSSLClientCertRequested = -9842 };
 typedef CF_ENUM(int, SSLSessionOption) {
   kSSLSessionOptionBreakOnServerAuth, kSSLSessionOptionBreakOnCertRequested, kSSLSessionOptionBreakOnClientAuth, kSSLSessionOptionFalseStart,
   kSSLSessionOptionSendOneByteRecord, kSSLSessionOptionAllowServerIdentityChange,
 };
 typedef CF_ENUM(int, SSLAuthenticate) { kNeverAuthenticate, kAlwaysAuthenticate, kTryAuthenticate };
+typedef CF_ENUM(int, SSLSessionState) { kSSLIdle, kSSLHandshake, kSSLConnected, kSSLClosed, kSSLAborted };
 typedef OSStatus (*SSLReadFunc)(SSLConnectionRef connection, void *data, size_t *length);
 typedef OSStatus (*SSLWriteFunc)(SSLConnectionRef connection, const void *data, size_t *length);
 CF_EXPORT SSLContextRef SSLCreateContext(CFAllocatorRef a, SSLProtocolSide side, SSLConnectionType type);
@@ -37,3 +40,5 @@ CF_EXPORT OSStatus SSLSetPeerID(SSLContextRef c, const void *id, size_t length);
 CF_EXPORT OSStatus SSLCopyPeerTrust(SSLContextRef c, SecTrustRef *trust);
 CF_EXPORT OSStatus SSLSetALPNProtocols(SSLContextRef c, CFArrayRef protocols);
 CF_EXPORT OSStatus SSLClose(SSLContextRef c);
+/// Aborted, because there is never a session.
+CF_EXPORT OSStatus SSLGetSessionState(SSLContextRef c, SSLSessionState *state);
