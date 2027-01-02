@@ -189,7 +189,7 @@
   {
    "pr": 1000319,
    "branch": "scripts/stamp-once",
-   "sha": "9e9fca386c862ac0999f909bb50ec3fb0527fa17",
+   "sha": "bd4f0fbfa480db9cf0ffd1029eefa343bf3ce96c",
    "title": "Compile the modules for Objective-C once, not again for the next app",
    "body": "The first app with Objective-C compiles Foundation, UIKit, SwiftUI and the other frameworks for that compiler, which takes 10 to 25 minutes. Python left a cache file in `compiler/overlay` while doing so, and that counted as a change, so the next app compiled all of them a second time. Python's cache folders no longer count.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
    "since": 1798866511.7825985,
@@ -238,8 +238,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798867139.6296785,
-  "beat": 1798867139.6296785
+  "since": 1798867143.7713642,
+  "beat": 1798867143.7713642
  },
  "limit": 8,
  "runs": [
