@@ -556,7 +556,8 @@ struct TextFieldBody: View {
                 .environment(\.fieldMargins, EdgeInsets(top: 7, leading: 7, bottom: 7, trailing: 7))
         } else if style.kind == .roundedBorder || style.kind == .bordered {
             let side: CGFloat = 7, radius: CGFloat = 5
-            padded.padding(EdgeInsets(top: 6, leading: side, bottom: 6, trailing: side)).frame(minHeight: 34)
+            // Around several lines there is less room, as measured with the page `editors` of test-apps/29-used-swiftui.
+            padded.padding(EdgeInsets(top: isMultiline ? 8 / 3 : 6, leading: side, bottom: isMultiline ? 11 / 3 : 6, trailing: side)).frame(minHeight: 34)
                 .background(RoundedRectangle(cornerRadius: radius).strokeBorder(Color.adaptive(0xCCCCCC, 0x333333), lineWidth: 1 / 3))
                 .background(isEnabled ? Color.adaptive(0xFFFFFF, 0x000000) : Color.adaptive(0xFAFAFA, 0x050505), in: RoundedRectangle(cornerRadius: radius))
                 .environment(\.fieldMargins, EdgeInsets(top: 6 + 5 / 6, leading: side, bottom: 6 + 5 / 6, trailing: side))
@@ -608,7 +609,15 @@ final class TextInputNode: EvaluatingNode {
         // An empty last line has a height too.
         if field.isMultiline, shown.last == "\n" { shown += "\u{200B}" }
         let content = string.isEmpty ? AnyView(field.prompt.foregroundStyle(env.placeholderStyle ?? .primary).glassBlend(isLabel: true, isEnabled: env.placeholderStyle == nil).environment(\.isPlaceholder, true)) : AnyView((field.styled.map { Text(shown == string ? $0 : $0 + AttributedString("\u{200B}")) } ?? Text(verbatim: shown)).environment(\.avoidsOrphans, false))
-        child = reconcile(child, field.isMultiline ? AnyView(content.frame(maxWidth: .infinity, minHeight: field.minHeight, alignment: .topLeading)) : AnyView(content.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)), env)
+        // A field with a limit shows that many lines, and moves them so that the cursor stays in view.
+        let caret = isFocused ? min(max(host.editing.range.upperBound, 0), shown.count) : 0
+        let lines = field.isMultiline && !string.isEmpty && env.lineLimit != nil ? AnyView(FieldWindow {
+            content.lineLimit(nil)
+            content.hidden()
+            Text(verbatim: shown.prefix(caret) + "\u{200B}").lineLimit(nil).hidden()
+        }.clipped()) : content
+        let side: Alignment = switch env.multilineTextAlignment { case .leading: .topLeading; case .center: .top; case .trailing: .topTrailing }
+        child = reconcile(child, field.isMultiline ? AnyView(lines.frame(maxWidth: .infinity, minHeight: field.minHeight, alignment: side)) : AnyView(content.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)), env)
         if let wantsFocus {
             host.scheduleAfterLayout { [weak self] in
                 guard let self, isMounted, env.focusBinding?.wrappedValue == wantsFocus else { return }
@@ -680,6 +689,15 @@ extension TextField where Label == Text {
 extension TextField {
     public init(text: Binding<String>, prompt: Text? = nil, @ViewBuilder label: () -> Label) { self.init(prompt: prompt ?? label() as? Text ?? Text(verbatim: ""), text: text) }
     public init(text: Binding<String>, prompt: Text? = nil, axis: Axis, @ViewBuilder label: () -> Label) { self.init(prompt: prompt ?? label() as? Text ?? Text(verbatim: ""), text: text, isMultiline: axis == .vertical) }
+}
+/// The whole text, the same text cut off at the limit, and the part before the cursor. Only the first is seen.
+private struct FieldWindow: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { subviews[1].sizeThatFits(.init(width: proposal.width, height: nil)) }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let room = ProposedViewSize(width: bounds.width, height: nil), whole = subviews[0].sizeThatFits(room).height
+        let up = min(max(subviews[2].sizeThatFits(room).height - bounds.height, 0), max(whole - bounds.height, 0))
+        for view in subviews { view.place(at: CGPoint(x: bounds.minX, y: bounds.minY - up), proposal: room) }
+    }
 }
 /// A scrolling field for longer text.
 public struct TextEditor: View {
@@ -809,7 +827,9 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
     private var isOnBarGlass: Bool { isInBar && usesGlass }
     private var standsBare: Bool { !isInList && !isInBar && buttonStyle?.isBordered != true }
     /// Next to glass, a grey button with the choice has black text.
-    private var menuColor: AnyShapeStyle { isInList ? AnyShapeStyle(usesGlass && areControlsDimmed ? Color.tertiary : Color.secondary) : usesGlass && buttonStyle?.isBordered == true ? AnyShapeStyle(Color.primary) : AnyShapeStyle(TintShapeStyle()) }
+    @Environment(\.surface) private var surface
+    private var isOnGlass: Bool { !isInList && usesGlass && surface == .glass && buttonStyle?.isBordered != true }
+    private var menuColor: AnyShapeStyle { isInList ? AnyShapeStyle(usesGlass && areControlsDimmed ? Color.tertiary : Color.secondary) : usesGlass && (buttonStyle?.isBordered == true || surface == .glass) ? AnyShapeStyle(Color.primary) : AnyShapeStyle(TintShapeStyle()) }
     @ViewBuilder private var control: some View {
         let selection = selection
         // Segments keep one text size at every Dynamic Type setting.
@@ -877,7 +897,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                     LabeledRow(title: label, hidesTitle: !isInList, control: Button { isOpen = true } label: {
                         HStack(spacing: 4) {
                             current(children).modifyItems { [anchor] in FloatingTitleItem($0, id: $1, env: $2, anchor: anchor) }.foregroundStyle(menuColor)
-                            Image(systemName: "chevron.up.chevron.down").fontWeight(usesGlass ? .medium : nil).imageScale(.small).foregroundStyle(menuColor).accessibilityHidden(true)
+                            Image(systemName: "chevron.up.chevron.down").fontWeight(usesGlass ? .medium : nil).imageScale(.small).foregroundStyle(isOnGlass ? AnyShapeStyle(TintShapeStyle()) : menuColor).glassBlend(isEnabled: isOnGlass).accessibilityHidden(true)
                         }
                         // With very large text the control sets the height of its row.
                         .padding(.vertical, isInList ? (typeSize.isAccessibilitySize ? usesGlass ? 7 : 14 : 0) : standsBare ? 7 : 0).padding(.horizontal, standsBare ? 12 : 0)

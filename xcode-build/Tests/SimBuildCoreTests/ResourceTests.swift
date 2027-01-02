@@ -176,6 +176,23 @@ import Testing
         #expect(try write("") == nil && write("Notes/Missing.entitlements") == nil)
     }
 
+    /// Developers sometimes keep Info.plist out of Git.
+    @Test func aMissingInfoPlistIsMade() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let project = folder.appendingPathComponent("Notes.xcodeproj/project.xcproj")
+        try FileManager.default.createDirectory(at: project.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(#"""
+        { "configurations": ["Debug"], "targets": [{ "name": "Notes", "product-type": "application", "build-phases": ["compile-sources"],
+          "build-settings": { "PRODUCT_NAME": "Notes", "PRODUCT_BUNDLE_IDENTIFIER": "com.example.notes", "INFOPLIST_FILE": "Notes/Info.plist" } }] }
+        """#.utf8).write(to: project)
+        let options = LoadOptions(context: SettingsContext(configuration: "Debug"), locations: BuildLocations(root: folder.appendingPathComponent("out").path))
+        let spec = InfoPlistSpec(target: try Workspace.load(folder.path, options: options).target(named: "Notes")), output = folder.appendingPathComponent("Info.plist")
+        #expect(spec.source == nil && spec.missing?.hasSuffix("Notes/Info.plist") == true)
+        try spec.write(to: output.path)
+        #expect(NSDictionary(contentsOf: output)?["CFBundleIdentifier"] as? String == "com.example.notes")
+    }
+
     @Test func importsAreRecognised() {
         #expect(ImportReport.swiftImport("@testable import UIKit.UIApplication // x") == "UIKit")
         #expect(ImportReport.swiftImport("public import struct Foundation.URL") == "Foundation")
@@ -246,6 +263,8 @@ import Testing
 
     @Test func requiredModules() {
         func requires(_ text: String) -> Bool { ImportReport.requires("Darwin", text) }
+        #expect(ImportReport.requires("Darwin", "#if !LAB_PAD\nimport Darwin\n#endif", conditions: ["DEBUG"]) && !ImportReport.requires("Darwin", "#if LAB_PAD && DEBUG\nimport Darwin\n#endif", conditions: ["DEBUG"]))
+        #expect(ImportReport.requires("Darwin", "#if MAC\nimport AppKit\n#else\nimport Darwin\n#endif", conditions: []) && !requires("#if !LAB_PAD\nimport Darwin\n#endif"))
         #expect(requires("import Foundation\nimport Darwin.C\n"))
         #expect(requires("#if os(iOS) || os(macOS)\nimport Darwin\n#else\nimport Glibc\n#endif"))
         #expect(requires("#if os(Linux)\nimport Glibc\n#else\nimport Darwin\n#endif"))
@@ -255,7 +274,7 @@ import Testing
         #expect(!requires("#if canImport(Glibc)\nimport Glibc\n#else\nimport Darwin\n#endif"))
         #expect(!requires("#if !os(iOS)\nimport Darwin\n#endif"))
         #expect(requires("#if !os(watchOS) && canImport(UIKit) // phones\nimport Darwin\n#endif"))
-        #expect(!requires("#if !os(watchOS) && DEBUG\nimport Darwin\n#endif"))
+        #expect(requires("#if !os(watchOS) && DEBUG\nimport Darwin\n#endif"))
         #expect(!requires("#if (os(iOS) && DEBUG) || TEST\nimport Darwin\n#endif"))
         #expect(requires("import Foundation\nvar info = mach_task_basic_info()"))  // Apple's Foundation has these names
         #expect(!requires("// import Darwin\nlet Darwin = 1"))

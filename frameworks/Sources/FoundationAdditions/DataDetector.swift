@@ -29,6 +29,15 @@ extension NSTextCheckingResult {
   public class func phoneNumberCheckingResult(range: NSRange, phoneNumber: String) -> NSTextCheckingResult { Found(range, .phoneNumber, phone: phoneNumber) }
 }
 
+#if !SIM_OBJC_RUNTIME
+/// What addresses and flights consist of. Linux's Foundation has these, for itself only.
+extension NSTextCheckingKey {
+  public static let name = Self(rawValue: "Name"), jobTitle = Self(rawValue: "JobTitle"), organization = Self(rawValue: "Organization")
+  public static let street = Self(rawValue: "Street"), city = Self(rawValue: "City"), state = Self(rawValue: "State"), zip = Self(rawValue: "ZIP")
+  public static let country = Self(rawValue: "Country"), phone = Self(rawValue: "Phone"), airline = Self(rawValue: "Airline"), flight = Self(rawValue: "Flight")
+}
+#endif
+
 /// Finds links, email addresses and phone numbers. Dates, addresses and flights are accepted as types but never found.
 /// Unlike Apple's it is not a subclass of NSRegularExpression, which can't be subclassed outside Foundation on Linux.
 open class NSDataDetector: NSObject, @unchecked Sendable {
@@ -87,6 +96,11 @@ open class NSDataDetector: NSObject, @unchecked Sendable {
   open func numberOfMatches(in string: String, options: MatchingOptions = [], range: NSRange) -> Int { matches(in: string, options: options, range: range).count }
   open func rangeOfFirstMatch(in string: String, options: MatchingOptions = [], range: NSRange) -> NSRange {
     firstMatch(in: string, options: options, range: range)?.range ?? NSRange(location: NSNotFound, length: 0)
+  }
+  /// What simbuild calls in place of enumerateMatches (MethodFixes.swift).
+  public func _simEnumerateMatches(in string: String, options: MatchingOptions = [], range: NSRange,
+                                   using block: (NSTextCheckingResult?, NSRegularExpression.MatchingFlags, UnsafeMutablePointer<ObjCBool>) -> Void) {
+    enumerateMatches(in: string, options: options, range: range, using: block)
   }
   open func enumerateMatches(in string: String, options: MatchingOptions = [], range: NSRange,
                              using block: (NSTextCheckingResult?, NSRegularExpression.MatchingFlags, UnsafeMutablePointer<ObjCBool>) -> Void) {

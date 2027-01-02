@@ -742,7 +742,7 @@ struct Renderer {
         const bool see = early && holds_backdrop(l);
         if (see) early = false;
         // Behind a mask, the group begins as such a copy too. The mask cuts it, and it goes back over what it was copied from.
-        const bool copies_behind = masked && blur <= 0 && !matrix && blend == SR_BLEND_NORMAL && (has_backdrop(p) || holds_backdrop(l));
+        const bool copies_behind = masked && blur <= 0 && !matrix && blend == SR_BLEND_NORMAL && (has_backdrop(p) || holds_backdrop(l) || p.num(SR_GLASS) || holds_glass(l));
         const float around = fade;
         fade = group ? 1 : opacity;
         if (early) draw_backdrop(l, p, opacity);

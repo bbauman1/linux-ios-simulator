@@ -42,6 +42,7 @@ private final class Query: NSPredicate, @unchecked Sendable {
   required init?(coder: NSCoder) { nil }
 }
 
+public typealias EKEventStoreRequestAccessCompletionHandler = @Sendable (Bool, (any Error)?) -> Void
 open class EKEventStore: NSObject, @unchecked Sendable {
   public override init() {}
   public init(sources: [EKSource]) {}

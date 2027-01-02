@@ -10,6 +10,8 @@ public var HUGE: Float { .greatestFiniteMagnitude }
 /// `NSMutableString()`. Linux hides the initializer without arguments, and an extension can't override it.
 extension NSMutableString {
   public convenience init(_empty: Void = ()) { self.init(capacity: 0) }
+  /// Apple's takes an NSString too.
+  @_disfavoredOverload public convenience init(string: NSString) { self.init(string: string._simString) }
   public func appendFormat(_ format: String, _ arguments: CVarArg...) { append(String(format: format, arguments: arguments)) }
 }
 #endif

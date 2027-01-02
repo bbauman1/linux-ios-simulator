@@ -64,6 +64,8 @@ final class PackageLoader {
 
     /// The folders that SwiftPM reads instead of the packages themselves, by package folder.
     private var standIns: [String: String] = [:]
+    /// The folders that olderTools looked at, so that packages that name each other don't go round.
+    private var readable: Set<String> = []
     private var installed: ToolsVersion?
 
     func load(local: [String], remote: [RemotePackage], resolvedFiles: [String]) throws {
@@ -85,7 +87,7 @@ final class PackageLoader {
             directories.append((packageIdentity(path), path))
         }
 
-        for package in directories { standIns[package.path] = try olderTools(for: package.path) }
+        for package in directories { try olderTools(for: package.path) }
 
         var manifests = try readManifests(directories)
         let needsResolution = !remote.isEmpty || manifests.contains { !(($0.json["dependencies"] as? [Any]) ?? []).isEmpty }
@@ -136,28 +138,61 @@ final class PackageLoader {
     }
 
     /// A folder that stands in for a package written for newer Swift tools than the installed ones: links to everything in it and
-    /// beside it, and a manifest that asks for the installed version. Nil when the package can be read as it is.
-    private func olderTools(for path: String) throws -> String? {
+    /// beside it, and a manifest that asks for the installed version. Nil when the package can be read as it is. Packages that this one
+    /// names by a relative path get theirs too, in the same places as the originals, so that the paths still lead there.
+    @discardableResult private func olderTools(for path: String) throws -> String? {
+        if let known = standIns[path] { return known }
+        guard readable.insert(path).inserted, let text = try? String(contentsOfFile: path.appending(path: "Package.swift"), encoding: .utf8),
+              let wanted = Self.toolsVersion(text), let installed = try installedTools() else { return nil }
+        let manager = FileManager.default, others = Self.neighbours(in: text).map { standardize(path.appending(path: $0)) }.filter { $0 != path }
+        // SwiftPM finds a manifest for the installed version by itself.
+        let isNewer = try wanted > installed && !manager.contentsOfDirectory(atPath: path).contains { $0.hasPrefix("Package@swift-") }
+        let changed = try others.filter { try olderTools(for: $0) != nil }
+        guard isNewer || !changed.isEmpty else { return nil }
+        let parent = (path as NSString).deletingLastPathComponent, folder = Self.place(of: path, in: olderToolsFolder)
+        try ownFolder(folder, like: path)
+        for other in others where !changed.contains(other) && Files.exists(other) {
+            let link = Self.place(of: other, in: olderToolsFolder)
+            try manager.createDirectory(atPath: (link as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+            if !Files.exists(link) { try? manager.removeItem(atPath: link); try manager.createSymbolicLink(atPath: link, withDestinationPath: other) }
+        }
+        try link(parent, into: (folder as NSString).deletingLastPathComponent)
+        let manifest = folder.appending(path: "Package.swift")
+        if (try? manager.destinationOfSymbolicLink(atPath: manifest)) != nil { try manager.removeItem(atPath: manifest) }
+        try Files.writeIfChanged(isNewer ? Self.withToolsVersion(installed, text) : text, to: manifest)
+        standIns[path] = folder
+        if isNewer { graph.diagnostics.warn("the package asks for Swift tools \(wanted.major).\(wanted.minor); reading it with \(installed.major).\(installed.minor)", path: path) }
+        return folder
+    }
+    private var olderToolsFolder: String { options.locations.packages.appending(path: "older-tools/tree") }
+    private static func place(of path: String, in tree: String) -> String { tree.appending(path: String(path.drop { $0 == "/" })) }
+
+    /// Makes a real folder with links to what is in the original. It may have been a link itself, or lie in one.
+    private func ownFolder(_ folder: String, like original: String) throws {
         let manager = FileManager.default
-        guard let text = try? String(contentsOfFile: path.appending(path: "Package.swift"), encoding: .utf8),
-              let wanted = Self.toolsVersion(text), let installed = try installedTools(), wanted > installed,
-              // SwiftPM finds a manifest for the installed version by itself.
-              try !manager.contentsOfDirectory(atPath: path).contains(where: { $0.hasPrefix("Package@swift-") }) else { return nil }
-        let name = (path as NSString).lastPathComponent, parent = (path as NSString).deletingLastPathComponent
-        let siblings = options.locations.packages.appending(path: "older-tools/\(stableHash(Data(path.utf8)))")
-        let folder = siblings.appending(path: name)
-        try manager.createDirectory(atPath: folder, withIntermediateDirectories: true)
-        for (from, to, own) in [(parent, siblings, name), (path, folder, "Package.swift")] {
-            for entry in try manager.contentsOfDirectory(atPath: from) where entry != own && entry != ".build" {
-                let link = to.appending(path: entry)
-                if (try? manager.destinationOfSymbolicLink(atPath: link)) == nil {
-                    try manager.createSymbolicLink(atPath: link, withDestinationPath: from.appending(path: entry))
-                }
+        if folder != olderToolsFolder {
+            let parent = (folder as NSString).deletingLastPathComponent
+            if parent.hasPrefix(olderToolsFolder) { try ownFolder(parent, like: (original as NSString).deletingLastPathComponent) }
+            if (try? manager.destinationOfSymbolicLink(atPath: folder)) != nil {
+                try manager.removeItem(atPath: folder); try manager.createDirectory(atPath: folder, withIntermediateDirectories: true); try link(original, into: folder)
             }
         }
-        try Files.writeIfChanged(Self.withToolsVersion(installed, text), to: folder.appending(path: "Package.swift"))
-        graph.diagnostics.warn("the package asks for Swift tools \(wanted.major).\(wanted.minor); reading it with \(installed.major).\(installed.minor)", path: path)
-        return folder
+        try manager.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        if Files.exists(original.appending(path: "Package.swift")) { try link(original, into: folder) }
+    }
+    private func link(_ original: String, into folder: String) throws {
+        let manager = FileManager.default
+        for entry in try manager.contentsOfDirectory(atPath: original) where entry != ".build" {
+            let link = folder.appending(path: entry)
+            if (try? manager.attributesOfItem(atPath: link)) == nil { try manager.createSymbolicLink(atPath: link, withDestinationPath: original.appending(path: entry)) }
+        }
+    }
+
+    /// The relative paths of other packages in a manifest
+    static func neighbours(in manifest: String) -> [String] {
+        let pattern = #"\.package\(\s*(?:name:\s*"[^"]*"\s*,\s*)?path:\s*"([^"/][^"]*)""#
+        guard let expression = try? NSRegularExpression(pattern: pattern) else { return [] }
+        return expression.matches(in: manifest, range: NSRange(manifest.startIndex..., in: manifest)).compactMap { Range($0.range(at: 1), in: manifest).map { String(manifest[$0]) } }
     }
 
     struct ToolsVersion: Comparable {
@@ -300,7 +335,19 @@ final class PackageLoader {
             }
         }
         guard let result = Self.recorded(in: scratch) else { throw SimBuildError("cannot read \(state)") }
+        try Self.showPackages(of: scratch, in: options.locations.packages)
         return result.map { ($0.identity, $0.path) }
+    }
+
+    /// Xcode keeps the packages right in `SourcePackages`, where plugins that collect licenses look for them.
+    static func showPackages(of scratch: String, in folder: String) throws {
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        for name in ["workspace-state.json", "checkouts"] {
+            let link = folder.appending(path: name), target = scratch.appending(path: name)
+            if (try? FileManager.default.destinationOfSymbolicLink(atPath: link)) == target { continue }
+            try? FileManager.default.removeItem(atPath: link)
+            try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: target)
+        }
     }
 
     /// The packages that SwiftPM wrote down: its checkouts, and folders that another package names by path.
@@ -533,6 +580,9 @@ final class PackageLoader {
             values["PRODUCT_MODULE_NAME"] = [library.module]
             if library.hasSwift, library.headers != nil { values["OTHER_SWIFT_FLAGS"] = ["-import-underlying-module"] }
             values["OTHER_LDFLAGS", default: []] += library.systemLibraries.map { "-l:" + $0 }
+            // In Xcode the headers of a package's frameworks find each other, as vorbis' do with ogg's.
+            let others = (package["targets"] as? [[String: Any]] ?? []).filter { $0["type"] as? String == "binary" }.compactMap { $0["name"] as? String }.filter { $0 != name }
+            values["HEADER_SEARCH_PATHS", default: []] += others.map { options.locations.packages.appending(path: "stand-ins/\(identity)/\($0)/include") }
         }
         var layer = values.mapValues { $0.map(settingQuote).joined(separator: " ") }
         let platforms = package["platforms"] as? [[String: Any]] ?? []

@@ -150,7 +150,7 @@ struct DrawingStep {
         var shortcut: KeyboardShortcut?
         var keyExtras: KeyExtras?
         var accessibility: AccessibilityProperties?
-        var coveredEdges: EdgeInsets?
+        var coveredEdges: EdgeInsets?, veiledEdges: VeiledEdges?
         var resetsAnimation = false
         var transition: NodeTransition?
         var childRemoval: [TransitionPart]?
@@ -305,6 +305,11 @@ struct DrawingStep {
         get { rare.coveredEdges }
         set { if newValue == nil && rare.coveredEdges == nil { return }; rare.coveredEdges = newValue }
     }
+    /// How far bars that veil what scrolls under them reach over the view. Only from `_tellingCoveredEdges`.
+    public var veiledEdges: VeiledEdges? {
+        get { rare.veiledEdges }
+        set { if newValue == nil && rare.veiledEdges == nil { return }; rare.veiledEdges = newValue }
+    }
     public var accessibility: AccessibilityProperties? {
         get { rare.accessibility }
         set { if newValue == nil && rare.accessibility == nil { return }; rare.accessibility = newValue }
@@ -351,6 +356,9 @@ struct DrawingStep {
         set { if newValue == nil && rare.morph == nil { return }; rare.morph = newValue }
     }
 }
+
+/// How far bars reach over a view from its edges, and the height of the one at the top without what is above it.
+@_spi(Host) public struct VeiledEdges: Hashable, Sendable { public var top: CGFloat, bottom: CGFloat, ownTop: CGFloat }
 
 /// Makes content blurrier and fainter from one side of an area to the other. The values are evenly spaced over the fade, and the
 /// last ones go on after it. The glows say how much of a second, wider blur is added.
@@ -412,7 +420,9 @@ struct DrawingStep {
     var onRefresh: (() -> Bool)?
     /// How far the content comes down with the finger before it resists.
     var freePull: CGFloat = 0
-    var dismissesKeyboard = false
+    /// When scrolling closes the keyboard.
+    enum KeyboardGoes { case never, atOnce, whenReached }
+    var keyboardGoes = KeyboardGoes.never
     var scrollPosition = CGPoint.zero, scrollLimit = CGPoint.zero, isRightToLeft = false
     /// Receives a position along the node's width, 0...1.
     public var onSlide: ((Double) -> Void)?
@@ -644,11 +654,18 @@ extension RenderNode {
             single.frame = [area.minX, area.minY, area.width, area.height].map { Double($0) }
             result = [single]
         case .combineChildren:
+            // Buttons in the label of a button, link or switch stay elements of their own. Measured on iOS 18.0 and 27.2.
+            var inner: [AccessibilityElement] = []
+            if let role = properties.role, role == "button" || role == "link" || role == "switch", !AccessibilityElement.isTested {
+                let isButton = { (one: AccessibilityElement) in one.role == "button" || one.role == "link" }
+                if result.contains(where: { !isButton($0) }) { inner = result.filter(isButton); result.removeAll(where: isButton) }
+            }
             let identifier = result.compactMap(\.identifier).first, parts = result
             result = [element(properties.role ?? "genericElement", label: joinedLabel(), value: result.compactMap(\.value).first)]
             if properties.identifier == nil { result[0].identifier = identifier }
             // Combining keeps what the parts can do.
             result[0].actions = parts.flatMap(\.actions)
+            result[0].children = inner
             result[0].hint = parts.lazy.compactMap(\.hint).first
             // A test finds a button by the text in it too.
             if AccessibilityElement.isTested, properties.role == "button" || properties.role == "link" { result[0].children = parts }

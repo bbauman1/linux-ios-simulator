@@ -618,4 +618,5 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 - (BOOL)isAccessibilityElement { return SIMSpeaks(self, YES); }
 - (NSString *)accessibilityValue { return super.accessibilityValue ?: _secureTextEntry ? [self simShown:_storage].string : self.text; }
 - (NSArray *)simAccessibilityChildren { return @[]; }
+- (void)dealloc {}  // its own, for apps that swap it
 @end

@@ -1,3 +1,5 @@
+#include <fcntl.h>
+#include <sys/stat.h>
 #import <Foundation/Foundation.h>
 #include <dlfcn.h>
 #include <objc/runtime.h>
@@ -83,6 +85,7 @@ NSNotificationName const NSUndoManagerDidCloseUndoGroupNotification = @"NSUndoMa
 - (BOOL)allowsConstrainedNetworkAccess { return YES; }
 @end
 NSString *const NSURLSessionDownloadTaskResumeData = @"NSURLSessionDownloadTaskResumeData";
+NSString *const NSURLErrorBackgroundTaskCancelledReasonKey = @"NSURLErrorBackgroundTaskCancelledReasonKey";
 @implementation NSURLSessionConfiguration (AppleNames)
 KEPT(tls_protocol_version_t, TLSMinimumSupportedProtocolVersion, setTLSMinimumSupportedProtocolVersion, tls_protocol_version_TLSv12)
 KEPT(tls_protocol_version_t, TLSMaximumSupportedProtocolVersion, setTLSMaximumSupportedProtocolVersion, tls_protocol_version_TLSv13)
@@ -244,7 +247,15 @@ static BOOL Write(id list, NSURL *url, NSError **error) {
 - (NSDateComponents *)components:(NSCalendarUnit)units fromDateComponents:(NSDateComponents *)start toDateComponents:(NSDateComponents *)end options:(NSCalendarOptions)options {
   return [self components:units fromDate:[self dateFromComponents:start] toDate:[self dateFromComponents:end] options:options];
 }
+// Sent to the calendar of autoupdatingCurrentCalendar after every change of user defaults. GNUstep's version closes its ICU calendar twice,
+// and takes the time zone and calendar from defaults that iOS doesn't have. The region and time zone don't change while an app runs here.
+- (void)sim_defaultsDidChange:(NSNotification *)note {}
 @end
+/// A category doesn't replace methods of a class that is in use, and UIKit can have used this one before.
+__attribute__((constructor)) static void KeepCalendars(void) {
+  Method ours = class_getInstanceMethod(NSCalendar.class, @selector(sim_defaultsDidChange:));
+  class_replaceMethod(NSCalendar.class, sel_registerName("_defaultsDidChange:"), method_getImplementation(ours), method_getTypeEncoding(ours));
+}
 @implementation NSCalendar (AppleSymbols)
 static id Symbols(NSCalendar *c, SEL name) {
   NSDateFormatter *f = [NSDateFormatter new];
@@ -447,6 +458,10 @@ NSString *const NSStringEncodingDetectionLikelyLanguageKey = @"NSStringEncodingD
 }
 @end
 
+@implementation NSOrderedCollectionDifference
+- (instancetype)initWithSimChanges:(id)changes any:(BOOL)any { if ((self = [super init])) { _simChanges = changes; _hasChanges = any; } return self; }
+@end
+
 // A missing behavior means the default one, which keeps every digit. GNUstep would ask nil, and round to whole numbers.
 __attribute__((constructor)) static void SIMDefaultBehavior(void) {
   Class c = NSDecimalNumber.class;
@@ -483,20 +498,37 @@ static NSDictionary *SIMOwnValues(NSUserDefaults *of) {
     SIMCollecting--; return values;
   }
 }
+// An app and its widgets share the settings of a group. GNUstep gives each program a file of its own in the suite's folder, so the newest
+// file is copied to this program's. It keeps its date: that way it is never newer than what the other program writes meanwhile.
+static void SIMReadGroup(NSUserDefaults *suite, NSString *name) {
+  NSString *app = NSBundle.mainBundle.bundleIdentifier; if (!app || ![name hasPrefix:@"group."]) return;
+  NSString *folder = [NSHomeDirectory() stringByAppendingFormat:@"/GNUstep/Defaults/Suites/%@", [name stringByReplacingOccurrencesOfString:@"/" withString:@"_"]];
+  NSString *own = [folder stringByAppendingFormat:@"/%@.plist", app], *newest = own;
+  struct stat at; struct timespec last = stat(own.fileSystemRepresentation, &at) ? (struct timespec){0} : at.st_mtim;
+  for (NSString *file in [NSFileManager.defaultManager contentsOfDirectoryAtPath:folder error:NULL]) {
+    NSString *path = [folder stringByAppendingPathComponent:file];
+    if (![file hasSuffix:@".plist"] || stat(path.fileSystemRepresentation, &at)) continue;
+    if (at.st_mtim.tv_sec > last.tv_sec || (at.st_mtim.tv_sec == last.tv_sec && at.st_mtim.tv_nsec > last.tv_nsec)) { last = at.st_mtim; newest = path; }
+  }
+  NSData *values = newest == own ? nil : [NSData dataWithContentsOfFile:newest];
+  if (!values || ![values writeToFile:own atomically:YES]) return;
+  utimensat(AT_FDCWD, own.fileSystemRepresentation, (struct timespec[]){last, last}, 0);
+  Ivar read = class_getInstanceVariable(NSUserDefaults.class, "_lastSync"); if (read) object_setIvar(suite, read, nil);  // or GNUstep may find the file too old to read
+}
 @implementation NSUserDefaults (SIMSuites)
 - (instancetype)initSIMSuite:(NSString *)name {
   self = [self initSIMSuite:name];  // GNUstep's, once they have changed places
   NSString *app = NSBundle.mainBundle.bundleIdentifier;
   if (!self || !name) return self;
   if (app && ![self.searchList containsObject:app]) { SIMCollecting++; self.searchList = @[NSArgumentDomain, app, NSGlobalDomain, NSRegistrationDomain]; SIMCollecting--; }
-  SIMCollecting++; [self synchronize]; SIMCollecting--;  // GNUstep's suites only read their file at the first of these
+  SIMReadGroup(self, name); SIMCollecting++; [self synchronize]; SIMCollecting--;  // GNUstep's suites only read their file at the first of these
   @synchronized (NSUserDefaults.class) { if (!SIMSuites) SIMSuites = [NSMutableDictionary new]; SIMSuites[name] = self; }
   return self;
 }
 @end
 void _saveDefaults(void) {
-  NSArray<NSUserDefaults *> *suites; @synchronized (NSUserDefaults.class) { suites = SIMSuites.allValues; }
-  [NSUserDefaults.standardUserDefaults synchronize]; for (NSUserDefaults *suite in suites) [suite synchronize];
+  NSDictionary<NSString *, NSUserDefaults *> *suites; @synchronized (NSUserDefaults.class) { suites = [SIMSuites copy]; }
+  [NSUserDefaults.standardUserDefaults synchronize]; for (NSString *name in suites) { SIMReadGroup(suites[name], name); [suites[name] synchronize]; }
 }
 __attribute__((constructor)) static void SIMSuiteDefaults(void) {
   Class c = NSUserDefaults.class; SEL get = @selector(persistentDomainForName:), set = @selector(setPersistentDomain:forName:), clear = @selector(removePersistentDomainForName:);
