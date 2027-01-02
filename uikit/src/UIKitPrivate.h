@@ -399,6 +399,8 @@ UIScrollView *SIMScrollOf(UIViewController *c);
 // A bar of SwiftUI's veils what scrolls under it, up to the top of the page, so the navigation bar doesn't.
 @property(nonatomic, readonly) BOOL simVeiledTop;
 - (void)simVeil;
+/// How much room a page keeps free at the top besides that under the bar. A large title is whole while that is in sight.
+- (CGFloat)simOwnTop;
 /// What the keyboard covers, in a table controller's table.
 @property(nonatomic) CGFloat simKeyboardInset;
 @property(nonatomic, strong) UIRefreshControl *simRefresh;

@@ -70,6 +70,7 @@ static const char kVeils;
   }
   return nil;
 }
+// At the top and the bottom how far the bars reach, and at the left the height of the one at the top without what is above it.
 - (void)simVeilBars:(NSValue *)bars {
   UIEdgeInsets e = bars.UIEdgeInsetsValue;
   SIMBarVeils *all = objc_getAssociatedObject(self, &kVeils);
@@ -99,6 +100,10 @@ static const char kVeils;
   int _zoomAnimations;
   BOOL _own;         // the next setContentOffset: comes from a finger, momentum or an animation
   UIEdgeInsets _appliedInset;  // the inset the offset was last fitted to
+}
+- (CGFloat)simOwnTop {
+  if (gVeiling) for (UIView *v = self.superview; v; v = v.superview) { SIMBarVeils *all = objc_getAssociatedObject(v, &kVeils); if (all) return all->_bars.left; }
+  return self.contentInsetAdjustmentBehavior == UIScrollViewContentInsetAdjustmentNever ? 0 : MAX(0, _contentInset.top);
 }
 - (void)simVeil {
   _simVeiledTop = NO;

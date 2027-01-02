@@ -10,7 +10,7 @@ struct EmbeddedPlace {
     /// How far bars and cutouts reach over it
     var covered: EdgeInsets?
     /// How far bars that veil what scrolls under them reach over it
-    var veiled: EdgeInsets?
+    var veiled: VeiledEdges?
     /// The masks of the SwiftUI views around it, in the coordinates of the whole tree
     var masks: [RenderNode] = []
     /// The shadows of the SwiftUI views around it, the outermost first, and where each can be seen
@@ -51,7 +51,7 @@ extension RenderNode {
     }
     func places(of ids: Set<String>) -> [EmbeddedPlace] {
         var found: [EmbeddedPlace] = []
-        func visit(_ node: RenderNode, _ origin: CGPoint, _ opacity: Double, _ visible: CGRect, _ outline: Path?, _ shadows: [(effect: ShadowEffect, within: CGRect)], _ masks: [RenderNode], _ covered: EdgeInsets?, _ veiled: EdgeInsets?) {
+        func visit(_ node: RenderNode, _ origin: CGPoint, _ opacity: Double, _ visible: CGRect, _ outline: Path?, _ shadows: [(effect: ShadowEffect, within: CGRect)], _ masks: [RenderNode], _ covered: EdgeInsets?, _ veiled: VeiledEdges?) {
             let frame = node.frame.offsetBy(dx: origin.x, dy: origin.y), opacity = opacity * node.opacity
             let covered = node.coveredEdges ?? covered, veiled = node.veiledEdges ?? veiled
             var visible = visible, outline = outline, shadows = shadows, masks = masks
@@ -111,8 +111,8 @@ private extension Path {
         if inner.superview !== self { addSubview(inner) }
         if inner.frame != inside { _simPlace(inner, inside) }
         // Cut off at the top or the bottom, the edges of this view aren't those of the page.
-        let veils = p.veiled.map { UIEdgeInsets(top: max(0, $0.top - (area.minY - p.frame.minY)), left: 0, bottom: max(0, $0.bottom - (p.frame.maxY - area.maxY)), right: 0) } ?? .zero
-        if veils != .zero || veiled != .zero { veiled = veils; _simVeilBars(self, top: veils.top, bottom: veils.bottom) }
+        let veils = p.veiled.map { UIEdgeInsets(top: max(0, $0.top - (area.minY - p.frame.minY)), left: $0.ownTop, bottom: max(0, $0.bottom - (p.frame.maxY - area.maxY)), right: 0) } ?? .zero
+        if veils != veiled { veiled = veils; _simVeilBars(self, top: veils.top, bottom: veils.bottom, own: veils.left) }
         // The view may have an alpha of its own.
         if inner.alpha != fadedAlpha { ownAlpha = inner.alpha }
         fadedAlpha = ownAlpha * p.opacity

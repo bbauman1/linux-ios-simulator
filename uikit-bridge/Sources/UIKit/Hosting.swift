@@ -29,8 +29,8 @@ nonisolated(unsafe) private var _withRole: Set<_P> = []
     if v.safeAreaInsets != before { so_safe_area_changed(v._o) }
 }
 /// For a view that has another safe area now.
-/// A scroll view inside `v` shows a veil where it scrolls under SwiftUI's bars.
-@MainActor public func _simVeilBars(_ v: UIView, top: CGFloat, bottom: CGFloat) { so_veil_bars(v._o, top, bottom) }
+/// A scroll view inside `v` shows a veil where it scrolls under SwiftUI's bars. `own` is the height of the one at the top by itself.
+@MainActor public func _simVeilBars(_ v: UIView, top: CGFloat, bottom: CGFloat, own: CGFloat) { so_veil_bars(v._o, top, bottom, own) }
 @MainActor public func _simSafeAreaChanged(_ v: UIView) { so_safe_area_changed(v._o) }
 private final class _Dismisser { let run: () -> Bool; init(_ run: @escaping () -> Bool) { self.run = run } }
 /// Asked when `c`, or a view controller inside it, is to be dismissed and UIKit has not presented anything from it.

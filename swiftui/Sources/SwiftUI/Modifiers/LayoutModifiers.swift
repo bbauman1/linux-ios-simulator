@@ -338,7 +338,7 @@ final class CoveredEdgesItem: UnaryItem {
         var node = RenderNode(id: id, frame: rect)
         node.coveredEdges = EdgeInsets(top: max(0, free.minY - place.minY), leading: max(0, free.minX - place.minX), bottom: max(0, place.maxY - bottom), trailing: max(0, place.maxX - free.maxX))
         let top = hidden.contains(.top) ? nil : context.fadeTop, end = hidden.contains(.bottom) ? nil : context.fadeBottom
-        if top != nil || end != nil { node.veiledEdges = EdgeInsets(top: max(0, (top ?? 0) - place.minY), leading: 0, bottom: max(0, place.maxY - (end ?? place.maxY)), trailing: 0) }
+        if top != nil || end != nil { node.veiledEdges = VeiledEdges(top: max(0, (top ?? 0) - place.minY), bottom: max(0, place.maxY - (end ?? place.maxY)), ownTop: max(0, (top ?? 0) - context.container.minY - context.host.safeAreaInsets.top)) }
         node.children = base.render(in: node.bounds, p, context.moved(by: rect.origin))
         return [node]
     }

@@ -1821,7 +1821,9 @@ static const char kAsksForTools;
   CGFloat y = s ? s.contentOffset.y - (s.contentOffset.y != 0 ? _wrapper->_kept.top : 0) : 0;
   // A scroll view that has been placed keeps its position; a new one starts at its top.
   BOOL placed = s && y != 0;
-  if (placed) shown = MAX(0, -y - top - h);
+  // One that is at its top, and so far knows only of the status bar, has not been scrolled.
+  if (fresh && placed && s.simTopSlack == 0 && s.contentOffset.y <= -s.adjustedContentInset.top + 0.5) placed = NO;
+  if (placed) shown = MAX(0, -y - top - h - s.simOwnTop);
   if (!large) shown = 0; else if (!title) shown = MIN(shown, large);
   CGFloat extra = MIN(shown, large);
   s.simTopSlack = large - extra;

@@ -4563,7 +4563,7 @@ static void TestVeilsOfSwiftUIBars(void) {
   s.contentInset = UIEdgeInsetsMake(160, 0, 100, 0);
   [vc.view addSubview:holder]; [holder addSubview:between]; [between addSubview:s];
   [vc setContentScrollView:s];
-  [(id<VeiledBars>)holder simVeilBars:[NSValue valueWithUIEdgeInsets:UIEdgeInsetsMake(160, 0, 100, 0)]];
+  [(id<VeiledBars>)holder simVeilBars:[NSValue valueWithUIEdgeInsets:UIEdgeInsetsMake(160, 44, 100, 0)]];
   s.contentSize = CGSizeMake(402, 2000);
   s.contentOffset = CGPointMake(0, -160);
   [w layoutIfNeeded];
@@ -4574,6 +4574,15 @@ static void TestVeilsOfSwiftUIBars(void) {
   CHECK(veils().count == 2 && ![[n.navigationBar valueForKey:@"simShowsBackground"] boolValue]);
   s.contentOffset = CGPointMake(0, 2000 - 774);
   CHECK(veils().count == 1 && CGRectEqualToRect(veils().firstObject.frame, CGRectMake(0, 0, 402, 160)));
+  // A large title is whole while the bar's room is in sight, and goes with the content from there.
+  n.navigationBar.prefersLargeTitles = YES;
+  CGFloat (^height)(void) = ^{ [w layoutIfNeeded]; return n.navigationBar.bounds.size.height; };
+  CGFloat top = n.navigationBar.frame.origin.y;
+  s.contentOffset = CGPointMake(0, -(top + 54 + 52 + 44));
+  CHECK(height() == 106);
+  s.contentOffset = CGPointMake(0, -(top + 54 + 20 + 44));
+  CHECK(height() == 74);
+  n.navigationBar.prefersLargeTitles = NO;
   [(id<VeiledBars>)holder simVeilBars:[NSValue valueWithUIEdgeInsets:UIEdgeInsetsZero]];
   s.contentOffset = CGPointMake(0, 20);
   CHECK(veils().count == 0 && [[n.navigationBar valueForKey:@"simShowsBackground"] boolValue]);
