@@ -51,6 +51,12 @@ final class Game: SKScene, SKPhysicsContactDelegate {
     let top = scene.convertPoint(toView: CGPoint(x: 5, y: 195)); near(top.x, 10, 0.01, "view x"); near(top.y, 10, 0.01, "view y")
     check(scene.atPoint(CGPoint(x: 5, y: 195)) === corner && scene.nodes(at: CGPoint(x: 50, y: 150)).isEmpty, "at a point")
     let picture = view.texture(from: corner); same(picture?.size(), CGSize(width: 10, height: 10), "picture of a node")
+    do {  // a center outside the texture stretches all of it
+      let plate = SKSpriteNode(texture: picture, size: CGSize(width: 20, height: 20)); plate.centerRect = CGRect(x: 1.3, y: 1.3, width: 0.2, height: 0.2)
+      let image = view.texture(from: plate)!.cgImage(); var middle: [UInt8] = [0, 0, 0, 0]
+      let one = CGContext(data: &middle, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+      one.draw(image, in: CGRect(x: 0, y: 0, width: 1, height: 1)); check(middle[3] > 200, "a center outside the texture: \(middle)")
+    }
 
     // A sprite pulled out of shape: its right half goes to the middle, so that nothing is left on the right
     let sheet = SKSpriteNode(color: .red, size: CGSize(width: 40, height: 40)); sheet.position = CGPoint(x: 50, y: 150); scene.addChild(sheet)
