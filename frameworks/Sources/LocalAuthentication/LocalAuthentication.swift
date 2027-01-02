@@ -1,8 +1,8 @@
 import Dispatch
 @_exported import Foundation
 
-public enum LAPolicy: Int, Sendable { case deviceOwnerAuthenticationWithBiometrics = 1, deviceOwnerAuthentication = 2 }
-public enum LABiometryType: Int, Sendable { case none, touchID, faceID, opticID
+/*@objc*/ public enum LAPolicy: Int, Sendable { case deviceOwnerAuthenticationWithBiometrics = 1, deviceOwnerAuthentication = 2 }
+/*@objc*/ public enum LABiometryType: Int, Sendable { case none, touchID, faceID, opticID
   public static let LABiometryNone = Self.none }
 public let LAErrorDomain = "com.apple.LocalAuthentication"
 public struct LAError: CustomNSError, Error, Sendable {
@@ -18,14 +18,17 @@ public struct LAError: CustomNSError, Error, Sendable {
 
 /// Answers at once, without a prompt. `SIM_BIOMETRY` is the hardware: `face` (the default), `touch`, `none` or `unenrolled`.
 /// `SIM_AUTHENTICATION` is the answer: `succeed` (the default), `fail`, `cancel` or `fallback`.
-open class LAContext: NSObject, @unchecked Sendable {
-  open var localizedReason = "", localizedFallbackTitle: String?, localizedCancelTitle: String?, interactionNotAllowed = false
-  open var touchIDAuthenticationAllowableReuseDuration: TimeInterval = 0
+/*@objc(LAContext)*/ open class LAContext: NSObject, @unchecked Sendable {
+  /*@objc*/ open var localizedReason = ""
+  /*@objc*/ open var localizedFallbackTitle: String?
+  /*@objc*/ open var localizedCancelTitle: String?
+  /*@objc*/ open var interactionNotAllowed = false
+  /*@objc*/ open var touchIDAuthenticationAllowableReuseDuration: TimeInterval = 0
   private let lock = NSLock(); private var valid = true
   private func setting(_ name: String) -> String? { ProcessInfo.processInfo.environment[name] }
 
-  open var biometryType: LABiometryType { switch setting("SIM_BIOMETRY") { case "touch": .touchID; case "none": .none; default: .faceID } }
-  open var evaluatedPolicyDomainState: Data? { biometryType == .none ? nil : Data("simulator".utf8) }
+  /*@objc*/ open var biometryType: LABiometryType { switch setting("SIM_BIOMETRY") { case "touch": .touchID; case "none": .none; default: .faceID } }
+  /*@objc*/ open var evaluatedPolicyDomainState: Data? { biometryType == .none ? nil : Data("simulator".utf8) }
   private func problem(_ policy: LAPolicy) -> LAError? {
     if !lock.withLock({ valid }) { return LAError(.invalidContext) }
     guard policy == .deviceOwnerAuthenticationWithBiometrics else { return nil }
@@ -36,7 +39,7 @@ open class LAContext: NSObject, @unchecked Sendable {
     if let problem { error?.pointee = problem as NSError }
     return problem == nil
   }
-  @preconcurrency open func evaluatePolicy(_ policy: LAPolicy, localizedReason: String, reply: @escaping @Sendable (Bool, (any Error)?) -> Void) {
+  /*@objc(evaluatePolicy:localizedReason:reply:)*/ @preconcurrency open func evaluatePolicy(_ policy: LAPolicy, localizedReason: String, reply: @escaping @Sendable (Bool, (any Error)?) -> Void) {
     precondition(!localizedReason.isEmpty, "a reason is required")
     var error = problem(policy)
     if error == nil { error = switch setting("SIM_AUTHENTICATION") { case "fail": LAError(.authenticationFailed); case "cancel": LAError(.userCancel); case "fallback": LAError(.userFallback); default: nil } }
@@ -47,6 +50,6 @@ open class LAContext: NSObject, @unchecked Sendable {
   open func evaluatePolicy(_ policy: LAPolicy, localizedReason: String) async throws -> Bool {
     try await withCheckedThrowingContinuation { continuation in evaluatePolicy(policy, localizedReason: localizedReason) { if let error = $1 { continuation.resume(throwing: error) } else { continuation.resume(returning: $0) } } }
   }
-  open func invalidate() { lock.withLock { valid = false } }
+  /*@objc*/ open func invalidate() { lock.withLock { valid = false } }
 }
 public func ~= (code: LAError.Code, error: any Error) -> Bool { (error as? LAError)?.code == code }

@@ -108,6 +108,7 @@ final class Archived: UIView {
     #if !_runtime(_ObjC) || REWRITTEN  // The rewriter turns these casts into calls, for the compiler for Objective-C too.
     let wide = UIFont.systemFont(ofSize: 17, weight: .bold) as CTFont, face = CTFontCreateCopyWithAttributes(wide, 20, nil, nil) as Face
     check(face.pointSize == 20 && face.fontDescriptor.symbolicTraits.contains(.traitBold) && [wide].map { $0 as UIFont }.first?.pointSize == 17, "fonts of both kinds")
+    check(CTFontGetSize(Sized(font: UIFont.systemFont(ofSize: 9)).font) == 9 && Sized(font: wide, scale: 2).scale == 2, "either font for a struct's CTFont")
     #endif
     check(UIKeyboardHIDUsage.keyboardLockingCapsLock.rawValue == 0x82 && UIKeyboardHIDUsage.keyboardLANG9.rawValue == 0x98 && UIButton(type: .roundedRect).buttonType == .system, "keys and buttons")
     var ours = UIButton.Configuration.plain(); ours.asOwn(); check(ours.title == "own" && ours.background.cornerRadius == 14, "a configuration's members without self")
@@ -116,7 +117,6 @@ final class Archived: UIView {
     check(UITapGestureRecognizer().modifierFlags.isEmpty && UIPointerRegionRequest().modifiers.isEmpty, "modifiers"); _ = UIPointerStyle(shape: .verticalBeam(length: 10))
     #if !_runtime(_ObjC)
     check(width(UIFont.systemFont(ofSize: 9)) == 9 && width(wide) == 17, "either font as a CTFont")
-    check(CTFontGetSize(Sized(font: UIFont.systemFont(ofSize: 9)).font) == 9 && Sized(font: wide, scale: 2).scale == 2, "either font for a struct's CTFont")
     check(UIView.Keep.small.countLimit == 3, "Self() of a cache")
     #endif
     #if !_runtime(_ObjC) || REWRITTEN
