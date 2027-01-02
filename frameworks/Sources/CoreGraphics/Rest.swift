@@ -240,7 +240,8 @@ public enum CGComponent: UInt32, Sendable {
   case integer8Bit = 1
   case unknown = 0
 }
-public enum CGContentToneMappingInfo: Sendable, Identifiable {
+public enum CGContentToneMappingInfo: Sendable, Hashable, Identifiable {
+  public var id: Self { self }
   case `default`(CGContentToneMappingInfo.DefaultOptions)
   case exrGamma(CGContentToneMappingInfo.EXRGammaOptions)
   case imageSpecificLumaScaling(CGContentToneMappingInfo.DefaultOptions)
@@ -248,13 +249,13 @@ public enum CGContentToneMappingInfo: Sendable, Identifiable {
   case none
   case referenceWhiteBased(CGContentToneMappingInfo.DefaultOptions)
 }
-extension CGContentToneMappingInfo { public struct DefaultOptions: @unchecked Sendable {
+extension CGContentToneMappingInfo { public struct DefaultOptions: @unchecked Sendable, Hashable {
   private var _contentAverageLightLevel: CGContentToneMappingInfo.LightLevel?; public var contentAverageLightLevel: CGContentToneMappingInfo.LightLevel { get { _contentAverageLightLevel ?? _missing() } set { _contentAverageLightLevel = newValue } }
   public var preferredDynamicRange: CGContentToneMappingInfo.DynamicRange = .constrained
   public init() {  }
   public init(contentAverageLightLevel: CGContentToneMappingInfo.LightLevel, preferredDynamicRange: CGContentToneMappingInfo.DynamicRange) { self.contentAverageLightLevel = contentAverageLightLevel; self.preferredDynamicRange = preferredDynamicRange }
 } }
-extension CGContentToneMappingInfo { public struct EXRGammaOptions: @unchecked Sendable {
+extension CGContentToneMappingInfo { public struct EXRGammaOptions: @unchecked Sendable, Hashable {
   public var defog: Float = 0
   public var exposure: Float = 0
   public var kneeHigh: Float = 0
@@ -262,7 +263,7 @@ extension CGContentToneMappingInfo { public struct EXRGammaOptions: @unchecked S
   public init() {  }
   public init(defog: Float, exposure: Float, kneeHigh: Float, kneeLow: Float) { self.defog = defog; self.exposure = exposure; self.kneeHigh = kneeHigh; self.kneeLow = kneeLow }
 } }
-extension CGContentToneMappingInfo { public struct ITURecommendedOptions: @unchecked Sendable {
+extension CGContentToneMappingInfo { public struct ITURecommendedOptions: @unchecked Sendable, Hashable {
   public var skipBoostToHDR: Bool = false
   public var use100nitsHLGOOTF: Bool = false
   public var useBT1886ForCoreVideoGamma: Bool = false
@@ -275,7 +276,7 @@ extension CGContentToneMappingInfo { public enum DynamicRange: Sendable {
   case high
   case standard
 } }
-extension CGContentToneMappingInfo { public enum LightLevel: Sendable {
+extension CGContentToneMappingInfo { public enum LightLevel: Sendable, Hashable {
   case nits(Int)
   case relative(Float)
 } }

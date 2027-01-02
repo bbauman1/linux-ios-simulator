@@ -9,6 +9,16 @@ public final class CGColorSpace: Hashable, Sendable, Codable {
     let identifier: String
     /// Set for spaces that were made from numbers or a profile, which have no name
     let custom: SpaceDefinition?, icc: [UInt8]?
+    private enum CodingKeys: String, CodingKey { case name, model, base, custom, icc }
+    public init(from decoder: any Decoder) throws {
+        let box = try decoder.container(keyedBy: CodingKeys.self); identifier = try box.decodeIfPresent(String.self, forKey: .name) ?? ""
+        guard let model = CGColorSpaceModel(rawValue: try box.decode(Int32.self, forKey: .model)) else { throw DecodingError.dataCorruptedError(forKey: .model, in: box, debugDescription: "No such kind of color space") }
+        self.model = model; baseColorSpace = try box.decodeIfPresent(CGColorSpace.self, forKey: .base); custom = try box.decodeIfPresent(SpaceDefinition.self, forKey: .custom); icc = try box.decodeIfPresent([UInt8].self, forKey: .icc)
+    }
+    public func encode(to encoder: any Encoder) throws {
+        var box = encoder.container(keyedBy: CodingKeys.self); if !identifier.isEmpty { try box.encode(identifier, forKey: .name) }
+        try box.encode(model.rawValue, forKey: .model); try box.encodeIfPresent(baseColorSpace, forKey: .base); try box.encodeIfPresent(custom, forKey: .custom); try box.encodeIfPresent(icc, forKey: .icc)
+    }
     public var name: CFString? { identifier.isEmpty ? nil : identifier as NSString }
     public var numberOfComponents: Int { model == .pattern ? baseColorSpace?.numberOfComponents ?? 0 : model == .monochrome ? 1 : model == .cmyk ? 4 : 3 }
     public var isWideGamutRGB: Bool { identifier.contains("P3") || identifier.contains("2020") }
@@ -59,6 +69,16 @@ public final class CGColor: Hashable, Sendable, _ExpressibleByColorLiteral, Coda
     private let values: [CGFloat]  // alpha is last
 
     public let pattern: CGPattern?
+    private enum CodingKeys: String, CodingKey { case space, components }
+    public init(from decoder: any Decoder) throws {
+        let box = try decoder.container(keyedBy: CodingKeys.self); space = try box.decode(CGColorSpace.self, forKey: .space); values = try box.decode([CGFloat].self, forKey: .components); pattern = nil
+        guard values.count == space.numberOfComponents + 1 else { throw DecodingError.dataCorruptedError(forKey: .components, in: box, debugDescription: "Not as many numbers as the color space has") }
+    }
+    /// A pattern is drawn by the app's own code, which can't be written down
+    public func encode(to encoder: any Encoder) throws {
+        guard pattern == nil else { throw EncodingError.invalidValue(self, .init(codingPath: encoder.codingPath, debugDescription: "A pattern can't be encoded")) }
+        var box = encoder.container(keyedBy: CodingKeys.self); try box.encode(space, forKey: .space); try box.encode(values, forKey: .components)
+    }
     private init(_ space: CGColorSpace, _ values: [CGFloat], _ pattern: CGPattern? = nil) { self.space = space; self.values = values; self.pattern = pattern }
     public convenience init?(patternSpace space: CGColorSpace, pattern: CGPattern, components: UnsafePointer<CGFloat>) {
         guard space.model == .pattern else { return nil }

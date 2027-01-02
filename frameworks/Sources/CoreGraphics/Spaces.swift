@@ -3,8 +3,8 @@ import Foundation
 // What the numbers of a color space mean: a curve for each component and a matrix to CIE XYZ, lit by D50 as in ICC profiles.
 // Device spaces count as sRGB. Gray and CMYK keep the simple conversions of Color.swift, since a real press profile is a large table.
 
-struct SpaceDefinition: Hashable, Sendable {
-  enum Curve: Hashable, Sendable {
+struct SpaceDefinition: Hashable, Sendable, Codable {
+  enum Curve: Hashable, Sendable, Codable {
     case linear, gamma(Double), srgb, video, pq, hlg
     /// ICC's most general formula: (a·x + b)^g + e from d on, and c·x + f below
     case formula(g: Double, a: Double, b: Double, c: Double, d: Double, e: Double, f: Double)
@@ -54,7 +54,7 @@ struct SpaceDefinition: Hashable, Sendable {
       }
     }
   }
-  enum Kind: Hashable, Sendable { case rgb, gray, xyz, lab([Double]) }  // Lab holds the range of a and b
+  enum Kind: Hashable, Sendable, Codable { case rgb, gray, xyz, lab([Double]) }  // Lab holds the range of a and b
 
   var kind = Kind.rgb
   var curves: [Curve]
@@ -125,7 +125,7 @@ struct SpaceDefinition: Hashable, Sendable {
 }
 
 /// Three rows of three
-struct Matrix: Hashable, Sendable {
+struct Matrix: Hashable, Sendable, Codable {
   var v: [Double]
   init(_ v: [Double]) { self.v = v }
   func times(_ x: [Double]) -> [Double] { (0..<3).map { v[$0 * 3] * x[0] + v[$0 * 3 + 1] * x[1] + v[$0 * 3 + 2] * x[2] } }
