@@ -48,7 +48,7 @@ SCNAnimationPlayer
  init(animation:) animationPlayerWithAnimation:
  stop(withBlendOutDuration:) stopWithBlendOutDuration:
 SCNAudioPlayer
- init(source:) initWithSource:
+ init(source:) initWithSource: audioPlayerWithSource:
 SCNAudioSource
  init(fileNamed:) initWithFileNamed:
  init(url:) initWithURL:
@@ -271,7 +271,7 @@ SCNPyramid
  init(width:height:length:) pyramidWithWidth:height:length:
 SCNReferenceNode
  init(coder:) initWithCoder:
- init(url:) initWithURL:
+ init(url:) initWithURL: referenceNodeWithURL:
  isLoaded loaded
 SCNRenderer
  isPlaying playing
@@ -319,8 +319,8 @@ SCNSceneRendererDelegate
 SCNSceneSource
  entries(passingTest:) entriesPassingTest:
  identifiersOfEntries(withClass:) identifiersOfEntriesWithClass:
- init(data:options:) initWithData:options:
- init(url:options:) initWithURL:options:
+ init(data:options:) initWithData:options: sceneSourceWithData:options:
+ init(url:options:) initWithURL:options: sceneSourceWithURL:options:
  property(forKey:) propertyForKey:
  scene(options:) sceneWithOptions:error:
  scene(options:statusHandler:) sceneWithOptions:statusHandler:

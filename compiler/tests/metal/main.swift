@@ -67,7 +67,7 @@ MainActor.assumeIsolated {
 MainActor.assumeIsolated {
   var gone = false
   do {
-    precondition(SIMGameKinds())
+    precondition(SIMGameKinds()); precondition(SIMTileKinds()); print("ok Tile maps, shaders and lights from Objective-C")
     precondition(SIMSpaceKinds()); print("ok Objective-C derives from SCNNode and SCNScene")
     precondition(SIMGameCenterKinds()); print("ok GameKit from Objective-C")
     precondition(SIMOldScene(CommandLine.arguments[1])); print("ok A scene from a keyed unarchiver")

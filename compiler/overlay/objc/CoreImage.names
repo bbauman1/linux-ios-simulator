@@ -1,6 +1,6 @@
 # The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
 CIAztecCodeDescriptor
- init(payload:isCompact:layerCount:dataCodewordCount:) initWithPayload:isCompact:layerCount:dataCodewordCount:
+ init(payload:isCompact:layerCount:dataCodewordCount:) initWithPayload:isCompact:layerCount:dataCodewordCount: descriptorWithPayload:isCompact:layerCount:dataCodewordCount:
 CIBlendKernel
  apply(foreground:background:) applyWithForeground:background:
  apply(foreground:background:colorSpace:) applyWithForeground:background:colorSpace:
@@ -83,7 +83,7 @@ CIContextOption
  workingColorSpace kCIContextWorkingColorSpace
  workingFormat kCIContextWorkingFormat
 CIDataMatrixCodeDescriptor
- init(payload:rowCount:columnCount:eccVersion:) initWithPayload:rowCount:columnCount:eccVersion:
+ init(payload:rowCount:columnCount:eccVersion:) initWithPayload:rowCount:columnCount:eccVersion: descriptorWithPayload:rowCount:columnCount:eccVersion:
 CIDetector
  features(in:) featuresInImage:
  features(in:options:) featuresInImage:options:
@@ -335,13 +335,13 @@ CIFilterConstructor
  filter(withName:) filterWithName:
 CIFilterGenerator
  exportKey(_:from:withName:) exportKey:fromObject:withName:
- init(contentsOf:) initWithContentsOfURL:
+ init(contentsOf:) initWithContentsOfURL: filterGeneratorWithContentsOfURL:
  registerFilterName(_:) registerFilterName:
  removeExportedKey(_:) removeExportedKey:
  setAttributes(_:forExportedKey:) setAttributes:forExportedKey:
  write(to:atomically:) writeToURL:atomically:
 CIFilterShape
- init(rect:) initWithRect:
+ init(rect:) initWithRect: shapeWithRect:
  insetBy(x:y:) insetByX:Y:
  intersect(with:) intersectWith:
  transform(by:interior:) transformBy:interior:
@@ -399,7 +399,7 @@ CIImage
  composited(over:) imageByCompositingOverImage:
  cropped(to:) imageByCroppingToRect:
  empty() emptyImage
- init(bitmapData:bytesPerRow:size:format:colorSpace:) initWithBitmapData:bytesPerRow:size:format:colorSpace:
+ init(bitmapData:bytesPerRow:size:format:colorSpace:) initWithBitmapData:bytesPerRow:size:format:colorSpace: imageWithBitmapData:bytesPerRow:size:format:colorSpace:
  init(cgImage:options:) initWithCGImage:options:
  init(color:) initWithColor:
  init(contentsOf:options:) initWithContentsOfURL:options:
@@ -495,14 +495,14 @@ CILineOverlay
  nrNoiseLevel NRNoiseLevel
  nrSharpness NRSharpness
 CIPDF417CodeDescriptor
- init(payload:isCompact:rowCount:columnCount:) initWithPayload:isCompact:rowCount:columnCount:
+ init(payload:isCompact:rowCount:columnCount:) initWithPayload:isCompact:rowCount:columnCount: descriptorWithPayload:isCompact:rowCount:columnCount:
 CIPlugIn
  load(_:allowExecutableCode:) loadPlugIn:allowExecutableCode:
  loadNonExecutablePlugIn(_:) loadNonExecutablePlugIn:
 CIPlugInRegistration
  load(_:) load:
 CIQRCodeDescriptor
- init(payload:symbolVersion:maskPattern:errorCorrectionLevel:) initWithPayload:symbolVersion:maskPattern:errorCorrectionLevel:
+ init(payload:symbolVersion:maskPattern:errorCorrectionLevel:) initWithPayload:symbolVersion:maskPattern:errorCorrectionLevel: descriptorWithPayload:symbolVersion:maskPattern:errorCorrectionLevel:
 CIRAWDecoderVersion
  none CIRAWDecoderVersionNone
  version6 CIRAWDecoderVersion6
@@ -577,8 +577,8 @@ CIRenderDestination
 CIRenderTask
  waitUntilCompleted() waitUntilCompletedAndReturnError:
 CISampler
- init(image:) initWithImage:
- init(image:options:) initWithImage:options:
+ init(image:) initWithImage: samplerWithImage:
+ init(image:options:) initWithImage:options: samplerWithImage:options:
 CIVector
  cgAffineTransformValue CGAffineTransformValue
  cgPointValue CGPointValue

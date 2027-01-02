@@ -119,14 +119,16 @@ class Shared:
     def __init__(s, files, names, given='', others=(), parts=False):
         """files: {path: text}; names: the lines of objc/NAME.names; given: objc/NAME.h; others: the modules that this one builds on.
         parts: Objective-C also gets protocols that it can express only in part. A class of an app's own can't be one of those."""
-        s.names = {}; s.left = []; s.roots = []; s.tops = {}; table = None; alone = set(); nested = {}
+        s.names = {}; s.makers = {}; s.left = []; s.roots = []; s.tops = {}; table = None; alone = set(); nested = {}
         for l in names.split('\n'):
             if l.startswith('#') or not l.strip(): continue
             if l.startswith('-'): alone.add(l[1:].strip()); continue   # a protocol that stays Swift's
             if not l.startswith(' '):
                 name, _, place = l.partition('='); table = s.names.setdefault(name.strip(), {})
                 if place: nested[place.strip()] = name.strip()
-            else: k, v = l.split(); table[k] = v
+            else:   # a second name is that of the class method that makes one with this initializer
+                k, v, *make = l.split(); table[k] = v
+                if make: s.makers.setdefault(name.strip(), {})[k] = make[0]
         s.files = {f: declarations(apart(s.lifted(t, nested))) for f, t in files.items()}; s.all = [d for l in s.files.values() for d in l]
         s.bridged = False   # True if refs.py gives C its functions
         s.aliases = {m[1]: m[2].strip() for d in s.all if d.kind == 'typealias' for m in [re.search(r'typealias (\w+) = (.*)', d.text)] if m and '<' not in m[1]}
@@ -333,6 +335,14 @@ class Shared:
             text = text.replace(m.text, new, 1)
         return text + ''.join('\n' + t for (c, _), t in s.tops.items() if c == d.name)
     def hidden_init(s, m): return 'initSim' + ''.join('_' + (p[0] if p[0] != '_' else '') + ':' for p in m.params) + ('_error:' if m.throws else '')
+    def maker(s, d, m, n, make):
+        """The class method `make` beside the initializer that Objective-C knows as n. A child of the class gets one of its own kind."""
+        f = '?' if re.search(r'\binit[?!]', m.code) and not m.throws else ''; does = ' throws' if m.throws else ''; tried = 'try ' if m.throws else ''
+        given = ', '.join(('' if q[0] == '_' else q[0] + ': ') + q[1] for q in m.params); head = f'  @objc({make}) public class func _objc_{make.replace(":", "_")}(' + ', '.join(f'_ {q[1]}: {q[2]}' for q in m.params) + ')' + does
+        if d.name not in s.family(s.roots): return f'{head} -> {d.name}{f} {{ {tried}{d.name}({given}) }}'
+        p = f'_Make{d.name}{len(s.tops)}'; s.tops[d.name, make] = f'@objc private protocol {p} {{ @objc({n}) init{f}(' + ', '.join(f'{q[0] + " " if q[0] != q[1] else ""}{q[1]}: {s.outside(q[2], d)}' for q in m.params) + f'){does} }}'
+        made = f'{tried}unsafeBitCast(self as AnyClass, to: (any {p}.Type).self).init({given})'
+        return f'{head} -> Self{f} {{ {made + ".map { unsafeBitCast($0, to: Self.self) }" if f else f"unsafeBitCast({made}, to: Self.self)"} }}'
     def outside(s, type, d):
         """A type with what the class has in itself named in full"""
         return re.sub(rf'(?<![\w.]){WORD}', lambda m: f'{d.name}.{m[0]}' if re.search(rf'\b(typealias|struct|enum|class) {m[0]}\b', d.body) else m[0], type)
@@ -417,6 +427,8 @@ class Shared:
             if m.kind == 'func' and '@objc' not in m.text and 'override' not in m.modifiers and (m.shown and m.name[:3] == 'set' and m.name[3:4].lower() + m.name[4:] in vars and [p[0] for p in m.params] == ['_'] or not m.shown and 'private' not in m.modifiers):
                 text = text.replace(m.text, m.text[:m.at] + '@nonobjc ' + m.text[m.at:], 1); continue
             if m.kind == 'init' and not m.shown and not {'override', 'required'} & set(m.modifiers): text = text.replace(m.text, m.text[:m.at] + '@nonobjc ' + m.text[m.at:], 1)
+            make = m.kind == 'init' and m.shown and s.makers.get(d.name, {}).get(m.key)
+            if make and 'override' in m.modifiers and make not in used: used.add(make); shims.append(s.maker(d, m, s.selector(d.name, m), make))
             if not m.shown or m.kind not in ('func', 'var', 'let', 'init') or 'override' in m.modifiers or '@_implements' in m.text: continue
             if m.kind == 'func' and not m.params and m.name in asked_as - {None} | {'version'}: text = text.replace(m.text, m.text[:m.at] + '@nonobjc ' + m.text[m.at:], 1); continue   # A property or NSObject has this name there.
             n = s.selector(d.name, m)
@@ -439,6 +451,7 @@ class Shared:
             if n and m.kind in ('func', 'init') and s.keeps(d.name, m):
                 if n.lower() in used: text = text.replace(m.text, m.text[:m.at] + '@nonobjc ' + m.text[m.at:], 1); continue
                 used.add(n.lower())
+                if make and make not in used: used.add(make); shims.append(s.maker(d, m, n, make))
             n = s.selector(d.name, m)
             if s.keeps(d.name, m) or m.kind in ('var', 'let') and not m.type:
                 if n and n != m.name and not (m.kind in ('var', 'let') and m.several):

@@ -30,9 +30,9 @@ MPSCNNBatchNormalizationGradient
  encodeBatch(to:sourceGradients:sourceImages:batchNormalizationState:destinationGradients:) encodeBatchToCommandBuffer:sourceGradients:sourceImages:batchNormalizationState:destinationGradients:
  init(device:fusedNeuronDescriptor:) initWithDevice:fusedNeuronDescriptor:
 MPSCNNBatchNormalizationGradientNode
- init(sourceGradient:sourceImage:gradientState:) initWithSourceGradient:sourceImage:gradientState:
+ init(sourceGradient:sourceImage:gradientState:) initWithSourceGradient:sourceImage:gradientState: nodeWithSourceGradient:sourceImage:gradientState:
 MPSCNNBatchNormalizationNode
- init(source:dataSource:) initWithSource:dataSource:
+ init(source:dataSource:) initWithSource:dataSource: nodeWithSource:dataSource:
 MPSCNNBatchNormalizationStatistics
  encodeBatch(to:sourceImages:batchNormalizationState:) encodeBatchToCommandBuffer:sourceImages:batchNormalizationState:
  init(device:) initWithDevice:
@@ -43,11 +43,11 @@ MPSCNNBinaryConvolution
  init(device:convolutionData:outputBiasTerms:outputScaleTerms:inputBiasTerms:inputScaleTerms:type:flags:) initWithDevice:convolutionData:outputBiasTerms:outputScaleTerms:inputBiasTerms:inputScaleTerms:type:flags:
  init(device:convolutionData:scaleValue:type:flags:) initWithDevice:convolutionData:scaleValue:type:flags:
 MPSCNNBinaryConvolutionNode
- init(source:weights:outputBiasTerms:outputScaleTerms:inputBiasTerms:inputScaleTerms:type:flags:) initWithSource:weights:outputBiasTerms:outputScaleTerms:inputBiasTerms:inputScaleTerms:type:flags:
- init(source:weights:scaleValue:type:flags:) initWithSource:weights:scaleValue:type:flags:
+ init(source:weights:outputBiasTerms:outputScaleTerms:inputBiasTerms:inputScaleTerms:type:flags:) initWithSource:weights:outputBiasTerms:outputScaleTerms:inputBiasTerms:inputScaleTerms:type:flags: nodeWithSource:weights:outputBiasTerms:outputScaleTerms:inputBiasTerms:inputScaleTerms:type:flags:
+ init(source:weights:scaleValue:type:flags:) initWithSource:weights:scaleValue:type:flags: nodeWithSource:weights:scaleValue:type:flags:
 MPSCNNBinaryFullyConnectedNode
- init(source:weights:outputBiasTerms:outputScaleTerms:inputBiasTerms:inputScaleTerms:type:flags:) initWithSource:weights:outputBiasTerms:outputScaleTerms:inputBiasTerms:inputScaleTerms:type:flags:
- init(source:weights:scaleValue:type:flags:) initWithSource:weights:scaleValue:type:flags:
+ init(source:weights:outputBiasTerms:outputScaleTerms:inputBiasTerms:inputScaleTerms:type:flags:) initWithSource:weights:outputBiasTerms:outputScaleTerms:inputBiasTerms:inputScaleTerms:type:flags: nodeWithSource:weights:outputBiasTerms:outputScaleTerms:inputBiasTerms:inputScaleTerms:type:flags:
+ init(source:weights:scaleValue:type:flags:) initWithSource:weights:scaleValue:type:flags: nodeWithSource:weights:scaleValue:type:flags:
 MPSCNNBinaryKernel
  batchEncodingStorageSize(primaryImage:secondaryImage:sourceStates:destinationImage:) batchEncodingStorageSizeForPrimaryImage:secondaryImage:sourceStates:destinationImage:
  destinationImageDescriptor(forSourceImages:sourceStates:) destinationImageDescriptorForSourceImages:sourceStates:
@@ -83,9 +83,9 @@ MPSCNNConvolutionGradient
  init(device:weights:) initWithDevice:weights:
  reloadWeightsAndBiases(with:state:) reloadWeightsAndBiasesWithCommandBuffer:state:
 MPSCNNConvolutionGradientNode
- init(sourceGradient:sourceImage:convolutionGradientState:weights:) initWithSourceGradient:sourceImage:convolutionGradientState:weights:
+ init(sourceGradient:sourceImage:convolutionGradientState:weights:) initWithSourceGradient:sourceImage:convolutionGradientState:weights: nodeWithSourceGradient:sourceImage:convolutionGradientState:weights:
 MPSCNNConvolutionNode
- init(source:weights:) initWithSource:weights:
+ init(source:weights:) initWithSource:weights: nodeWithSource:weights:
 MPSCNNConvolutionTranspose
  encode(commandBuffer:sourceImage:convolutionGradientState:) encodeToCommandBuffer:sourceImage:convolutionGradientState:
  encode(commandBuffer:sourceImage:convolutionGradientState:destinationImage:) encodeToCommandBuffer:sourceImage:convolutionGradientState:destinationImage:
@@ -98,9 +98,9 @@ MPSCNNConvolutionTransposeGradient
  init(device:weights:) initWithDevice:weights:
  reloadWeightsAndBiases(with:state:) reloadWeightsAndBiasesWithCommandBuffer:state:
 MPSCNNConvolutionTransposeGradientNode
- init(sourceGradient:sourceImage:convolutionTransposeGradientState:weights:) initWithSourceGradient:sourceImage:convolutionTransposeGradientState:weights:
+ init(sourceGradient:sourceImage:convolutionTransposeGradientState:weights:) initWithSourceGradient:sourceImage:convolutionTransposeGradientState:weights: nodeWithSourceGradient:sourceImage:convolutionTransposeGradientState:weights:
 MPSCNNConvolutionTransposeNode
- init(source:convolutionGradientState:weights:) initWithSource:convolutionGradientState:weights:
+ init(source:convolutionGradientState:weights:) initWithSource:convolutionGradientState:weights: nodeWithSource:convolutionGradientState:weights:
 MPSCNNConvolutionWeightsAndBiasesState
  init(device:cnnConvolutionDescriptor:) initWithDevice:cnnConvolutionDescriptor:
  init(weights:biases:) initWithWeights:biases:
@@ -111,34 +111,34 @@ MPSCNNCrossChannelNormalization
 MPSCNNCrossChannelNormalizationGradient
  init(device:kernelSize:) initWithDevice:kernelSize:
 MPSCNNCrossChannelNormalizationGradientNode
- init(sourceGradient:sourceImage:gradientState:kernelSize:) initWithSourceGradient:sourceImage:gradientState:kernelSize:
+ init(sourceGradient:sourceImage:gradientState:kernelSize:) initWithSourceGradient:sourceImage:gradientState:kernelSize: nodeWithSourceGradient:sourceImage:gradientState:kernelSize:
 MPSCNNCrossChannelNormalizationNode
  init(source:) initWithSource:
- init(source:kernelSize:) initWithSource:kernelSize:
+ init(source:kernelSize:) initWithSource:kernelSize: nodeWithSource:kernelSize:
 MPSCNNDilatedPoolingMax
  init(device:kernelWidth:kernelHeight:dilationRateX:dilationRateY:strideInPixelsX:strideInPixelsY:) initWithDevice:kernelWidth:kernelHeight:dilationRateX:dilationRateY:strideInPixelsX:strideInPixelsY:
 MPSCNNDilatedPoolingMaxGradient
  init(device:kernelWidth:kernelHeight:dilationRateX:dilationRateY:strideInPixelsX:strideInPixelsY:) initWithDevice:kernelWidth:kernelHeight:dilationRateX:dilationRateY:strideInPixelsX:strideInPixelsY:
 MPSCNNDilatedPoolingMaxGradientNode
- init(sourceGradient:sourceImage:gradientState:kernelWidth:kernelHeight:strideInPixelsX:strideInPixelsY:dilationRateX:dilationRateY:) initWithSourceGradient:sourceImage:gradientState:kernelWidth:kernelHeight:strideInPixelsX:strideInPixelsY:dilationRateX:dilationRateY:
+ init(sourceGradient:sourceImage:gradientState:kernelWidth:kernelHeight:strideInPixelsX:strideInPixelsY:dilationRateX:dilationRateY:) initWithSourceGradient:sourceImage:gradientState:kernelWidth:kernelHeight:strideInPixelsX:strideInPixelsY:dilationRateX:dilationRateY: nodeWithSourceGradient:sourceImage:gradientState:kernelWidth:kernelHeight:strideInPixelsX:strideInPixelsY:dilationRateX:dilationRateY:
 MPSCNNDilatedPoolingMaxNode
- init(source:filterSize:) initWithSource:filterSize:
- init(source:filterSize:stride:dilationRate:) initWithSource:filterSize:stride:dilationRate:
+ init(source:filterSize:) initWithSource:filterSize: nodeWithSource:filterSize:
+ init(source:filterSize:stride:dilationRate:) initWithSource:filterSize:stride:dilationRate: nodeWithSource:filterSize:stride:dilationRate:
  init(source:kernelWidth:kernelHeight:strideInPixelsX:strideInPixelsY:dilationRateX:dilationRateY:) initWithSource:kernelWidth:kernelHeight:strideInPixelsX:strideInPixelsY:dilationRateX:dilationRateY:
 MPSCNNDropout
  init(device:keepProbability:seed:maskStrideInPixels:) initWithDevice:keepProbability:seed:maskStrideInPixels:
 MPSCNNDropoutGradient
  init(device:keepProbability:seed:maskStrideInPixels:) initWithDevice:keepProbability:seed:maskStrideInPixels:
 MPSCNNDropoutGradientNode
- init(sourceGradient:sourceImage:gradientState:keepProbability:seed:maskStrideInPixels:) initWithSourceGradient:sourceImage:gradientState:keepProbability:seed:maskStrideInPixels:
+ init(sourceGradient:sourceImage:gradientState:keepProbability:seed:maskStrideInPixels:) initWithSourceGradient:sourceImage:gradientState:keepProbability:seed:maskStrideInPixels: nodeWithSourceGradient:sourceImage:gradientState:keepProbability:seed:maskStrideInPixels:
 MPSCNNDropoutNode
- init(source:) initWithSource:
- init(source:keepProbability:) initWithSource:keepProbability:
- init(source:keepProbability:seed:maskStrideInPixels:) initWithSource:keepProbability:seed:maskStrideInPixels:
+ init(source:) initWithSource: nodeWithSource:
+ init(source:keepProbability:) initWithSource:keepProbability: nodeWithSource:keepProbability:
+ init(source:keepProbability:seed:maskStrideInPixels:) initWithSource:keepProbability:seed:maskStrideInPixels: nodeWithSource:keepProbability:seed:maskStrideInPixels:
 MPSCNNFullyConnectedGradient
  init(device:weights:) initWithDevice:weights:
 MPSCNNFullyConnectedNode
- init(source:weights:) initWithSource:weights:
+ init(source:weights:) initWithSource:weights: nodeWithSource:weights:
 MPSCNNGradientKernel
  encode(commandBuffer:sourceGradient:sourceImage:gradientState:) encodeToCommandBuffer:sourceGradient:sourceImage:gradientState:
  encode(commandBuffer:sourceGradient:sourceImage:gradientState:destinationGradient:) encodeToCommandBuffer:sourceGradient:sourceImage:gradientState:destinationGradient:
@@ -154,9 +154,9 @@ MPSCNNGroupNormalizationDataSource
  updateGammaAndBeta(with:groupNormalizationStateBatch:) updateGammaAndBetaWithCommandBuffer:groupNormalizationStateBatch:
  updateGammaAndBeta(withGroupNormalizationStateBatch:) updateGammaAndBetaWithGroupNormalizationStateBatch:
 MPSCNNGroupNormalizationGradientNode
- init(sourceGradient:sourceImage:gradientState:) initWithSourceGradient:sourceImage:gradientState:
+ init(sourceGradient:sourceImage:gradientState:) initWithSourceGradient:sourceImage:gradientState: nodeWithSourceGradient:sourceImage:gradientState:
 MPSCNNGroupNormalizationNode
- init(source:dataSource:) initWithSource:dataSource:
+ init(source:dataSource:) initWithSource:dataSource: nodeWithSource:dataSource:
 MPSCNNInstanceNormalization
  init(device:dataSource:) initWithDevice:dataSource:
  reloadGammaAndBeta(with:gammaAndBetaState:) reloadGammaAndBetaWithCommandBuffer:gammaAndBetaState:
@@ -166,9 +166,9 @@ MPSCNNInstanceNormalizationDataSource
  updateGammaAndBeta(with:instanceNormalizationStateBatch:) updateGammaAndBetaWithCommandBuffer:instanceNormalizationStateBatch:
  updateGammaAndBeta(withInstanceNormalizationStateBatch:) updateGammaAndBetaWithInstanceNormalizationStateBatch:
 MPSCNNInstanceNormalizationGradientNode
- init(sourceGradient:sourceImage:gradientState:) initWithSourceGradient:sourceImage:gradientState:
+ init(sourceGradient:sourceImage:gradientState:) initWithSourceGradient:sourceImage:gradientState: nodeWithSourceGradient:sourceImage:gradientState:
 MPSCNNInstanceNormalizationNode
- init(source:dataSource:) initWithSource:dataSource:
+ init(source:dataSource:) initWithSource:dataSource: nodeWithSource:dataSource:
 MPSCNNKernel
  batchEncodingStorageSize(sourceImage:sourceStates:destinationImage:) batchEncodingStorageSizeForSourceImage:sourceStates:destinationImage:
  destinationImageDescriptor(sourceImages:sourceStates:) destinationImageDescriptorForSourceImages:sourceStates:
@@ -190,14 +190,14 @@ MPSCNNLocalContrastNormalization
 MPSCNNLocalContrastNormalizationGradient
  init(device:kernelWidth:kernelHeight:) initWithDevice:kernelWidth:kernelHeight:
 MPSCNNLocalContrastNormalizationGradientNode
- init(sourceGradient:sourceImage:gradientState:kernelWidth:kernelHeight:) initWithSourceGradient:sourceImage:gradientState:kernelWidth:kernelHeight:
+ init(sourceGradient:sourceImage:gradientState:kernelWidth:kernelHeight:) initWithSourceGradient:sourceImage:gradientState:kernelWidth:kernelHeight: nodeWithSourceGradient:sourceImage:gradientState:kernelWidth:kernelHeight:
 MPSCNNLocalContrastNormalizationNode
  init(source:) initWithSource:
- init(source:kernelSize:) initWithSource:kernelSize:
+ init(source:kernelSize:) initWithSource:kernelSize: nodeWithSource:kernelSize:
 MPSCNNLogSoftMaxGradientNode
- init(sourceGradient:sourceImage:gradientState:) initWithSourceGradient:sourceImage:gradientState:
+ init(sourceGradient:sourceImage:gradientState:) initWithSourceGradient:sourceImage:gradientState: nodeWithSourceGradient:sourceImage:gradientState:
 MPSCNNLogSoftMaxNode
- init(source:) initWithSource:
+ init(source:) initWithSource: nodeWithSource:
 MPSCNNLoss
  encode(commandBuffer:sourceImage:labels:) encodeToCommandBuffer:sourceImage:labels:
  encode(commandBuffer:sourceImage:labels:destinationImage:) encodeToCommandBuffer:sourceImage:labels:destinationImage:
@@ -213,7 +213,7 @@ MPSCNNLossLabels
  init(device:lossImageSize:labelsDescriptor:weightsDescriptor:) initWithDevice:lossImageSize:labelsDescriptor:weightsDescriptor:
  init(device:lossImageSize:labelsImage:weightsImage:) initWithDevice:lossImageSize:labelsImage:weightsImage:
 MPSCNNLossNode
- init(source:lossDescriptor:) initWithSource:lossDescriptor:
+ init(source:lossDescriptor:) initWithSource:lossDescriptor: nodeWithSource:lossDescriptor:
 MPSCNNMultiaryKernel
  destinationImageDescriptor(sourceImages:sourceStates:) destinationImageDescriptorForSourceImages:sourceStates:
  dilationRateXatIndex(_:) dilationRateXatIndex:
@@ -254,67 +254,67 @@ MPSCNNNeuron
 MPSCNNNeuronAbsolute
  init(device:) initWithDevice:
 MPSCNNNeuronAbsoluteNode
- init(source:) initWithSource:
+ init(source:) initWithSource: nodeWithSource:
 MPSCNNNeuronELU
  init(device:a:) initWithDevice:a:
 MPSCNNNeuronELUNode
- init(source:a:) initWithSource:a:
+ init(source:a:) initWithSource:a: nodeWithSource:a:
 MPSCNNNeuronExponential
  init(device:a:b:c:) initWithDevice:a:b:c:
 MPSCNNNeuronExponentialNode
- init(source:a:b:c:) initWithSource:a:b:c:
+ init(source:a:b:c:) initWithSource:a:b:c: nodeWithSource:a:b:c:
 MPSCNNNeuronGeLUNode
- init(source:) initWithSource:
+ init(source:) initWithSource: nodeWithSource:
 MPSCNNNeuronGradient
  init(device:neuronDescriptor:) initWithDevice:neuronDescriptor:
 MPSCNNNeuronGradientNode
- init(sourceGradient:sourceImage:gradientState:descriptor:) initWithSourceGradient:sourceImage:gradientState:descriptor:
+ init(sourceGradient:sourceImage:gradientState:descriptor:) initWithSourceGradient:sourceImage:gradientState:descriptor: nodeWithSourceGradient:sourceImage:gradientState:descriptor:
 MPSCNNNeuronHardSigmoid
  init(device:a:b:) initWithDevice:a:b:
 MPSCNNNeuronHardSigmoidNode
- init(source:a:b:) initWithSource:a:b:
+ init(source:a:b:) initWithSource:a:b: nodeWithSource:a:b:
 MPSCNNNeuronLinear
  init(device:a:b:) initWithDevice:a:b:
 MPSCNNNeuronLinearNode
- init(source:a:b:) initWithSource:a:b:
+ init(source:a:b:) initWithSource:a:b: nodeWithSource:a:b:
 MPSCNNNeuronLogarithm
  init(device:a:b:c:) initWithDevice:a:b:c:
 MPSCNNNeuronLogarithmNode
- init(source:a:b:c:) initWithSource:a:b:c:
+ init(source:a:b:c:) initWithSource:a:b:c: nodeWithSource:a:b:c:
 MPSCNNNeuronNode
  init(source:descriptor:) nodeWithSource:descriptor:
 MPSCNNNeuronPReLU
  init(device:a:count:) initWithDevice:a:count:
 MPSCNNNeuronPReLUNode
- init(source:aData:) initWithSource:aData:
+ init(source:aData:) initWithSource:aData: nodeWithSource:aData:
 MPSCNNNeuronPower
  init(device:a:b:c:) initWithDevice:a:b:c:
 MPSCNNNeuronPowerNode
- init(source:a:b:c:) initWithSource:a:b:c:
+ init(source:a:b:c:) initWithSource:a:b:c: nodeWithSource:a:b:c:
 MPSCNNNeuronReLU
  init(device:a:) initWithDevice:a:
 MPSCNNNeuronReLUN
  init(device:a:b:) initWithDevice:a:b:
 MPSCNNNeuronReLUNNode
- init(source:a:b:) initWithSource:a:b:
+ init(source:a:b:) initWithSource:a:b: nodeWithSource:a:b:
 MPSCNNNeuronReLUNode
- init(source:a:) initWithSource:a:
+ init(source:a:) initWithSource:a: nodeWithSource:a:
 MPSCNNNeuronSigmoid
  init(device:) initWithDevice:
 MPSCNNNeuronSigmoidNode
- init(source:) initWithSource:
+ init(source:) initWithSource: nodeWithSource:
 MPSCNNNeuronSoftPlus
  init(device:a:b:) initWithDevice:a:b:
 MPSCNNNeuronSoftPlusNode
- init(source:a:b:) initWithSource:a:b:
+ init(source:a:b:) initWithSource:a:b: nodeWithSource:a:b:
 MPSCNNNeuronSoftSign
  init(device:) initWithDevice:
 MPSCNNNeuronSoftSignNode
- init(source:) initWithSource:
+ init(source:) initWithSource: nodeWithSource:
 MPSCNNNeuronTanH
  init(device:a:b:) initWithDevice:a:b:
 MPSCNNNeuronTanHNode
- init(source:a:b:) initWithSource:a:b:
+ init(source:a:b:) initWithSource:a:b: nodeWithSource:a:b:
 MPSCNNNormalizationGammaAndBetaState
  init(gamma:beta:) initWithGamma:beta:
  temporaryState(with:numberOfFeatureChannels:) temporaryStateWithCommandBuffer:numberOfFeatureChannels:
@@ -322,7 +322,7 @@ MPSCNNNormalizationMeanAndVarianceState
  init(mean:variance:) initWithMean:variance:
  temporaryState(with:numberOfFeatureChannels:) temporaryStateWithCommandBuffer:numberOfFeatureChannels:
 MPSCNNNormalizationNode
- init(source:) initWithSource:
+ init(source:) initWithSource: nodeWithSource:
 MPSCNNPooling
  init(device:kernelWidth:kernelHeight:) initWithDevice:kernelWidth:kernelHeight:
  init(device:kernelWidth:kernelHeight:strideInPixelsX:strideInPixelsY:) initWithDevice:kernelWidth:kernelHeight:strideInPixelsX:strideInPixelsY:
@@ -330,24 +330,24 @@ MPSCNNPoolingGradient
  init(device:kernelWidth:kernelHeight:) initWithDevice:kernelWidth:kernelHeight:
  init(device:kernelWidth:kernelHeight:strideInPixelsX:strideInPixelsY:) initWithDevice:kernelWidth:kernelHeight:strideInPixelsX:strideInPixelsY:
 MPSCNNPoolingGradientNode
- init(sourceGradient:sourceImage:gradientState:kernelWidth:kernelHeight:strideInPixelsX:strideInPixelsY:paddingPolicy:) initWithSourceGradient:sourceImage:gradientState:kernelWidth:kernelHeight:strideInPixelsX:strideInPixelsY:paddingPolicy:
+ init(sourceGradient:sourceImage:gradientState:kernelWidth:kernelHeight:strideInPixelsX:strideInPixelsY:paddingPolicy:) initWithSourceGradient:sourceImage:gradientState:kernelWidth:kernelHeight:strideInPixelsX:strideInPixelsY:paddingPolicy: nodeWithSourceGradient:sourceImage:gradientState:kernelWidth:kernelHeight:strideInPixelsX:strideInPixelsY:paddingPolicy:
 MPSCNNPoolingNode
- init(source:filterSize:) initWithSource:filterSize:
- init(source:filterSize:stride:) initWithSource:filterSize:stride:
+ init(source:filterSize:) initWithSource:filterSize: nodeWithSource:filterSize:
+ init(source:filterSize:stride:) initWithSource:filterSize:stride: nodeWithSource:filterSize:stride:
  init(source:kernelWidth:kernelHeight:strideInPixelsX:strideInPixelsY:) initWithSource:kernelWidth:kernelHeight:strideInPixelsX:strideInPixelsY:
 MPSCNNSoftMaxGradientNode
- init(sourceGradient:sourceImage:gradientState:) initWithSourceGradient:sourceImage:gradientState:
+ init(sourceGradient:sourceImage:gradientState:) initWithSourceGradient:sourceImage:gradientState: nodeWithSourceGradient:sourceImage:gradientState:
 MPSCNNSoftMaxNode
- init(source:) initWithSource:
+ init(source:) initWithSource: nodeWithSource:
 MPSCNNSpatialNormalization
  init(device:kernelWidth:kernelHeight:) initWithDevice:kernelWidth:kernelHeight:
 MPSCNNSpatialNormalizationGradient
  init(device:kernelWidth:kernelHeight:) initWithDevice:kernelWidth:kernelHeight:
 MPSCNNSpatialNormalizationGradientNode
- init(sourceGradient:sourceImage:gradientState:kernelSize:) initWithSourceGradient:sourceImage:gradientState:kernelSize:
+ init(sourceGradient:sourceImage:gradientState:kernelSize:) initWithSourceGradient:sourceImage:gradientState:kernelSize: nodeWithSourceGradient:sourceImage:gradientState:kernelSize:
 MPSCNNSpatialNormalizationNode
  init(source:) initWithSource:
- init(source:kernelSize:) initWithSource:kernelSize:
+ init(source:kernelSize:) initWithSource:kernelSize: nodeWithSource:kernelSize:
 MPSCNNSubtractGradient
  init(device:isSecondarySourceFilter:) initWithDevice:isSecondarySourceFilter:
 MPSCNNUpsamplingBilinear
@@ -356,17 +356,17 @@ MPSCNNUpsamplingBilinear
 MPSCNNUpsamplingBilinearGradient
  init(device:integerScaleFactorX:integerScaleFactorY:) initWithDevice:integerScaleFactorX:integerScaleFactorY:
 MPSCNNUpsamplingBilinearGradientNode
- init(sourceGradient:sourceImage:gradientState:scaleFactorX:scaleFactorY:) initWithSourceGradient:sourceImage:gradientState:scaleFactorX:scaleFactorY:
+ init(sourceGradient:sourceImage:gradientState:scaleFactorX:scaleFactorY:) initWithSourceGradient:sourceImage:gradientState:scaleFactorX:scaleFactorY: nodeWithSourceGradient:sourceImage:gradientState:scaleFactorX:scaleFactorY:
 MPSCNNUpsamplingBilinearNode
- init(source:integerScaleFactorX:integerScaleFactorY:alignCorners:) initWithSource:integerScaleFactorX:integerScaleFactorY:alignCorners:
+ init(source:integerScaleFactorX:integerScaleFactorY:alignCorners:) initWithSource:integerScaleFactorX:integerScaleFactorY:alignCorners: nodeWithSource:integerScaleFactorX:integerScaleFactorY:alignCorners:
 MPSCNNUpsamplingNearest
  init(device:integerScaleFactorX:integerScaleFactorY:) initWithDevice:integerScaleFactorX:integerScaleFactorY:
 MPSCNNUpsamplingNearestGradient
  init(device:integerScaleFactorX:integerScaleFactorY:) initWithDevice:integerScaleFactorX:integerScaleFactorY:
 MPSCNNUpsamplingNearestGradientNode
- init(sourceGradient:sourceImage:gradientState:scaleFactorX:scaleFactorY:) initWithSourceGradient:sourceImage:gradientState:scaleFactorX:scaleFactorY:
+ init(sourceGradient:sourceImage:gradientState:scaleFactorX:scaleFactorY:) initWithSourceGradient:sourceImage:gradientState:scaleFactorX:scaleFactorY: nodeWithSourceGradient:sourceImage:gradientState:scaleFactorX:scaleFactorY:
 MPSCNNUpsamplingNearestNode
- init(source:integerScaleFactorX:integerScaleFactorY:) initWithSource:integerScaleFactorX:integerScaleFactorY:
+ init(source:integerScaleFactorX:integerScaleFactorY:) initWithSource:integerScaleFactorX:integerScaleFactorY: nodeWithSource:integerScaleFactorX:integerScaleFactorY:
 MPSCNNYOLOLoss
  encode(commandBuffer:sourceImage:labels:) encodeToCommandBuffer:sourceImage:labels:
  encode(commandBuffer:sourceImage:labels:destinationImage:) encodeToCommandBuffer:sourceImage:labels:destinationImage:
@@ -377,9 +377,9 @@ MPSCNNYOLOLossDescriptor
  cnnLossDescriptor(withXYLossType:whLossType:confidenceLossType:classesLossType:reductionType:anchorBoxes:numberOfAnchorBoxes:) cnnLossDescriptorWithXYLossType:WHLossType:confidenceLossType:classesLossType:reductionType:anchorBoxes:numberOfAnchorBoxes:
  xyLossDescriptor XYLossDescriptor
 MPSCNNYOLOLossNode
- init(source:lossDescriptor:) initWithSource:lossDescriptor:
+ init(source:lossDescriptor:) initWithSource:lossDescriptor: nodeWithSource:lossDescriptor:
 MPSCommandBuffer
- init(commandBuffer:) initWithCommandBuffer:
+ init(commandBuffer:) initWithCommandBuffer: commandBufferWithCommandBuffer:
  init(from:) commandBufferFromCommandQueue:
  prefetchHeap(forWorkloadSize:) prefetchHeapForWorkloadSize:
 MPSGRUDescriptor
@@ -681,14 +681,14 @@ MPSNDArrayVectorLUTDequantize
  init(device:axis:) initWithDevice:axis:
 MPSNNArithmeticGradientNode
  init(gradientImages:forwardFilter:isSecondarySourceFilter:) initWithGradientImages:forwardFilter:isSecondarySourceFilter:
- init(sourceGradient:sourceImage:gradientState:isSecondarySourceFilter:) initWithSourceGradient:sourceImage:gradientState:isSecondarySourceFilter:
+ init(sourceGradient:sourceImage:gradientState:isSecondarySourceFilter:) initWithSourceGradient:sourceImage:gradientState:isSecondarySourceFilter: nodeWithSourceGradient:sourceImage:gradientState:isSecondarySourceFilter:
 MPSNNBinaryArithmeticNode
- init(leftSource:rightSource:) initWithLeftSource:rightSource:
- init(sources:) initWithSources:
+ init(leftSource:rightSource:) initWithLeftSource:rightSource: nodeWithLeftSource:rightSource:
+ init(sources:) initWithSources: nodeWithSources:
 MPSNNConcatenationGradientNode
- init(sourceGradient:sourceImage:gradientState:) initWithSourceGradient:sourceImage:gradientState:
+ init(sourceGradient:sourceImage:gradientState:) initWithSourceGradient:sourceImage:gradientState: nodeWithSourceGradient:sourceImage:gradientState:
 MPSNNConcatenationNode
- init(sources:) initWithSources:
+ init(sources:) initWithSources: nodeWithSources:
 MPSNNCropAndResizeBilinear
  init(device:resizeWidth:resizeHeight:numberOfRegions:regions:) initWithDevice:resizeWidth:resizeHeight:numberOfRegions:regions:
 MPSNNDefaultPadding
@@ -708,9 +708,9 @@ MPSNNForwardLoss
 MPSNNForwardLossNode
  gradientFilter(withSource:) gradientFilterWithSource:
  gradientFilter(withSources:) gradientFilterWithSources:
- init(source:labels:lossDescriptor:) initWithSource:labels:lossDescriptor:
+ init(source:labels:lossDescriptor:) initWithSource:labels:lossDescriptor: nodeWithSource:labels:lossDescriptor:
  init(source:labels:weights:lossDescriptor:) nodeWithSource:labels:weights:lossDescriptor:
- init(sources:lossDescriptor:) initWithSources:lossDescriptor:
+ init(sources:lossDescriptor:) initWithSources:lossDescriptor: nodeWithSources:lossDescriptor:
 MPSNNGramMatrixCalculation
  init(device:) initWithDevice:
  init(device:alpha:) initWithDevice:alpha:
@@ -718,11 +718,11 @@ MPSNNGramMatrixCalculationGradient
  init(device:) initWithDevice:
  init(device:alpha:) initWithDevice:alpha:
 MPSNNGramMatrixCalculationGradientNode
- init(sourceGradient:sourceImage:gradientState:) initWithSourceGradient:sourceImage:gradientState:
- init(sourceGradient:sourceImage:gradientState:alpha:) initWithSourceGradient:sourceImage:gradientState:alpha:
+ init(sourceGradient:sourceImage:gradientState:) initWithSourceGradient:sourceImage:gradientState: nodeWithSourceGradient:sourceImage:gradientState:
+ init(sourceGradient:sourceImage:gradientState:alpha:) initWithSourceGradient:sourceImage:gradientState:alpha: nodeWithSourceGradient:sourceImage:gradientState:alpha:
 MPSNNGramMatrixCalculationNode
- init(source:) initWithSource:
- init(source:alpha:) initWithSource:alpha:
+ init(source:) initWithSource: nodeWithSource:
+ init(source:alpha:) initWithSource:alpha: nodeWithSource:alpha:
 MPSNNGramMatrixCallback
  alpha(forSourceImage:destinationImage:) alphaForSourceImage:destinationImage:
 MPSNNGraph
@@ -731,18 +731,18 @@ MPSNNGraph
  encodeBatch(to:sourceImages:sourceStates:) encodeBatchToCommandBuffer:sourceImages:sourceStates:
  encodeBatch(to:sourceImages:sourceStates:intermediateImages:destinationStates:) encodeBatchToCommandBuffer:sourceImages:sourceStates:intermediateImages:destinationStates:
  executeAsync(withSourceImages:completionHandler:) executeAsyncWithSourceImages:completionHandler:
- init(device:resultImage:) initWithDevice:resultImage:
- init(device:resultImage:resultImageIsNeeded:) initWithDevice:resultImage:resultImageIsNeeded:
- init(device:resultImages:resultsAreNeeded:) initWithDevice:resultImages:resultsAreNeeded:
+ init(device:resultImage:) initWithDevice:resultImage: graphWithDevice:resultImage:
+ init(device:resultImage:resultImageIsNeeded:) initWithDevice:resultImage:resultImageIsNeeded: graphWithDevice:resultImage:resultImageIsNeeded:
+ init(device:resultImages:resultsAreNeeded:) initWithDevice:resultImages:resultsAreNeeded: graphWithDevice:resultImages:resultsAreNeeded:
  readCountForSourceImage(at:) readCountForSourceImageAtIndex:
  readCountForSourceState(at:) readCountForSourceStateAtIndex:
 MPSNNImageNode
  exportedNode(with:) exportedNodeWithHandle:
- init(handle:) initWithHandle:
+ init(handle:) initWithHandle: nodeWithHandle:
 MPSNNInitialGradient
  init(device:) initWithDevice:
 MPSNNInitialGradientNode
- init(source:) initWithSource:
+ init(source:) initWithSource: nodeWithSource:
 MPSNNLocalCorrelation
  init(device:) initWithDevice:
  init(device:windowInX:windowInY:strideInX:strideInY:) initWithDevice:windowInX:windowInY:strideInX:strideInY:
@@ -753,9 +753,9 @@ MPSNNLossGradient
  encodeBatch(commandBuffer:sourceGradients:sourceImages:labels:weights:sourceStates:destinationGradients:) encodeBatchToCommandBuffer:sourceGradients:sourceImages:labels:weights:sourceStates:destinationGradients:
  init(device:lossDescriptor:) initWithDevice:lossDescriptor:
 MPSNNLossGradientNode
- init(sourceGradient:sourceImage:labels:gradientState:lossDescriptor:isLabelsGradientFilter:) initWithSourceGradient:sourceImage:labels:gradientState:lossDescriptor:isLabelsGradientFilter:
+ init(sourceGradient:sourceImage:labels:gradientState:lossDescriptor:isLabelsGradientFilter:) initWithSourceGradient:sourceImage:labels:gradientState:lossDescriptor:isLabelsGradientFilter: nodeWithSourceGradient:sourceImage:labels:gradientState:lossDescriptor:isLabelsGradientFilter:
  init(sourceGradient:sourceImage:labels:weights:gradientState:lossDescriptor:isLabelsGradientFilter:) nodeWithSourceGradient:sourceImage:labels:weights:gradientState:lossDescriptor:isLabelsGradientFilter:
- init(sources:gradientState:lossDescriptor:isLabelsGradientFilter:) initWithSources:gradientState:lossDescriptor:isLabelsGradientFilter:
+ init(sources:gradientState:lossDescriptor:isLabelsGradientFilter:) initWithSources:gradientState:lossDescriptor:isLabelsGradientFilter: nodeWithSources:gradientState:lossDescriptor:isLabelsGradientFilter:
 MPSNNNeuronDescriptor
  cnnNeuronDescriptor(with:) cnnNeuronDescriptorWithType:
  cnnNeuronDescriptor(with:a:) cnnNeuronDescriptorWithType:a:
@@ -778,8 +778,8 @@ MPSNNOptimizerAdam
  init(device:beta1:beta2:epsilon:timeStep:optimizerDescriptor:) initWithDevice:beta1:beta2:epsilon:timeStep:optimizerDescriptor:
  init(device:learningRate:) initWithDevice:learningRate:
 MPSNNOptimizerDescriptor
- init(learningRate:gradientRescale:applyGradientClipping:gradientClipMax:gradientClipMin:regularizationType:regularizationScale:) initWithLearningRate:gradientRescale:applyGradientClipping:gradientClipMax:gradientClipMin:regularizationType:regularizationScale:
- init(learningRate:gradientRescale:regularizationType:regularizationScale:) initWithLearningRate:gradientRescale:regularizationType:regularizationScale:
+ init(learningRate:gradientRescale:applyGradientClipping:gradientClipMax:gradientClipMin:regularizationType:regularizationScale:) initWithLearningRate:gradientRescale:applyGradientClipping:gradientClipMax:gradientClipMin:regularizationType:regularizationScale: optimizerDescriptorWithLearningRate:gradientRescale:applyGradientClipping:gradientClipMax:gradientClipMin:regularizationType:regularizationScale:
+ init(learningRate:gradientRescale:regularizationType:regularizationScale:) initWithLearningRate:gradientRescale:regularizationType:regularizationScale: optimizerDescriptorWithLearningRate:gradientRescale:regularizationType:regularizationScale:
 MPSNNOptimizerRMSProp
  encode(commandBuffer:batchNormalizationGradientState:batchNormalizationSourceState:inputSumOfSquaresVectors:resultState:) encodeToCommandBuffer:batchNormalizationGradientState:batchNormalizationSourceState:inputSumOfSquaresVectors:resultState:
  encode(commandBuffer:batchNormalizationState:inputSumOfSquaresVectors:resultState:) encodeToCommandBuffer:batchNormalizationState:inputSumOfSquaresVectors:resultState:
@@ -802,32 +802,32 @@ MPSNNPad
  init(device:paddingSizeBefore:paddingSizeAfter:) initWithDevice:paddingSizeBefore:paddingSizeAfter:
  init(device:paddingSizeBefore:paddingSizeAfter:fillValueArray:) initWithDevice:paddingSizeBefore:paddingSizeAfter:fillValueArray:
 MPSNNPadGradientNode
- init(sourceGradient:sourceImage:gradientState:) initWithSourceGradient:sourceImage:gradientState:
+ init(sourceGradient:sourceImage:gradientState:) initWithSourceGradient:sourceImage:gradientState: nodeWithSourceGradient:sourceImage:gradientState:
 MPSNNPadNode
- init(source:paddingSizeBefore:paddingSizeAfter:edgeMode:) initWithSource:paddingSizeBefore:paddingSizeAfter:edgeMode:
+ init(source:paddingSizeBefore:paddingSizeAfter:edgeMode:) initWithSource:paddingSizeBefore:paddingSizeAfter:edgeMode: nodeWithSource:paddingSizeBefore:paddingSizeAfter:edgeMode:
 MPSNNPadding
  destinationImageDescriptor(forSourceImages:sourceStates:for:suggestedDescriptor:) destinationImageDescriptorForSourceImages:sourceStates:forKernel:suggestedDescriptor:
 MPSNNReduceFeatureChannelsAndWeightsSum
  init(device:) initWithDevice:
  init(device:doWeightedSumByNonZeroWeights:) initWithDevice:doWeightedSumByNonZeroWeights:
 MPSNNReductionSpatialMeanGradientNode
- init(sourceGradient:sourceImage:gradientState:) initWithSourceGradient:sourceImage:gradientState:
+ init(sourceGradient:sourceImage:gradientState:) initWithSourceGradient:sourceImage:gradientState: nodeWithSourceGradient:sourceImage:gradientState:
 MPSNNReshape
  encode(commandBuffer:sourceImage:reshapedWidth:reshapedHeight:reshapedFeatureChannels:) encodeToCommandBuffer:sourceImage:reshapedWidth:reshapedHeight:reshapedFeatureChannels:
  encodeBatch(commandBuffer:sourceImages:reshapedWidth:reshapedHeight:reshapedFeatureChannels:) encodeBatchToCommandBuffer:sourceImages:reshapedWidth:reshapedHeight:reshapedFeatureChannels:
 MPSNNReshapeGradientNode
- init(sourceGradient:sourceImage:gradientState:) initWithSourceGradient:sourceImage:gradientState:
+ init(sourceGradient:sourceImage:gradientState:) initWithSourceGradient:sourceImage:gradientState: nodeWithSourceGradient:sourceImage:gradientState:
 MPSNNReshapeNode
- init(source:resultWidth:resultHeight:resultFeatureChannels:) initWithSource:resultWidth:resultHeight:resultFeatureChannels:
+ init(source:resultWidth:resultHeight:resultFeatureChannels:) initWithSource:resultWidth:resultHeight:resultFeatureChannels: nodeWithSource:resultWidth:resultHeight:resultFeatureChannels:
 MPSNNResizeBilinear
  init(device:resizeWidth:resizeHeight:alignCorners:) initWithDevice:resizeWidth:resizeHeight:alignCorners:
 MPSNNScaleNode
- init(source:outputSize:) initWithSource:outputSize:
- init(source:transformProvider:outputSize:) initWithSource:transformProvider:outputSize:
+ init(source:outputSize:) initWithSource:outputSize: nodeWithSource:outputSize:
+ init(source:transformProvider:outputSize:) initWithSource:transformProvider:outputSize: nodeWithSource:transformProvider:outputSize:
 MPSNNUnaryReductionNode
- init(source:) initWithSource:
+ init(source:) initWithSource: nodeWithSource:
 MPSPredicate
- init(buffer:offset:) initWithBuffer:offset:
+ init(buffer:offset:) initWithBuffer:offset: predicateWithBuffer:offset:
  init(device:) initWithDevice:
 MPSRNNImageInferenceLayer
  copy(with:device:) copyWithZone:device:

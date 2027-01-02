@@ -69,6 +69,35 @@ BOOL SIMSpaceKinds(void) {
   return gone == nil;
 }
 
+@implementation Board
+@end
+
+BOOL SIMTileKinds(void) {
+  SKTileDefinition *grass = [SKTileDefinition tileDefinitionWithTexture:[SKTexture textureWithImageNamed:@"grass"] size:CGSizeMake(8, 8)]; grass.name = @"grass";
+  SKTileGroup *field = [SKTileGroup tileGroupWithTileDefinition:grass];
+  SKTileGroup *edge = [SKTileGroup tileGroupWithRules:@[[SKTileGroupRule tileGroupRuleWithAdjacency:SKTileAdjacencyAll tileDefinitions:@[grass]]]];
+  SKTileSet *set = [SKTileSet tileSetWithTileGroups:@[field, edge] tileSetType:SKTileSetTypeGrid];
+  Board *board = [Board tileMapNodeWithTileSet:set columns:4 rows:3 tileSize:CGSizeMake(8, 8)];
+  if (![board isKindOfClass:Board.class] || board.numberOfColumns != 4 || board.mapSize.width != 32) return NO;
+  [board setTileGroup:field forColumn:1 row:2];
+  if (![[board tileDefinitionAtColumn:1 row:2].name isEqualToString:@"grass"] || [board tileGroupAtColumn:0 row:0]) return NO;
+  if (![[SKTileMapNode tileMapNodeWithTileSet:set columns:2 rows:2 tileSize:CGSizeMake(8, 8) fillWithTileGroup:field] tileGroupAtColumn:1 row:1]) return NO;
+
+  SKShader *shader = [SKShader shaderWithSource:@"void main() { gl_FragColor = vec4(u_amount); }" uniforms:@[[SKUniform uniformWithName:@"u_amount" float:0.5]]];
+  shader.attributes = @[[SKAttribute attributeWithName:@"a_age" type:SKAttributeTypeFloat]];
+  board.shader = shader; [board setValue:[SKAttributeValue valueWithFloat:3] forAttributeNamed:@"a_age"];
+  if ([shader uniformNamed:@"u_amount"].floatValue != 0.5f || [board valueForAttributeNamed:@"a_age"].floatValue != 3 || ![SKShader shader]) return NO;
+  if ([SKUniform uniformWithName:@"p" vectorFloat3:simd_make_float3(1, 2, 3)].vectorFloat3Value.z != 3) return NO;
+
+  SKLightNode *lamp = [SKLightNode node]; lamp.falloff = 2; lamp.categoryBitMask = 4; lamp.ambientColor = UIColor.grayColor; board.lightingBitMask = 4;
+  SKFieldNode *pull = [SKFieldNode radialGravityField]; [pull runAction:[SKAction strengthTo:5 duration:0]];
+  vector_float2 bent[] = {{0, 0}, {1, 0}, {0, 2}, {1, 1}};
+  SKWarpGeometryGrid *grid = [SKWarpGeometryGrid gridWithColumns:1 rows:1 sourcePositions:NULL destPositions:bent];
+  if ([grid destPositionAtIndex:2].y != 2 || [grid sourcePositionAtIndex:2].y != 1 || [[SKWarpGeometryGrid grid] gridByReplacingDestPositions:bent].vertexCount != 4) return NO;
+  SKConstraint *near = [SKConstraint distance:[SKRange rangeWithLowerLimit:1 upperLimit:2] toNode:lamp];
+  return near.enabled && lamp.enabled && [lamp isEqualToNode:lamp] && ![SKNode nodeWithFileNamed:@"nothing"] && [SKReferenceNode referenceNodeWithFileNamed:@"nothing"].children.count == 0;
+}
+
 /// Has only two of the methods, as most apps do
 @interface Opponent : NSObject <GKMatchDelegate, GKMatchmakerViewControllerDelegate, GKLocalPlayerListener>
 @end

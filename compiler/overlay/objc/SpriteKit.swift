@@ -20,6 +20,23 @@ extension SKSpriteNode {
 extension SKLabelNode {
   @objc(labelNodeWithFontNamed:) public class func _objc_make(font n: String?) -> Self { unsafeBitCast(maker(self, (any _MakeLabel.Type).self).init(fontNamed: n), to: Self.self) }
 }
+extension SKNode {
+  @objc(nodeWithFileNamed:) public class func _objc_make(file n: String) -> SKNode? { SceneArchive.load(n, as: self) }
+  @objc(nodeWithFileNamed:securelyWithClasses:andError:) public class func _objc_make(file n: String, classes: Set<NSObject>, error: NSErrorPointer) -> SKNode? {
+    let node = SceneArchive.load(n, as: self); if node == nil { error?.pointee = CocoaError(.fileReadCorruptFile) as NSError }; return node
+  }
+}
+extension SKWarpGeometryGrid {
+  // Arrays of vector_float2, or NULL for an even grid
+  private class func read(_ p: UnsafeRawPointer?, _ count: Int) -> [SIMD2<Float>] { p.map { p in (0..<count).map { p.load(fromByteOffset: $0 * 8, as: SIMD2<Float>.self) } } ?? [] }
+  @objc(initWithColumns:rows:sourcePositions:destPositions:) public convenience init(_objc_columns c: Int, rows r: Int, from: UnsafeRawPointer?, to: UnsafeRawPointer?) {
+    let count = (max(c, 1) + 1) * (max(r, 1) + 1); self.init(columns: c, rows: r, sourcePositions: Self.read(from, count), destinationPositions: Self.read(to, count))
+  }
+  @objc(gridWithColumns:rows:sourcePositions:destPositions:) public class func _objc_make(_ c: Int, _ r: Int, _ from: UnsafeRawPointer?, _ to: UnsafeRawPointer?) -> SKWarpGeometryGrid { SKWarpGeometryGrid(_objc_columns: c, rows: r, from: from, to: to) }
+  @objc(grid) public class func _objc_make() -> SKWarpGeometryGrid { SKWarpGeometryGrid(columns: 1, rows: 1) }
+  @objc(gridByReplacingSourcePositions:) public func _objc_from(_ p: UnsafeRawPointer) -> SKWarpGeometryGrid { replacingBySourcePositions(positions: Self.read(p, vertexCount)) }
+  @objc(gridByReplacingDestPositions:) public func _objc_to(_ p: UnsafeRawPointer) -> SKWarpGeometryGrid { replacingByDestinationPositions(positions: Self.read(p, vertexCount)) }
+}
 extension UITouch {
   @objc(locationInNode:) public func _objc_location(_ n: SKNode) -> CGPoint { location(in: n) }
   @objc(previousLocationInNode:) public func _objc_previous(_ n: SKNode) -> CGPoint { previousLocation(in: n) }

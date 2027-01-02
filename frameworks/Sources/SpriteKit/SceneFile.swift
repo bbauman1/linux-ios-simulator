@@ -4,7 +4,11 @@ import UIKit
 extension SceneArchive {
   @MainActor static func load(_ name: String, as wanted: SKNode.Type? = nil) -> SKNode? {
     let base = name.hasSuffix(".sks") ? String(name.dropLast(4)) : name
-    guard let url = Bundle.main.url(forResource: base, withExtension: "sks"), let data = try? Data(contentsOf: url), let archive = SceneArchive(data) else { return nil }
+    guard let url = Bundle.main.url(forResource: base, withExtension: "sks") else { return nil }
+    return load(url, as: wanted)
+  }
+  @MainActor static func load(_ url: URL, as wanted: SKNode.Type? = nil) -> SKNode? {
+    guard let data = try? Data(contentsOf: url), let archive = SceneArchive(data) else { return nil }
     return (archive.top["root"] ?? archive.top["_root"]).flatMap { archive.object($0) }.flatMap { file in
       let made = node(file)
       // Files made without a class of the app still give one to the app's `GameScene(fileNamed:)`.

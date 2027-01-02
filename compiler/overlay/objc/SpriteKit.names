@@ -1,5 +1,9 @@
 # The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
 SKAction
+ strength(by:duration:) strengthBy:duration:
+ strength(to:duration:) strengthTo:duration:
+ init(named:from:) actionNamed:fromURL:
+ init(named:from:duration:) actionNamed:fromURL:duration:
  scale(to:duration:)#CGFloat scaleTo:duration:
  animate(with:timePerFrame:) animateWithTextures:timePerFrame:
  animate(with:timePerFrame:resize:restore:) animateWithTextures:timePerFrame:resize:restore:
@@ -94,6 +98,7 @@ SKCameraNode
  contains(_:) containsNode:
 SKConstraint
  orient(to:offset:)#SKNode orientToNode:offset:
+ distance(_:to:)#SKNode distance:toNode:
  distance(_:to:) distance:toPoint:
  distance(_:to:in:) distance:toPoint:inNode:
  orient(to:in:offset:) orientToPoint:inNode:offset:
@@ -206,14 +211,16 @@ SKPhysicsWorld
 SKRange
  init(constantValue:) rangeWithConstantValue:
  init(lowerLimit:) rangeWithLowerLimit:
- init(lowerLimit:upperLimit:) initWithLowerLimit:upperLimit:
+ init(lowerLimit:upperLimit:) initWithLowerLimit:upperLimit: rangeWithLowerLimit:upperLimit:
  init(upperLimit:) rangeWithUpperLimit:
  init(value:variance:) rangeWithValue:variance:
  withNoLimits() rangeWithNoLimits
 SKReferenceNode
+ init(url:) initWithURL: referenceNodeWithURL:
+ resolve() resolveReferenceNode
  didLoad(_:) didLoadReferenceNode:
  init(coder:) initWithCoder:
- init(fileNamed:) referenceNodeWithFileNamed:
+ init(fileNamed:) initWithFileNamed: referenceNodeWithFileNamed:
 SKRegion
  contains(_:) containsPoint:
  infinite() infiniteRegion
@@ -239,10 +246,11 @@ SKSceneDelegate
  didSimulatePhysics(for:) didSimulatePhysicsForScene:
  update(_:for:) update:forScene:
 SKShader
+ init() init shader
  addUniform(_:) addUniform:
  init(fileNamed:) shaderWithFileNamed:
- init(source:) initWithSource:
- init(source:uniforms:) initWithSource:uniforms:
+ init(source:) initWithSource: shaderWithSource:
+ init(source:uniforms:) initWithSource:uniforms: shaderWithSource:uniforms:
  removeUniformNamed(_:) removeUniformNamed:
  uniformNamed(_:) uniformNamed:
 SKShapeNode
@@ -311,15 +319,15 @@ SKTransition
  reveal(with:duration:) revealWithDirection:duration:
  init(ciFilter:duration:) transitionWithCIFilter:duration:
 SKUniform
- init(name:) initWithName:
- init(name:float:) initWithName:float:
- init(name:texture:) initWithName:texture:
- init(name:vectorFloat2:) initWithName:vectorFloat2:
- init(name:vectorFloat3:) initWithName:vectorFloat3:
- init(name:vectorFloat4:) initWithName:vectorFloat4:
- init(name:matrixFloat2x2:) initWithName:matrixFloat2x2:
- init(name:matrixFloat3x3:) initWithName:matrixFloat3x3:
- init(name:matrixFloat4x4:) initWithName:matrixFloat4x4:
+ init(name:) initWithName: uniformWithName:
+ init(name:float:) initWithName:float: uniformWithName:float:
+ init(name:texture:) initWithName:texture: uniformWithName:texture:
+ init(name:vectorFloat2:) initWithName:vectorFloat2: uniformWithName:vectorFloat2:
+ init(name:vectorFloat3:) initWithName:vectorFloat3: uniformWithName:vectorFloat3:
+ init(name:vectorFloat4:) initWithName:vectorFloat4: uniformWithName:vectorFloat4:
+ init(name:matrixFloat2x2:) initWithName:matrixFloat2x2: uniformWithName:matrixFloat2x2:
+ init(name:matrixFloat3x3:) initWithName:matrixFloat3x3: uniformWithName:matrixFloat3x3:
+ init(name:matrixFloat4x4:) initWithName:matrixFloat4x4: uniformWithName:matrixFloat4x4:
 SKView
  convert(_:from:) convertPoint:fromScene:
  convert(_:to:) convertPoint:toScene:
@@ -342,7 +350,7 @@ SKRenderer
 SK3DNode
  init(viewportSize:) initWithViewportSize:
 SKAttribute
- init(name:type:) initWithName:type:
+ init(name:type:) initWithName:type: attributeWithName:type:
 SKAttributeValue
  init(float:) valueWithFloat:
  init(vectorFloat2:) valueWithVectorFloat2:
@@ -352,29 +360,29 @@ SKEffectNode
  setValue(_:forAttribute:) setValue:forAttributeNamed:
  value(forAttributeNamed:) valueForAttributeNamed:
 SKMutableTexture
- init(size:) initWithSize:
+ init(size:) initWithSize: mutableTextureWithSize:
  init(size:pixelFormat:) initWithSize:pixelFormat:
  modifyPixelData(_:) modifyPixelDataWithBlock:
 SKReachConstraints
  init(lowerAngleLimit:upperAngleLimit:) initWithLowerAngleLimit:upperAngleLimit:
 SKTileDefinition
- init(texture:) initWithTexture:
- init(texture:normalTexture:size:) initWithTexture:normalTexture:size:
- init(texture:size:) initWithTexture:size:
- init(textures:normalTextures:size:timePerFrame:) initWithTextures:normalTextures:size:timePerFrame:
- init(textures:size:timePerFrame:) initWithTextures:size:timePerFrame:
+ init(texture:) initWithTexture: tileDefinitionWithTexture:
+ init(texture:normalTexture:size:) initWithTexture:normalTexture:size: tileDefinitionWithTexture:normalTexture:size:
+ init(texture:size:) initWithTexture:size: tileDefinitionWithTexture:size:
+ init(textures:normalTextures:size:timePerFrame:) initWithTextures:normalTextures:size:timePerFrame: tileDefinitionWithTextures:normalTextures:size:timePerFrame:
+ init(textures:size:timePerFrame:) initWithTextures:size:timePerFrame: tileDefinitionWithTextures:size:timePerFrame:
 SKTileGroup
  empty() emptyTileGroup
- init(rules:) initWithRules:
- init(tileDefinition:) initWithTileDefinition:
+ init(rules:) initWithRules: tileGroupWithRules:
+ init(tileDefinition:) initWithTileDefinition: tileGroupWithTileDefinition:
 SKTileGroupRule
- init(adjacency:tileDefinitions:) initWithAdjacency:tileDefinitions:
+ init(adjacency:tileDefinitions:) initWithAdjacency:tileDefinitions: tileGroupRuleWithAdjacency:tileDefinitions:
 SKTileMapNode
  centerOfTile(atColumn:row:) centerOfTileAtColumn:row:
  fill(with:) fillWithTileGroup:
- init(tileSet:columns:rows:tileSize:) initWithTileSet:columns:rows:tileSize:
- init(tileSet:columns:rows:tileSize:fillWith:) initWithTileSet:columns:rows:tileSize:fillWithTileGroup:
- init(tileSet:columns:rows:tileSize:tileGroupLayout:) initWithTileSet:columns:rows:tileSize:tileGroupLayout:
+ init(tileSet:columns:rows:tileSize:) initWithTileSet:columns:rows:tileSize: tileMapNodeWithTileSet:columns:rows:tileSize:
+ init(tileSet:columns:rows:tileSize:fillWith:) initWithTileSet:columns:rows:tileSize:fillWithTileGroup: tileMapNodeWithTileSet:columns:rows:tileSize:fillWithTileGroup:
+ init(tileSet:columns:rows:tileSize:tileGroupLayout:) initWithTileSet:columns:rows:tileSize:tileGroupLayout: tileMapNodeWithTileSet:columns:rows:tileSize:tileGroupLayout:
  setValue(_:forAttribute:) setValue:forAttributeNamed:
  tileColumnIndex(fromPosition:) tileColumnIndexFromPosition:
  tileDefinition(atColumn:row:) tileDefinitionAtColumn:row:
@@ -384,14 +392,14 @@ SKTileMapNode
 SKTileSet
  init(from:) tileSetFromURL:
  init(named:) tileSetNamed:
- init(tileGroups:) initWithTileGroups:
- init(tileGroups:tileSetType:) initWithTileGroups:tileSetType:
+ init(tileGroups:) initWithTileGroups: tileSetWithTileGroups:
+ init(tileGroups:tileSetType:) initWithTileGroups:tileSetType: tileSetWithTileGroups:tileSetType:
 SKVideoNode
- init(avPlayer:) initWithAVPlayer:
- init(fileNamed:) initWithFileNamed:
- init(url:) initWithURL:
- init(videoFileNamed:) initWithVideoFileNamed:
- init(videoURL:) initWithVideoURL:
+ init(avPlayer:) initWithAVPlayer: videoNodeWithAVPlayer:
+ init(fileNamed:) initWithFileNamed: videoNodeWithFileNamed:
+ init(url:) initWithURL: videoNodeWithURL:
+ init(videoFileNamed:) initWithVideoFileNamed: videoNodeWithVideoFileNamed:
+ init(videoURL:) initWithVideoURL: videoNodeWithVideoURL:
 SKTileAdjacencyMask
  adjacencyUp SKTileAdjacencyUp
  adjacencyUpperRight SKTileAdjacencyUpperRight

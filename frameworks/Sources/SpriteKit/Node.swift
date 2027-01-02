@@ -38,6 +38,7 @@ import CoreImage
   var running: [(key: String?, runner: ActionRunner)] = []
 
   @preconcurrency @MainActor public override init() { super.init() }
+  open func isEqual(to node: SKNode) -> Bool { isEqual(node) }
   public required init?(coder: NSCoder) { super.init(); willRead(); if let file = SceneArchive.root(of: coder) { read(file) } }
   /// Sets what differs from other nodes before a file's values come
   func willRead() {}
@@ -350,8 +351,17 @@ extension UITouch {
 @preconcurrency @MainActor open class SKReferenceNode: SKNode {
   @preconcurrency @MainActor public override init() { super.init() }
   public required init?(coder: NSCoder) { super.init(coder: coder) }
-  public init(fileNamed name: String?) { super.init(); load(name) }
-  func load(_ name: String?) { if let scene = name.flatMap({ SceneArchive.load($0) }) { for child in scene.children { child.removeFromParent(); addChild(child) }; didLoad(self) } }
+  public init(fileNamed name: String?) { super.init(); file = name; resolve() }
+  public init(url: URL) { super.init(); self.url = url; resolve() }
+  private var file: String?, url: URL?, loaded: [SKNode] = []
+  /// Reads the file again, and puts what it has in place of what came from it before.
+  open func resolve() {
+    for child in loaded { child.removeFromParent() }
+    loaded = []
+    guard let scene = url.flatMap({ SceneArchive.load($0) }) ?? file.flatMap({ SceneArchive.load($0) }) else { return }
+    for child in scene.children { child.removeFromParent(); addChild(child); loaded.append(child) }
+    didLoad(self)
+  }
   open func didLoad(_ node: SKNode?) {}
-  override func read(_ file: SceneArchive.Object) { super.read(file); load(file.string("_referenceFileName")) }
+  override func read(_ file: SceneArchive.Object) { super.read(file); self.file = file.string("_referenceFileName"); resolve() }
 }

@@ -245,13 +245,15 @@ open class SKAction: NSObject, NSCopying {
   open class func changeMass(by v: Float, duration: TimeInterval) -> SKAction { let a = change(\.mass, duration) { $0 + CGFloat(v) }; a.opposite = { changeMass(by: -v, duration: duration) }; return a }
   open class func changeCharge(to v: Float, duration: TimeInterval) -> SKAction { change(\.charge, duration) { _ in CGFloat(v) } }
   open class func changeCharge(by v: Float, duration: TimeInterval) -> SKAction { let a = change(\.charge, duration) { $0 + CGFloat(v) }; a.opposite = { changeCharge(by: -v, duration: duration) }; return a }
-  private class func field(_ duration: TimeInterval, _ goal: @escaping (Float) -> Float) -> SKAction {
+  private class func field(_ duration: TimeInterval, _ key: ReferenceWritableKeyPath<SKFieldNode, Float> = \.falloff, _ goal: @escaping (Float) -> Float) -> SKAction {
     SKAction(.timed { node in
       guard let node = node as? SKFieldNode else { return { _, _ in } }
-      let from = node.falloff, to = goal(from); return { t, _ in node.falloff = from + (to - from) * Float(t) }
+      let from = node[keyPath: key], to = goal(from); return { t, _ in node[keyPath: key] = from + (to - from) * Float(t) }
     }, duration)
   }
   open class func falloff(to falloff: Float, duration: TimeInterval) -> SKAction { field(duration) { _ in falloff } }
+  open class func strength(to strength: Float, duration: TimeInterval) -> SKAction { field(duration, \.strength) { _ in strength } }
+  open class func strength(by strength: Float, duration: TimeInterval) -> SKAction { let a = field(duration, \.strength) { $0 + strength }; a.opposite = { Self.strength(by: -strength, duration: duration) }; return a }
   open class func falloff(by falloff: Float, duration: TimeInterval) -> SKAction { let a = field(duration) { $0 + falloff }; a.opposite = { Self.falloff(by: -falloff, duration: duration) }; return a }
   open class func applyAngularImpulse(_ impulse: CGFloat, duration: TimeInterval) -> SKAction { body(duration) { body, _, part in body.applyAngularImpulse(impulse * part) } }
 
@@ -311,6 +313,8 @@ open class SKAction: NSObject, NSCopying {
   /// An action from an .sks file isn't read; it takes no time.
   public convenience init?(named name: String) { return nil }
   public convenience init?(named name: String, duration: TimeInterval) { return nil }
+  public convenience init?(named name: String, from url: URL) { return nil }
+  public convenience init?(named name: String, from url: URL, duration: TimeInterval) { return nil }
 }
 
 struct UnsafeSend<T>: @unchecked Sendable { let value: T; init(_ value: T) { self.value = value } }

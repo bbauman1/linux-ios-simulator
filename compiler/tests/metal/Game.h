@@ -15,6 +15,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) NSInteger updates, actions, physics, sizes;
 @property (nonatomic, strong, nullable) SKView *shownIn;
 @end
+/// Tile maps, lights and shaders, made with the methods of their classes
+@interface Board : SKTileMapNode
+@end
 /// The same for SceneKit's classes
 @interface Rocket : SCNNode
 @property (nonatomic) NSInteger fuel, moves;
@@ -24,6 +27,7 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 BOOL SIMSpaceKinds(void);
 BOOL SIMGameKinds(void);
+BOOL SIMTileKinds(void);
 BOOL SIMGameCenterKinds(void);
 BOOL SIMOldScene(NSString *path);
 NS_ASSUME_NONNULL_END
