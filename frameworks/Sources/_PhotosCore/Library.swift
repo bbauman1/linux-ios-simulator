@@ -13,7 +13,9 @@ public struct _PhotoAsset: Hashable, Identifiable, Sendable {
   /// The path within the library. It serves as `itemIdentifier` and `localIdentifier`.
   public let id: String
   public let url: URL, type: UTType, date: Date
-  public init(id: String, url: URL, type: UTType, date: Date) { (self.id, self.url, self.type, self.date) = (id, url, type, date) }
+  /// The film of a Live Photo: a .mov next to the picture that has the same name, as cameras and Photos on a Mac write them.
+  public let film: URL?
+  public init(id: String, url: URL, type: UTType, date: Date, film: URL? = nil) { (self.id, self.url, self.type, self.date, self.film) = (id, url, type, date, film) }
   public var isVideo: Bool { type.conforms(to: .movie) }
   /// Without reading the picture. Nil for films.
   public var pixelSize: CGSize? {
@@ -28,10 +30,14 @@ public struct _PhotoAsset: Hashable, Identifiable, Sendable {
     if let maxPixelSize { options["kCGImageSourceThumbnailMaxPixelSize"] = maxPixelSize }
     return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
   }
+  /// A Live Photo in a pasteboard or item provider is the places of its two files.
+  public static func livePhoto(_ files: [URL]) -> Data { Data(files.map(\.absoluteString).joined(separator: "\n").utf8) }
+  public static func files(ofLivePhoto data: Data) -> [URL] { String(decoding: data, as: UTF8.self).split(separator: "\n").compactMap { URL(string: String($0)) } }
   public func itemProvider() -> NSItemProvider {
     let provider = NSItemProvider(), url = url
     provider.suggestedName = url.deletingPathExtension().lastPathComponent
     provider.registerFileRepresentation(forTypeIdentifier: type.identifier, fileOptions: [], visibility: .all) { done in done(url, false, nil); return nil }
+    if let film { provider.registerDataRepresentation(forTypeIdentifier: UTType.livePhoto.identifier, visibility: .all) { done in done(Self.livePhoto([url, film]), nil); return nil } }
     return provider
   }
 }
@@ -70,6 +76,11 @@ public final class _PhotoLibrary: @unchecked Sendable {
     for case let path as String in FileManager.default.enumerator(atPath: root.path) ?? .init() where !path.split(separator: "/").contains(where: { $0.hasPrefix(".") }) {
       if let asset = asset(path, in: root) { result.append(asset) }
     }
+    let films = Set(result.compactMap { $0.film?.lastPathComponent })
+    if !films.isEmpty {
+      let hidden = Set(result.compactMap { a in a.film.map { (a.id as NSString).deletingLastPathComponent + "/" + $0.lastPathComponent } })
+      result.removeAll { $0.isVideo && films.contains($0.url.lastPathComponent) && hidden.contains(($0.id as NSString).deletingLastPathComponent + "/" + $0.url.lastPathComponent) }
+    }
     return result.sorted { ($1.date, $0.id) < ($0.date, $1.id) }
   }
   public func asset(id: String) -> _PhotoAsset? { id.split(separator: "/").contains("..") ? nil : asset(id, in: folder.resolvingSymlinksInPath()) }
@@ -77,7 +88,11 @@ public final class _PhotoLibrary: @unchecked Sendable {
     let url = root.appendingPathComponent(path)
     guard let type = UTType(filenameExtension: url.pathExtension), type.conforms(to: .image) || type.conforms(to: .movie),
           let values = try? FileManager.default.attributesOfItem(atPath: url.resolvingSymlinksInPath().path) else { return nil }
-    return _PhotoAsset(id: path, url: url, type: type, date: values[.modificationDate] as? Date ?? .distantPast)
+    return _PhotoAsset(id: path, url: url, type: type, date: values[.modificationDate] as? Date ?? .distantPast, film: type.conforms(to: .image) ? film(of: url) : nil)
+  }
+  private func film(of picture: URL) -> URL? {
+    let name = picture.deletingPathExtension()
+    return ["mov", "MOV"].lazy.map { name.appendingPathExtension($0) }.first { FileManager.default.fileExists(atPath: $0.path) }
   }
   /// Saves a picture or film as a new asset. This writes into the folder of SIM_PHOTOS.
   @discardableResult public func add(_ data: Data, type: UTType) throws -> _PhotoAsset {
@@ -90,6 +105,7 @@ public final class _PhotoLibrary: @unchecked Sendable {
   }
   public func remove(_ asset: _PhotoAsset) throws {
     try FileManager.default.removeItem(at: asset.url)
+    if let film = asset.film { try? FileManager.default.removeItem(at: film) }
     NotificationCenter.default.post(name: Self.didChange, object: self)
   }
 }
