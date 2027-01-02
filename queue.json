@@ -71,7 +71,9 @@
    "sha": "e4b859d04223f4b36f5b72cd7a882efc3ee1916c",
    "title": "OneBusAway runs unedited: map delegates, marker styles and Foundation for apps with Objective-C",
    "body": "OneBusAway (a transit app with Firebase, Objective-C and two kinds of map) now builds from unmodified source and opens. This also adds names that NextSunnyDay and Tickmate need.\n\n**Maps**\n- For apps with Objective-C, `MKAnnotation`, `MKOverlay`, `MKMapViewDelegate` and `MKLocalSearchCompleterDelegate` are protocols of Objective-C with optional members, so `delegate.mapView?(\u2026)` compiles and classes in Objective-C can adopt them. `MKMapRect`, `MKMapPoint`, `MKMapSize`, `MKCoordinateSpan` and `MKCoordinateRegion` are C structures there.\n- `MKMarkerAnnotationView.appearance()` reaches the markers on a map: tint, glyph color, text and picture.\n- `MKAddressFilter`, and `addressFilter` on `MKLocalSearch.Request` and `MKLocalSearchCompleter`.\n- `import MapKit` brings UIKit along, as on iOS. A map snapshot without a size lets go of the run before it.\n\n**SwiftUI**\n- In a `UIHostingController`, `onGeometryChange` waits until the view has a size. Auto Layout asks for the content's size earlier, and the app heard of a view 0 points wide.\n- `searchPresentationToolbarBehavior(.avoidHidingContent)` keeps the title and buttons above an active search field. In a sheet, an active search field no longer touches the sheet's top edge.\n- With the Objective-C compiler, buttons and texts have their roles in the tree again.\n\n**iCloud**\n- `NSPersistentCloudKitContainer`: `recordID(for:)`, `record(for:)`, shares and their relatives. There is no iCloud here, so they answer as on a device that isn't signed in.\n\n**For apps with Objective-C**\n- Accessibility members belong to the main actor, so views can override them.\n- `UIUserActivityRestoring`, `UIResponder.userActivity` and `updateUserActivityState(_:)`, and the app delegate's methods for activities.\n- App Intents' macros and `#bundle`. An intent's result with a value and a dialog has one type, with or without an intent to open.\n- Foundation: `NSDecimalNumber` from every whole number type without losing digits, `scanHexInt32`, formatters' calendars, locales and time zones without unwrapping, newer network error codes, `debugDescription` that can be overridden, `Date.ComponentsFormatStyle`, milliseconds and smaller units, walking an `NSEnumerator`.\n- A function that is called in a closure while a constant of its name is made (`let id = x.map { id(for: $0) }`): Swift up to 6.3 takes the constant, so the source rewriter names the type.\n\n**Checked**\n- OneBusAway (region Puget Sound, cut off from its servers) built unedited and played: onboarding, the map with the own location and its scale, Recent, Bookmarks, and the search page with its title. NextSunnyDay and Tickmate were not built.\n- Map tests on stock Swift and with the Objective-C compiler: MapKitTests 131, MapKitAppsTests 27, map search 43, map cards 36.\n- On stock Swift before the last merges of main: tests for CloudKit, App Intents, Foundation's additions, map names and uikit-bridge, and a full `./tapsim setup`.\n- After the last merge of main: the builder's 143 tests, 37 SwiftUI tests in 7 suites, and Foundation's names with the Objective-C compiler. OneBusAway was last built before that merge.",
-   "since": 1798855908.4698956
+   "since": 1798855908.4698956,
+   "ok": "e4b859d04223f4b36f5b72cd7a882efc3ee1916c",
+   "on": "207e2ded54b71ce5721616ddaac44c3e396b9636"
   },
   {
    "pr": 1000266,
@@ -114,23 +116,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798856927.036294,
-  "beat": 1798856927.0362942
+  "since": 1798856933.9141695,
+  "beat": 1798856933.9141695
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "0c43d2f2",
-   "kind": "check",
-   "prs": [
-    1000262
-   ],
-   "shas": [
-    "e4b859d04223f4b36f5b72cd7a882efc3ee1916c"
-   ],
-   "since": 1798855917.6308568,
-   "beat": 1798856894.8077147
-  },
   {
    "by": "976b147c",
    "kind": "check",
