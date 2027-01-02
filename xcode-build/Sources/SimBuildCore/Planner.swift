@@ -622,6 +622,13 @@ public final class Planner {
             }
             result.exported = ["-I" + folder, "-fmodule-map-file=" + map]
             result.internal = ["-I" + folder]
+            if package.headersAsFramework {
+                let entries = Dictionary(target.headers.filter { $0.visibility == .public }.map { ("\(target.moduleName)/\($0.path.lastPathComponent)", $0.path) },
+                                         uniquingKeysWith: { first, _ in first })
+                let path = layout.intermediates.appending(path: target.name + ".hmap")
+                try Files.writeIfChanged(HeaderMap.data(entries), to: path)
+                result.exported.append("-I" + path)
+            }
             result.outputs = [map]
             return result
         }
@@ -851,10 +858,11 @@ public final class Planner {
                     name != "Security" || sources.contains { notes.isTrue("uses Security", about: $0) { $0.contains(#/\b((Sec|kSec|errSec|SSL|kSSL|errSSL|CMS)[A-Z]|(sec|tls|SEC)_|tls[A-Z]|URLCredential\b|serverTrust\b)/#.wordBoundaryKind(.simple)) } }
                 }
                 arguments += implicit.flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
+                // Apple's Foundation and Network bring Darwin, whose SOCK_DGRAM is an Int32. Files that don't name it see it where others do.
+                // Without interop it has other types than Glibc, so only files that ask the system get it.
+                if extraModules.contains("Darwin"), toolchain.objcInterop || sources.contains(where: asksTheSystem) { arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "Darwin"] }
                 let imported = Set(sources.flatMap(importedModules))
                 let seesOnlyImports = settings.bool("SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY")
-                // Apple's Foundation brings sysctl and its names along.
-                if extraModules.contains("Darwin"), sources.contains(where: asksTheSystem) { arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "Darwin"] }
                 // The import in shared_modules.swift shows members, but no types. Apps use `@FetchRequest` in files that import only SwiftUI.
                 if imported.isSuperset(of: ["CoreData", "SwiftUI"]), simulatorModules.contains(where: { $0.contains("/_CoreData_SwiftUI.swiftmodule") }),
                    sources.contains(where: { notes.isTrue("fetches without Core Data", about: $0) { $0.contains(#/\b(Sectioned)?Fetch(Request|edResults)\b/#.wordBoundaryKind(.simple)) && !$0.contains(#/import\s+CoreData\b/#) } }) {
@@ -939,6 +947,8 @@ public final class Planner {
             if !simulated, let index = flags.firstIndex(of: "-simulate-ios"), index > 0 { flags.removeSubrange(index - 1...index) }
             // A package's own lowest version is often below the app's. It may use its own Bindable, say, where the app has SwiftUI's.
             if simulated, toolchain.simulatesIOSVersion { flags += ["-Xfrontend", "-simulate-ios-version", "-Xfrontend", settings.string("IPHONEOS_DEPLOYMENT_TARGET")] }
+            // With it the compiler stops at weak references to a type of 16 or more class protocols.
+            if toolchain.objcInterop { flags += ["-Xfrontend", "-disable-large-loadable-types-reg2mem"] }
             arguments += flags
         }
         let bridging = settings.string("SWIFT_OBJC_BRIDGING_HEADER")
@@ -1214,7 +1224,7 @@ public final class Planner {
             }
         }
         for name in target.systemFrameworks where name.hasPrefix("lib") { result.append("-l" + name.dropFirst(3)) }
-        let builtIn: Set<String> = ["-lc++", "-lobjc", "-lSystem", "-lc", "-lresolv", "-lstdc++"]
+        let builtIn: Set<String> = ["-lc++", "-lobjc", "-lSystem", "-lc", "-lresolv", "-liconv", "-lstdc++"]
         // These are linked as dependencies.
         let built = Set(target.dependencies.compactMap { graph.targets[$0.id] }.flatMap { $0.kind == .binary ? [$0.name + ".a", "lib\($0.name).a"] : [$0.settings.string("FULL_PRODUCT_NAME")] })
         return result.filter { flag in

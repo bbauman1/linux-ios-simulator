@@ -14,7 +14,7 @@ strncmp strncpy strndup strnlen strpbrk strrchr strsep strspn strstr strtod strt
 strxfrm symlink time timegm truncate umask ungetc unlink unsetenv usleep vasprintf vfprintf vprintf vsnprintf vsprintf vsscanf
 wait waitpid write writev
 # Checked variants, and what compilers call
-__memcpy_chk __memmove_chk __memset_chk __snprintf_chk __sprintf_chk __stack_chk_fail __strcat_chk __strcpy_chk __strncat_chk
+__cxa_atexit __dso_handle __memcpy_chk __memmove_chk __memset_chk __snprintf_chk __sprintf_chk __stack_chk_fail __strcat_chk __strcpy_chk __strncat_chk
 __strncpy_chk __vsnprintf_chk __vsprintf_chk __divti3 __modti3 __muloti4 __udivti3 __umodti3 __powidf2 __powisf2 __popcountdi2
 __popcountti2
 # Threads
@@ -39,3 +39,17 @@ log1p log1pf log1pl log2 log2f log2l logb logbf logbl lrint lrintf lrintl lround
 nearbyint nearbyintf nearbyintl nextafter nextafterf nextafterl pow powf powl remainder remainderf remainderl remquo remquof
 remquol rint rintf rintl round roundf roundl roundeven roundevenf roundevenl scalbln scalblnf scalblnl scalbn scalbnf scalbnl sin
 sinf sinl sinh sinhf sinhl sqrt sqrtf sqrtl tan tanf tanl tanh tanhf tanhl tgamma tgammaf tgammal trunc truncf truncl
+# The C++ runtime. Apple's library keeps its texts and containers under other names (std::__1), which stop the app.
+_ZNKSt11logic_error4whatEv _ZNKSt13runtime_error4whatEv _ZNKSt9exception4whatEv _ZNSt11logic_errorC2EPKc
+_ZNSt11logic_errorC2ERKS_ _ZNSt11logic_errorD2Ev _ZNSt11range_errorD1Ev _ZNSt12length_errorD1Ev _ZNSt12out_of_rangeD1Ev
+_ZNSt13runtime_errorC1EPKc _ZNSt13runtime_errorC2EPKc _ZNSt13runtime_errorD1Ev _ZNSt13runtime_errorD2Ev
+_ZNSt16invalid_argumentD1Ev _ZNSt16invalid_argumentD2Ev _ZNSt20bad_array_new_lengthD1Ev _ZNSt8bad_castD1Ev
+_ZNSt9bad_allocD1Ev _ZNSt9exceptionD2Ev _ZSt13set_terminatePFvvE _ZSt17current_exceptionv _ZSt9terminatev _ZTISt11logic_error
+_ZTISt11range_error _ZTISt12length_error _ZTISt12out_of_range _ZTISt13runtime_error _ZTISt16invalid_argument
+_ZTISt20bad_array_new_length _ZTISt8bad_cast _ZTISt9bad_alloc _ZTISt9exception _ZTIb _ZTIc _ZTId _ZTIe _ZTIf _ZTIh _ZTIi
+_ZTIj _ZTIl _ZTIm _ZTIs _ZTIt _ZTIx _ZTIy _ZTVN10__cxxabiv117__class_type_infoE _ZTVN10__cxxabiv119__pointer_type_infoE
+_ZTVN10__cxxabiv120__function_type_infoE _ZTVN10__cxxabiv120__si_class_type_infoE _ZTVN10__cxxabiv121__vmi_class_type_infoE
+_ZTVSt11range_error _ZTVSt12length_error _ZTVSt12out_of_range _ZTVSt16invalid_argument _ZdaPv _ZdlPv _Znam _Znwm
+__cxa_allocate_exception __cxa_bad_cast __cxa_begin_catch __cxa_demangle __cxa_end_catch __cxa_free_exception
+__cxa_guard_abort __cxa_guard_acquire __cxa_guard_release __cxa_pure_virtual __cxa_rethrow __cxa_throw __dynamic_cast
+__gxx_personality_v0

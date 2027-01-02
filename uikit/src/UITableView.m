@@ -194,7 +194,8 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 - (UITableViewCell *)simDequeue:(NSString *)i {
   if (_again && [_again.reuseIdentifier isEqual:i]) { UITableViewCell *a = _again; _again = nil; return a; }
   UITableViewCell *c = _spare[i].lastObject;
-  if (c) { [_spare[i] removeLastObject]; [c prepareForReuse]; if (_leaving) [self simTakeBack:c]; return c; }
+  if (c) { [_spare[i] removeLastObject]; [c prepareForReuse]; [c setNeedsLayout]; [c.contentView setNeedsLayout];  // apps may have moved what constraints place
+    if (_leaving) [self simTakeBack:c]; return c; }
   if ([_classes[i] isKindOfClass:[UINib class]]) {
     for (UITableViewCell *made in [(UINib *)_classes[i] instantiateWithOwner:nil options:nil]) if ([made isKindOfClass:[UITableViewCell class]]) { made.simReuse = i; return made; }
     [NSException raise:NSInternalInconsistencyException format:@"The nib registered for %@ must hold one table view cell", i];

@@ -773,7 +773,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
     /// The choices as they look in the chosen segment.
     private func boldForms<V: View>(@ViewBuilder _ segments: @escaping ([ChildView]) -> V) -> some View {
         let font = isOnBarGlass ? segmentFont : Font.system(size: 13, weight: .semibold)
-        return ChildrenReader(content.environment(\.font, font).environment(\.segmentFont, font).lineLimit(1)) { segments(Array($0)) }
+        return ChildrenReader(content.environment(\.font, font).environment(\.fontWeight, nil).environment(\.segmentFont, font).lineLimit(1)) { segments(Array($0)) }
     }
     public var body: some View {
         if isInMenu, style == .palette { MenuColumns(content: options) } else if isInMenu, style == .menu { Menu { options } label: { label } } else if isInMenu { options } else { control }
@@ -786,8 +786,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
         }
     }
     /// Outside of lists and bars it has the margins of a bordered button also without a border.
-    private var isOnBarGlass: Bool { isInBar && isWideWindow && usesGlass }
-    @Environment(\.isWideWindow) private var isWideWindow
+    private var isOnBarGlass: Bool { isInBar && usesGlass }
     private var standsBare: Bool { !isInList && !isInBar && buttonStyle?.isBordered != true }
     /// Next to glass, a grey button with the choice has black text.
     private var menuColor: AnyShapeStyle { isInList ? AnyShapeStyle(usesGlass && areControlsDimmed ? Color.tertiary : Color.secondary) : usesGlass && buttonStyle?.isBordered == true ? AnyShapeStyle(Color.primary) : AnyShapeStyle(TintShapeStyle()) }
@@ -795,6 +794,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
         let selection = selection
         // Segments keep one text size at every Dynamic Type setting.
         ChildrenReader(content.transformEnvironment(\.font) { if style == .segmented || style == .palette { $0 = segmentFont } }
+            .transformEnvironment(\.fontWeight) { if style == .segmented || style == .palette { $0 = nil } }  // such as that of a bar
             .transformEnvironment(\.segmentFont) { if style == .segmented || style == .palette { $0 = segmentFont } }
             .transformEnvironment(\.lineLimit) { if style == .segmented || style == .palette { $0 = 1 } }
             .foregroundStyle(style == .automatic || style == .menu ? menuColor : AnyShapeStyle(Color.primary))) { children in
