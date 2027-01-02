@@ -65,6 +65,8 @@ public final class Planner {
     private var closures: [Key: [Key]] = [:]
     private var plan: BuildPlan
     private var claimedOutputs: Set<String> = []
+    /// What the step with this stamp copies into a product
+    private var copiedFiles: [String: Set<String>] = [:]
     private var pluginStamps: [String: [String]] = [:]
     private var headerImportsFound: [String: [String]] = [:]
     /// Targets that others depend on, such as an app with its unit tests.
@@ -1425,6 +1427,7 @@ public final class Planner {
             let stamp = layout.intermediates.appending(path: "resources.stamp")
             add("Copy \(copies.count) resources for \(target.name)",
                 tool("copy-resources", ["--list", list, "--stamp", stamp]), inputs: inputs + [list], outputs: [stamp])
+            copiedFiles[stamp] = Set(inputs)
             stamps.append(stamp)
         }
         if infoPlist {
@@ -1557,8 +1560,10 @@ public final class Planner {
             let spec = try write(jsonText(ScriptSpec(shell: phase.shell, script: script, directory: root,
                                                      environment: environment, outputs: outputs)) + "\n", base + ".json")
             let stamp = base + ".stamp"
+            // A script often comes last in a project though it makes one of the resources. Then the copying waits for it.
+            let makesResource = after.contains { !(copiedFiles[$0] ?? []).isDisjoint(with: outputs) }
             add("Run script '\(phase.name)' for \(target.name)", tool("run-script", ["--spec", spec, "--stamp", stamp]),
-                inputs: inputs.filter { Files.exists($0) || claimedOutputs.contains($0) } + [script, spec] + stamps + after,
+                inputs: inputs.filter { Files.exists($0) || claimedOutputs.contains($0) } + [script, spec] + (makesResource ? [] : stamps + after),
                 outputs: [stamp] + outputs, always: phase.alwaysOutOfDate)
             stamps.append(stamp)
         }

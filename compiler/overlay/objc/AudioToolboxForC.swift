@@ -152,7 +152,6 @@ extension AUParameterTree {
     createParameter(withIdentifier: identifier, name: name, address: address, min: min, max: max, unit: AudioUnitParameterUnit(rawValue: unit) ?? .generic, unitName: unitName, flags: AudioUnitParameterOptions(rawValue: numericCast(flags)),
                     valueStrings: values, dependentParameters: dependent)
   }
-  @objc(parameterWithID:scope:element:) func _parameter(_ id: UInt32, _ scope: UInt32, _ element: UInt32) -> AUParameter? { parameter(withID: id, scope: scope, element: element) }
 }
 extension AUParameter {
   @objc(unit) var _unit: UInt32 { unit.rawValue }
@@ -161,5 +160,4 @@ extension AUParameter {
 extension AUAudioUnitBus { @objc(busType) var _busType: Int { busType.rawValue } }
 extension AUAudioUnitBusArray {
   @objc(busType) var _busType: Int { busType.rawValue }
-  @objc(objectAtIndexedSubscript:) func _bus(_ index: Int) -> AUAudioUnitBus { self[index] }
 }

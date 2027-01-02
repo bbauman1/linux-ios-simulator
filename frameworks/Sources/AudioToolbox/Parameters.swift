@@ -40,8 +40,8 @@ public typealias AUImplementorDisplayNameWithLengthCallback = (AUParameterNode, 
   private func nearest<T>(_ path: KeyPath<AUParameterNode, T?>) -> T? { var at: AUParameterNode? = self; while let node = at { if let it = node[keyPath: path] { return it }; at = node.parent }; return nil }
 
   /*@objc(tokenByAddingParameterObserver:)*/ open func token(byAddingParameterObserver observer: @escaping AUParameterObserver) -> AUParameterObserverToken { listen(observer, nil, nil) }
-  /*@objc(tokenByAddingParameterRecordingObserver:)*/ open func token(byAddingParameterRecordingObserver observer: @escaping AUParameterRecordingObserver) -> AUParameterObserverToken { listen(nil, observer, nil) }
-  /*@objc(tokenByAddingParameterAutomationObserver:)*/ open func token(byAddingParameterAutomationObserver observer: @escaping AUParameterAutomationObserver) -> AUParameterObserverToken { listen(nil, nil, observer) }
+  open func token(byAddingParameterRecordingObserver observer: @escaping AUParameterRecordingObserver) -> AUParameterObserverToken { listen(nil, observer, nil) }
+  open func token(byAddingParameterAutomationObserver observer: @escaping AUParameterAutomationObserver) -> AUParameterObserverToken { listen(nil, nil, observer) }
   private func listen(_ value: AUParameterObserver?, _ record: AUParameterRecordingObserver?, _ automate: AUParameterAutomationObserver?) -> AUParameterObserverToken {
     let token = AUParameterObserverToken.allocate(byteCount: 1, alignment: 1); lock.withLock { listeners.append(Listener(token: token, value: value, record: record, automate: automate)) }; return token
   }
