@@ -43,10 +43,12 @@ public struct StandIn {
         let own = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).filter { $0.hasSuffix(".h") && $0 != "\(module)-Swift.h" }.sorted()
         if !own.isEmpty, own != ["\(module)-umbrella.h"], let map {
             headers = folder; headerPlace = "include/\(module)"
-            let umbrella = own.first { map.contains("\"\($0)\"") } ?? own.first { $0 == module + ".h" }
+            // Headers for other systems, which the framework leaves out. FFmpeg has some for Windows.
+            let without = own.filter { map.contains("exclude header \"\($0)\"") }
+            let umbrella = own.first { map.contains("\"\($0)\"") && !without.contains($0) } ?? own.first { $0 == module + ".h" }
             files["include/module.modulemap"] = "module \(module) {\n" + (umbrella.map { "  umbrella header \"\(module)/\($0)\"" } ?? "  umbrella \"\(module)\"")
-                + "\n  export *\n  module * { export * }\n}\n"
-            addObjectiveC(from: folder, importing: (umbrella.map { [$0] } ?? own).map { "<\(module)/\($0)>" })
+                + without.map { "\n  exclude header \"\(module)/\($0)\"" }.joined() + "\n  export *\n  module * { export * }\n}\n"
+            addObjectiveC(from: folder, importing: (umbrella.map { [$0] } ?? own.filter { !without.contains($0) }).map { "<\(module)/\($0)>" })
         }
         if let interface, let text = readText(interfaces.appending(path: interface)) {
             files[module + ".swift"] = SwiftInterface.sources(from: text, module: module, hasHeaders: headers != nil, superclasses: superclasses, demands: demands, extra: metal)
