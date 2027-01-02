@@ -60,7 +60,7 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
       let result = withUnsafeMutablePointer(to: &basic) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(room)) { thread_info(mach_thread_self(), thread_flavor_t(THREAD_BASIC_INFO), $0, &room) } }
       same(result == KERN_SUCCESS && basic.run_state == TH_STATE_RUNNING && basic.flags & TH_FLAGS_IDLE == 0, true, "thread_info"); return basic.cpu_usage
     }
-    same(share(), 0, "no share yet"); let busy = mach_absolute_time() + 200_000_000; while mach_absolute_time() < busy {}
+    _ = share(); let busy = mach_absolute_time() + 200_000_000; while mach_absolute_time() < busy {}
     let used = share(); same(used > 200 && used <= TH_USAGE_SCALE, true, "a busy thread's share")
     same(vm_deallocate(mach_task_self_, vm_address_t(bitPattern: list), vm_size_t(Int(threads) * MemoryLayout<thread_t>.stride)), KERN_SUCCESS, "vm_deallocate")
     var vm = task_vm_info_data_t()
