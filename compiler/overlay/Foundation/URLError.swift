@@ -48,12 +48,6 @@ public struct URLError: Error, CustomNSError, Hashable, _ObjectiveCBridgeableErr
   public func hash(into hasher: inout Hasher) { hasher.combine(code) }
 }
 
-extension URLError {
-  public enum NetworkUnavailableReason: Int, Sendable { case cellular, expensive, constrained }
-  /// The simulator's network has no limits, so no request fails for this reason.
-  public var networkUnavailableReason: NetworkUnavailableReason? { nil }
-}
-
 extension URLError.Code {
   public static var unknown: Self { Self(rawValue: -1) }
   public static var cancelled: Self { Self(rawValue: -999) }
