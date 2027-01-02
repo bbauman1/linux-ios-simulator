@@ -806,6 +806,7 @@ static void FitCustomView(UIView *v) {
 
 @implementation UINavigationBar { UIImage *_backgroundImage; UINavigationItem *_simLast; _UIBarBackground *_back; UIView *_line; SIMStatusFade *_fade; _UINavigationBarContentView *_content; UILabel *_prompt; UISearchBar *_search; BOOL _searching; _UINavigationBarContentView *_leaving; UISearchBar *_searchLeaving; BOOL _searchCame; int _way; }
 - (void)setTranslucent:(BOOL)t { if (t != _translucent) { _translucent = t; [self.superview setNeedsLayout]; if (self.window) [self.superview layoutIfNeeded]; } }  // pages move at once
+- (void)setHidden:(BOOL)h { if (h == self.hidden) return; [super setHidden:h]; [_simOwner.viewIfLoaded setNeedsLayout]; }
 // For bars that an app places by itself. A navigation controller sets the frame of its own.
 - (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, 44 + self.simPrompt); }
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, 44 + self.simPrompt); }
@@ -1603,7 +1604,7 @@ static const char kAsksForTools;
 - (UIEdgeInsets)simKeptFrom:(UIViewController *)c in:(UIViewControllerWrapperView *)w {
   UIEdgeInsets kept = UIEdgeInsetsZero, safe = self.view.window ? self.view.safeAreaInsets : SIMScreenSafeArea();
   BOOL opaque = !c.extendedLayoutIncludesOpaqueBars; UIRectEdge edges = c.edgesForExtendedLayout;
-  if (!_navigationBarHidden && w.simBarInsets.top > 0 && (!(edges & UIRectEdgeTop) || (opaque && !_navigationBar.translucent))) kept.top = safe.top + w.simBarInsets.top;
+  if (!self.simNoBar && w.simBarInsets.top > 0 && (!(edges & UIRectEdgeTop) || (opaque && !_navigationBar.translucent))) kept.top = safe.top + w.simBarInsets.top;
   BOOL tools = [self simToolsFor:c], tabs = [self simTabsFor:c] > 0;
   BOOL solid = (tools && !_toolbar.translucent) || (tabs && !self.tabBarController.tabBar.translucent);
   if ((tools || tabs) && w.simBarInsets.bottom > 0 && (!(edges & UIRectEdgeBottom) || (opaque && solid))) kept.bottom = safe.bottom + w.simBarInsets.bottom;
@@ -1776,8 +1777,10 @@ static const char kAsksForTools;
 }
 
 #pragma mark Bar layout
-- (CGFloat)simLargeHeight { return !_navigationBarHidden && [_navigationBar simWantsLarge] && !_navigationBar.simSearching && !_navigationBar.simSearchesInline ? LargeHeight() + _navigationBar.simLargeSub : 0; }
-- (CGFloat)simSearchFold { return !_navigationBarHidden && _navigationBar.simSearchFolds ? SearchHeight() : 0; }
+// Also when the app hides the bar itself, which keeps the swipe back. Pages then start at the top too. (From memory of iOS, not measured.)
+- (BOOL)simNoBar { return _navigationBarHidden || _navigationBar.hidden; }
+- (CGFloat)simLargeHeight { return !self.simNoBar && [_navigationBar simWantsLarge] && !_navigationBar.simSearching && !_navigationBar.simSearchesInline ? LargeHeight() + _navigationBar.simLargeSub : 0; }
+- (CGFloat)simSearchFold { return !self.simNoBar && _navigationBar.simSearchFolds ? SearchHeight() : 0; }
 - (void)simLayoutBarFor:(UIScrollView *)s fresh:(BOOL)fresh {
   if (!_wrapper) return;
   UINavigationItem *item = _navigationBar.topItem;
@@ -1788,13 +1791,13 @@ static const char kAsksForTools;
   CGFloat top = self.view.safeAreaInsets.top, w = self.view.bounds.size.width;
   if (!self.view.window) top = SIMScreenSafeArea().top;
   // Under a tall status bar, iOS 18 starts the bar a little above the safe area.
-  CGFloat lift = !Glass() && !_navigationBarHidden && top > 50 ? 16.0 / 3 : 0;
+  CGFloat lift = !Glass() && !self.simNoBar && top > 50 ? 16.0 / 3 : 0;
   // On iOS 27.2 the bar starts 16 points below the top of a sheet, 10 on an iPad.
-  if (Glass() && !_navigationBarHidden && self.view.window && top == 0 && self.traitCollection.userInterfaceLevel == UIUserInterfaceLevelElevated) lift = SIMOnPad() ? -10 : -16;
+  if (Glass() && !self.simNoBar && self.view.window && top == 0 && self.traitCollection.userInterfaceLevel == UIUserInterfaceLevelElevated) lift = SIMOnPad() ? -10 : -16;
   top -= lift;
   // Measured on iOS 18.0: in a sheet, 6 points of space above and below the items.
   _navigationBar.simPad = !Glass() && self.view.window && top == 0 && self.traitCollection.userInterfaceLevel == UIUserInterfaceLevelElevated ? (SIMIsPad() ? 3 : 6) : 0;
-  CGFloat fixed = _navigationBar.simFixedHeight, h = _navigationBarHidden ? 0 : fixed, title = self.simLargeHeight, large = title + self.simSearchFold, shown = title;
+  CGFloat fixed = _navigationBar.simFixedHeight, h = self.simNoBar ? 0 : fixed, title = self.simLargeHeight, large = title + self.simSearchFold, shown = title;
   // Counted from the top of the wrapper, also when the page starts below the bar.
   CGFloat y = s ? s.contentOffset.y - (s.contentOffset.y != 0 ? _wrapper->_kept.top : 0) : 0;
   // A scroll view that has been placed keeps its position; a new one starts at its top.

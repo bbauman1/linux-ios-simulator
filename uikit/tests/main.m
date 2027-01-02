@@ -4686,6 +4686,21 @@ static void TestBarButtonWithoutTarget(void) {
   CHECK(gStops == 1);
   w.hidden = YES;
 }
+// An app that hides the bar itself gets its room too.
+static void TestBarHiddenByApp(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  UIViewController *a = [UIViewController new];
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:a];
+  w.rootViewController = n; [w makeKeyAndVisible]; SIMHostAdvance(0.1);
+  CGFloat with = a.view.safeAreaInsets.top, screen = w.safeAreaInsets.top;
+  n.navigationBar.hidden = YES; SIMHostAdvance(0.1);
+  CHECK(with > screen + 30 && a.view.safeAreaInsets.top == screen && !n.navigationBarHidden, "%g %g %g", with, screen, a.view.safeAreaInsets.top);
+  n.navigationBar.hidden = NO; SIMHostAdvance(0.1);
+  CHECK(a.view.safeAreaInsets.top == with);
+  [n setNavigationBarHidden:YES animated:YES]; SIMHostAdvance(0.5); CHECK(a.view.safeAreaInsets.top == screen && n.navigationBar.hidden);
+  [n setNavigationBarHidden:NO animated:YES]; SIMHostAdvance(0.5); CHECK(a.view.safeAreaInsets.top == with && !n.navigationBar.hidden);
+  w.hidden = YES;
+}
 static void TestOwnBars(void) {
   UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   UITabBarController *tabs = [UITabBarController new];
@@ -12736,7 +12751,7 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestOwnBars(); TestBarButtonWithoutTarget(); TestRestlessLayout(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestOwnBars(); TestBarButtonWithoutTarget(); TestBarHiddenByApp(); TestRestlessLayout(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);
