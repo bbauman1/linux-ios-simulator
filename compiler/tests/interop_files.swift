@@ -108,4 +108,26 @@ do {  // An app is flat, and may have a folder of its own named Resources.
   check((try? PropertyListSerialization.propertyList(from: Data("\"Hi\" = ".utf8), format: nil)) == nil && (try? PropertyListSerialization.propertyList(from: Data([1, 2, 3]), format: nil)) == nil, "half a file isn't")
   try? files.removeItem(at: app)
 }
+do {
+  // A folder without anything in it, and what goes wrong with files
+  let files = FileManager.default, folder = files.temporaryDirectory.appendingPathComponent("errors-\(getpid())"), none = folder.appendingPathComponent("none"), taken = folder.appendingPathComponent("taken")
+  try files.createDirectory(at: folder, withIntermediateDirectories: true)
+  check(try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).isEmpty && files.contentsOfDirectory(atPath: folder.path).isEmpty, "an empty folder")
+  try Data("a".utf8).write(to: taken); try Data().write(to: folder.appendingPathComponent(".hidden")); try files.createDirectory(at: folder.appendingPathComponent("sub"), withIntermediateDirectories: false)
+  let all = try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey], options: .skipsHiddenFiles)
+  check(Set(all.map(\.lastPathComponent)) == ["taken", "sub"] && all.filter(\.hasDirectoryPath).map(\.lastPathComponent) == ["sub"], "what is in a folder: \(all)")
+  func code(_ what: String, _ want: Int, _ work: () throws -> Void) {
+    do { try work(); check(false, what + " works") } catch { let e = error as NSError; check(e.domain == NSCocoaErrorDomain && e.code == want && e.userInfo[NSUnderlyingErrorKey] != nil && e.userInfo[NSFilePathErrorKey] != nil, "\(what): \(e)") }
+  }
+  code("list nothing", 260) { _ = try files.contentsOfDirectory(at: none, includingPropertiesForKeys: nil) }
+  code("list a file", 256) { _ = try files.contentsOfDirectory(atPath: taken.path) }
+  code("attributes", 260) { _ = try files.attributesOfItem(atPath: none.path) }
+  code("remove", 4) { try files.removeItem(at: none) }
+  code("move nothing", 4) { try files.moveItem(at: none, to: folder.appendingPathComponent("b")) }
+  code("move onto a file", 516) { try files.moveItem(at: folder.appendingPathComponent("sub"), to: taken) }
+  code("copy nothing", 260) { try files.copyItem(at: none, to: folder.appendingPathComponent("b")) }
+  code("copy onto a file", 516) { try files.copyItem(at: folder.appendingPathComponent(".hidden"), to: taken) }
+  code("make a folder twice", 516) { try files.createDirectory(at: folder, withIntermediateDirectories: false) }
+  try files.removeItem(at: folder)
+}
 print(failures, "failures"); exit(failures == 0 ? 0 : 1)

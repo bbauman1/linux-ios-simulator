@@ -131,6 +131,9 @@ FOUNDATION_EXPORT NSString *_Nonnull const NSMetadataQueryAccessibleUbiquitousEx
 #define NS_ENUM_AVAILABLE_IOS(...)
 #define NS_DEPRECATED_IOS(...)
 #define NS_EXTENSION_UNAVAILABLE_IOS(...)
+#ifndef NS_EXTENSION_UNAVAILABLE
+#define NS_EXTENSION_UNAVAILABLE(...)
+#endif
 #ifndef NS_INLINE
 #define NS_INLINE static inline
 #endif
@@ -144,6 +147,13 @@ FOUNDATION_EXPORT NSString *_Nonnull const NSMetadataQueryAccessibleUbiquitousEx
 // BSD's socket addresses begin with their own length, which Linux's lack. What is written there goes into bytes that Linux ignores.
 #define sin_len sin_zero[0]
 #define sin6_len sin6_flowinfo
+/// `address->sa_len` becomes `address->sa_family[lengths]`, which C reads as `lengths[address->sa_family]`.
+static const unsigned char sim_sa_lengths[256] __attribute__((unused)) = {[AF_UNIX] = 110, [AF_INET] = 16, [AF_INET6] = 28, [AF_PACKET] = 20};
+#define sa_len sa_family[sim_sa_lengths]
+#include <sys/stat.h>
+#define st_atimespec st_atim
+#define st_mtimespec st_mtim
+#define st_ctimespec st_ctim
 #define SO_NOSIGPIPE 0x1022  // setsockopt refuses it, and needn't know: SIGPIPE is ignored in every app
 #include <math.h>
 #ifndef MAXFLOAT
@@ -154,6 +164,11 @@ FOUNDATION_EXPORT NSString *_Nonnull const NSMetadataQueryAccessibleUbiquitousEx
 #include <sys/SIMXattr.h>
 enum { kCGImageByteOrder32Little = kCGBitmapByteOrder32Little, kCGImageByteOrder32Big = kCGBitmapByteOrder32Big };  // newer names
 #include <CoreText/SFNTLayoutTypes.h>
+#include <dlfcn.h>
+#ifndef __USE_GNU  // glibc shows it only to those who ask
+typedef struct { const char *dli_fname; void *dli_fbase; const char *dli_sname; void *dli_saddr; } Dl_info;
+extern int dladdr(const void *address, Dl_info *info);
+#endif
 #include <pthread.h>
 #include <sys/syscall.h>
 #include <unistd.h>
