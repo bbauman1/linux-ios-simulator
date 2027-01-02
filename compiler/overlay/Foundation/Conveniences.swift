@@ -157,3 +157,23 @@ extension NSRegularExpression {
   /// A text that a template takes as it is: $1 and \ mean something there.
   public class func escapedTemplate(for string: String) -> String { string.replacing("\\", with: "\\\\").replacing("$", with: "\\$") }
 }
+
+/// Sets to add to, which Apple's Foundation makes with functions
+extension NSMutableCharacterSet {
+  private static func copy(_ set: CharacterSet) -> NSMutableCharacterSet { let made = NSMutableCharacterSet(); made.formUnion(with: set); return made }
+  public class func control() -> NSMutableCharacterSet { copy(.controlCharacters) }
+  public class func whitespace() -> NSMutableCharacterSet { copy(.whitespaces) }
+  public class func whitespaceAndNewline() -> NSMutableCharacterSet { copy(.whitespacesAndNewlines) }
+  public class func decimalDigit() -> NSMutableCharacterSet { copy(.decimalDigits) }
+  public class func letter() -> NSMutableCharacterSet { copy(.letters) }
+  public class func lowercaseLetter() -> NSMutableCharacterSet { copy(.lowercaseLetters) }
+  public class func uppercaseLetter() -> NSMutableCharacterSet { copy(.uppercaseLetters) }
+  public class func nonBase() -> NSMutableCharacterSet { copy(.nonBaseCharacters) }
+  public class func alphanumeric() -> NSMutableCharacterSet { copy(.alphanumerics) }
+  public class func decomposable() -> NSMutableCharacterSet { copy(.decomposables) }
+  public class func illegal() -> NSMutableCharacterSet { copy(.illegalCharacters) }
+  public class func punctuation() -> NSMutableCharacterSet { copy(.punctuationCharacters) }
+  public class func capitalizedLetter() -> NSMutableCharacterSet { copy(.capitalizedLetters) }
+  public class func symbol() -> NSMutableCharacterSet { copy(.symbols) }
+  public class func newline() -> NSMutableCharacterSet { copy(.newlines) }
+}

@@ -572,6 +572,14 @@ static void contexts() {
     p = read(i);
     CHECK(is(p.at(5, 0), 0, 0, 0, 0)); CHECK(is(p.at(10, 0), 242, 0, 13)); CHECK(is(p.at(25, 0), 0, 0, 255));
     sr_release(i); sr_release(c);
+    // The ends are the two points, also where the first and last colors lie further in.
+    c = sr_context_create_bitmap(30, 1, 1);
+    const double inner[] = {0.3, 0.6};
+    sr_context_draw_gradient(c, SR_GRADIENT_LINEAR, colors, inner, 2, sr_point(10, 0), 0, sr_point(20, 0), 0, 0);
+    i = sr_context_copy_image(c);
+    p = read(i);
+    CHECK(is(p.at(9, 0), 0, 0, 0, 0)); CHECK(is(p.at(11, 0), 255, 0, 0)); CHECK(is(p.at(18, 0), 0, 0, 255)); CHECK(is(p.at(20, 0), 0, 0, 0, 0));
+    sr_release(i); sr_release(c);
 }
 
 // Measured from Apple's 02-canvas screenshots.
@@ -932,6 +940,43 @@ static void glass_text() {
         CHECK(dark ? stroke > beside + 10 : stroke < beside - 5);
         CHECK(dark ? stroke >= edge : stroke <= edge);
         sr_release(root);
+    }
+}
+// Glass over a page where little moves is worked out again only where it has to be. Nobody sees a difference.
+static void glass_over_small_changes() {
+    const int w = 380, h = 420;
+    const SrGlass kinds[] = {SR_GLASS_REGULAR, SR_GLASS_REGULAR, SR_GLASS_CLEAR, SR_GLASS_FROSTED, SR_GLASS_KEYBOARD};
+    for (int k = 0; k < 5; k++) {
+        const SrGlassShape shapes[] = {{sr_rect(20, 30, 340, 250), 40}, {sr_rect(40, 300, 160, 50), 25}};
+        SrGlassStyle style = {kinds[k], k == 1, {0, 0, 0, 0}, 0};
+        SrGlassCache *kept = sr_glass_cache_create();
+        double times[2] = {};
+        int most = 0;
+        for (int frame = 0; frame < 24; frame++) {
+            Pixels seen[2];
+            for (int once = 0; once < 2; once++) {
+                SrContext *c = sr_context_create_bitmap(w * 2, h * 2, 2);
+                for (int i = 0; i < 6; i++) {
+                    sr_context_set_fill_color(c, i % 2 ? SrColor{.9, .92, 1, 1} : SrColor{.3, .5, .9, 1});
+                    sr_context_fill_rect(c, sr_rect(0, i * 70, w, 70));
+                }
+                // Dots that fall, all of them still for a while, and once the whole page changes.
+                const int step = frame < 12 ? frame : frame < 16 ? 12 : frame;
+                sr_context_set_fill_color(c, frame == 19 ? SrColor{1, .2, .1, 1} : SrColor{0, .1, .2, 1});
+                for (int i = 0; i < 3; i++) sr_context_fill_rect(c, sr_rect(50 + i * 110, 40 + i * 60 + step * 5, 9, 9));
+                if (frame == 19) sr_context_fill_rect(c, sr_rect(0, 0, w, h));
+                const auto from = std::chrono::steady_clock::now();
+                sr_context_fill_glass(c, shapes, 2, &style, 1, once ? nullptr : kept);
+                SrImage *i = sr_context_copy_image(c);
+                if (frame > 4 && frame < 12) times[once] += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count() / 7;
+                seen[once] = read(i);
+                sr_release(i); sr_release(c);
+            }
+            for (size_t i = 0; i < seen[0].v.size(); i++) most = std::max(most, std::abs((int)seen[0].v[i] - (int)seen[1].v[i]));
+        }
+        printf("glass over small changes, kind %d: %d levels off at most, %.2f ms instead of %.2f\n", (int)kinds[k], most, times[0], times[1]);
+        CHECK(most <= 2);
+        sr_release(kept);
     }
 }
 static void glass_layers() {
@@ -5576,6 +5621,44 @@ static void written_pixels() {
         sr_release(c);
     }
 }
+// A large picture drawn pixel for pixel into a bitmap goes there in strips. Its place, the clip, its alpha and earlier pictures have to hold.
+static void large_pictures_in_bitmaps() {
+    const int w = 700, h = 500;
+    std::vector<uint8_t> in((size_t)(w * h * 4)), out(in.size());
+    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+        uint8_t *p = in.data() + (y * w + x) * 4;
+        p[3] = (uint8_t)(y % 256), p[0] = (uint8_t)(x % (p[3] + 1)), p[1] = (uint8_t)(y * 7 % (p[3] + 1)), p[2] = 0;
+    }
+    SrImage *i = sr_image_create_pixels(in.data(), w, h, w * 4, SR_PIXELS_RGBA, 1);
+    for (double alpha : {1.0, 0.5}) {
+        SrContext *c = sr_context_create_bitmap(w, h, 1);
+        sr_context_set_fill_color(c, SrColor{0, 0, 1, 1});
+        sr_context_fill_rect(c, sr_rect(0, 0, w, h));
+        SrImage *before = sr_context_copy_image(c);
+        sr_context_clip_rect(c, sr_rect(10, 20, 600, 470));
+        sr_context_set_alpha(c, alpha);
+        sr_context_draw_image(c, i, sr_rect(-30, 5, w, h));
+        SrImage *after = sr_context_copy_image(c);
+        CHECK(sr_image_read_rgba(before, out.data(), w * 4, true));
+        int wrong = 0;
+        for (int k = 0; k < w * h; k++) wrong += out[(size_t)k * 4] != 0 || out[(size_t)k * 4 + 2] != 255;
+        CHECK(wrong == 0);
+        CHECK(sr_image_read_rgba(after, out.data(), w * 4, true));
+        wrong = 0;
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            const uint8_t *q = out.data() + (y * w + x) * 4;
+            double want[4] = {0, 0, 255, 255};
+            if (x >= 10 && x < 610 && y >= 20 && y < 490) {
+                const uint8_t *p = in.data() + ((y - 5) * w + x + 30) * 4;
+                for (int k = 0; k < 4; k++) want[k] = p[k] * alpha + want[k] * (1 - p[3] * alpha / 255);
+            }
+            for (int k = 0; k < 4; k++) wrong += std::abs(q[k] - want[k]) > 2;
+        }
+        CHECK(wrong == 0);
+        sr_release(before); sr_release(after); sr_release(c);
+    }
+    sr_release(i);
+}
 // Pixels that an app made, in each order, and triangles in space.
 static void pixels_and_triangles() {
     const int w = 37, h = 300, stride = w * 4 + 12;
@@ -5762,6 +5845,7 @@ int main() {
     orientation();
     layers();
     glass_layers();
+    glass_over_small_changes();
     glass_text();
     glass_shade();
     glass_rim();
@@ -5850,6 +5934,7 @@ int main() {
     tilted_cards();
     pixels_and_triangles();
     written_pixels();
+    large_pictures_in_bitmaps();
     tilted_cards_go_on();
     coarse_shadows();
     sr_release(nullptr);

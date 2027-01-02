@@ -54,9 +54,13 @@ import notify
   @Published var count = 0
   /// Foundation keeps the defaults it has read. synchronize() makes it look at the files again.
   private static func readDefaults() {
+    #if SIM_OBJC_RUNTIME
+    _saveDefaults()  // synchronizes all suites that are in use
+    #else
     let folder = NSHomeDirectory() + "/Library/Preferences"
     UserDefaults.standard.synchronize()
     for file in (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? [] where file.hasSuffix(".plist") { UserDefaults(suiteName: String(file.dropLast(6)))?.synchronize() }
+    #endif
   }
   private init() {
     for name in [WidgetCenter._simulatorReload, "tapsim.activities"] { var token: Int32 = 0; notify_register_dispatch(name, &token, .main) { _ in MainActor.assumeIsolated { Self.readDefaults(); Self.shared.count += 1 } } }

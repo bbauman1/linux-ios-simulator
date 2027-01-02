@@ -92,6 +92,10 @@ import Testing
         // A type of theirs has to be seen in the file that names it.
         #expect(try plan("import SwiftUI\n@FetchRequest var all: FetchedResults<Note>\n", "import CoreData\n").arguments.contains("_CoreData_SwiftUI"))
         #expect(try !plan("import SwiftUI\nimport CoreData\n@FetchRequest var all: FetchedResults<Note>\n", "import CoreData\n").arguments.contains("_CoreData_SwiftUI"))
+        // `import FoundationEssentials` and FoundationNetworking, as packages for Linux write: where Foundation has the network too, that brings it.
+        try Files.writeIfChanged(#"{ "moduleSearchPaths": ["sdk"], "implicitImports": ["Security"] }"#, to: folder + "/toolchain.json")
+        let linux = try plan("#if canImport(FoundationNetworking)\nimport FoundationNetworking\n#endif\n", "")
+        #expect(linux.arguments.contains("\"-Xfrontend\"\n\"Foundation\"\n"), "\(linux.arguments)")
     }
 
     /// --widgets finds the extension with the app's widgets, also beside others.

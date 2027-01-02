@@ -138,9 +138,12 @@ import Foundation
         let twins = Twins(old: old, new: new, ids: ids, known: known)
         var childAnimations: [Int: Animation?] = [:]
 
-        func visit(_ node: RenderNode, inherited: Animation?, isInPlace: Bool) {
-            let current = node.animation.resolve(inherited: inherited, host: animation)
-            let inner = node.resetsAnimation ? animation : current
+        let own = new.ownAnimations
+        func visit(_ node: RenderNode, inherited: Animation?, isInPlace: Bool, base: Animation?, isOwn: Bool = false) {
+            var (inherited, base, isOwn) = (inherited, base, isOwn)
+            if !isOwn, !own.isEmpty, let animation = own[node.id] { (inherited, base, isOwn) = (animation, animation, true) }
+            let current = node.animation.resolve(inherited: inherited, host: base)
+            let inner = node.resetsAnimation ? base : current
             childAnimations[node.id] = .some(inner)
             var childrenInPlace = true
             let (numbers, shape) = NodeNumbers.read(node)
@@ -210,8 +213,8 @@ import Foundation
                 records[node.id] = record
             }
             if node.isDrawing { return }
-            for child in node.children { visit(child, inherited: inner, isInPlace: childrenInPlace) }
-            for child in node.mask ?? [] { visit(child, inherited: inner, isInPlace: false) }
+            for child in node.children { visit(child, inherited: inner, isInPlace: childrenInPlace, base: base, isOwn: isOwn) }
+            for child in node.mask ?? [] { visit(child, inherited: inner, isInPlace: false, base: base, isOwn: isOwn) }
         }
         // Removed nodes are found in the old tree, and drawn as they look right now.
         var leaving: [(parent: Int, ghost: Ghost, transition: NodeTransition)] = []
@@ -243,7 +246,7 @@ import Foundation
                 leaving.append((node.id, Ghost(node: look, after: last ?? previous, presence: presence), transition))
         }
         findRemoved(old)
-        visit(new, inherited: animation, isInPlace: true)
+        visit(new, inherited: animation, isInPlace: true, base: animation)
         for (parent, ghost, transition) in leaving {
             guard let inherited = childAnimations[parent], let animation = transition.animation(leaving: true, in: inherited), !transition.removal.isEmpty, records[parent]?.presence.target != 1, records[parent]?.isLeftOut != true else { continue }
             var ghost = ghost

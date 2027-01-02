@@ -86,6 +86,7 @@ extension UIView.LayoutRegion {
     public class func readableContent() -> UIView.LayoutRegion { readableContent(cornerAdaptation: .none) }
     /// Where bars of the app's own go. The margins are a guess, not measured.
     public class func bar(onEdge edge: NSDirectionalRectEdge, extent: CGFloat) -> UIView.LayoutRegion { margins() }
+    public class func bar(onEdge edge: NSDirectionalRectEdge) -> UIView.LayoutRegion { margins() }
 }
 
 /// What `@Invalidating` does to a view after a change.
@@ -139,16 +140,6 @@ extension UIContentSizeCategory {
     public static var newValueUserInfoKey: String { "UIContentSizeCategoryNewValueKey" }
 }
 
-// Numbers of font features, which apps get from Core Text through UIKit
-public let kNumberSpacingType = 6, kMonospacedNumbersSelector = 0, kProportionalNumbersSelector = 1
-public let kNumberCaseType = 21, kLowerCaseNumbersSelector = 0, kUpperCaseNumbersSelector = 1
-public let kStylisticAlternativesType = 35, kStylisticAltOneOnSelector = 2, kStylisticAltTwoOnSelector = 4, kStylisticAltThreeOnSelector = 6
-public let kStylisticAltFourOnSelector = 8, kStylisticAltFiveOnSelector = 10, kStylisticAltSixOnSelector = 12, kStylisticAltSevenOnSelector = 14
-public let kVerticalPositionType = 10, kNormalPositionSelector = 0, kSuperiorsSelector = 1, kInferiorsSelector = 2, kOrdinalsSelector = 3, kScientificInferiorsSelector = 4
-public let kFractionsType = 11, kNoFractionsSelector = 0, kVerticalFractionsSelector = 1, kDiagonalFractionsSelector = 2
-public let kLowerCaseType = 37, kDefaultLowerCaseSelector = 0, kLowerCaseSmallCapsSelector = 1, kLowerCasePetiteCapsSelector = 2
-public let kUpperCaseType = 38, kDefaultUpperCaseSelector = 0, kUpperCaseSmallCapsSelector = 1, kUpperCasePetiteCapsSelector = 2
-
 extension UIStoryboard {
     /// The page's class follows from where it is used.
     @MainActor @preconcurrency public func instantiateViewController<Page: UIViewController>(identifier: String, creator: ((NSCoder) -> Page?)? = nil) -> Page {
@@ -190,6 +181,12 @@ extension UITableView {
 extension UICollectionView {
     public func performBatchUpdates(_ updates: () -> Void, completion: ((Bool) -> Void)? = nil) {
         _borrowed(updates) { performBatchUpdates($0, completion: completion) }
+    }
+}
+extension UIAction {
+    /// The menu item that scans text with the camera. Here it asks the responder, and there is no camera to answer.
+    public static func captureTextFromCamera(responder: any UIResponder & UIKeyInput, identifier: UIAction.Identifier?) -> UIAction {
+        UIAction(title: "Scan Text", image: UIImage(systemName: "text.viewfinder"), identifier: identifier) { [weak responder] in responder?.captureTextFromCamera($0) }
     }
 }
 // The longer initializers of menu items. The shorter ones have default arguments in the two routes' own files.

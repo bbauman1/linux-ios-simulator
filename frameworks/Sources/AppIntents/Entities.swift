@@ -48,7 +48,12 @@ public protocol AppEntity: _IntentValue, Identifiable, Sendable, DisplayRepresen
 }
 extension AppEntity { public typealias Property = EntityProperty }
 public protocol TransientAppEntity: _IntentValue, Sendable, DisplayRepresentable { init() }
+extension TransientAppEntity { public typealias Property = EntityProperty }
 /// An entity that Spotlight finds. Its properties fill in the attributes that their `indexingKey` names.
+extension CSSearchableItem {
+  /// Siri, which would look at it, isn't there.
+  public func associateAppEntity(_ appEntity: some IndexedEntity, priority: Int = 0) {}
+}
 public protocol IndexedEntity: AppEntity { var attributeSet: CSSearchableItemAttributeSet { get }; var hideInSpotlight: Bool { get } }
 extension IndexedEntity {
   public var hideInSpotlight: Bool { false }
@@ -167,6 +172,8 @@ public struct ParameterSummaryWhenCondition<Intent: AppIntent>: ParameterSummary
   public init<V, A: ParameterSummary, B: ParameterSummary>(_ path: KeyPath<Intent, IntentParameter<V>>, _ comparison: ComparableComparisonOperator, _ value: V, @ParameterSummaryBuilder _ then: () -> A, @ParameterSummaryBuilder otherwise: () -> B) {}
   public init<V, A: ParameterSummary, B: ParameterSummary>(_ path: KeyPath<Intent, IntentParameter<V>>, _ comparison: HasAnyValueOperator, @ParameterSummaryBuilder _ then: () -> A, @ParameterSummaryBuilder otherwise: () -> B) {}
   public init<V, A: ParameterSummary, B: ParameterSummary>(_ path: KeyPath<Intent, IntentParameter<V>>, _ comparison: ContainsOperator, _ values: [V], @ParameterSummaryBuilder _ then: () -> A, @ParameterSummaryBuilder otherwise: () -> B) {}
+  public init<A: ParameterSummary, B: ParameterSummary>(widgetFamily comparison: EquatableComparisonOperator, _ family: IntentWidgetFamily, @ParameterSummaryBuilder _ then: () -> A, @ParameterSummaryBuilder otherwise: () -> B) {}
+  public init<A: ParameterSummary, B: ParameterSummary>(widgetFamily comparison: OneOfComparisonOperator, _ families: [IntentWidgetFamily], @ParameterSummaryBuilder _ then: () -> A, @ParameterSummaryBuilder otherwise: () -> B) {}
 }
 
 public struct ParameterSummarySwitchCondition<Intent: AppIntent>: ParameterSummary {

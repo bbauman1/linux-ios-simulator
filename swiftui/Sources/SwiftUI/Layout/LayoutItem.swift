@@ -98,6 +98,8 @@ struct RenderContext {
     var areaBetweenBars: CGRect?
     /// The room that a navigation stack or a tab view takes inside `ignoresSafeArea`: its bars stay clear of the status bar.
     var barRoom: CGRect?
+    /// The row of a list around what is drawn, in the window. `scrollTo` goes to the whole row.
+    var row: CGRect?
     /// Collects the context menus of the list row around this.
     var rowMenus: RowMenus?
     /// The safe area as it was before the keyboard took part of it.
@@ -165,6 +167,14 @@ class LayoutItem {
         if first == nil || first?.proposal == proposal { first = new } else if second == nil || second?.proposal == proposal { second = new } else { others[proposal] = new }
         return size
     }
+    /// Whether it is as large as `old` was wherever that was asked for, so that nothing around it moves.
+    final func takesThePlace(of old: LayoutItem) -> Bool {
+        guard id == old.id else { return false }
+        for known in [old.first, old.second].compactMap({ $0 }) + old.others.values where known.version != nil || size(known.proposal) != known.size { return false }
+        return true
+    }
+    /// Adds the ids of the outermost nodes that it may draw, and maybe of some inside them. False if they can't be known before.
+    func findDrawnIDs(_ ids: inout [Int]) -> Bool { ids.append(id); return true }
     /// Runs `work` and tells whether it depends on rows of a lazy container.
     static func noticingRows<T>(_ work: () -> T) -> (T, Bool) {
         let outer = dependsOnRows
@@ -208,6 +218,7 @@ class UnaryItem: LayoutItem {
         let origin = childOrigin(proposal)
         return value + (key.axis == .horizontal ? origin.x : origin.y)
     }
+    override func findDrawnIDs(_ ids: inout [Int]) -> Bool { ids.append(id); return base.findDrawnIDs(&ids) }
     final func childRect(_ rect: CGRect, _ proposal: ProposedViewSize) -> CGRect {
         let size = base.size(childProposal(proposal))
         var origin = childOrigin(proposal)

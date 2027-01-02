@@ -30,6 +30,7 @@ check(String(cString: NSNumber(value: true).objCType) == "c", "a Bool's type")
 final class Waits: NSObject { let a = 1; var b: AsyncThrowingStream<Data, any Error>.Continuation?; var c: CheckedContinuation<Data, any Error>?; var d = 7 }
 do {
   let w = Waits(); w.d = 9; var n: UInt32 = 0; let v = class_copyIvarList(Waits.self, &n)!, last = v[Int(n) - 1]
+  if let methods: UnsafeMutablePointer<Method> = class_copyMethodList(NSString.self, nil) { free(methods) }  // as Apple declares it
   check(n == 4 && ivar_getOffset(last) + 8 <= class_getInstanceSize(Waits.self), "room for every field: \(ivar_getOffset(last)), \(class_getInstanceSize(Waits.self))")
 }
 // An extension's class method reaches the one of the class above
