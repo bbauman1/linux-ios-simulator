@@ -1199,9 +1199,9 @@ public struct NavigationLink<Label: View, Destination: View>: View {
     @ViewBuilder private var button: some View {
         // In another button, as in a style that borrows the look of a row with an arrow, only that button takes the tap.
         if isInButton { row } else {
-            let button = Button(action: open) { row.environment(\.linkOfRow, isInList && !isDisabled ? open : nil).transformEnvironment(\.self) { if isShown || isChosen, !(usesGlass && isFirstOfThree) { $0 = $0.chosenInSidebar } } }
+            let button = Button(action: open) { row.transformEnvironment(\.self) { if isShown || isChosen, !(usesGlass && isFirstOfThree) { $0 = $0.chosenInSidebar } } }
                 .disabled(isDisabled)
-            if isInList { button.buttonStyle(.plain).trait { $0.list.showsBadge = true; $0.list.isOpen = isShown; if case .value(let value)? = target { $0.list.link = value } } } else { button }
+            if isInList { button.buttonStyle(.plainRow).trait { $0.list.showsBadge = true; $0.list.isOpen = isShown; if case .value(let value)? = target { $0.list.link = value } } } else { button }
         }
     }
     /// Whether it is, or is in, the chosen row of a sidebar. A button's style would take the colors of that away.
@@ -1302,7 +1302,7 @@ struct PresentationRoot<Content: View>: View {
         let full = usesGlass && !isWide ? presented.filter { $0.kind == .sheet && !partial.contains($0.id) }.map(\.id) : []
         ZStack {
             // A cover takes the whole window, so what is under it stays alive without drawing.
-            Single(content: content).modifyItems { [container] in AnchorItem($0, id: $0.id, env: $2) { container.report($0.size, $1) } }.environment(\.containerSize, container).avoidsKeyboard()
+            Single(content: content).modifyItems { [container] in AnchorItem($0, id: $0.id, env: $2) { container.report($0.frame.size, $1) } }.environment(\.containerSize, container).avoidsKeyboard()
                 .environment(\.isTintDimmed, !usesGlass && (isSharing || presented.contains { $0.kind != .floating }))
                 .environment(\.areControlsDimmed, isSharing || presented.contains { $0.kind != .floating || $0.anchor?.style == .popover })
                 .effect { [isBehindMenu = presented.contains { $0.kind == .floating }, isBlocked = (blocker != nil || isSharing) && !AccessibilityElement.isTested] in
@@ -1507,6 +1507,7 @@ struct PresentationSource<Content: View, Presented: View>: View {
                     $0.isTintDimmed = false
                     $0.areControlsDimmed = false
                     $0.isInList = false
+                    $0.surface = nil
                 }
             list.append(Presentation(id: id, kind: kind, anchor: anchor, content: AnyView(view), dismiss: dismiss))
         }

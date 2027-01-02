@@ -108,10 +108,13 @@ final class KeptGlass {
         defer { self.ground = ground }
         if let dark = node.glassBelow { self.ground = dark }
         if node.blurRadius < 0.03 { node.blurRadius = 0 }
+        if node.colors?.changesNothing == true { node.colors = nil }  // a filter at rest, such as brightness(0), needs no layer
         // One that is animated from or to nothing would still cost a layer.
         if let shadow = node.shadow, shadow.color.opacity < 0.001 { node.shadow = nil }
         // Interactive glass has one for growing under a finger.
         node.transforms.removeAll { if case .scale(let x, let y, _) = $0 { x == 1 && y == 1 } else { false } }
+        for i in node.transforms.indices { if case .rotation3D(let radians, let axis, let center, let z, let perspective) = node.transforms[i], let flat = Self.flat(radians, axis, center, Double(z), perspective, node.frame.size) { node.transforms[i] = .matrix(flat) } }
+        node.transforms.removeAll { if case .matrix(let m) = $0 { m == [1, 0, 0, 0, 1, 0, 0, 0, 1] } else { false } }
         if node.spreadsEffects { spread.take(from: &node) }
         if node.castsNoShadow { spread.shadows = [] }
         sr_context_save(context)
@@ -341,6 +344,15 @@ final class KeptGlass {
         case .shape(let path, let paint, let drawing):
             let line = drawing.stroke.map { $0.lineWidth * max(1, $0.miterLimit) } ?? 0
             let paint = drawing.blendsNumbers ? paint : paint.perceptual
+            if case .color(let gray) = paint, gray.vibrancy > 0 {
+                // Adds or takes the same light from every color below. In a layer of its own the glass is out of reach.
+                let isDark = gray.red > 0.5, color = Paint.color(isDark ? .init(red: 1, green: 1, blue: 1, opacity: paint.vibrancy) : .init(red: 0, green: 0, blue: 0, opacity: paint.vibrancy))
+                sr_context_save(context)
+                sr_context_set_blend_mode(context, isDark ? SR_BLEND_PLUS_LIGHTER : SR_BLEND_PLUS_DARKER)
+                draw(path, color, drawing, size: node.frame.size, context)
+                sr_context_restore(context)
+                break
+            }
             onGlass(paint, path.boundingRect.insetBy(dx: -line - 1, dy: -line - 1), context) { draw(path, paint, drawing, size: node.frame.size, context) }
         case .glass(let glass): draw(glass, id: node.id, context)
         case .text(let string):
@@ -618,6 +630,15 @@ final class KeptGlass {
         sr_layer_set_picture(layer, picture)
         sr_layer_insert(container, layer, -1)
         sr_layer_render(container, context, 0)
+    }
+    /// A card that faces the page, at 0 or 180 degrees, is drawn where it is, without a picture of its own.
+    private static func flat(_ angle: Double, _ axis: [Double], _ anchor: UnitPoint, _ z: Double, _ perspective: CGFloat, _ size: CGSize) -> [Double]? {
+        let isAboutZ = axis[0] == 0 && axis[1] == 0
+        guard isAboutZ || abs(sin(angle)) < 1e-6, z == 0 else { return nil }
+        let m = rotation(angle, axis, z: 0, distance: Double(max(size.width, size.height)) / max(Double(perspective), 1e-6)).map { abs($0 - $0.rounded()) < 1e-6 ? $0.rounded() : $0 }
+        guard m[3] == 0, m[7] == 0, m[15] == 1 else { return nil }
+        let x = Double(size.width * anchor.x), y = Double(size.height * anchor.y)
+        return [m[0], m[1], 0, m[4], m[5], 0, x - x * m[0] - y * m[4], y - x * m[1] - y * m[5], 1]
     }
     /// Rotation about an axis, then a perspective divide, in CATransform3D's row order.
     private static func rotation(_ angle: Double, _ axis: [Double], z: Double, distance: Double) -> [Double] {
