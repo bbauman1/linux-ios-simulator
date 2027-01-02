@@ -252,6 +252,17 @@ let allowed = NSMutableCharacterSet.alphanumeric(); allowed.addCharacters(in: "*
 check("a *".addingPercentEncoding(withAllowedCharacters: allowed as CharacterSet) == "a%20*" && !CharacterSet.alphanumerics.contains("*") && NSMutableCharacterSet.whitespaceAndNewline().characterIsMember(10), "sets of characters that change")
 UserDefaults.standard.set("kept", forKey: "saved-now"); _saveDefaults()
 check(UserDefaults.standard.string(forKey: "saved-now") == "kept", "defaults are written when widgets look"); UserDefaults.standard.removeObject(forKey: "saved-now")
+
+// Databases such as Realm take predicates apart.
+let both = NSPredicate(format: "a == 1 AND NOT (b < 2.5)") as! NSCompoundPredicate, one = both.subpredicates[0] as! NSComparisonPredicate
+check(both.isMember(of: NSCompoundPredicate.self) && (both.subpredicates[1] as AnyObject).isMember(of: NSCompoundPredicate.self), "combined predicates are of the class that is in the headers")
+check(String(cString: (one.rightExpression.constantValue as! NSNumber).objCType) != "d" && both.evaluate(with: ["a": 1, "b": 3]) && !both.evaluate(with: ["a": 1, "b": 2]), "numbers in predicates without a point are whole")
+check(NSPredicate(format: "TRUEPREDICATE") == NSPredicate(value: true) && NSPredicate(value: true) != NSPredicate(value: false) && NSPredicate(format: "a = 1") == NSPredicate(format: "a == 1"), "predicates that say the same are equal")
+let counted = NSPredicate(format: "SUBQUERY(stops, $stop, $stop.id == %@).@count > 0", "m1") as! NSComparisonPredicate, call = counted.leftExpression
+check(call.expressionType == .function && call.function == "valueForKeyPath:" && call.operand.expressionType == .subquery && (call.arguments?.first as? NSExpression)?.keyPath == "@count", "a subquery can be taken apart")
+let inner = call.operand.predicate.withSubstitutionVariables(["stop": NSExpression.expressionForEvaluatedObject()]) as! NSComparisonPredicate
+check(inner.leftExpression.operand.expressionType == .evaluatedObject && inner.evaluate(with: ["id": "m1"]) && !inner.evaluate(with: ["id": "m2"]), "a variable can stand for SELF")
+check(counted.evaluate(with: ["stops": [["id": "m0"], ["id": "m1"]]]) && !counted.evaluate(with: ["stops": [["id": "m0"]]]), "subqueries count")
 // Collections that Objective-C's loops can walk
 do {
   var many = NSFastEnumerationIterator(NSArray(array: Array(0..<40)) as any NSFastEnumeration), all: [Int] = []

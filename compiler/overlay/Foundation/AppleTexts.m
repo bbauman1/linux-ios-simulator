@@ -196,3 +196,61 @@ __attribute__((constructor)) static void SearchWithoutAccents(void) {
     free(own);
   }
 }
+
+// Databases such as Realm take a predicate apart and make their own search of it. They count on details of Apple's predicates that GNUstep has differently:
+// its compound predicates are of hidden subclasses, `SUBQUERY(…).@count` is an expression of a kind that Apple doesn't have, and `a == 1` has the number 1.0.
+@interface NSExpression (SIMHidden)
++ (NSExpression *)expressionForKeyPathCompositionWithLeft:(NSExpression *)left right:(NSExpression *)right;
+@end
+@interface NSObject (SIMHidden)
+- (id)_expressionWithSubstitutionVariables:(NSDictionary *)values;
+- (NSExpression *)parseSimpleExpression;
+@end
+static void Add(Class c, SEL name, id block, const char *types) { class_replaceMethod(c, name, imp_implementationWithBlock(block), types); }
+__attribute__((constructor)) static void TakeApart(void) {
+  Class compound = NSCompoundPredicate.class;
+  for (NSString *name in @[@"GSAndCompoundPredicate", @"GSOrCompoundPredicate", @"GSNotCompoundPredicate"])
+    Add(NSClassFromString(name), @selector(isMemberOfClass:), ^BOOL(id me, Class c) { return c == compound || c == object_getClass(me); }, "c@:#");
+
+  // Equal when they say the same. The text of a predicate with a block has the block's address.
+  Add(NSPredicate.class, @selector(isEqual:), ^BOOL(NSPredicate *me, id other) {
+    return me == other || ([other isKindOfClass:NSPredicate.class] && object_getClass(me) == object_getClass(other) && [me.predicateFormat isEqual:[other predicateFormat]]);
+  }, "c@:@");
+  Add(NSPredicate.class, @selector(hash), ^NSUInteger(NSPredicate *me) { return me.predicateFormat.hash; }, "Q@:");
+
+  // `SUBQUERY(…).@count` and `$item.name`: on Apple's systems a call of valueForKeyPath: on the left side, with the right side as its argument
+  Class path = NSClassFromString(@"GSKeyPathCompositionExpression");
+  Add(path, @selector(expressionType), ^NSExpressionType(id me) { return NSFunctionExpressionType; }, "Q@:");
+  Add(path, @selector(function), ^NSString *(id me) { return @"valueForKeyPath:"; }, "@@:");
+  Add(path, @selector(operand), ^id(NSExpression *me) { return me.leftExpression; }, "@@:");
+  Add(path, @selector(arguments), ^NSArray *(NSExpression *me) { return @[me.rightExpression]; }, "@@:");
+  Class meta = object_getClass(NSExpression.class); SEL call = @selector(expressionForFunction:selectorName:arguments:);
+  NSExpression *(*wasCall)(id, SEL, id, NSString *, NSArray *) = (void *)class_getMethodImplementation(meta, call);
+  Add(meta, call, ^NSExpression *(id me, NSExpression *target, NSString *name, NSArray *values) {
+    if ([name isEqual:@"valueForKeyPath:"] && values.count == 1 && [values[0] expressionType] == NSKeyPathExpressionType)
+      return [NSExpression expressionForKeyPathCompositionWithLeft:target right:values[0]];
+    return wasCall(me, call, target, name, values);
+  }, "@@:@@@");
+
+  // SELF calls itself a constant, and has no value to show for it.
+  Add(NSClassFromString(@"GSEvaluatedObjectExpression"), @selector(expressionType), ^NSExpressionType(id me) { return NSEvaluatedObjectExpressionType; }, "Q@:");
+
+  // A variable can stand for an expression, such as SELF, and not only for a value.
+  Class variable = NSClassFromString(@"GSVariableExpression"); SEL fill = @selector(_expressionWithSubstitutionVariables:);
+  id (*wasFill)(id, SEL, NSDictionary *) = (void *)class_getMethodImplementation(variable, fill);
+  Add(variable, fill, ^id(NSExpression *me, NSDictionary *values) {
+    id value = values[me.variable]; return [value isKindOfClass:NSExpression.class] ? value : wasFill(me, fill, values);
+  }, "@@:@");
+
+  // Numbers without a point are whole.
+  Class scanner = NSClassFromString(@"GSPredicateScanner"); SEL simple = @selector(parseSimpleExpression);
+  NSExpression *(*wasSimple)(id, SEL) = (void *)class_getMethodImplementation(scanner, simple);
+  Add(scanner, simple, ^NSExpression *(NSScanner *me) {
+    NSUInteger from = me.scanLocation; NSExpression *e = wasSimple(me, simple);
+    if (e.expressionType != NSConstantValueExpressionType || ![e.constantValue isKindOfClass:NSNumber.class]) return e;
+    NSString *text = [[me.string substringWithRange:NSMakeRange(from, me.scanLocation - from)] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    const char *digits = text.UTF8String, *end = digits; if (*end == '-' || *end == '+') end++;
+    size_t n = strspn(end, "0123456789");
+    return n && n < 19 && !end[n] ? [NSExpression expressionForConstantValue:@(strtoll(digits, NULL, 10))] : e;
+  }, "@@:");
+}
