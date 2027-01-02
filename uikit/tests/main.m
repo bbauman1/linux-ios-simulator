@@ -3053,6 +3053,9 @@ static void TestArrangement(void) {
 
   id<UITraitOverrides> o = two.traitOverrides; o.userInterfaceStyle = UIUserInterfaceStyleDark;
   CHECK([o containsTrait:UITraitUserInterfaceStyle.class], "trait overrides are a protocol in Objective-C");
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 300, 600)]; UIView *dot = [[UIView alloc] initWithFrame:CGRectMake(30, 40, 10, 10)]; [w addSubview:dot];
+  id<UIPopoverPresentationControllerSourceItem> source = dot;
+  CHECK(CGRectEqualToRect([source frameInView:w], CGRectMake(30, 40, 10, 10)), "where a source item is");
   NSObject *holder = [NSObject new];
   objc_setAssociatedObject(holder, (void *)&objc_setAssociatedObject, @1, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
   objc_setAssociatedObject(holder, @selector(count), @2, OBJC_ASSOCIATION_RETAIN_NONATOMIC);

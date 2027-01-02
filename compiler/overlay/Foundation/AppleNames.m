@@ -600,3 +600,41 @@ static const char PortsKey;
   }
 }
 @end
+
+NSString *const NSStringTransformLatinToKatakana = @"Latin-Katakana";
+NSString *const NSStringTransformLatinToHiragana = @"Latin-Hiragana";
+NSString *const NSStringTransformLatinToHangul = @"Latin-Hangul";
+NSString *const NSStringTransformLatinToArabic = @"Latin-Arabic";
+NSString *const NSStringTransformLatinToHebrew = @"Latin-Hebrew";
+NSString *const NSStringTransformLatinToThai = @"Latin-Thai";
+NSString *const NSStringTransformLatinToCyrillic = @"Latin-Cyrillic";
+NSString *const NSStringTransformLatinToGreek = @"Latin-Greek";
+NSString *const NSStringTransformToLatin = @"Any-Latin";
+NSString *const NSStringTransformMandarinToLatin = @"Han-Latin";
+NSString *const NSStringTransformHiraganaToKatakana = @"Hiragana-Katakana";
+NSString *const NSStringTransformFullwidthToHalfwidth = @"Fullwidth-Halfwidth";
+NSString *const NSStringTransformToXMLHex = @"Any-Hex/XML";
+NSString *const NSStringTransformToUnicodeName = @"Any-Name";
+NSString *const NSStringTransformStripCombiningMarks = @"NFD; [:nonspacing mark:]Remove; NFC";
+NSString *const NSStringTransformStripDiacritics = @"NFD; [:Diacritic:]Remove; NFC";
+uint16_t *sim_transform(const uint16_t *name, int32_t nameLength, int32_t reverse, const uint16_t *text, int32_t length, int32_t *newLength);  // transform.c
+@implementation NSString (NSStringTransform)
+- (NSString *)stringByApplyingTransform:(NSString *)transform reverse:(BOOL)reverse {
+  NSData *name = [transform dataUsingEncoding:NSUTF16LittleEndianStringEncoding], *text = [self dataUsingEncoding:NSUTF16LittleEndianStringEncoding];
+  int32_t length = 0;
+  uint16_t *made = sim_transform(name.bytes, (int32_t)name.length / 2, reverse, text.bytes, (int32_t)text.length / 2, &length);
+  if (!made) return nil;
+  NSString *result = [NSString stringWithCharacters:made length:(NSUInteger)length];
+  free(made);
+  return result;
+}
+@end
+@implementation NSMutableString (NSStringTransform)
+- (BOOL)applyTransform:(NSString *)transform reverse:(BOOL)reverse range:(NSRange)range updatedRange:(NSRangePointer)updated {
+  NSString *made = [[self substringWithRange:range] stringByApplyingTransform:transform reverse:reverse];
+  if (!made) return NO;
+  [self replaceCharactersInRange:range withString:made];
+  if (updated) *updated = NSMakeRange(range.location, made.length);
+  return YES;
+}
+@end

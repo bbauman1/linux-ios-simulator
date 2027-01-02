@@ -105,6 +105,7 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
 - (id)copyWithZone:(NSZone *)z { UIBarButtonItemBadge *b = [UIBarButtonItemBadge badgeWithString:_stringValue]; b.foregroundColor = _foregroundColor; b.backgroundColor = _backgroundColor; b.font = _font; return b; }
 @end
 @implementation UIBarButtonItem { BOOL _simAlone; }
+- (CGRect)frameInView:(UIView *)v { return [self simPlaceIn:v]; }
 - (CGRect)simPlaceIn:(UIView *)v { UIView *b = v.window ? SIMViewOfBarItem(v.window, self) : nil; return b ? [b simPlaceIn:v] : CGRectNull; }
 - (instancetype)init { return [super init]; }
 - (instancetype)initWithTitle:(NSString *)t style:(UIBarButtonItemStyle)s target:(id)g action:(SEL)a {

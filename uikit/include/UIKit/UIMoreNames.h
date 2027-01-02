@@ -205,6 +205,8 @@ typedef NS_ENUM(NSInteger, UIBarButtonItemAxisBehavior) { UIBarButtonItemAxisBeh
 typedef NS_ENUM(NSInteger, UIBarButtonItemVisibilityPriority) { UIBarButtonItemVisibilityPriorityAutomatic, UIBarButtonItemVisibilityPriorityLow, UIBarButtonItemVisibilityPriorityHigh } NS_SWIFT_NAME(UIBarButtonItem.VisibilityPriority);
 @interface UIBarButtonItem (UIVerticalBar)
 @property(nonatomic) UIBarButtonItemAxisBehavior axisBehavior;
+/// Kept: a new symbol is there at once.
+@property(nonatomic, getter=isSymbolAnimationEnabled) BOOL symbolAnimationEnabled;
 /// Which items go into the overflow menu first. Kept for the app: our bars have no such menu.
 @property(nonatomic) UIBarButtonItemVisibilityPriority visibilityPriority;
 @end
@@ -212,6 +214,16 @@ typedef NS_ENUM(NSInteger, UIBarContainerBehavior) { UIBarContainerBehaviorAutom
 @interface UINavigationController (UIBarContainerBehavior)
 /// Kept for the app. Every navigation controller here draws a bar of its own, which is what `local` asks for.
 @property(nonatomic) UIBarContainerBehavior barContainerBehavior;
+@end
+
+#pragma mark Bars that shrink while scrolling
+/// New in iOS 27. Kept: navigation bars never shrink here.
+typedef NS_ENUM(NSInteger, UIBarMinimizationBehavior) { UIBarMinimizationBehaviorAutomatic, UIBarMinimizationBehaviorNever, UIBarMinimizationBehaviorOnScrollDown, UIBarMinimizationBehaviorOnScrollUp };
+@interface UIBarMinimization : NSObject <NSCopying>
+@property(nonatomic) UIBarMinimizationBehavior minimizationBehavior;
+@end
+@interface UINavigationItem (UIBarMinimization)
+@property(null_resettable, nonatomic, copy) UIBarMinimization *navigationBarMinimization;
 @end
 
 #pragma mark Parts of a view to lay out in

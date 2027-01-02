@@ -59,7 +59,13 @@ typedef NS_ENUM(NSInteger, UISemanticContentAttribute) {
   UISemanticContentAttributeForceLeftToRight, UISemanticContentAttributeForceRightToLeft,
 };
 /// What a popover can point at: views, bar button items and tabs.
+@class UIView;
 @protocol UIPopoverPresentationControllerSourceItem <NSObject>
+#ifndef __swift__  // frame(in:) there
+@optional
+/// Null if it isn't on the screen.
+- (CGRect)frameInView:(UIView *)referenceView;
+#endif
 @end
 @interface UIView : UIResponder <UIPopoverPresentationControllerSourceItem, NSCoding, CALayerDelegate, UITraitEnvironment, UIFocusEnvironment>
 /// Where it is on the screen, for Swift's frame(in:). Null if it isn't there.

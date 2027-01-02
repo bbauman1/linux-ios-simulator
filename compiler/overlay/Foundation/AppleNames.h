@@ -114,6 +114,16 @@ typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
 - (void)enumerateAttributesInRange:(NSRange)range options:(NSAttributedStringEnumerationOptions)options usingBlock:(void(NS_NOESCAPE ^)(NSDictionary<NSString *, id> *attributes, NSRange range, BOOL *stop))block;
 - (void)enumerateAttribute:(NSString *)name inRange:(NSRange)range options:(NSAttributedStringEnumerationOptions)options usingBlock:(void(NS_NOESCAPE ^)(id _Nullable value, NSRange range, BOOL *stop))block;
 @end
+#ifndef __swift__  // StringTransform there
+typedef NSString *NSStringTransform;
+FOUNDATION_EXPORT NSStringTransform const NSStringTransformLatinToKatakana, NSStringTransformLatinToHiragana, NSStringTransformLatinToHangul, NSStringTransformLatinToArabic, NSStringTransformLatinToHebrew, NSStringTransformLatinToThai, NSStringTransformLatinToCyrillic, NSStringTransformLatinToGreek, NSStringTransformToLatin, NSStringTransformMandarinToLatin, NSStringTransformHiraganaToKatakana, NSStringTransformFullwidthToHalfwidth, NSStringTransformToXMLHex, NSStringTransformToUnicodeName, NSStringTransformStripCombiningMarks, NSStringTransformStripDiacritics;
+@interface NSString (NSStringTransform)
+- (nullable NSString *)stringByApplyingTransform:(NSStringTransform)transform reverse:(BOOL)reverse;
+@end
+@interface NSMutableString (NSStringTransform)
+- (BOOL)applyTransform:(NSStringTransform)transform reverse:(BOOL)reverse range:(NSRange)range updatedRange:(nullable NSRangePointer)resultingRange;
+@end
+#endif
 @interface NSString (AppleNames)
 - (NSComparisonResult)localizedStandardCompare:(NSString *)string;
 - (NSString *)uppercaseStringWithLocale:(nullable NSLocale *)locale;
