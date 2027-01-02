@@ -97,6 +97,9 @@ struct RenderContext {
     /// The safe area as it was before the keyboard took part of it.
     var withoutKeyboard: CGRect?
     var spaces: [AnyHashable: CGPoint] = [:]
+    /// How the effects around this, such as `scaleEffect`, move what is drawn in the window. All places here leave them out.
+    var tilt: ProjectionTransform?
+    var spaceTilts: [AnyHashable: ProjectionTransform] = [:]
     var spaceSizes: [AnyHashable: CGSize] = [:]
     /// For `ContainerRelativeShape`.
     var containerShape: ContainerArea?
