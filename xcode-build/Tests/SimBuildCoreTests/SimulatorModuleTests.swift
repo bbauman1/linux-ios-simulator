@@ -51,6 +51,28 @@ import Testing
         #expect(!Files.allFiles(folder + "/out").filter { $0.hasSuffix(".rsp") && $0.contains("/Kit.build") }.compactMap(readText).joined().contains("XCTestAdditions"))
     }
 
+    /// What two modules offer together is seen in the whole target, but doesn't bring SwiftUI's names into files that don't import it.
+    @Test func sharedModulesComeWithOneFile() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("shared-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        for name in ["SwiftUI", "Kit", "_Kit_SwiftUI"] { try Files.writeIfChanged("", to: "\(folder)/sdk/\(name).swiftmodule") }
+        try Files.writeIfChanged(#"{ "moduleSearchPaths": ["sdk"], "implicitImports": ["Foundation", "Security"] }"#, to: folder + "/toolchain.json")
+        try Files.writeIfChanged("// swift-tools-version: 5.9\nimport PackageDescription\nlet package = Package(name: \"App\", targets: [.target(name: \"App\")])\n",
+                                 to: folder + "/App/Package.swift")
+        func plan(_ first: String, _ second: String) throws -> (shared: [String], arguments: String) {
+            try Files.writeIfChanged(first, to: folder + "/App/Sources/App/First.swift")
+            try Files.writeIfChanged(second, to: folder + "/App/Sources/App/Second.swift")
+            let out = "\(folder)/out-\(UUID().uuidString)"
+            let result = try runProcess([Bundle.main.bundlePath + "/simbuild", "plan", folder + "/App", "-o", out, "--toolchain", folder + "/toolchain.json"])
+            #expect(result.status == 0, "\(result.errors)")
+            return (Files.allFiles(out).filter { $0.hasSuffix("/shared_modules.swift") }.compactMap(readText), Files.allFiles(out).filter { $0.hasSuffix(".rsp") }.compactMap(readText).joined())
+        }
+        let apart = try plan("import SwiftUI\n", "import Kit\nimport Foundation\nlet trust = URLCredential(trust: a)\n")
+        #expect(apart.shared == ["import _Kit_SwiftUI\n"] && !apart.arguments.contains("_Kit_SwiftUI") && apart.arguments.contains("Security"))
+        let together = try plan("import SwiftUI\nimport Kit\n", "import Foundation\n")
+        #expect(together.shared.isEmpty && !together.arguments.contains("Security"))
+    }
+
     /// A compiler that knows iOS versions gets each package's own lowest one.
     @Test func packagesHaveTheirOwnLowestVersion() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("lowest-\(UUID().uuidString)").path

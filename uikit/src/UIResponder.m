@@ -4,6 +4,7 @@
 @implementation UIResponder { SIM_SWIFT_HALF }
 - (UIResponder *)nextResponder { return nil; }
 - (UITextInputMode *)textInputMode { return UITextInputMode.currentInputMode; }
+- (NSString *)textInputContextIdentifier { return nil; }
 - (BOOL)canBecomeFirstResponder { return NO; }
 - (BOOL)canResignFirstResponder { return YES; }
 - (BOOL)isFirstResponder { return UIApplication.sharedApplication.simFirstResponder == self; }

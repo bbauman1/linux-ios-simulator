@@ -17,6 +17,7 @@ typedef NS_ENUM(NSInteger, UIEditingInteractionConfiguration) { UIEditingInterac
 @property(nonatomic, readonly) BOOL canBecomeFirstResponder, canResignFirstResponder, isFirstResponder;
 /// The language to type in. A field can name another one, such as emoji, but there is only the app's own.
 @property(nullable, nonatomic, readonly, strong) UITextInputMode *textInputMode;
+@property(nullable, nonatomic, readonly, strong) NSString *textInputContextIdentifier;
 - (BOOL)becomeFirstResponder;
 - (BOOL)resignFirstResponder;
 - (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(nullable UIEvent *)event;

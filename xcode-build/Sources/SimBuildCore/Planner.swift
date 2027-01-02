@@ -299,6 +299,18 @@ public final class Planner {
                                    layout.derived.appending(path: "resource_bundle_accessor.swift")))
         }
 
+        // What two modules offer together, such as managedObjectContext in SwiftUI's environment, is seen in every file on Apple,
+        // also when no file imports both. One file with the import is enough for members. An import in every file would also
+        // bring SwiftUI's own names, which then clash with an app's `List`.
+        if !key.host, !swift.isEmpty, !simulatorModules.isEmpty, !settings.bool("SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY") {
+            let imports = swift.map { Set(importedModules($0)) }, all = imports.reduce(into: Set()) { $0.formUnion($1) }
+            let missing = !all.contains("SwiftUI") ? [] : simulatorModules.compactMap { $0.firstMatch(of: #/\/_(\w+)_SwiftUI\.swiftmodule/#).map { String($0.1) } }
+                .filter { name in all.contains(name) && !imports.contains { $0.contains(name) && $0.contains("SwiftUI") } }
+            if !missing.isEmpty {
+                swift.append(try write(Set(missing).sorted().map { "import _\($0)_SwiftUI\n" }.joined(), layout.derived.appending(path: "shared_modules.swift")))
+            }
+        }
+
         if !target.embedded.isEmpty, !swift.isEmpty {
             swift.append(try write(Templates.embedded(target.embedded), layout.derived.appending(path: "embedded_resources.swift")))
         }
@@ -732,16 +744,11 @@ public final class Planner {
                 // Foundation brings Security along, for the code that uses it. An import that isn't needed would undo a file's
                 // `@preconcurrency import Foundation`, as Swift takes the first import that shows a type.
                 let implicit = toolchain.implicitImports.filter { name in
-                    name != "Security" || sources.contains { notes.isTrue("names Security", about: $0) { $0.contains(#/\b((Sec|kSec|errSec|SSL|kSSL|errSSL|CMS)[A-Z]|(sec|tls|SEC)_)/#.wordBoundaryKind(.simple)) } }
+                    name != "Security" || sources.contains { notes.isTrue("uses Security", about: $0) { $0.contains(#/\b((Sec|kSec|errSec|SSL|kSSL|errSSL|CMS)[A-Z]|(sec|tls|SEC)_|tls[A-Z]|URLCredential\b|serverTrust\b)/#.wordBoundaryKind(.simple)) } }
                 }
                 arguments += implicit.flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
-                // What two modules offer together, such as managedObjectContext in SwiftUI's environment, is seen in every file on Apple.
                 let imported = Set(sources.flatMap(importedModules))
                 let seesOnlyImports = settings.bool("SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY")
-                if imported.contains("SwiftUI") {
-                    let offered = Set(simulatorModules.compactMap { $0.firstMatch(of: #/\/_(\w+)_SwiftUI\.swiftmodule/#).map { String($0.1) } })
-                    arguments += offered.intersection(imported).sorted().flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", "_\($0)_SwiftUI"] }
-                }
                 // A framework's own header is seen in all its Swift files, and so is what it imports. CocoaPods writes one with UIKit for every pod.
                 if sources.contains(where: { notes.isTrue("names UIKit", about: $0) { $0.contains("UI") && $0.contains(#/\bUI[A-Z]/#.wordBoundaryKind(.simple)) } }), simulatorModules.contains(where: { $0.contains("/UIKit.swiftmodule") }),
                    // SwiftUI brings it along too, which a file that sees only what it imports has to be told.
