@@ -735,6 +735,10 @@ public final class Planner {
                                    layout.intermediates.appending(path: "module.modulemap"))
             result.outputs.append(planCopy(source, to: map, layout, inputs: []))
             result.hasModule = true
+        } else if hasSwift, toolchain.objcInterop {
+            // Written in Swift alone: Objective-C code finds it with `@import` too.
+            let text = "framework module \(target.moduleName) {\n  header \"\(settings.string("SWIFT_OBJC_INTERFACE_HEADER_NAME"))\"\n  requires objc\n}\n"
+            result.outputs.append(planCopy(try write(text, layout.intermediates.appending(path: "module.modulemap")), to: map, layout, inputs: []))
         }
         return result
     }
