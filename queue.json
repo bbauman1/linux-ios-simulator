@@ -140,14 +140,6 @@
    "since": 1798863545.5577464
   },
   {
-   "pr": 1000301,
-   "branch": "mixed-apps/duckduckgo",
-   "sha": "39b298370503223c6b19c86551a5ec47808dfeb6",
-   "title": "Run DuckDuckGo's iOS browser unedited",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nDuckDuckGo's iOS browser, which mixes Swift and Objective-C, builds from its unmodified project and works: searching, tabs, bookmarks, favorites, the fire button, passwords and settings. It was tried against a made-up internet on this machine. What it needed, for all apps:\n\n**simbuild**\n- A package library that is only compiled for Apple's C++ or as a dynamic library is built from its public source instead.\n- Private packages are left out with a message, and SSH addresses are read over HTTPS.\n\n**WebKit**\n- Words can be found in a page, with UIKit's find bar (`findInteraction`).\n- Downloads (`WKDownload`), browser extensions' manifests and permissions (their scripts don't run), `pageZoom`, and word of rendering progress.\n- A load asks the app after `load()` has returned, and snapshots leave the page on the screen alone.\n\n**SwiftUI and UIKit**\n- SwiftUI pages in a `UINavigationController` put their title and buttons into its bar, and their links push pages there.\n- A link in a list opens its page when its label is a button.\n- A sheet has ended before its views leave, so that the next one may open from `onDisappear`.\n- What reads its size is still drawn while a custom transition takes it away.\n- What Lottie needs: layers without a size wait with drawing, masks know their layer, and animations in groups keep their last picture.\n\n**Foundation and Core Data with Objective-C**\n- `ANY folders CONTAINS folder` and predicates with bits, ISO 8601 dates as Apple writes them, older text encodings, and call stacks with names.\n- Copied date formatters no longer release their time zone too often, which crashed.\n- GNUstep's Foundation is built with optimization.\n\nThe changes to GNUstep (`compiler/patches`, `compiler/build-from-source.sh`) reach users with the next release of the compiler package.\n\nTests for these are in `uikit/tests`, `uikit-bridge/Tests`, `swiftui/Tests`, `frameworks/Tests`, `xcode-build/Tests` and `compiler/tests`.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
-   "since": 1798863947.6013653
-  },
-  {
    "pr": 1000302,
    "branch": "xcode-build/achn",
    "sha": "7c1662e7c3bb107fbf2c5b7d90105ba8a3a72e8b",
@@ -175,13 +167,14 @@
   "1000222": "it conflicts with main in compiler/overlay/UIKit/UIKit.swift, swiftui/Sources/SwiftUI/Style/Color.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/Planner.swift, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
   "1000223": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Controls.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
   "1000224": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h, compiler/overlay/build-frameworks.py, compiler/overlay/make-foundation-headers.py, compiler/overlay/objc/DeviceCheck.h, compiler/tests/objc_frameworks.m, compiler/tests/swift.sh, frameworks/Sources/DeviceCheck/DeviceCheck.swift, objc-frameworks/include/Security/Security.h. Merge origin/main into your branch, commit, and run this again",
-  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000301": "setup or the test apps fail on your branch together with main at 24bf48b. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt renderer in 32 s\nBuilt os in 5 s\nCould not build simbuild. The end of /home/claude/tapsim/.sim/merge/.sim/logs/simbuild.log:\n[0/5] Write sources\n[2/5] Write swift-version-37B4FACFBE106201.txt\n[4/6] Compiling SimBuildCore AppLauncher.swift\n/home/claude/tapsim/.sim/merge/xcode-build/Sources/SimBuildCore/SourceNotes.swift:43:54: warning: result of 'try?' is unused [#no-usage]\n41 |         encoder.outputFormatting = .sortedKeys\n42 |         // Only a help for the next build.\n43 |         if let data = try? encoder.encode(current) { try? Files.writeIfChanged(data, to: file) }\n   |                                                      `- warning: result of 'try?' is unused [#no-usage]\n44 |     }\n45 | \n\n/home/claude/tapsim/.sim/merge/xcode-build/Sources/SimBuildCore/ToolSteps.swift:146:13: error: invalid redeclaration of 'command'\n134 |     /// says \"Cannot allocate memory\". So simbuild takes the place of the tool that collects the names, and keeps each one once.\n135 |     public static func link(_ command: [String]) throws -> Never {\n136 |         var command = command\n    |             `- note: 'command' previously declared here\n137 |         let compiler = command.first ?? \"swiftc\"\n138 |         let folders = compiler.contains(\"/\") ? [compiler.deletingLastPathComponent] : (ProcessInfo.processInfo.environment[\"PATH\"] ?? \"\").split(separator: \":\").map(String.init)\n    :\n144 |             if real.lastPathComponent == \"swiftly\" { places = [try resourceFolder(of: compiler).deletingLastPathComponent.deletingLastPathComponent.appending(path: \"bin\")] }\n145 |         }\n146 |         let command = command + librariesForObjectiveC(command)\n    |             `- error: invalid redeclaration of 'command'\n147 |         if let tool = places.map({ $0.appending(path: \"swift-autolink-extract\") }).first(where: FileManager.default.isExecutableFile(atPath:)) {\n148 |             setenv(autolinkVariable, tool, 1)\nThe first errors in it:\n/home/claude/tapsim/.sim/merge/xcode-build/Sources/SimBuildCore/ToolSteps.swift:146:13: error: invalid redeclaration of 'command'\nBuilt frameworks in 146 s"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798864126.1539564,
-  "beat": 1798864126.1539564
+  "since": 1798864134.026331,
+  "beat": 1798864134.026331
  },
  "limit": 8,
  "runs": [
@@ -293,18 +286,6 @@
    ],
    "since": 1798863895.6282706,
    "beat": 1798864106.60273
-  },
-  {
-   "by": "06ca5e34",
-   "kind": "check",
-   "prs": [
-    1000301
-   ],
-   "shas": [
-    "39b298370503223c6b19c86551a5ec47808dfeb6"
-   ],
-   "since": 1798863951.2237864,
-   "beat": 1798864056.0158193
   },
   {
    "by": "382f2878",
