@@ -7748,6 +7748,30 @@ static UITableViewController *RowsPage(NSString *title, RowsSource *rows) {
 }
 - (UIView *)tableView:(UITableView *)t viewForHeaderInSection:(NSInteger)s { return [SaysTitle new]; }
 @end
+// What a presentation controller dims alongside, also when the page holds a navigation controller with a transition of its own.
+@interface Dimmer : UIPresentationController { @public UIView *dim; }
+@end
+@implementation Dimmer
+- (void)presentationTransitionWillBegin {
+  dim = [[UIView alloc] initWithFrame:self.containerView.bounds]; dim.alpha = 0;
+  [self.containerView addSubview:dim];
+  (void)self.presentedViewController.childViewControllers.firstObject.view.subviews;
+  [self.containerView layoutIfNeeded];
+  [self.presentingViewController.transitionCoordinator animateAlongsideTransition:^(id x) { self->dim.alpha = 1; } completion:nil];
+}
+@end
+@interface DimmedPage : UIViewController <UIViewControllerTransitioningDelegate> { @public Dimmer *dimmer; }
+@end
+@implementation DimmedPage
+- (void)viewDidLoad {
+  [super viewDidLoad];
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:[UIViewController new]];
+  [self addChildViewController:n]; [self.view addSubview:n.view]; [n didMoveToParentViewController:self];
+}
+- (UIPresentationController *)presentationControllerForPresentedViewController:(UIViewController *)a presentingViewController:(UIViewController *)b sourceViewController:(UIViewController *)c {
+  return dimmer = [[Dimmer alloc] initWithPresentedViewController:a presentingViewController:b];
+}
+@end
 static void TestOwnSizes(void) {
   UIView *root = FreshRoot();
   SizedRows *d = [SizedRows new];
@@ -7767,8 +7791,28 @@ static void TestOwnSizes(void) {
   CHECK([b.titleLabel.textColor isEqual:UIColor.whiteColor], "%@", b.titleLabel.textColor);
   b.enabled = NO; SIMHostAdvance(0.1);
   CHECK([b.titleLabel.textColor isEqual:UIColor.redColor], "%@", b.titleLabel.textColor);
-  UIButtonConfiguration *c = [b.configuration copy]; c.title = @"Own"; b.configuration = c; b.enabled = YES; SIMHostAdvance(0.1);
-  CHECK(![b.titleLabel.textColor isEqual:UIColor.whiteColor]);
+  UIButtonConfiguration *c = [b.configuration copy]; c.baseForegroundColor = UIColor.greenColor; b.configuration = c; b.enabled = YES; SIMHostAdvance(0.1);
+  CHECK([b.titleLabel.textColor isEqual:UIColor.whiteColor], "%@", b.titleLabel.textColor);
+  c.baseForegroundColor = nil; c.title = @"Own"; b.configuration = c; SIMHostAdvance(0.1);
+  CHECK(![b.titleLabel.textColor isEqual:UIColor.whiteColor] && [b.currentTitleColor isEqual:UIColor.whiteColor]);
+
+  // A solid toolbar that appears later covers the screen down to its edge.
+  UIViewController *page = [UIViewController new];
+  UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:page];
+  gWindow.rootViewController = nav; SIMHostAdvance(0.1);
+  nav.toolbar.translucent = NO; [nav.toolbar layoutIfNeeded];
+  nav.toolbarHidden = NO; SIMHostAdvance(0.5);
+  UIView *back = nav.toolbar.subviews.firstObject;
+  if (SIMSystemVersion() < 26) NEAR(CGRectGetMaxY([back convertRect:back.bounds toView:nil]), gWindow.bounds.size.height, 0.01);
+
+  DimmedPage *dimmed = [DimmedPage new];
+  dimmed.modalPresentationStyle = UIModalPresentationCustom; dimmed.transitioningDelegate = dimmed;
+  [nav presentViewController:dimmed animated:YES completion:nil]; SIMHostAdvance(1);
+  CHECK(dimmed->dimmer && dimmed->dimmer->dim.alpha == 1);
+  CHECK(!nav.transitionCoordinator && !dimmed.transitionCoordinator);
+  [nav dismissViewControllerAnimated:NO completion:nil]; SIMHostAdvance(0.5);
+
+  CHECK([[UITableView new] numberOfRowsInSection:0] == 0);
 }
 static void TestTableMembers(NSString *dir) {
   LettersPage *m = [LettersPage new];

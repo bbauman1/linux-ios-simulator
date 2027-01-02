@@ -17,7 +17,7 @@ UISheetPresentationControllerDetentIdentifier const UISheetPresentationControlle
 CGFloat const UISheetPresentationControllerDetentInactive = -1, UISheetPresentationControllerAutomaticDimension = CGFLOAT_MAX;
 
 #pragma mark Coordinator
-@implementation SIMTransitionCoordinator { UIView *_container; UIViewController *_from, *_to; NSMutableArray *_alongside, *_after, *_changes; BOOL _ran; }
+@implementation SIMTransitionCoordinator { UIView *_container; UIViewController *_from, *_to; NSMutableArray *_alongside, *_after, *_changes; BOOL _ran, _ended; SIMTransitionCoordinator *_outer; }
 @synthesize initiallyInteractive = _initiallyInteractive, interactive = _interactive, cancelled = _cancelled;
 static SIMTransitionCoordinator *gCoordinator;
 + (SIMTransitionCoordinator *)current { return gCoordinator; }
@@ -27,14 +27,22 @@ static SIMTransitionCoordinator *gCoordinator;
   c->_presentationStyle = UIModalPresentationNone;
   c->_targetTransform = CGAffineTransformIdentity;
   c->_alongside = [NSMutableArray new]; c->_after = [NSMutableArray new];
+  // A page that is being presented can hold a navigation controller, which starts a transition of its own inside this one.
+  SIMTransitionCoordinator *o = gCoordinator;
+  while (o && (o->_ended || o->_container == container)) o = o->_outer;  // one that was cut short doesn't stay
+  c->_outer = o;
   return gCoordinator = c;
 }
 - (BOOL)concerns:(UIViewController *)vc {
   for (UIViewController *v = vc; v; v = v.parentViewController) if (v == _from || v == _to || v == _from.navigationController || v == _to.navigationController) return YES;
   return NO;
 }
++ (SIMTransitionCoordinator *)currentFor:(UIViewController *)vc {
+  for (SIMTransitionCoordinator *c = gCoordinator; c; c = c->_outer) if (!c->_ended && [c concerns:vc]) return c;
+  return nil;
+}
 - (void)run { _ran = YES; for (void (^b)(id) in [_alongside copy]) b(self); [_alongside removeAllObjects]; }
-- (void)end { if (gCoordinator == self) gCoordinator = nil; NSArray *all = [_after copy]; [_after removeAllObjects]; for (void (^b)(id) in all) b(self); }
+- (void)end { _ended = YES; while (gCoordinator && gCoordinator->_ended) gCoordinator = gCoordinator->_outer; NSArray *all = [_after copy]; [_after removeAllObjects]; for (void (^b)(id) in all) b(self); }
 - (BOOL)animateAlongsideTransition:(void (^)(id<UIViewControllerTransitionCoordinatorContext>))animation completion:(void (^)(id<UIViewControllerTransitionCoordinatorContext>))completion {
   if (completion) [_after addObject:[completion copy]];
   if (animation && !_ran) [_alongside addObject:[animation copy]];
@@ -811,7 +819,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 }
 - (UISheetPresentationController *)sheetPresentationController { UIPresentationController *c = self.presentationController; return [c isKindOfClass:[UISheetPresentationController class]] ? (id)c : nil; }
 - (UIPopoverPresentationController *)popoverPresentationController { UIPresentationController *c = self.presentationController; return [c isKindOfClass:[UIPopoverPresentationController class]] ? (id)c : nil; }
-- (id<UIViewControllerTransitionCoordinator>)transitionCoordinator { SIMTransitionCoordinator *c = SIMTransitionCoordinator.current; return [c concerns:self] ? c : nil; }
+- (id<UIViewControllerTransitionCoordinator>)transitionCoordinator { return [SIMTransitionCoordinator currentFor:self]; }
 @end
 
 static UIModalPresentationStyle Resolve(UIViewController *vc, UIPresentationController *c, UITraitCollection *t) {

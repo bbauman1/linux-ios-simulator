@@ -745,6 +745,13 @@ void SIMUpdateStaleProperties(void) {
   }];
 }
 - (void)traitCollectionDidChange:(UITraitCollection *)old {}
+// As on iOS, for a debugger: every view below this one.
+- (NSString *)recursiveDescription {
+  NSMutableString *t = [NSMutableString stringWithFormat:@"<%@: %p; frame = %@%@%@%@>", self.class, self, NSStringFromCGRect(self.frame), self.hidden ? @"; hidden" : @"",
+      self.alpha < 1 ? [NSString stringWithFormat:@"; alpha = %g", self.alpha] : @"", self.backgroundColor ? [NSString stringWithFormat:@"; backgroundColor = %@", [self.backgroundColor resolvedColorWithTraitCollection:self.traitCollection]] : @""];
+  for (UIView *v in _subviews) [t appendFormat:@"\n   | %@", [[v recursiveDescription] stringByReplacingOccurrencesOfString:@"\n" withString:@"\n   | "]];
+  return t;
+}
 - (void)simTextSizeChanged {}
 
 #pragma mark Interactions

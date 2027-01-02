@@ -1858,7 +1858,9 @@ static const char kAsksForTools;
   CGFloat bar = Glass() ? PadToolbar() && _toolbar.simFloats ? 44 : 48 : ToolbarHeight();
   if (!Glass() && SIMIsPad() && tools && !tabs) under = MIN(under, 20);  // measured on iOS 18.0; pages still keep the whole of it free
   if (_toolbar.simFloats) under = under > 0 ? PadToolbar() ? 20 : 28 : 16;
-  _toolbar.frame = CGRectMake(0, self.view.bounds.size.height - (tools ? under + bar : -1), w, bar);
+  CGRect place = CGRectMake(0, self.view.bounds.size.height - (tools ? under + bar : -1), w, bar);
+  if (place.origin.y != _toolbar.frame.origin.y) [_toolbar setNeedsLayout];  // how far its background goes on below depends on where it is
+  _toolbar.frame = place;
   if (SIMIsPad() && !Glass()) _toolbar.simClear = !s || s.contentSize.height - s.contentOffset.y <= s.bounds.size.height - s.adjustedContentInset.bottom + 0.5;
   _navigationBar.frame = CGRectMake(0, _navigationBarHidden ? -fixed - MAX(0, top) : top, w, fixed + shown);
   // Pulling past the top makes room for the title, not for the field.
