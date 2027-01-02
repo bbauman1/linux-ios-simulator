@@ -5,3 +5,4 @@ extension CGImage: @unchecked Sendable {}
 extension CGColor: @unchecked Sendable {}
 extension CGPath: @unchecked Sendable {}
 extension CGGradient: @unchecked Sendable {}
+extension CGColorSpace: @unchecked Sendable {}

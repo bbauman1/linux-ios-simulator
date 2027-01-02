@@ -41,3 +41,5 @@ extension URLResponse: @unchecked Sendable {}
 extension URLSession: @unchecked Sendable {}
 extension URLSessionConfiguration: @unchecked Sendable {}
 extension URLSessionTask: @unchecked Sendable {}
+extension URLSessionTaskMetrics: @unchecked Sendable {}
+extension URLSessionTaskTransactionMetrics: @unchecked Sendable {}
