@@ -111,7 +111,9 @@
    "sha": "b9d76270ead65ad5c31802e53f44460fda7f25ed",
    "title": "Released windows, reloaded rows and number casts as on iOS, and taps right after launch",
    "body": "Fixes found by running the examples of SwiftEntryKit and SkeletonView page by page.\n\n- **Numbers from UIKit** reach Swift as `NSNumber`, as on iOS, so they can be cast to any number type. Apps that read the keyboard's animation curve with `as! UInt` crashed before.\n- **Windows that are released** tell their page that it disappears. Banner libraries give the status bar back there. Measured on iOS 18.0 and 27.2: hiding a window, or taking its scene, says nothing.\n- **Closed windows leave memory.** UIKit kept the last key window alive by mistake (`__weak A *a, *b` makes only the first one weak).\n- **reloadData** leaves the old rows, headers and items in the view until the next layout, and they hear `prepareForReuse` while still inside. A table's `visibleCells` are the new rows at once. All measured on both versions.\n- **Taps right after launch:** SwiftUI apps lost a press in their first 30 ms, because they became active in the middle of it. They now become active when the finger comes down. This also made `03-contacts-swiftui` stop in the merge checks on a fast machine.\n\nTests: 2875 checks in Objective-C and 89 Swift programs pass, with new ones for each point.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
-   "since": 1798862756.390234
+   "since": 1798862756.390234,
+   "ok": "b9d76270ead65ad5c31802e53f44460fda7f25ed",
+   "on": "575dfba52efc76ab2c75de0c018401f9b2d5a293"
   },
   {
    "pr": 1000297,
@@ -162,23 +164,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798863879.843607,
-  "beat": 1798863879.8436072
+  "since": 1798863892.7680838,
+  "beat": 1798863892.7680838
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "8760acec",
-   "kind": "check",
-   "prs": [
-    1000296
-   ],
-   "shas": [
-    "b9d76270ead65ad5c31802e53f44460fda7f25ed"
-   ],
-   "since": 1798862766.2332885,
-   "beat": 1798863861.9761088
-  },
   {
    "by": "a71a6476",
    "kind": "check",
