@@ -63,6 +63,8 @@ public struct URLUbiquitousItemDownloadingStatus: RawRepresentable, Hashable, Se
 extension URLResourceValues {
   public var ubiquitousItemDownloadingStatus: URLUbiquitousItemDownloadingStatus? { nil }
   public var ubiquitousItemIsShared: Bool? { nil }
+  public var ubiquitousItemDownloadRequested: Bool? { nil }
+  public var ubiquitousItemContainerDisplayName: String? { nil }
   public var ubiquitousItemIsDownloading: Bool? { nil }
   public var ubiquitousItemIsUploaded: Bool? { nil }
   public var ubiquitousItemIsUploading: Bool? { nil }
