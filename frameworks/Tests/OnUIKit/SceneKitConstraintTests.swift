@@ -62,6 +62,16 @@ final class Watcher: NSObject, SCNAvoidOccluderConstraintDelegate {
     let zoom = CABasicAnimation(keyPath: "fieldOfView"); (zoom.fromValue, zoom.toValue, zoom.duration, zoom.repeatCount) = (60, 20, 1, .infinity); front.camera?.addAnimation(zoom, forKey: "zoom"); clock(0.5); let wide = SCNMatrix4MakeScale(1, 1, 1).m11; check(wide == 1 && abs(1 / front.camera!.projectionTransform.m22 - tan(Float(20) * .pi / 180)) < 0.05, "half way in: \(front.camera!.projectionTransform.m22)")
     let mover = CABasicAnimation(keyPath: "position.x"); (mover.fromValue, mover.toValue, mover.duration) = (0, 10, 10); let car = SCNNode(); scene.rootNode.addChildNode(car); car.addAnimation(mover, forKey: "drive"); clock(1); car.pauseAnimation(forKey: "drive"); clock(3); near(car.presentation.position, 1, 0, 0, "a node's animation paused", 0.1)
     check(car.isAnimationPaused(forKey: "drive"), "known"); car.resumeAnimation(forKey: "drive"); clock(1); near(car.presentation.position, 2, 0, 0, "and resumed", 0.1)
+    // Shapes whose size moves. A view from in front of the ball: its edge lies beside the middle, or not.
+    glow.diffuse.removeAllAnimations(); glow.diffuse.contents = UIColor.red; front.camera?.removeAllAnimations(); front.camera?.usesOrthographicProjection = true; front.camera?.orthographicScale = 2; let orb = thing.geometry as! SCNSphere
+    func width() -> Int { let image = r.snapshot(atTime: 0, with: CGSize(width: 40, height: 40), antialiasingMode: .none).cgImage!; var b = [UInt8](repeating: 0, count: 6400)
+      b.withUnsafeMutableBytes { CGContext(data: $0.baseAddress, width: 40, height: 40, bitsPerComponent: 8, bytesPerRow: 160, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.draw(image, in: CGRect(x: 0, y: 0, width: 40, height: 40)) }
+      return (0..<40).filter { b[20 * 160 + $0 * 4] > 200 && b[20 * 160 + $0 * 4 + 1] < 60 }.count }
+    func about(_ n: Int, _ what: String) { let w = width(); check(abs(w - n) <= 2, "\(what): \(w) pixels, not \(n)") }
+    about(20, "a ball of radius 1"); let grow = CABasicAnimation(keyPath: "radius"); (grow.fromValue, grow.toValue, grow.duration) = (0.5, 1.5, 2); orb.addAnimation(grow, forKey: "grow"); about(10, "animated, at its start"); clock(1); about(20, "half way"); clock(0.9); about(29, "near its end"); same(orb.radius, 1, "its own radius stays"); clock(0.2); about(20, "after its end")
+    let wide2 = CABasicAnimation(keyPath: "geometry.radius"); (wide2.fromValue, wide2.toValue, wide2.duration) = (0.5, 0.5, 1); thing.addAnimation(wide2, forKey: nil); about(10, "through the node's path"); orb.removeAllAnimations(); about(20, "taken away")
+    SCNTransaction.begin(); SCNTransaction.animationDuration = 2; orb.radius = 0.5; let box = SCNBox(width: 2, height: 2, length: 2, chamferRadius: 0); SCNTransaction.commit(); about(20, "a transaction at its start"); clock(1.999); about(10, "and at its end"); thing.geometry = box; box.materials = [glow]; about(20, "a new shape has its size at once")
+    box.widthSegmentCount = 3; same((box.copy() as! SCNBox).widthSegmentCount, 3, "a copy keeps its segments"); check(scene.rootNode.contains(thing) && !thing.contains(scene.rootNode), "a node below another")
     finish("SceneKit constraints")
   }
 }

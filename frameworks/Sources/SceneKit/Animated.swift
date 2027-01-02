@@ -36,6 +36,11 @@ public final class _SCNMoves {
   }
   func remove(_ key: String?) { all.removeAll { key == nil || $0.key == key }; Changes.note() }
   var keys: [String] { all.map(\.key) }
+  /// What the animations are for, such as "radius"
+  var paths: [String] {
+    func inside(_ a: CAAnimation) -> [String] { (a as? CAAnimationGroup)?.animations?.flatMap(inside) ?? (a as? CAPropertyAnimation)?.keyPath.map { [$0] } ?? [] }
+    return all.isEmpty ? [] : all.flatMap { inside($0.playing.animation) }
+  }
   func find(_ key: String) -> CAAnimation? { all.first { $0.key == key }?.playing.animation }
   func pause(_ key: String, _ stop: Bool) {
     guard let i = all.firstIndex(where: { $0.key == key }), (all[i].held != nil) != stop else { return }; let now = CACurrentMediaTime()
@@ -71,6 +76,9 @@ extension SCNMaterialProperty: _SCNAnimated {}
 extension SCNMaterial: _SCNAnimated {}
 extension SCNLight: _SCNAnimated {}
 extension SCNCamera: _SCNAnimated {}
+extension SCNGeometry: _SCNAnimated {}
+extension SCNConstraint: _SCNAnimated {}
+extension SCNParticleSystem: _SCNAnimated {}
 
 extension SCNMaterial {
   func part(_ name: Substring) -> SCNMaterialProperty? {
@@ -89,6 +97,9 @@ extension SCNNode {
     if let p = rest("camera."), let camera { return (camera, p) }
     if let p = rest("geometry.firstMaterial."), let m = geometry?.firstMaterial { return (m, p) }
     if let p = rest("geometry.materials["), let end = p.firstIndex(of: "]"), let i = Int(p[..<end]), let all = geometry?.materials, all.indices.contains(i) { return (all[i], String(p[end...].dropFirst(2))) }
+    if let p = rest("geometry."), let geometry { return (geometry, p) }
+    if let p = rest("constraints["), let end = p.firstIndex(of: "]"), let i = Int(p[..<end]), let constraints, constraints.indices.contains(i) { return (constraints[i], String(p[end...].dropFirst(2))) }
+    if let p = rest("particleSystems["), let end = p.firstIndex(of: "]"), let i = Int(p[..<end]), let particleSystems, particleSystems.indices.contains(i) { return (particleSystems[i], String(p[end...].dropFirst(2))) }
     return nil
   }
   open func animation(forKey key: String) -> CAAnimation? { animations(key).first }

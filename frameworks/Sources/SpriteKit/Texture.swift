@@ -130,6 +130,12 @@ open class SKTextureAtlas: NSObject {
       if let known = all[atlas]?[name], known.scale >= image.scale { continue }
       all[atlas, default: [:]][name] = image
     }
+    // Atlases in an asset catalog. A folder with a namespace puts its name in front of the image's.
+    let index = Bundle.main.bundlePath + "/Assets.simassets/index.json"
+    let compiled = FileManager.default.contents(atPath: index).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+    for (atlas, names) in compiled?["atlases"] as? [String: [String]] ?? [:] {
+      for name in names { if let image = UIImage(named: name) { all[atlas, default: [:]][(name as NSString).lastPathComponent] = image } }
+    }
     return all
   }()
 }

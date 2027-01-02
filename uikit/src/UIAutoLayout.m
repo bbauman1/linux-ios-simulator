@@ -679,7 +679,31 @@ static CGPoint OffPixel(UIView *root) {
   NSLayoutAttribute _attribute;
 }
 @end
-static id Anchor(Class c, id item, NSLayoutAttribute a) { NSLayoutAnchor *x = [c new]; x->_item = item; x->_attribute = a; return x; }
+/// The anchors of a view that somebody still holds: asking twice gives the same one, which SnapKit counts on.
+@interface SIMAnchors : NSObject {
+ @public
+  __weak NSLayoutAnchor *_held[NSLayoutAttributeCenterYWithinMargins + 1];
+}
+@end
+@implementation SIMAnchors
+@end
+static id Anchor(Class c, id item, NSLayoutAttribute a) {
+  static char key;
+  SIMAnchors *all = objc_getAssociatedObject(item, &key);
+  if (!all) objc_setAssociatedObject(item, &key, all = [SIMAnchors new], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  NSLayoutAnchor *x = all->_held[a];
+  if (!x) x = [c new], x->_item = item, x->_attribute = a, all->_held[a] = x;
+  return x;
+}
+static id AnchorOf(id item, NSLayoutAttribute a) {
+  if (!item || a == NSLayoutAttributeNotAnAttribute) return nil;
+  if (a == NSLayoutAttributeWidth || a == NSLayoutAttributeHeight) return Anchor([NSLayoutDimension class], item, a);
+  return Anchor(Upright(a) ? [NSLayoutYAxisAnchor class] : [NSLayoutXAxisAnchor class], item, a);
+}
+@implementation NSLayoutConstraint (SIMAnchors)
+- (NSLayoutAnchor *)firstAnchor { return AnchorOf(self.firstItem, self.firstAttribute); }
+- (NSLayoutAnchor *)secondAnchor { return AnchorOf(self.secondItem, self.secondAttribute); }
+@end
 // The distance is the size of a guide between the two.
 static NSLayoutDimension *Between(NSLayoutAnchor *a, NSLayoutAnchor *b, BOOL side) {
   UIView *v = ViewOf(a->_item), *w = ViewOf(b->_item), *up = v;

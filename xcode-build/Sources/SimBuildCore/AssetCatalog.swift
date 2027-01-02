@@ -80,6 +80,8 @@ public struct CompiledAssets: Codable, Equatable {
     public var colors: [String: [ColorVariant]] = [:]
     public var data: [String: [DataItem]] = [:]
     public var textures: [String: [Texture]] = [:]
+    /// The names of the images in each sprite atlas. They are in `images` too.
+    public var atlases: [String: [String]] = [:]
     public var appIcons: [String: Image] = [:]
     /// Names from the build settings.
     public var appIcon: String?
@@ -132,9 +134,10 @@ final class AssetCatalogCompiler {
             case "colorset": store(colors(path), key, in: \.colors, path)
             case "dataset": store(data(path), key, in: \.data, path)
             case "textureset", "cubetextureset": store(textures(path), key, in: \.textures, path)
-            case "":
-                let properties = contents(path)["properties"] as? [String: Any]
-                visit(path, namespace: properties?["provides-namespace"] as? Bool == true ? namespace + name + "/" : namespace)
+            case "", "spriteatlas":
+                let properties = contents(path)["properties"] as? [String: Any], before = Set(assets.images.keys)
+                visit(path, namespace: properties?["provides-namespace"] as? Bool == true ? key + "/" : namespace)
+                if name.pathExtension == "spriteatlas" { assets.atlases[name.deletingPathExtension] = assets.images.keys.filter { !before.contains($0) }.sorted() }
             default: 
                 if Self.known.contains(name.pathExtension) { warn(".\(name.pathExtension) assets are not compiled yet", path) }
                 // Any other extension is part of a folder's name.
@@ -143,7 +146,7 @@ final class AssetCatalogCompiler {
         }
     }
 
-    private static let known: Set<String> = ["spriteatlas", "launchimage", "stickerpack", "sticker", "stickersequence",
+    private static let known: Set<String> = ["launchimage", "stickerpack", "sticker", "stickersequence",
         "stickersiconset", "iconset", "imagestack", "brandassets", "complicationset",
         "arresourcegroup", "arreferenceimage", "gcdashboardimage", "watchface"]
 

@@ -100,6 +100,8 @@ let clock = unsafeBitCast(dlsym(nil, "SIMHostAdvance"), to: (@convention(c) (Dou
       scene.addParticleSystem(fire, transform: SCNMatrix4Identity); go(0.05); c = color(0, 0); check(c[0] > 150 && c[1] < 120, "red at first: \(c)"); go(0.45); c = color(1.5, 0); check(c[1] > 200 && c[0] < 60, "twice as large and green: \(c)")
     } else { check(false, "reads the file") }
     check(SCNParticleSystem(named: "missing", inDirectory: nil) == nil, "no such file")
+    clear(); let few = SCNParticleSystem(); (few.birthRate, few.particleSize, few.particleVelocity, few.particleLifeSpan) = (0, 0.5, 2, 2); let more = CABasicAnimation(keyPath: "birthRate"); (more.fromValue, more.toValue, more.duration) = (20, 20, 1)
+    few.addAnimation(more, forKey: "more"); scene.addParticleSystem(few, transform: SCNMatrix4Identity); go(0.9); check(lit() > 50, "an animation makes particles: \(lit())"); same(few.birthRate, 0, "its own value stays"); go(3); same(lit(), 0, "none after its end")
     finish("SceneKit particles")
   }
 }

@@ -17,8 +17,16 @@ struct ScriptSpec: Codable {
 /// The steps that a build plan runs through `simbuild tool`.
 public enum ToolSteps {
     public static func copy(_ source: String, to destination: String, stamp: String) throws {
-        try sync(source, destination)
+        // Swift reads headers as plain C where there is no Objective-C, and plain C doesn't know `@import`.
+        if source.hasSuffix(".h"), let text = try? String(contentsOfFile: source, encoding: .utf8), text.contains("@import") {
+            try FileManager.default.createDirectory(atPath: (destination as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+            if (try? FileManager.default.destinationOfSymbolicLink(atPath: destination)) != nil { try FileManager.default.removeItem(atPath: destination) }
+            try Files.writeIfChanged(Data(importsForObjectiveC(text).utf8), to: destination)
+        } else { try sync(source, destination) }
         try touch(stamp)
+    }
+    static func importsForObjectiveC(_ text: String) -> String {
+        text.replacing(#/(?m)^[ \t]*@import[ \t]+[\w.]+[ \t]*;[^\n]*$/#) { "#ifdef __OBJC__\n\($0.output)\n#endif" }
     }
 
     public static func copyResources(list: String, stamp: String) throws {

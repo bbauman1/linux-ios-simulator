@@ -145,6 +145,25 @@ extension NSDictionary {
   }
   public func write(to url: URL) throws { try PropertyListSerialization.data(fromPropertyList: self, format: .xml, options: 0).write(to: url, options: .atomic) }
 }
+/// What `attributesOfItem(atPath:)` says, for code that takes it as an NSDictionary.
+extension NSDictionary {
+  private func file<T>(_ key: FileAttributeKey, _ type: T.Type = T.self) -> T? { (self[key.rawValue] ?? self[key]) as? T }
+  private func number(_ key: FileAttributeKey) -> NSNumber? { let v = self[key.rawValue] ?? self[key]; return v as? NSNumber ?? (v as? Bool).map { NSNumber(value: $0) } }
+  public func fileSize() -> UInt64 { number(.size)?.uint64Value ?? 0 }
+  public func fileType() -> String? { file(.type) ?? file(.type, FileAttributeType.self)?.rawValue }
+  public func fileCreationDate() -> Date? { file(.creationDate) }
+  public func fileModificationDate() -> Date? { file(.modificationDate) }
+  public func filePosixPermissions() -> Int { number(.posixPermissions)?.intValue ?? 0 }
+  public func fileSystemNumber() -> Int { number(.systemNumber)?.intValue ?? 0 }
+  public func fileSystemFileNumber() -> Int { number(.systemFileNumber)?.intValue ?? 0 }
+  public func fileOwnerAccountID() -> NSNumber? { number(.ownerAccountID) }
+  public func fileOwnerAccountName() -> String? { file(.ownerAccountName) }
+  public func fileGroupOwnerAccountID() -> NSNumber? { number(.groupOwnerAccountID) }
+  public func fileGroupOwnerAccountName() -> String? { file(.groupOwnerAccountName) }
+  public func fileIsImmutable() -> Bool { number(.immutable)?.boolValue ?? false }
+  public func fileIsAppendOnly() -> Bool { number(.appendOnly)?.boolValue ?? false }
+  public func fileExtensionHidden() -> Bool { number(.extensionHidden)?.boolValue ?? false }
+}
 private func asObject(_ key: Any) -> NSObject { key as? NSObject ?? (key as! AnyHashable as NSObject) }
 #endif
 

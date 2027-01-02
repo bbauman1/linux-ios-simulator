@@ -215,6 +215,42 @@ open class SCNGeometry: NSObject, NSCopying {
 
   func build(_ mesh: Mesh) {}
   final func reshape() { made = nil; Changes.note() }
+
+  /// A length of a shape, such as the radius of a ball, that animations and transactions can move
+  struct Size {
+    let get: () -> CGFloat, set: (CGFloat) -> Void
+    init?<T: SCNGeometry>(_ shape: T, _ path: ReferenceWritableKeyPath<T, CGFloat>?) { guard let path else { return nil }; get = { shape[keyPath: path] }; set = { shape[keyPath: path] = $0 } }
+  }
+  func size(_ name: String) -> Size? { nil }
+  public let _moves = _SCNMoves([:], rest: true)
+  private var tweens = Tweens(), resizing: Set<String> = [], trying = false, drawn = false, between: (sizes: [CGFloat], mesh: Mesh)?
+  final func resized(_ name: String, _ old: CGFloat) {
+    if trying { return }
+    // A shape that nobody has seen yet gets its size at once.
+    if drawn { let now = seen(name, old); tweens.change(name, from: SIMD4(repeating: Float(now))); resizing.insert(name) }
+    reshape()
+  }
+  private func seen(_ name: String, _ model: CGFloat, at time: Double = CACurrentMediaTime()) -> CGFloat {
+    CGFloat(_moves.seen(name, tweens.seen(name, SIMD4(repeating: Float(model)), at: time), at: time).x)
+  }
+  func moving(at time: Double) -> Bool {
+    let a = tweens.active(at: time), b = _moves.active(at: time)
+    if !a { resizing = [] }
+    return a || b
+  }
+  /// The shape as it looks now, while its sizes may be on their way.
+  func mesh(at time: Double) -> Mesh {
+    drawn = true
+    let names = resizing.union(_moves.paths).sorted().filter { size($0) != nil }; if names.isEmpty { between = nil; return mesh }
+    let model = names.map { size($0)!.get() }, now = zip(names, model).map { max(0, seen($0, $1, at: time)) }
+    if now == model { return mesh }
+    if let between, between.sizes == now { return between.mesh }
+    trying = true; defer { trying = false }
+    for (name, value) in zip(names, now) { size(name)!.set(value) }
+    let new = Mesh(); build(new)
+    for (name, value) in zip(names, model) { size(name)!.set(value) }
+    between = (now, new); return new
+  }
   var mesh: Mesh {
     let changes = given?.elements.reduce(0) { $0 + $1.changes } ?? 0
     if let made, madeFrom == changes { return made }
@@ -264,16 +300,17 @@ open class SCNLevelOfDetail: NSObject {
 // MARK: Basic shapes
 
 open class SCNPlane: SCNGeometry {
-  open var width: CGFloat = 1 { didSet { reshape() } }
-  open var height: CGFloat = 1 { didSet { reshape() } }
-  open var cornerRadius: CGFloat = 0 { didSet { reshape() } }
+  open var width: CGFloat = 1 { didSet { resized("width", oldValue) } }
+  open var height: CGFloat = 1 { didSet { resized("height", oldValue) } }
+  open var cornerRadius: CGFloat = 0 { didSet { resized("cornerRadius", oldValue) } }
+  override func size(_ name: String) -> Size? { Size(self, ["width": \.width, "height": \.height, "cornerRadius": \.cornerRadius][name]) }
   open var widthSegmentCount = 1 { didSet { reshape() } }
   open var heightSegmentCount = 1 { didSet { reshape() } }
   open var cornerSegmentCount = 10 { didSet { reshape() } }
   public override init() { super.init() }
   public convenience init(width: CGFloat, height: CGFloat) { self.init(); (self.width, self.height) = (width, height) }
   public required init?(coder: NSCoder) { nil }
-  override func duplicate() -> SCNGeometry { let c = SCNPlane(width: width, height: height); (c.cornerRadius, c.widthSegmentCount, c.heightSegmentCount) = (cornerRadius, widthSegmentCount, heightSegmentCount); return c.taking(self) }
+  override func duplicate() -> SCNGeometry { let c = SCNPlane(width: width, height: height); (c.cornerRadius, c.widthSegmentCount, c.heightSegmentCount, c.cornerSegmentCount) = (cornerRadius, widthSegmentCount, heightSegmentCount, cornerSegmentCount); return c.taking(self) }
   override func build(_ m: Mesh) {
     let w = Float(width), h = Float(height), r = min(Float(cornerRadius), w / 2, h / 2), n = SIMD3<Float>(0, 0, 1); m.part()
     guard r > 0 else { return m.net(max(widthSegmentCount, 1), max(heightSegmentCount, 1)) { u, v in (SIMD3((u - 0.5) * w, (0.5 - v) * h, 0), n, SIMD2(u, v)) } }
@@ -287,10 +324,11 @@ open class SCNPlane: SCNGeometry {
 }
 
 open class SCNBox: SCNGeometry {
-  open var width: CGFloat = 1 { didSet { reshape() } }
-  open var height: CGFloat = 1 { didSet { reshape() } }
-  open var length: CGFloat = 1 { didSet { reshape() } }
-  open var chamferRadius: CGFloat = 0 { didSet { reshape() } }
+  open var width: CGFloat = 1 { didSet { resized("width", oldValue) } }
+  open var height: CGFloat = 1 { didSet { resized("height", oldValue) } }
+  open var length: CGFloat = 1 { didSet { resized("length", oldValue) } }
+  open var chamferRadius: CGFloat = 0 { didSet { resized("chamferRadius", oldValue) } }
+  override func size(_ name: String) -> Size? { Size(self, ["width": \.width, "height": \.height, "length": \.length, "chamferRadius": \.chamferRadius][name]) }
   open var widthSegmentCount = 1 { didSet { reshape() } }
   open var heightSegmentCount = 1 { didSet { reshape() } }
   open var lengthSegmentCount = 1 { didSet { reshape() } }
@@ -298,7 +336,10 @@ open class SCNBox: SCNGeometry {
   public override init() { super.init() }
   public convenience init(width: CGFloat, height: CGFloat, length: CGFloat, chamferRadius: CGFloat) { self.init(); (self.width, self.height, self.length, self.chamferRadius) = (width, height, length, chamferRadius) }
   public required init?(coder: NSCoder) { nil }
-  override func duplicate() -> SCNGeometry { SCNBox(width: width, height: height, length: length, chamferRadius: chamferRadius).taking(self) }
+  override func duplicate() -> SCNGeometry {
+    let c = SCNBox(width: width, height: height, length: length, chamferRadius: chamferRadius)
+    (c.widthSegmentCount, c.heightSegmentCount, c.lengthSegmentCount, c.chamferSegmentCount) = (widthSegmentCount, heightSegmentCount, lengthSegmentCount, chamferSegmentCount); return c.taking(self)
+  }
   /// Front, right, back, left, top, bottom.
   override func build(_ m: Mesh) {
     let half = SIMD3(Float(width), Float(height), Float(length)) / 2, r = max(0, min(Float(chamferRadius), half.min())), inner = half - r
@@ -328,14 +369,15 @@ open class SCNBox: SCNGeometry {
 }
 
 open class SCNPyramid: SCNGeometry {
-  open var width: CGFloat = 1 { didSet { reshape() } }
-  open var height: CGFloat = 1 { didSet { reshape() } }
-  open var length: CGFloat = 1 { didSet { reshape() } }
+  open var width: CGFloat = 1 { didSet { resized("width", oldValue) } }
+  open var height: CGFloat = 1 { didSet { resized("height", oldValue) } }
+  open var length: CGFloat = 1 { didSet { resized("length", oldValue) } }
+  override func size(_ name: String) -> Size? { Size(self, ["width": \.width, "height": \.height, "length": \.length][name]) }
   open var widthSegmentCount = 1, heightSegmentCount = 1, lengthSegmentCount = 1
   public override init() { super.init() }
   public convenience init(width: CGFloat, height: CGFloat, length: CGFloat) { self.init(); (self.width, self.height, self.length) = (width, height, length) }
   public required init?(coder: NSCoder) { nil }
-  override func duplicate() -> SCNGeometry { SCNPyramid(width: width, height: height, length: length).taking(self) }
+  override func duplicate() -> SCNGeometry { let c = SCNPyramid(width: width, height: height, length: length); (c.widthSegmentCount, c.heightSegmentCount, c.lengthSegmentCount) = (widthSegmentCount, heightSegmentCount, lengthSegmentCount); return c.taking(self) }
   /// It stands on the ground: its origin is the middle of its base.
   override func build(_ m: Mesh) {
     let w = Float(width) / 2, l = Float(length) / 2, top = SIMD3<Float>(0, Float(height), 0), base: [SIMD3<Float>] = [[-w, 0, l], [w, 0, l], [w, 0, -l], [-w, 0, -l]]
@@ -348,7 +390,8 @@ open class SCNPyramid: SCNGeometry {
 }
 
 open class SCNSphere: SCNGeometry {
-  open var radius: CGFloat = 0.5 { didSet { reshape() } }
+  open var radius: CGFloat = 0.5 { didSet { resized("radius", oldValue) } }
+  override func size(_ name: String) -> Size? { Size(self, ["radius": \.radius][name]) }
   open var isGeodesic = false { didSet { reshape() } }
   open var segmentCount = 48 { didSet { reshape() } }
   public override init() { super.init() }
@@ -365,14 +408,15 @@ open class SCNSphere: SCNGeometry {
 }
 
 open class SCNCylinder: SCNGeometry {
-  open var radius: CGFloat = 0.5 { didSet { reshape() } }
-  open var height: CGFloat = 1 { didSet { reshape() } }
+  open var radius: CGFloat = 0.5 { didSet { resized("radius", oldValue) } }
+  open var height: CGFloat = 1 { didSet { resized("height", oldValue) } }
+  override func size(_ name: String) -> Size? { Size(self, ["radius": \.radius, "height": \.height][name]) }
   open var radialSegmentCount = 48 { didSet { reshape() } }
   open var heightSegmentCount = 1 { didSet { reshape() } }
   public override init() { super.init() }
   public convenience init(radius: CGFloat, height: CGFloat) { self.init(); (self.radius, self.height) = (radius, height) }
   public required init?(coder: NSCoder) { nil }
-  override func duplicate() -> SCNGeometry { let c = SCNCylinder(radius: radius, height: height); c.radialSegmentCount = radialSegmentCount; return c.taking(self) }
+  override func duplicate() -> SCNGeometry { let c = SCNCylinder(radius: radius, height: height); (c.radialSegmentCount, c.heightSegmentCount) = (radialSegmentCount, heightSegmentCount); return c.taking(self) }
   /// Side, top, bottom.
   override func build(_ m: Mesh) { barrel(m, Float(radius), Float(radius), Float(height), radialSegmentCount, heightSegmentCount) }
 }
@@ -387,28 +431,30 @@ private func barrel(_ m: Mesh, _ top: Float, _ bottom: Float, _ h: Float, _ arou
 }
 
 open class SCNCone: SCNGeometry {
-  open var topRadius: CGFloat = 0 { didSet { reshape() } }
-  open var bottomRadius: CGFloat = 0.5 { didSet { reshape() } }
-  open var height: CGFloat = 1 { didSet { reshape() } }
+  open var topRadius: CGFloat = 0 { didSet { resized("topRadius", oldValue) } }
+  open var bottomRadius: CGFloat = 0.5 { didSet { resized("bottomRadius", oldValue) } }
+  open var height: CGFloat = 1 { didSet { resized("height", oldValue) } }
+  override func size(_ name: String) -> Size? { Size(self, ["topRadius": \.topRadius, "bottomRadius": \.bottomRadius, "height": \.height][name]) }
   open var radialSegmentCount = 48 { didSet { reshape() } }
   open var heightSegmentCount = 1 { didSet { reshape() } }
   public override init() { super.init() }
   public convenience init(topRadius: CGFloat, bottomRadius: CGFloat, height: CGFloat) { self.init(); (self.topRadius, self.bottomRadius, self.height) = (topRadius, bottomRadius, height) }
   public required init?(coder: NSCoder) { nil }
-  override func duplicate() -> SCNGeometry { let c = SCNCone(topRadius: topRadius, bottomRadius: bottomRadius, height: height); c.radialSegmentCount = radialSegmentCount; return c.taking(self) }
+  override func duplicate() -> SCNGeometry { let c = SCNCone(topRadius: topRadius, bottomRadius: bottomRadius, height: height); (c.radialSegmentCount, c.heightSegmentCount) = (radialSegmentCount, heightSegmentCount); return c.taking(self) }
   override func build(_ m: Mesh) { barrel(m, Float(topRadius), Float(bottomRadius), Float(height), radialSegmentCount, heightSegmentCount) }
 }
 
 open class SCNTube: SCNGeometry {
-  open var innerRadius: CGFloat = 0.25 { didSet { reshape() } }
-  open var outerRadius: CGFloat = 0.5 { didSet { reshape() } }
-  open var height: CGFloat = 1 { didSet { reshape() } }
+  open var innerRadius: CGFloat = 0.25 { didSet { resized("innerRadius", oldValue) } }
+  open var outerRadius: CGFloat = 0.5 { didSet { resized("outerRadius", oldValue) } }
+  open var height: CGFloat = 1 { didSet { resized("height", oldValue) } }
+  override func size(_ name: String) -> Size? { Size(self, ["innerRadius": \.innerRadius, "outerRadius": \.outerRadius, "height": \.height][name]) }
   open var radialSegmentCount = 48 { didSet { reshape() } }
   open var heightSegmentCount = 1 { didSet { reshape() } }
   public override init() { super.init() }
   public convenience init(innerRadius: CGFloat, outerRadius: CGFloat, height: CGFloat) { self.init(); (self.innerRadius, self.outerRadius, self.height) = (innerRadius, outerRadius, height) }
   public required init?(coder: NSCoder) { nil }
-  override func duplicate() -> SCNGeometry { let c = SCNTube(innerRadius: innerRadius, outerRadius: outerRadius, height: height); c.radialSegmentCount = radialSegmentCount; return c.taking(self) }
+  override func duplicate() -> SCNGeometry { let c = SCNTube(innerRadius: innerRadius, outerRadius: outerRadius, height: height); (c.radialSegmentCount, c.heightSegmentCount) = (radialSegmentCount, heightSegmentCount); return c.taking(self) }
   /// Outside, inside, top, bottom.
   override func build(_ m: Mesh) {
     let h = Float(height), around = max(radialSegmentCount, 3), down = max(heightSegmentCount, 1)
@@ -420,15 +466,16 @@ open class SCNTube: SCNGeometry {
 }
 
 open class SCNCapsule: SCNGeometry {
-  open var capRadius: CGFloat = 0.5 { didSet { reshape() } }
-  open var height: CGFloat = 2 { didSet { reshape() } }
+  open var capRadius: CGFloat = 0.5 { didSet { resized("capRadius", oldValue) } }
+  open var height: CGFloat = 2 { didSet { resized("height", oldValue) } }
+  override func size(_ name: String) -> Size? { Size(self, ["capRadius": \.capRadius, "height": \.height][name]) }
   open var radialSegmentCount = 48 { didSet { reshape() } }
   open var heightSegmentCount = 1
   open var capSegmentCount = 24 { didSet { reshape() } }
   public override init() { super.init() }
   public convenience init(capRadius: CGFloat, height: CGFloat) { self.init(); (self.capRadius, self.height) = (capRadius, height) }
   public required init?(coder: NSCoder) { nil }
-  override func duplicate() -> SCNGeometry { SCNCapsule(capRadius: capRadius, height: height).taking(self) }
+  override func duplicate() -> SCNGeometry { let c = SCNCapsule(capRadius: capRadius, height: height); (c.radialSegmentCount, c.heightSegmentCount, c.capSegmentCount) = (radialSegmentCount, heightSegmentCount, capSegmentCount); return c.taking(self) }
   override func build(_ m: Mesh) {
     let r = Float(capRadius), h = Float(height), straight = max(h / 2 - r, 0), cap = max(capSegmentCount / 2, 2), rows = cap * 2 + 1; m.part()
     m.net(max(radialSegmentCount, 3), rows) { u, v in
@@ -440,14 +487,15 @@ open class SCNCapsule: SCNGeometry {
 }
 
 open class SCNTorus: SCNGeometry {
-  open var ringRadius: CGFloat = 0.5 { didSet { reshape() } }
-  open var pipeRadius: CGFloat = 0.25 { didSet { reshape() } }
+  open var ringRadius: CGFloat = 0.5 { didSet { resized("ringRadius", oldValue) } }
+  open var pipeRadius: CGFloat = 0.25 { didSet { resized("pipeRadius", oldValue) } }
+  override func size(_ name: String) -> Size? { Size(self, ["ringRadius": \.ringRadius, "pipeRadius": \.pipeRadius][name]) }
   open var ringSegmentCount = 48 { didSet { reshape() } }
   open var pipeSegmentCount = 24 { didSet { reshape() } }
   public override init() { super.init() }
   public convenience init(ringRadius: CGFloat, pipeRadius: CGFloat) { self.init(); (self.ringRadius, self.pipeRadius) = (ringRadius, pipeRadius) }
   public required init?(coder: NSCoder) { nil }
-  override func duplicate() -> SCNGeometry { SCNTorus(ringRadius: ringRadius, pipeRadius: pipeRadius).taking(self) }
+  override func duplicate() -> SCNGeometry { let c = SCNTorus(ringRadius: ringRadius, pipeRadius: pipeRadius); (c.ringSegmentCount, c.pipeSegmentCount) = (ringSegmentCount, pipeSegmentCount); return c.taking(self) }
   override func build(_ m: Mesh) {
     let ring = Float(ringRadius), pipe = Float(pipeRadius); m.part()
     m.net(max(ringSegmentCount, 3), max(pipeSegmentCount, 3)) { u, v in
@@ -460,11 +508,12 @@ open class SCNTorus: SCNGeometry {
 /// It goes on for ever, which here means a long way.
 open class SCNFloor: SCNGeometry {
   open var reflectivity: CGFloat = 0.25, reflectionFalloffStart: CGFloat = 0, reflectionFalloffEnd: CGFloat = 0, reflectionResolutionScaleFactor: CGFloat = 0.5, reflectionCategoryBitMask = -1
-  open var width: CGFloat = 0 { didSet { reshape() } }
-  open var length: CGFloat = 0 { didSet { reshape() } }
+  open var width: CGFloat = 0 { didSet { resized("width", oldValue) } }
+  open var length: CGFloat = 0 { didSet { resized("length", oldValue) } }
+  override func size(_ name: String) -> Size? { Size(self, ["width": \.width, "length": \.length][name]) }
   public override init() { super.init() }
   public required init?(coder: NSCoder) { nil }
-  override func duplicate() -> SCNGeometry { let c = SCNFloor(); (c.width, c.length, c.reflectivity) = (width, length, reflectivity); return c.taking(self) }
+  override func duplicate() -> SCNGeometry { let c = SCNFloor(); (c.width, c.length, c.reflectivity, c.reflectionFalloffStart, c.reflectionFalloffEnd, c.reflectionResolutionScaleFactor, c.reflectionCategoryBitMask) = (width, length, reflectivity, reflectionFalloffStart, reflectionFalloffEnd, reflectionResolutionScaleFactor, reflectionCategoryBitMask); return c.taking(self) }
   override func build(_ m: Mesh) {
     let w = width > 0 ? Float(width) : 2000, l = length > 0 ? Float(length) : 2000; m.part()
     m.net(1, 1) { u, v in let p = SIMD3((u - 0.5) * w, 0, (v - 0.5) * l); return (p, [0, 1, 0], width > 0 ? SIMD2(u, v) : SIMD2(p.x, p.z)) }
@@ -554,12 +603,13 @@ private func extrude(_ m: Mesh, _ path: CGPath, evenOdd: Bool, depth: Float, fla
 
 open class SCNShape: SCNGeometry {
   open var path: UIBezierPath? { didSet { reshape() } }
-  open var extrusionDepth: CGFloat = 1 { didSet { reshape() } }
+  open var extrusionDepth: CGFloat = 1 { didSet { resized("extrusionDepth", oldValue) } }
+  override func size(_ name: String) -> Size? { Size(self, ["extrusionDepth": \.extrusionDepth][name]) }
   open var chamferRadius: CGFloat = 0, chamferMode = SCNChamferMode.both, chamferProfile: UIBezierPath?
   public override init() { super.init() }
   public convenience init(path: UIBezierPath?, extrusionDepth: CGFloat) { self.init(); (self.path, self.extrusionDepth) = (path, extrusionDepth) }
   public required init?(coder: NSCoder) { nil }
-  override func duplicate() -> SCNGeometry { SCNShape(path: path, extrusionDepth: extrusionDepth).taking(self) }
+  override func duplicate() -> SCNGeometry { let c = SCNShape(path: path, extrusionDepth: extrusionDepth); (c.chamferRadius, c.chamferMode, c.chamferProfile) = (chamferRadius, chamferMode, chamferProfile); return c.taking(self) }
   override func build(_ m: Mesh) {
     guard let path else { return }
     extrude(m, path.cgPath, evenOdd: path.usesEvenOddFillRule, depth: Float(extrusionDepth), flatness: min(0.6, Double(max(path.bounds.width, path.bounds.height)) / 100), centered: true)
@@ -569,7 +619,8 @@ open class SCNShape: SCNGeometry {
 /// Its origin is the lower left corner of the first line's box, and it grows towards the viewer.
 open class SCNText: SCNGeometry {
   open var string: Any? { didSet { reshape() } }
-  open var extrusionDepth: CGFloat = 1 { didSet { reshape() } }
+  open var extrusionDepth: CGFloat = 1 { didSet { resized("extrusionDepth", oldValue) } }
+  override func size(_ name: String) -> Size? { Size(self, ["extrusionDepth": \.extrusionDepth][name]) }
   open var font: UIFont! = UIFont.systemFont(ofSize: 36) { didSet { reshape() } }
   open var isWrapped = false { didSet { reshape() } }
   open var containerFrame = CGRect.zero { didSet { reshape() } }

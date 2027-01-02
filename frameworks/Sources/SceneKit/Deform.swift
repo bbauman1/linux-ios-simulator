@@ -86,8 +86,8 @@ open class SCNSkinner: NSObject {
 extension SCNNode {
   /// What is drawn for a geometry of this node: its shape and where it stands.
   func shape(_ g: SCNGeometry, _ world: simd_float4x4, at time: Double) -> (mesh: Mesh, world: simd_float4x4) {
-    guard morpher != nil || skinner != nil else { return (g.mesh, world) }
-    var mesh = g.mesh
+    guard morpher != nil || skinner != nil else { return (g.mesh(at: time), world) }
+    var mesh = g.mesh(at: time)
     if let morpher, !morpher.targets.isEmpty { mesh = morpher.mix(mesh, weights(morpher, at: time)) }
     if let skinner { return (skinner.bend(mesh, at: time), .same) }
     return (mesh, world)

@@ -52,6 +52,14 @@ public typealias uint3 = simd_uint3
 public typealias uint4 = simd_uint4
 public typealias simd_bool = Bool
 
+// The older makers, whose type comes from what they are given.
+@inlinable public func vector2<T: SIMDScalar>(_ x: T, _ y: T) -> SIMD2<T> { SIMD2(x, y) }
+@inlinable public func vector3<T: SIMDScalar>(_ x: T, _ y: T, _ z: T) -> SIMD3<T> { SIMD3(x, y, z) }
+@inlinable public func vector3<T: SIMDScalar>(_ xy: SIMD2<T>, _ z: T) -> SIMD3<T> { SIMD3(xy, z) }
+@inlinable public func vector4<T: SIMDScalar>(_ x: T, _ y: T, _ z: T, _ w: T) -> SIMD4<T> { SIMD4(x, y, z, w) }
+@inlinable public func vector4<T: SIMDScalar>(_ xyz: SIMD3<T>, _ w: T) -> SIMD4<T> { SIMD4(xyz, w) }
+@inlinable public func vector4<T: SIMDScalar>(_ xy: SIMD2<T>, _ zw: SIMD2<T>) -> SIMD4<T> { SIMD4(lowHalf: xy, highHalf: zw) }
+
 
 @inlinable public func simd_dot<V: SIMD>(_ a: V, _ b: V) -> V.Scalar where V.Scalar: FloatingPoint { (a * b).sum() }
 @inlinable public func dot<V: SIMD>(_ a: V, _ b: V) -> V.Scalar where V.Scalar: FloatingPoint { (a * b).sum() }

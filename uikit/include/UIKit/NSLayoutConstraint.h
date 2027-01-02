@@ -28,6 +28,7 @@ typedef NS_OPTIONS(NSUInteger, NSLayoutFormatOptions) {
 #define NSDictionaryOfVariableBindings(...) _NSDictionaryOfVariableBindings(@"" #__VA_ARGS__, __VA_ARGS__, nil)
 UIKIT_EXTERN NSDictionary<NSString *, id> *_NSDictionaryOfVariableBindings(NSString *commaSeparatedKeysString, id _Nullable firstValue, ...);
 
+@class NSLayoutAnchor;
 @interface NSLayoutConstraint : NSObject
 + (instancetype)constraintWithItem:(id)view1 attribute:(NSLayoutAttribute)attr1 relatedBy:(NSLayoutRelation)relation toItem:(nullable id)view2 attribute:(NSLayoutAttribute)attr2 multiplier:(CGFloat)multiplier constant:(CGFloat)c;
 + (void)activateConstraints:(NSArray<NSLayoutConstraint *> *)constraints;
@@ -38,6 +39,8 @@ UIKIT_EXTERN NSDictionary<NSString *, id> *_NSDictionaryOfVariableBindings(NSStr
 @property(nullable, nonatomic, readonly, weak) id firstItem;
 @property(nullable, nonatomic, readonly, weak) id secondItem;
 @property(nonatomic, readonly) NSLayoutAttribute firstAttribute, secondAttribute;
+@property(nonatomic, readonly, copy) NSLayoutAnchor *firstAnchor;
+@property(nullable, nonatomic, readonly, copy) NSLayoutAnchor *secondAnchor;
 @property(nonatomic, readonly) NSLayoutRelation relation;
 @property(nonatomic, getter=isActive) BOOL active;
 @property(nullable, nonatomic, copy) NSString *identifier;

@@ -34,7 +34,8 @@ extension SKSceneDelegate {
   @preconcurrency @MainActor public override init() { super.init(); start() }
   public init(size: CGSize) { super.init(); self.size = size; start() }
   /// Scene files call `sceneDidLoad` themselves, once their nodes are there.
-  public required init?(coder: NSCoder) { super.init(coder: coder); isUserInteractionEnabled = true; shouldEnableEffects = false }
+  public required init?(coder: NSCoder) { super.init(coder: coder) }
+  override func willRead() { isUserInteractionEnabled = true; shouldEnableEffects = false }
   private func start() { isUserInteractionEnabled = true; shouldEnableEffects = false; loaded = true; sceneDidLoad() }
   override func read(_ file: SceneArchive.Object) {
     if let bounds = file.rect("Scene_bounds") { size = bounds.size }
@@ -47,7 +48,12 @@ extension SKSceneDelegate {
     (position, xScale, yScale, zRotation) = (.zero, 1, 1, 0)
     if !loaded { loaded = true; sceneDidLoad() }
   }
-  override func blank() -> SKNode { let scene = SKScene(size: size); (scene.scaleMode, scene.anchorPoint, scene.backgroundColor) = (scaleMode, anchorPoint, backgroundColor); return scene }
+  override func blank() -> SKNode { SKScene(size: size) }
+  override func take(_ other: SKNode) {
+    super.take(other)
+    guard let other = other as? SKScene else { return }
+    (size, scaleMode, anchorPoint, backgroundColor) = (other.size, other.scaleMode, other.anchorPoint, other.backgroundColor)
+  }
 
   open func sceneDidLoad() {}
   open func didMove(to view: SKView) {}

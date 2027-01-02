@@ -14,6 +14,17 @@ final class Game: SKScene, SKPhysicsContactDelegate {
   func didBegin(_ contact: SKPhysicsContact) { contacts += 1 }
 }
 
+final class Badge: SKSpriteNode {
+  var found = ""
+  required init?(coder: NSCoder) { super.init(coder: coder); found = "\(name ?? "-") \((size.width, size.height)) \(position.x)" }
+}
+
+final class Coin: SKSpriteNode {
+  var worth = 1
+  init() { super.init(texture: nil, color: .red, size: CGSize(width: 9, height: 9)); worth = 5 }
+  required init?(coder: NSCoder) { nil }
+}
+
 @main struct SpriteKitTests {
   @MainActor static func main() {
     func near(_ a: CGFloat, _ b: CGFloat, _ by: CGFloat, _ what: String) { check(abs(a - b) <= by, "\(what): \(a), not \(b)") }
@@ -89,7 +100,14 @@ final class Game: SKScene, SKPhysicsContactDelegate {
     guard let loaded = SKScene(fileNamed: "Small"), let ship = loaded.childNode(withName: "ship") as? SKSpriteNode else { check(false, "no scene file"); finish("SpriteKit") }
     same(loaded.size, CGSize(width: 320, height: 480), "size"); same(loaded.anchorPoint, CGPoint(x: 0.5, y: 0.5), "anchor"); same(loaded.scaleMode, .aspectFill, "scale mode")
     same(ship.position, CGPoint(x: 10, y: 20), "position"); same(ship.size, CGSize(width: 30, height: 40), "sprite size"); same(ship.zPosition, 3, "z")
+    check((ship.childNode(withName: "badge") as? Badge)?.found == "badge (5.0, 6.0) 1.0", "a node of an app's class knows its name and size in init(coder:): \((ship.childNode(withName: "badge") as? Badge)?.found ?? "-")")
     check(SKScene(fileNamed: "Missing") == nil && Game(fileNamed: "Small") != nil, "missing, and as a class of the app")
+    let coin = Coin(); coin.size = CGSize(width: 4, height: 7); coin.color = .blue; coin.name = "c"; coin.worth = 2; coin.addChild(SKNode())
+    let second = coin.copy() as? Coin
+    check(second?.worth == 5 && second?.size == coin.size && second?.color == .blue && second?.name == "c" && second?.children.count == 1, "a copy has the app's own class")
+    let owner = SKScene(size: CGSize(width: 9, height: 9)); owner.addChild(coin); check(coin.next == nil, "a node keeps its touches"); coin.removeFromParent()
+    let crop = SKCropNode(); crop.maskNode = SKSpriteNode(color: .red, size: CGSize(width: 3, height: 3))
+    check(((crop.copy() as? SKCropNode)?.maskNode as? SKSpriteNode)?.size.width == 3, "a copy has its own mask")
     // As Xcode's first templates read a scene
     let reader = NSKeyedUnarchiver(forReadingWith: try! Data(contentsOf: Bundle.main.url(forResource: "Small", withExtension: "sks")!))
     reader.setClass(Game.self, forClassName: "SKScene")

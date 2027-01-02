@@ -62,6 +62,7 @@ import simd
     let two = simd_float2(1, 2), four = simd_int4(1, 2, 3, 4)
     check(simd_make_float3(two, 3) == [1, 2, 3] && simd_make_float3(0, two) == [0, 1, 2] && simd_make_float2(simd_float4(5, 6, 7, 8)) == [5, 6], "vectors from parts")
     check(simd_make_int2(four) == [1, 2] && simd_make_int4(simd_make_int3(four)) == [1, 2, 3, 0] && simd_make_uint4(1, 2, 3, 4) == [1, 2, 3, 4], "missing parts are 0")
+    let older: SIMD4<Float> = vector4(131.0 / 262.0, 1, 2, 3.0); check(older == [0.5, 1, 2, 3] && vector4(vector2(1, 2), vector2(3, 4)) == SIMD4(1, 2, 3, 4) && vector4(vector3(Float(1), 2, 3), 4) == simd_make_float4(1, 2, 3, 4), "the older makers")
     check(simd_make_float4(two, two) == [1, 2, 1, 2] && simd_make_float4(1, two, 3) == [1, 1, 2, 3] && simd_make_float4(9) == [9, 0, 0, 0], "four from parts")
     check(simd_equal(two, two) && !simd_equal(two, -two) && simd_equal(simd_matrix(two, two), simd_float2x2(columns: (two, two))), "equal, and matrices from columns")
     finish("simd")

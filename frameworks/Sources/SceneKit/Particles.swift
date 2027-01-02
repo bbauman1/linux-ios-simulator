@@ -119,6 +119,20 @@ open class SCNParticleSystem: NSObject, NSCopying, @unchecked Sendable {
     c.propertyControllers = propertyControllers?.mapValues { $0.copy() as! SCNParticlePropertyController }; (c.handlers, c.modifiers) = (handlers, modifiers)
     return c
   }
+  public let _moves = _SCNMoves([:], rest: true)
+  /// Does something while the values have what their animations say now.
+  func asSeen<T>(at time: Double, _ body: () -> T) -> T {
+    let paths = _moves.paths; if paths.isEmpty { return body() }
+    let moved = Self.numbers.filter { paths.contains($0.0) }.map { ($0.1, self[keyPath: $0.1], CGFloat(_moves.seen($0.0, SIMD4(repeating: Float(self[keyPath: $0.1])), at: time).x)) }, color = particleColor
+    for m in moved { self[keyPath: m.0] = m.2 }
+    if paths.contains("particleColor") { 
+      let c = _moves.seen("particleColor", linear(color.cgColor), at: time)
+      func part(_ x: Float) -> CGFloat { CGFloat(x <= 0.0031308 ? max(x, 0) * 12.92 : 1.055 * pow(x, 1 / 2.4) - 0.055) }
+      particleColor = UIColor(red: part(c.x), green: part(c.y), blue: part(c.z), alpha: CGFloat(c.w))
+    }
+    defer { for m in moved { self[keyPath: m.0] = m.1 }; particleColor = color }
+    return body()
+  }
   static let numbers: [(String, ReferenceWritableKeyPath<SCNParticleSystem, CGFloat>)] = [
     ("emissionDuration", \.emissionDuration), ("emissionDurationVariation", \.emissionDurationVariation), ("idleDuration", \.idleDuration), ("idleDurationVariation", \.idleDurationVariation), ("warmupDuration", \.warmupDuration),
     ("birthRate", \.birthRate), ("birthRateVariation", \.birthRateVariation), ("spreadingAngle", \.spreadingAngle), ("particleAngle", \.particleAngle), ("particleAngleVariation", \.particleAngleVariation),
@@ -170,6 +184,9 @@ final class Cloud {
 
   /// Goes on by some seconds. Returns whether something is left to move.
   func step(_ seconds: Double, _ m: simd_float4x4, _ scene: SCNScene?, _ time: Double) -> Bool {
+    let moves = system._moves.active(at: time), more = system.asSeen(at: time) { go(seconds, m, scene, time) }; return moves || more
+  }
+  private func go(_ seconds: Double, _ m: simd_float4x4, _ scene: SCNScene?, _ time: Double) -> Bool {
     if round != system.round { round = system.round; particles = []; spawned = []; trail = nil; over = false; warm = false; owed = 0; begin() }
     guard alive else { return false }
     if !warm { warm = true; var left = Double(system.warmupDuration); while left > 0 { advance(Float(min(left, 1 / 30)), m, scene, time); left -= 1 / 30 } }

@@ -1003,6 +1003,31 @@ TAPSIM_SIMD simd_double4x4 matrix_from_rows(simd_double4 r0, simd_double4 r1, si
 TAPSIM_SIMD simd_double4x4 matrix_from_diagonal(simd_double4 d) { return simd_diagonal_matrix(d); }
 TAPSIM_SIMD simd_double4x4 matrix_invert(simd_double4x4 m) { return simd_inverse(m); }
 TAPSIM_SIMD double matrix_determinant(simd_double4x4 m) { return simd_determinant(m); }
+// The older makers, whose type comes from what they are given
+TAPSIM_SIMD simd_float2 vector2(float x, float y) { simd_float2 r; r.x = x, r.y = y; return r; }
+TAPSIM_SIMD simd_float3 vector3(float x, float y, float z) { simd_float3 r; r.x = x, r.y = y, r.z = z; return r; }
+TAPSIM_SIMD simd_float3 vector3(simd_float2 xy, float z) { return vector3(xy.x, xy.y, z); }
+TAPSIM_SIMD simd_float4 vector4(float x, float y, float z, float w) { simd_float4 r; r.x = x, r.y = y, r.z = z, r.w = w; return r; }
+TAPSIM_SIMD simd_float4 vector4(simd_float3 xyz, float w) { return vector4(xyz.x, xyz.y, xyz.z, w); }
+TAPSIM_SIMD simd_float4 vector4(simd_float2 xy, simd_float2 zw) { return vector4(xy.x, xy.y, zw.x, zw.y); }
+TAPSIM_SIMD simd_double2 vector2(double x, double y) { simd_double2 r; r.x = x, r.y = y; return r; }
+TAPSIM_SIMD simd_double3 vector3(double x, double y, double z) { simd_double3 r; r.x = x, r.y = y, r.z = z; return r; }
+TAPSIM_SIMD simd_double3 vector3(simd_double2 xy, double z) { return vector3(xy.x, xy.y, z); }
+TAPSIM_SIMD simd_double4 vector4(double x, double y, double z, double w) { simd_double4 r; r.x = x, r.y = y, r.z = z, r.w = w; return r; }
+TAPSIM_SIMD simd_double4 vector4(simd_double3 xyz, double w) { return vector4(xyz.x, xyz.y, xyz.z, w); }
+TAPSIM_SIMD simd_double4 vector4(simd_double2 xy, simd_double2 zw) { return vector4(xy.x, xy.y, zw.x, zw.y); }
+TAPSIM_SIMD simd_int2 vector2(int x, int y) { simd_int2 r; r.x = x, r.y = y; return r; }
+TAPSIM_SIMD simd_int3 vector3(int x, int y, int z) { simd_int3 r; r.x = x, r.y = y, r.z = z; return r; }
+TAPSIM_SIMD simd_int3 vector3(simd_int2 xy, int z) { return vector3(xy.x, xy.y, z); }
+TAPSIM_SIMD simd_int4 vector4(int x, int y, int z, int w) { simd_int4 r; r.x = x, r.y = y, r.z = z, r.w = w; return r; }
+TAPSIM_SIMD simd_int4 vector4(simd_int3 xyz, int w) { return vector4(xyz.x, xyz.y, xyz.z, w); }
+TAPSIM_SIMD simd_int4 vector4(simd_int2 xy, simd_int2 zw) { return vector4(xy.x, xy.y, zw.x, zw.y); }
+TAPSIM_SIMD simd_uint2 vector2(unsigned int x, unsigned int y) { simd_uint2 r; r.x = x, r.y = y; return r; }
+TAPSIM_SIMD simd_uint3 vector3(unsigned int x, unsigned int y, unsigned int z) { simd_uint3 r; r.x = x, r.y = y, r.z = z; return r; }
+TAPSIM_SIMD simd_uint3 vector3(simd_uint2 xy, unsigned int z) { return vector3(xy.x, xy.y, z); }
+TAPSIM_SIMD simd_uint4 vector4(unsigned int x, unsigned int y, unsigned int z, unsigned int w) { simd_uint4 r; r.x = x, r.y = y, r.z = z, r.w = w; return r; }
+TAPSIM_SIMD simd_uint4 vector4(simd_uint3 xyz, unsigned int w) { return vector4(xyz.x, xyz.y, xyz.z, w); }
+TAPSIM_SIMD simd_uint4 vector4(simd_uint2 xy, simd_uint2 zw) { return vector4(xy.x, xy.y, zw.x, zw.y); }
 #undef TAPSIM_SIMD
 #undef TAPSIM_SIMD_VALUE
 #endif

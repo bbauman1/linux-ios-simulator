@@ -4,7 +4,8 @@ import UIKit
 /// Touches go to the topmost node that wants them, or to the scene, and stay with it.
 @MainActor final class TouchRoutes {
   private let scene: () -> SKScene?
-  private var holders: [ObjectIdentifier: SKNode] = [:]
+  /// It keeps the touches, which otherwise may come as another object the next time.
+  private var holders: [UITouch: SKNode] = [:]
   init(_ scene: @escaping () -> SKScene?) { self.scene = scene }
 
   private func holder(_ touch: UITouch, _ view: UIView) -> SKNode? {
@@ -15,9 +16,9 @@ import UIKit
   private func deliver(_ touches: Set<UITouch>, ends: Bool = false, _ body: (SKNode, Set<UITouch>) -> Void) {
     var groups: [(SKNode, Set<UITouch>)] = []
     for touch in touches {
-      guard let node = holders[ObjectIdentifier(touch)] else { continue }
+      guard let node = holders[touch] else { continue }
       if let i = groups.firstIndex(where: { $0.0 === node }) { groups[i].1.insert(touch) } else { groups.append((node, [touch])) }
-      if ends { holders[ObjectIdentifier(touch)] = nil }
+      if ends { holders[touch] = nil }
     }
     for (node, touches) in groups { body(node, touches) }
   }
@@ -25,9 +26,9 @@ import UIKit
   private var delivering = false
   private func once(_ body: () -> Void) -> Bool { if delivering { return false }; delivering = true; body(); delivering = false; return true }
   func began(_ touches: Set<UITouch>, _ event: UIEvent?, _ view: UIView) -> Bool {
-    once { for touch in touches { holders[ObjectIdentifier(touch)] = holder(touch, view) }; deliver(touches) { $0.touchesBegan($1, with: event) } }
+    once { for touch in touches { holders[touch] = holder(touch, view) }; deliver(touches) { $0.touchesBegan($1, with: event) } }
   }
-  func holds(_ touches: Set<UITouch>) -> Bool { touches.contains { holders[ObjectIdentifier($0)] != nil } }
+  func holds(_ touches: Set<UITouch>) -> Bool { touches.contains { holders[$0] != nil } }
   func moved(_ touches: Set<UITouch>, _ event: UIEvent?) -> Bool { once { deliver(touches) { $0.touchesMoved($1, with: event) } } }
   func ended(_ touches: Set<UITouch>, _ event: UIEvent?) -> Bool { once { deliver(touches, ends: true) { $0.touchesEnded($1, with: event) } } }
   func cancelled(_ touches: Set<UITouch>, _ event: UIEvent?) -> Bool { once { deliver(touches, ends: true) { $0.touchesCancelled($1, with: event) } } }

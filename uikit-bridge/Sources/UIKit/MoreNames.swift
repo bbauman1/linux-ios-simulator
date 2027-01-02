@@ -216,6 +216,19 @@ extension UITextDirection {
 extension UIFocusSystem {
     public class func focusSystem(for environment: any UIFocusEnvironment) -> UIFocusSystem? { UIFocusSystem(for: environment) }
 }
+extension UIView {
+    /// Whether the other one is this view, or lies in it: a view, or a view controller with its view.
+    public func contains(_ environment: any UIFocusEnvironment) -> Bool {
+        ((environment as? UIView) ?? (environment as? UIViewController)?.viewIfLoaded)?.isDescendant(of: self) ?? false
+    }
+}
+extension UIViewController {
+    public func contains(_ environment: any UIFocusEnvironment) -> Bool {
+        var next = environment as? UIViewController
+        while let n = next { if n === self { return true }; next = n.parent }
+        return viewIfLoaded?.contains(environment) ?? false
+    }
+}
 extension UINavigationItem {
     public var attributedTitle: AttributedString? { get { _attributedTitle.map { AttributedString($0) } } set { _attributedTitle = newValue.map { NSAttributedString($0) } } }
     public var attributedSubtitle: AttributedString? { get { _attributedSubtitle.map { AttributedString($0) } } set { _attributedSubtitle = newValue.map { NSAttributedString($0) } } }

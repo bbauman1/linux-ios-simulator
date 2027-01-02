@@ -386,6 +386,12 @@ var nothing: AnyObject?, whole = NSRange(location: 0, length: 3)
 check((try? reader.getObjectValue(&nothing, for: "abc", range: &whole)) == nil, "no number in a word")
 same(Notification.Name.NSCalendarDayChanged.rawValue, "NSCalendarDayChangedNotification", "one name for the next day")
 do { var room = [UInt8](repeating: 1, count: 4); room.withUnsafeMutableBytes { let start: UnsafeMutableRawPointer? = $0.baseAddress; memset(start, 7, 3) }; same(room, [7, 7, 7, 1], "memset with an optional pointer") }
+do {
+  let path = NSTemporaryDirectory() + "attributes-\(UUID().uuidString)"; try Data(count: 1234).write(to: URL(fileURLWithPath: path)); defer { try? FileManager.default.removeItem(atPath: path) }
+  let facts = try FileManager.default.attributesOfItem(atPath: path) as NSDictionary
+  check(facts.fileSize() == 1234 && facts.fileType() == FileAttributeType.typeRegular.rawValue && facts.filePosixPermissions() & 0o600 == 0o600, "a file's facts as an NSDictionary: \(facts)")
+  check(abs((facts.fileModificationDate() ?? .distantPast).timeIntervalSinceNow) < 60 && facts.fileOwnerAccountID() != nil && !facts.fileIsImmutable(), "its date and owner")
+}
 finish("FoundationAdditions")
   }
 }

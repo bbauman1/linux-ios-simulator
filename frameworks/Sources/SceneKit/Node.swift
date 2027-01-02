@@ -22,7 +22,7 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   open var castsShadow = true { didSet { Changes.note() } }
   open var renderingOrder = 0 { didSet { Changes.note() } }
   open var categoryBitMask = 1 { didSet { Changes.note() } }
-  open var isPaused = false, movabilityHint = SCNMovabilityHint.fixed, focusBehavior = 0
+  open var isPaused = false, movabilityHint = SCNMovabilityHint.fixed, focusBehavior = SCNNodeFocusBehavior.none
   open var constraints: [SCNConstraint]? { didSet { Changes.note() } }
   open var physicsBody: SCNPhysicsBody? { didSet { oldValue?.owner = nil; physicsBody?.owner = self; simulated = nil; Changes.note() } }
   open var physicsField: SCNPhysicsField? { didSet { if physicsField != nil { SCNPhysicsBody.exist = true }; Changes.note() } }
@@ -266,7 +266,7 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
         p.animation.delegate?.animationDidStop?(p.animation, finished: true)
       }
     }
-    if tweens.active(at: time) || morpher?.active(at: time) == true || light?.moving == true || camera?.moving == true || (constraints ?? []).contains(where: { $0.isEnabled && $0.moving(self, at: time) }) || geometry?.materials.contains(where: { $0.moves(at: time) }) == true { moving = true }
+    if tweens.active(at: time) || morpher?.active(at: time) == true || light?.moving == true || camera?.moving == true || (constraints ?? []).contains(where: { $0.isEnabled && $0.moving(self, at: time) }) || geometry?.moving(at: time) == true || geometry?.materials.contains(where: { $0.moves(at: time) }) == true { moving = true }
     if !clouds.isEmpty { let m = drawnWorld(at: time), scene = scene; for c in clouds where c.step(seconds, c.frame ?? m, scene, time) { moving = true } }
     for c in children where c.step(seconds, at: time) { moving = true }
     return moving
@@ -401,9 +401,10 @@ open class SCNConstraint: NSObject, NSCopying {
     get { CGFloat(power) }
     set { let old = tweens.seen("power", SIMD4(repeating: power)); power = Float(newValue); tweens.change("power", from: old) }
   }
-  func influence(at time: Double) -> Float { max(0, min(1, tweens.seen("power", SIMD4(repeating: power), at: time).x)) }
+  public let _moves = _SCNMoves(["influenceFactor": "power"])
+  func influence(at time: Double) -> Float { max(0, min(1, _moves.seen("power", tweens.seen("power", SIMD4(repeating: power), at: time), at: time).x)) }
   /// Whether it changes something without the app
-  func moving(_ node: SCNNode, at time: Double) -> Bool { tweens.active(at: time) }
+  func moving(_ node: SCNNode, at time: Double) -> Bool { let a = tweens.active(at: time), b = _moves.active(at: time); return a || b }
   public override init() { super.init() }
   public required init?(coder: NSCoder) { nil }
   func apply(_ world: simd_float4x4, _ node: SCNNode, _ time: Double) -> simd_float4x4 { world }
@@ -473,5 +474,22 @@ open class SCNTransformConstraint: SCNConstraint {
     guard let body else { return m }
     if world { return simd_float4x4(body(node, SCNMatrix4(m))) }
     let up = node.parent?.drawnWorld(at: time) ?? .same; return up * simd_float4x4(body(node, SCNMatrix4(up.inverse * m)))
+  }
+}
+
+/// On a phone without a keyboard nothing has focus, so only what an app asks itself matters.
+extension SCNNode: UIFocusItem {
+  public var canBecomeFocused: Bool { focusBehavior == .focusable }
+  public var frame: CGRect { .zero }
+  public var preferredFocusEnvironments: [any UIFocusEnvironment] { [] }
+  public func setNeedsFocusUpdate() {}
+  public func updateFocusIfNeeded() {}
+  public func shouldUpdateFocus(in context: UIFocusUpdateContext) -> Bool { true }
+  public func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {}
+  /// Whether the other one is this node or below it
+  public func contains(_ environment: any UIFocusEnvironment) -> Bool {
+    var next = environment as? SCNNode
+    while let n = next { if n === self { return true }; next = n.parent }
+    return false
   }
 }

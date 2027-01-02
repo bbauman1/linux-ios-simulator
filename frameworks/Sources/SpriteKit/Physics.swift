@@ -557,7 +557,12 @@ open class SKPhysicsJointSliding: SKPhysicsJoint {
   open class func noiseField(withSmoothness smoothness: CGFloat, animationSpeed speed: CGFloat) -> SKFieldNode { make(.noise) }
   open class func turbulenceField(withSmoothness smoothness: CGFloat, animationSpeed speed: CGFloat) -> SKFieldNode { make(.noise) }
   open class func customField(evaluationBlock block: @escaping SKFieldForceEvaluator) -> SKFieldNode { make(.custom(block)) }
-  override func blank() -> SKNode { let node = SKFieldNode(); node.kind = kind; node.strength = strength; node.falloff = falloff; node.region = region; return node }
+  override func blank() -> SKNode { SKFieldNode() }
+  override func take(_ other: SKNode) {
+    super.take(other)
+    guard let other = other as? SKFieldNode else { return }
+    (kind, strength, falloff, region) = (other.kind, other.strength, other.falloff, other.region)
+  }
 
   func push(_ bodies: [SKPhysicsBody]) {
     let back = worldTransform.inverted(), out = worldTransform

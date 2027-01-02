@@ -27,6 +27,9 @@ class PictureScreen: Screen {
     func display(_ picture: Picture?) { shown = picture?.number ?? -1 }
 }
 
+/// A property with the name of an optional method
+final class PictureDelegate { var display: Picture? = Picture(number: 5) }
+
 @main struct Test {
     @MainActor static func main() {
         func check(_ name: String, _ ok: Bool) { print(ok ? "ok" : "FAIL", name); if !ok { failed = true } }
@@ -46,6 +49,8 @@ class PictureScreen: Screen {
         let s = PictureScreen(frame: CGRect(x: 0, y: 0, width: 10, height: 10))
         s.display(Picture(number: 3)); s.setNeedsDisplay(); s.layer.displayIfNeeded()
         check("a method that only shares the name", s.shown == 3)
+        let pictureDelegate = PictureDelegate()
+        if let picture = pictureDelegate.display { check("a property with the name of a method", picture.number == 5) } else { check("a property with the name of a method", false) }
         if failed { fatalError("failed") }
     }
 }

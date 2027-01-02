@@ -37,6 +37,7 @@ import UIKit
   override func take(_ other: SKNode) {
     super.take(other)
     guard let other = other as? SKSpriteNode else { return }
+    (texture, color) = (other.texture, other.color)
     (colorBlendFactor, blendMode, anchorPoint, centerRect, base) = (other.colorBlendFactor, other.blendMode, other.anchorPoint, other.centerRect, other.base)
     (warpGeometry, subdivisionLevels) = (other.warpGeometry, other.subdivisionLevels)
   }

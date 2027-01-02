@@ -32,6 +32,16 @@ import Testing
         #expect(AssetSymbols.identifier("---", upper: false) == "")
     }
 
+    @Test func copiedHeadersWorkInPlainC() throws {
+        let folder = FileManager.default.temporaryDirectory.path + "/headers-\(UUID().uuidString)"
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true); defer { try? FileManager.default.removeItem(atPath: folder) }
+        try "// Zip\n@import Foundation;\nextern int zip;\n".write(toFile: folder + "/Zip.h", atomically: true, encoding: .utf8)
+        try "extern int plain;\n".write(toFile: folder + "/Plain.h", atomically: true, encoding: .utf8)
+        for name in ["Zip", "Plain"] { try ToolSteps.copy("\(folder)/\(name).h", to: "\(folder)/out/\(name).h", stamp: "\(folder)/\(name).stamp") }
+        #expect(try String(contentsOfFile: folder + "/out/Zip.h", encoding: .utf8) == "// Zip\n#ifdef __OBJC__\n@import Foundation;\n#endif\nextern int zip;\n")
+        #expect(try String(contentsOfFile: folder + "/out/Plain.h", encoding: .utf8) == "extern int plain;\n")
+    }
+
     @Test func theFirstOfClashingAssetsKeepsItsName() {
         let names = AssetSymbols.names(["AccentColor", "Accent", "Icons/star", "BrandColor"])
         #expect(names.map { $0.path.joined(separator: ".") + " " + $0.asset } == ["accent Accent", "brand BrandColor", "Icons.star Icons/star"])
@@ -107,6 +117,19 @@ import Testing
             #expect(images["broken"]?.renditions.first?.file.hasSuffix("broken.svg") == true)
             #expect(try FileManager.default.contentsOfDirectory(atPath: folder + "/out/files").count == 3)
         }
+    }
+
+    @Test func spriteAtlasesKnowTheirImages() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("atlases-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        let birds = folder + "/A.xcassets/All/Bird Right.spriteatlas", gems = folder + "/A.xcassets/Gems.spriteatlas"
+        try Files.writeIfChanged(#"{"properties": {"provides-namespace": true}}"#, to: gems + "/Contents.json")
+        for image in [birds + "/r_1", birds + "/r_2", gems + "/red", folder + "/A.xcassets/alone"] {
+            try Files.writeIfChanged(#"{"images": [{"idiom": "universal", "filename": "a.png", "scale": "2x"}]}"#, to: image + ".imageset/Contents.json")
+            try Files.writeIfChanged("x", to: image + ".imageset/a.png")
+        }
+        let assets = AssetCatalogCompiler.compile(spec: AssetSpec(catalogs: [folder + "/A.xcassets"])).assets
+        #expect(assets.atlases == ["Bird Right": ["r_1", "r_2"], "Gems": ["Gems/red"]] && assets.images.keys.sorted() == ["Gems/red", "alone", "r_1", "r_2"])
     }
 
     @Test func textureSetsKeepTheirLevelsAndSides() throws {

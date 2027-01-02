@@ -8,15 +8,14 @@ extension SceneArchive {
     return (archive.top["root"] ?? archive.top["_root"]).flatMap { archive.object($0) }.flatMap { file in
       let made = node(file)
       // Files made without a class of the app still give one to the app's `GameScene(fileNamed:)`.
-      guard let wanted, made.map({ !$0.isKind(of: wanted) }) ?? true, let other = wanted.init(coder: NoCoder()) else { return made }
-      other.read(file)
+      guard let wanted, made.map({ !$0.isKind(of: wanted) }) ?? true, let other = wanted.init(coder: NodeCoder(file)) else { return made }
       return other
     }
   }
   @MainActor static func node(_ file: Object) -> SKNode? {
     let custom = file.object("_info")?.dictionary["_PB_previewSKNodeCustomClassName"] as? String
     let node: SKNode?
-    if let type = custom.flatMap({ $0.isEmpty ? nil : self.type($0) }) { node = type.init(coder: NoCoder()) }
+    if let type = custom.flatMap({ $0.isEmpty ? nil : self.type($0) }) { return type.init(coder: NodeCoder(file)) }
     else {
       node = switch file.className {
       case "SKScene": SKScene(size: .zero)
@@ -63,6 +62,7 @@ extension SceneArchive {
 // node takes the file's data out of the unarchiver and reads all of it here.
 extension SceneArchive {
   @MainActor static func root(of coder: NSCoder) -> Object? {
+    if let coder = coder as? NodeCoder { return coder.file }
     guard coder is NSKeyedUnarchiver, let data = data(of: coder), let archive = SceneArchive(data) else { return nil }
     return (archive.top["root"] ?? archive.top["_root"]).flatMap { archive.object($0) }.flatMap { $0.className.hasPrefix("SK") || $0.string("_name") != nil || $0.object("_children") != nil ? $0 : nil }
   }
@@ -84,8 +84,15 @@ extension SceneArchive {
   let all: [SKNode.Type] = [SKNode.self, SKScene.self, SKSpriteNode.self, SKLabelNode.self, SKShapeNode.self, SKEmitterNode.self, SKCameraNode.self, SKEffectNode.self, SKCropNode.self, SKLightNode.self, SKAudioNode.self, SKReferenceNode.self]
   for type in all { NSKeyedUnarchiver.setClass(type, forClassName: "\(type)") }
 }
-/// Handed to `init(coder:)` of the app's scenes. It holds nothing: the properties are set afterwards.
-private final class NoCoder: NSCoder {
+/// Handed to `init(coder:)` of the app's nodes. Ours reads the file, so that the app's finds its name, its size and its children there.
+private final class NodeCoder: NSCoder {
+  let file: SceneArchive.Object
+  init(_ file: SceneArchive.Object) { self.file = file; super.init() }
   override var allowsKeyedCoding: Bool { true }
   override func containsValue(forKey key: String) -> Bool { false }
+  override func decodeObject(forKey key: String) -> Any? { nil }
+  override func decodeBool(forKey key: String) -> Bool { false }
+  override func decodeInteger(forKey key: String) -> Int { 0 }
+  override func decodeDouble(forKey key: String) -> Double { 0 }
+  override func decodeFloat(forKey key: String) -> Float { 0 }
 }

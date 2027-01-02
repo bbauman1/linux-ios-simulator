@@ -1,5 +1,6 @@
 @_exported import CoreGraphics
 @_exported import UIKit
+@_exported import simd
 
 /// The point of everything in SpriteKit: a place in the scene with children, actions and maybe a physics body.
 @preconcurrency @MainActor open class SKNode: UIResponder, NSCopying, _SKFileLoading, NSSecureCoding {
@@ -30,7 +31,9 @@
   var running: [(key: String?, runner: ActionRunner)] = []
 
   @preconcurrency @MainActor public override init() { super.init() }
-  public required init?(coder: NSCoder) { super.init(); if let file = SceneArchive.root(of: coder) { read(file) } }
+  public required init?(coder: NSCoder) { super.init(); willRead(); if let file = SceneArchive.root(of: coder) { read(file) } }
+  /// Sets what differs from other nodes before a file's values come
+  func willRead() {}
   public class var supportsSecureCoding: Bool { true }
   /// Nodes can be read from files, but not written.
   open func encode(with coder: NSCoder) { print("tapsim: SpriteKit's nodes can't be archived here, so \(type(of: self)) saved nothing.") }
@@ -51,11 +54,9 @@
     while let here = node { if let scene = here as? SKScene { return scene }; node = here.parent }
     return nil
   }
-  open override var next: UIResponder? {
-    // Over a SceneKit view, who wants touches keeps them: the view had them first.
-    if (self is SKScene || isUserInteractionEnabled), scene?.over != nil { return nil }
-    return parent ?? (self as? SKScene)?.surface
-  }
+  /// A node doesn't pass touches on to its parent. Games hand the scene's touches to their nodes, which would give them back without end.
+  /// Over a SceneKit view the scene keeps them too: the view had them first.
+  open override var next: UIResponder? { (self as? SKScene).flatMap { $0.over == nil ? $0.surface : nil } }
 
   open func setScale(_ scale: CGFloat) { (xScale, yScale) = (scale, scale) }
 
@@ -222,7 +223,13 @@
 
   // MARK: Copying
 
-  open func copy(with zone: NSZone? = nil) -> Any { let node = blank(); node.take(self); return node }
+  /// A copy has the class of this node, also when that is an app's own: simrewrite adds `_simMade` to those that `init()` can make.
+  open func copy(with zone: NSZone? = nil) -> Any { let node = type(of: self)._simMade() as? SKNode ?? blank(); node.take(self); return node }
+#if SIM_OBJC_RUNTIME
+  open class func _simMade() -> Any? { self is SKScene.Type ? nil : (self as NSObject.Type).init() }
+#else
+  open class func _simMade() -> Any? { nil }
+#endif
   func blank() -> SKNode { SKNode() }
   func take(_ other: SKNode) {
     (position, zPosition, zRotation, xScale, yScale) = (other.position, other.zPosition, other.zRotation, other.xScale, other.yScale)
@@ -272,13 +279,23 @@ extension UITouch {
 @preconcurrency @MainActor open class SKEffectNode: SKNode {
   open var shouldEnableEffects = true, shouldRasterize = false, shouldCenterFilter = true, blendMode = SKBlendMode.alpha
   open var shader: SKShader?
-  override func blank() -> SKNode { let node = SKEffectNode(); node.shouldEnableEffects = shouldEnableEffects; node.blendMode = blendMode; return node }
+  override func blank() -> SKNode { SKEffectNode() }
+  override func take(_ other: SKNode) {
+    super.take(other)
+    guard let other = other as? SKEffectNode else { return }
+    (shouldEnableEffects, shouldRasterize, shouldCenterFilter, blendMode, shader) = (other.shouldEnableEffects, other.shouldRasterize, other.shouldCenterFilter, other.blendMode, other.shader)
+  }
 }
 
 /// Shows its children only where the mask is.
 @preconcurrency @MainActor open class SKCropNode: SKNode {
   open var maskNode: SKNode?
-  override func blank() -> SKNode { let node = SKCropNode(); node.maskNode = maskNode?.copy() as? SKNode; return node }
+  override func blank() -> SKNode { SKCropNode() }
+  override func take(_ other: SKNode) {
+    super.take(other)
+    guard let other = other as? SKCropNode else { return }
+    maskNode = other.maskNode?.copy() as? SKNode
+  }
 }
 
 /// A node that is heard while its scene runs. Its place in the scene makes no difference yet.
@@ -292,7 +309,12 @@ extension UITouch {
   public required init?(coder: NSCoder) { super.init(coder: coder) }
   public convenience init(fileNamed name: String) { self.init(); sound = GameSound.find(name).map(GameSound.init) }
   public convenience init(url: URL) { self.init(); sound = GameSound(url) }
-  override func blank() -> SKNode { let node = SKAudioNode(); node.sound = sound?.copy(); (node.autoplayLooped, node.isPositional) = (autoplayLooped, isPositional); return node }
+  override func blank() -> SKNode { SKAudioNode() }
+  override func take(_ other: SKNode) {
+    super.take(other)
+    guard let other = other as? SKAudioNode else { return }
+    (sound, autoplayLooped, isPositional) = (other.sound?.copy(), other.autoplayLooped, other.isPositional)
+  }
   override func advance(_ time: Double) {
     guard let sound else { return }
     if held { held = false; sound.play(looped: autoplayLooped); watch() } else if autoplayLooped, !asked { asked = true; sound.play(looped: true); watch() }

@@ -15,7 +15,7 @@ import SwiftSyntax
 //  - adds, after the last line of a file, the table with which UIKit finds each class's methods
 
 struct Function { var name: String; var selector: String; var labels: [String]; var returnsValue: Bool; var isStatic: Bool; var condition = ""; var types: [String] = [], canThrow = false }
-struct TypeInfo { var isClass = false, isGeneric = false, isPrivate = false; var names: Set<String> = []; var actions: [Function] = [], late: [Function] = []; var outlets: [String] = [], values: [String] = []; var inherits = false; var overrides: [(name: String, line: String, condition: String)] = []; var condition = ""
+struct TypeInfo { var hasDesignated = false, hasPlain = false; var isClass = false, isGeneric = false, isPrivate = false; var names: Set<String> = []; var actions: [Function] = [], late: [Function] = []; var outlets: [String] = [], values: [String] = []; var inherits = false; var overrides: [(name: String, line: String, condition: String)] = []; var condition = ""
     /// Overrides in an extension of one of UIKit's classes: the lines that put them in its place. And the methods that a class overrides in its own body.
     var extended: [String] = [], replaced: Set<String> = [], replacedInExtension: Set<String> = []
     /// Methods with @objc in extensions, which Objective-C's subclasses can override.
@@ -338,6 +338,8 @@ final class Collector: SyntaxVisitor {
     override func visit(_ n: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
         if !path.isEmpty { types[path.joined(separator: "."), default: TypeInfo()].hasInit = true; types[path.joined(separator: ".")]!.names.insert(swiftName("init", labels(n.signature.parameterClause)))
             let isPlain = n.signature.parameterClause.parameters.isEmpty && n.signature.effectSpecifiers == nil && n.optionalMark == nil && n.genericParameterClause == nil
+            if extensionAround(n) == nil, !isUnavailable(n), !n.modifiers.contains(where: { $0.name.text == "convenience" }) { types[path.joined(separator: ".")]!.hasDesignated = true }
+            if isPlain, extensionAround(n) == nil, !isUnavailable(n) { types[path.joined(separator: ".")]!.hasPlain = true }
             if isPlain, argument(of: n.attributes, "objc") != nil, !n.modifiers.contains(where: { $0.name.text == "override" }) { types[path.joined(separator: ".")]!.hasOwnInit = true }
         }
         return .skipChildren
@@ -503,6 +505,10 @@ final class Rewriter: SyntaxVisitor {
     }
     override func visit(_ n: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
         path.append(n.name.text)
+        if let call = makesCopies(path.joined(separator: ".")) {
+            let at = n.memberBlock.leftBrace.endPositionBeforeTrailingTrivia.utf8Offset, isPublic = n.modifiers.contains { ["open", "public"].contains($0.name.text) }
+            edits.append((at..<at, " \(isPublic ? "public " : "")override class func _simMade() -> Any? { \(n.name.text)\(call) };"))
+        }
         if var o = module[path.joined(separator: ".")]?.overrides, !o.isEmpty {
             // The two that UIKit asks for through a protocol, from an extension this time.
             let asked = Set(o.map(\.name)).intersection(["responds(to:)", "forwardingTarget(for:)"])
@@ -534,6 +540,18 @@ final class Rewriter: SyntaxVisitor {
             out.append(key); at = key
         }
         return out
+    }
+    /// SpriteKit copies a node of an app's class by making another with `init()`, which for sprites ends in the initializer that takes a texture.
+    /// Swift can't find these from the class, so each class that has one says how. Others get a plain copy.
+    private func makesCopies(_ name: String) -> String? {
+        let line = [name] + ancestors(name), root = module[line.last!]?.parent.replacingOccurrences(of: "SpriteKit.", with: "") ?? ""
+        guard ["SKNode", "SKSpriteNode", "SKLabelNode", "SKShapeNode", "SKEffectNode", "SKCropNode", "SKEmitterNode", "SKCameraNode", "SKScene"].contains(root), module[root]?.isClass != true else { return nil }
+        for one in line {
+            guard let t = module[one] else { return nil }
+            if t.hasPlain { return "()" }
+            if t.hasDesignated { return root == "SKSpriteNode" && t.names.contains(swiftName("init", ["texture", "color", "size"])) ? "(texture: nil, color: .white, size: .zero)" : nil }
+        }
+        return "()"
     }
     private var isLayer: Bool {
         let here = path.joined(separator: "."), top = ancestors(here).last ?? here
@@ -1046,9 +1064,9 @@ final class Rewriter: SyntaxVisitor {
         if classes.contains(text), n.parent?.is(FunctionCallExprSyntax.self) == true,
            let owner = module.sorted(by: { $0.key < $1.key }).first(where: { $0.value.actions.contains { $0.isStatic && $0.name == name } })?.key { edits.append((range(base), "(\(text) as! \(owner).Type)")) }
         let owner = text.lowercased()
-        // A method without its arguments: `if let done = delegate.done { done(self) }`
+        // A method without its arguments: `if let done = delegate.done { done(self) }`. A property of that name may be optional already.
         if owner.hasSuffix("delegate"), n.parent?.is(InitializerClauseSyntax.self) == true, n.parent?.parent?.is(OptionalBindingConditionSyntax.self) == true,
-           optionals.keys.contains(where: { $0.hasPrefix(name + "(") }) { edits.append((range(n), "Optional(\(n.trimmedDescription))")) }
+           optionals.keys.contains(where: { $0.hasPrefix(name + "(") }) { edits.append((range(n), "\(n.trimmedDescription) as Optional")) }
         if optionals[name] != nil, owner.hasSuffix("delegate?") || owner.hasSuffix("delegate") || owner.hasSuffix("datasource?") || owner.hasSuffix("datasource"),
            n.parent?.is(FunctionCallExprSyntax.self) != true { wrap(ExprSyntax(n), name) }
         return .visitChildren
@@ -1855,7 +1873,7 @@ for (f, text, tree, c) in try spread(files, { f in
         m.opened += t.opened.map { ($0.name, $0.line, $0.condition, imports) }
         m.isClass = m.isClass || t.isClass; m.isGeneric = m.isGeneric || t.isGeneric; m.isPrivate = m.isPrivate || t.isPrivate; m.inherits = m.inherits || t.inherits
         m.overloaded.formUnion(t.overloaded); m.overloaded.formUnion(m.names.intersection(t.names).filter { $0.hasSuffix(":)") })
-        m.names.formUnion(t.names); m.hasInit = m.hasInit || t.hasInit; m.actions += t.actions; m.late += t.late; m.outlets += t.outlets; m.values += t.values; m.overrides += t.overrides; m.added.formUnion(t.added); m.replaced.formUnion(t.replaced); m.replacedInExtension.formUnion(t.replacedInExtension); if t.isClass { m.parent = t.parent }; m.extended += t.extended; m.replaced.formUnion(t.replaced)
+        m.names.formUnion(t.names); m.hasInit = m.hasInit || t.hasInit; m.hasDesignated = m.hasDesignated || t.hasDesignated; m.hasPlain = m.hasPlain || t.hasPlain; m.actions += t.actions; m.late += t.late; m.outlets += t.outlets; m.values += t.values; m.overrides += t.overrides; m.added.formUnion(t.added); m.replaced.formUnion(t.replaced); m.replacedInExtension.formUnion(t.replacedInExtension); if t.isClass { m.parent = t.parent }; m.extended += t.extended; m.replaced.formUnion(t.replaced)
         all[name] = m
     }
 }
