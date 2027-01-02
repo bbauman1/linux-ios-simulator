@@ -27,7 +27,8 @@ open class MDLObject: NSObject, MDLNamed, @unchecked Sendable {
   open var transform: (any MDLTransformComponent)?
   open var children: any MDLObjectContainerComponent = MDLObjectContainer() { didSet { (children as? MDLObjectContainer)?.owner = self } }
   public override init() { super.init(); (children as! MDLObjectContainer).owner = self }
-  open var components: [any MDLComponent] { [transform as (any MDLComponent)?, children].compactMap { $0 } }
+  var more: [String: any MDLComponent] = [:]
+  open var components: [any MDLComponent] { [transform as (any MDLComponent)?, children].compactMap { $0 } + more.values }
   open func addChild(_ child: MDLObject) { children.add(child) }
   open var path: String { (parent?.path ?? "") + "/" + name }
   open func atPath(_ path: String) -> MDLObject? {

@@ -1,3 +1,4 @@
+import ModelIO
 public enum SCNFogKind: Sendable { case linear }
 
 open class SCNScene: NSObject {
@@ -16,7 +17,7 @@ open class SCNScene: NSObject {
   var identified: [String: NSObject] = [:]
   public override init() { super.init(); rootNode.owner = self }
   public required init?(coder: NSCoder) { nil }
-  /// Reads .scn, .dae and .obj files.
+  /// Reads .scn, .dae, .obj, .usdz, .usdc and .usda files.
   public convenience init?(named name: String) { self.init(named: name, inDirectory: nil, options: nil) }
   public convenience init?(named name: String, inDirectory directory: String?, options: [LoadingOption: Any]? = nil) {
     let full = (name as NSString).pathExtension.isEmpty ? name + ".scn" : name
@@ -24,6 +25,7 @@ open class SCNScene: NSObject {
     try? self.init(url: URL(fileURLWithPath: path))
   }
   public convenience init(url: URL, options: [LoadingOption: Any]? = nil) throws {
+    if _USDStage.reads(url.pathExtension) { let file = USDScene(try _USDStage(url: url)); self.init(); file.fill(self, options: options); return }
     guard url.pathExtension.lowercased() == "obj" else {
       // Apple's own format also hides behind .dae: Xcode turns models into it and keeps their names.
       let data = try Data(contentsOf: url)

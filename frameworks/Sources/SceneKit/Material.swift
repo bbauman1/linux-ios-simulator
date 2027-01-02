@@ -137,7 +137,7 @@ open class SCNMaterialProperty: NSObject {
     if let made { return made }
     guard color == nil else { made = .some(nil); return nil }
     // Materials of one scene often name the same file.
-    let name = (given as? URL).map { $0.path + (plain ? " plain" : "") }
+    let name = (given as? URL ?? (given as? MDLURLTexture)?.url).map { $0.path + (plain ? " plain" : "") }
     if let name, let t = Self.shared[name]?.texture { made = .some(t); return t }
     let t = (given as? any MTLTexture).map { Texture($0) } ?? picture.flatMap { Texture($0, plain: plain) }; made = .some(t)
     if let name, let t { Self.shared = Self.shared.filter { $0.value.texture != nil }; Self.shared[name] = Shared(texture: t) }
@@ -159,7 +159,7 @@ open class SCNMaterialProperty: NSObject {
     case let i as UIImage: i.cgImage
     case let i as CGImage where isTruly(i, CGImage.self): i
     case let s as String: (UIImage(named: s) ?? UIImage(contentsOfFile: s) ?? Bundle.main.path(forResource: s, ofType: nil).flatMap { UIImage(contentsOfFile: $0) })?.cgImage
-    case let u as URL: UIImage(contentsOfFile: u.path)?.cgImage
+    case let u as URL: (UIImage(contentsOfFile: u.path) ?? _usdData(at: u).flatMap { UIImage(data: $0) })?.cgImage
     case let t as MDLTexture: t._simPicture
     case let l as CALayer:
       UIGraphicsImageRenderer(size: l.bounds.size).image { l.render(in: $0.cgContext) }.cgImage
