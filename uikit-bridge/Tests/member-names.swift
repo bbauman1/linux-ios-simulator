@@ -217,6 +217,8 @@ final class Router: NSObject, Routing { var got: String?; @objc func routeHome(_
     let written = UITextView(); written.text = "one two"
     check(UITextDirection.layout(.left).rawValue == UITextLayoutDirection.left.rawValue && written.tokenizer.isPosition(written.beginningOfDocument, atBoundary: .word, inDirection: .storage(.backward)), "directions of text")
     check(UIMenu(options: .displayInline, preferredElementSize: .small, children: []).preferredElementSize == .small && UIMenu(children: []).preferredElementSize == .automatic, "sizes of menu elements")
+    let scroller = UIScrollView(frame: CGRect(x: 0, y: 0, width: 100, height: 80)); scroller.contentInset.top = 10
+    check(scroller.visibleSize == CGSize(width: 100, height: 80) && NSParagraphStyle.defaultWritingDirection(forLanguage: "ar") == .rightToLeft && NSParagraphStyle.defaultWritingDirection(forLanguage: nil) == .leftToRight, "visible size and direction")
     let asked = UIPasteboard.withUniqueName()
     for (text, isAddress, isNumber) in [("https://example.com/a?b=1", true, false), ("example.com/a", true, false), ("42.5", false, true), ("me@example.com", false, false), ("Two words.", false, false)] {
         asked.string = text

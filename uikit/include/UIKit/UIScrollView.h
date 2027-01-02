@@ -48,6 +48,8 @@ typedef NS_ENUM(NSInteger, UIScrollViewKeyboardDismissMode) {
 @interface UIScrollView : UIView
 @property(nonatomic) CGPoint contentOffset;
 @property(nonatomic) CGSize contentSize;
+/// As large as the view, whatever its insets.
+@property(nonatomic, readonly) CGSize visibleSize;
 @property(nonatomic) UIEdgeInsets contentInset;
 @property(nonatomic, readonly) UIEdgeInsets adjustedContentInset;
 @property(nonatomic) UIScrollViewContentInsetAdjustmentBehavior contentInsetAdjustmentBehavior;

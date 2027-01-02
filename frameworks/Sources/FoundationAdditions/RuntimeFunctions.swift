@@ -20,6 +20,7 @@ public func class_getName(_ type: AnyClass?) -> UnsafePointer<CChar> {
         return new
     }.text
 }
+public func object_getClassName(_ object: Any?) -> UnsafePointer<CChar> { class_getName(object_getClass(object)) }
 /// An object made in Swift keeps its class, so this changes nothing and gives the class that it has.
 @discardableResult public func object_setClass(_ object: Any?, _ type: AnyClass) -> AnyClass? { object_getClass(object) }
 /// Classes can't be made while an app runs, so there is never a new one.
