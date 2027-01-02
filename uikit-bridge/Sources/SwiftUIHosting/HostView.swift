@@ -112,6 +112,8 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
                             symbolMetrics: { Symbols.metrics($0, scale: UIScreen.main.scale) }, hasSymbol: Symbols.exists, rootView: wrapped(root))
         host.outerUndoManager = { [weak self] in self?.undoManager }
         host.playsAnimatedValues = true
+        host.isPartOfPage = isPartOfPage
+        host.onPresent = { [weak self] in self?.present($0) }
         host.isInWindow = window != nil  // onAppear and tasks wait for it
         host.showsKeyboard = getenv("SIM_KEYBOARD").map { String(cString: $0) } == "1"  // SwiftUI draws its own. The flow player sets it late.
         return host
@@ -188,6 +190,37 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         else if let bar = page.navigationController, let i = bar.viewControllers.firstIndex(of: page) { bar.popToViewController(bar.viewControllers[i - 1], animated: true) }
     }
 
+    // MARK: Sheets, covers and alerts of a part of a page
+
+    private var controller: UIViewController? {
+        var responder = next
+        while let r = responder, !(r is UIViewController) { responder = r.next }
+        return responder as? UIViewController
+    }
+    /// Whether UIKit has more on the page than these views, such as a table around them or the bar above
+    private var isPartOfPage: Bool { window != nil && controller.map { $0.parent != nil || $0.viewIfLoaded !== self } ?? true }
+    private var opened: OpenedPage?
+    /// For the views that show only what another host's views opened
+    var isOverOtherPage = false
+    private func present(_ items: OutsidePresentations) {
+        guard opened != nil || !items.isEmpty else { return }
+        // Not while the views are being made
+        DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.show(items) } }
+    }
+    private func show(_ items: OutsidePresentations) {
+        if let opened, !opened.isGone { return opened.show(items) }
+        guard !items.isEmpty, var page = controller ?? window?.rootViewController else { return }
+        while let above = page.presentedViewController, !above.isBeingDismissed { page = above }
+        let new = OpenedPage(rootView: OutsidePresentations.view(of: nil))
+        new.content.isOverOtherPage = true
+        new.modalPresentationStyle = .overFullScreen
+        new.overrideUserInterfaceStyle = isDark ? .dark : .light
+        opened = new
+        page.present(new, animated: false)
+        new.view.layoutIfNeeded()  // empty first, so that what opens moves in
+        new.show(items)
+    }
+
     // MARK: What the platform provides
 
     private func enter(_ phase: ScenePhase) {
@@ -198,6 +231,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     private func fill(_ values: inout EnvironmentValues) {
         values.scenePhase = switch UIApplication.shared.applicationState { case .active: .active; case .background: .background; default: .inactive }
         values.colorScheme = isDark ? .dark : .light
+        values.isOverOtherPage = isOverOtherPage
         // UIKit's sheets, whose backgrounds are lighter in dark mode and whose navigation bars are lower
         if surrounding == nil, environmentAround() == nil {
             values.isInSheet = traitCollection.userInterfaceLevel == .elevated
@@ -246,13 +280,14 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         if dark != isDark { isDark = dark; needsRender = true }
         if isMade { host.updateEnvironment(fill) }
     }
-    override func didMoveToWindow() { super.didMoveToWindow(); if isMade { host.isInWindow = window != nil }; if window != nil { readTraits(); setNeedsLayout() } }
+    override func didMoveToWindow() { super.didMoveToWindow(); if isMade { host.isPartOfPage = isPartOfPage; host.isInWindow = window != nil }; if window != nil { readTraits(); setNeedsLayout() } }
     override func safeAreaInsetsDidChange() { super.safeAreaInsetsDidChange(); setNeedsLayout() }
     var safeAreaRegions: SafeAreaRegions = .all { didSet { needsRender = true; setNeedsLayout() } }
     override func layoutSubviews() {
         super.layoutSubviews()
         guard isMade || window != nil else { return }
         let i = safeAreaInsets
+        host.isPartOfPage = isPartOfPage
         host.size = bounds.size
         host.safeAreaInsets = safeAreaRegions.contains(.container) ? EdgeInsets(top: i.top, leading: i.left, bottom: i.bottom, trailing: i.right) : EdgeInsets()
         host.outsideKeyboardHeight = !safeAreaRegions.contains(.keyboard) ? 0 : keyboardTop.map { max(convert(bounds, to: nil).maxY - $0, 0) } ?? 0
@@ -504,3 +539,34 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         }
     }
 }()
+
+/// Lies over the whole window while something is open that came from a part of the page below.
+private final class OpenedPage: UIHostingController<AnyView> {
+    private var items: OutsidePresentations?
+    private(set) var isGone = false
+    private var isClosing: Bool { items?.isEmpty ?? true }
+    override func loadView() { super.loadView(); view.backgroundColor = .clear }
+    func show(_ new: OutsidePresentations) {
+        items = new
+        rootView = OutsidePresentations.view(of: new)
+        if isClosing { leaveWhenStill() }
+    }
+    /// Goes once the sheet has moved out, unless something else opens until then.
+    private func leaveWhenStill() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.isClosing, !self.isGone else { return }
+                if self.content._isBusy { return self.leaveWhenStill() }
+                self.isGone = true
+                self.presentingViewController?.dismiss(animated: false)
+            }
+        }
+    }
+    /// UIKit code of the app can take it away too.
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        guard !isGone, presentingViewController == nil || isBeingDismissed else { return }
+        isGone = true
+        items?.dismiss()
+    }
+}

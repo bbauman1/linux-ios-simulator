@@ -373,16 +373,34 @@ bool encode_image(SkImage *image, double q, SrDataWriter write, void *user) {
 bool sr_image_encode(const SrImage *i, double q, SrDataWriter write, void *user) { return i && encode_image(i->image.get(), q, write, user); }
 
 // ---------------------------------------------------------------- helpers
-bool is_glass_blend(int m) { return m >= SR_BLEND_GLASS_TINT_LIGHT && m <= SR_BLEND_GLASS_SECOND_DARK; }
+static int glass_blend_index(int m) {
+    if (m >= SR_BLEND_GLASS_TINT_LIGHT && m <= SR_BLEND_GLASS_SECOND_DARK) return m - SR_BLEND_GLASS_TINT_LIGHT;
+    return m >= SR_BLEND_MATERIAL_FIRST_LIGHT && m <= SR_BLEND_MATERIAL_TEXT_LAST ? 8 + m - SR_BLEND_MATERIAL_FIRST_LIGHT : -1;
+}
+bool is_glass_blend(int m) { return glass_blend_index(m) >= 0; }
 // out = color + behind * (1 - scale) + luma * (behind's brightness) - drop, by the coverage of what is drawn.
 // The selection capsule makes the colours behind stronger and darker: fitted to the tab bars of test-apps/14-glass-uikit on
 // iOS 27.2, within 1.2 (light) and 1.7 (dark) levels of 255 on average.
-static sk_sp<SkBlender> glass_blender(int m) {
+// blend_rows.cpp has the same sums for whole layers.
+// The last number is how opaque it is where nothing is behind: a shape in a layer of its own gets the gray's usual look.
+const float kGlassBlends[kGlassBlendCount][5] = {
+    {0, 0, 0, 0, 1}, {1, 0, 0, 0, 1}, {0, -0.194f, 0.191f, -0.074f, 1}, {0, -0.196f, 0.068f, -0.328f, 1},
+    {0, 0, 0.4f, 0, 1}, {0.33f, 0, 0, 0, 1}, {0, 0, 0.67f, 0, 1}, {0.55f, 0, 0, 0, 1},
+    // The grays on materials, within 4 levels of 255 over white, gray, black, red, blue and yellow.
+    {0, -0.961f, -0.033f, -1.559f, 0.45f}, {0, -0.713f, -0.497f, -1.206f, 0.497f}, {0, -0.385f, 0.011f, -0.524f, 0.145f},
+    {0, -0.381f, -0.177f, -0.556f, 0.177f}, {0, -0.244f, 0.088f, -0.232f, 0.08f}, {0, -0.096f, -0.119f, -0.126f, 0.119f},
+    // Gray text on them, for label colors that are 60, 30 and 18 (dark 16) percent opaque. Within 5 levels.
+    {0, -0.144f, -0.061f, -0.865f, 1}, {0, 0.024f, -0.881f, -0.907f, 1}, {0, -1.605f, 0.033f, -2.323f, 1}, {0, -0.761f, -0.917f, -1.721f, 1},
+    {0, 0.017f, -0.046f, -0.823f, 1}, {0, -0.628f, -1.029f, -1.690f, 1}, {0, -2.235f, 0.080f, -3.009f, 1}, {0, -2.200f, -0.975f, -3.199f, 1},
+    {0, -2.140f, 0.059f, -2.911f, 1}, {0, -2.393f, -1.103f, -3.476f, 1},
+    // On thin material, page texts-on-other-materials. Within 3 levels.
+    {0, -0.142f, -0.040f, -0.839f, 1}, {0, 0.027f, -0.875f, -0.876f, 1}, {0, 0.026f, -0.033f, -0.800f, 1}, {0, -0.603f, -1.022f, -1.631f, 1}};
+static const std::array<sk_sp<SkBlender>, kGlassBlendCount> &glass_blenders() {
     static const auto all = [] {
         auto [effect, error] = SkRuntimeEffect::MakeForBlender(SkString(
-            "uniform half color, scale, drop, luma;"
+            "uniform half color, scale, drop, luma, alone;"
             "half4 main(half4 s, half4 d) {"
-            "  half a = s.a + d.a * (1 - s.a);"
+            "  half a = s.a * mix(alone, 1, d.a) + d.a * (1 - s.a);"
             "  return half4(clamp(s.rgb * color + d.rgb * (1 - scale * s.a) + (luma * dot(d.rgb, half3(0.2126, 0.7152, 0.0722)) - drop) * s.a, 0, a), a);"
             "}"));
         // Coloured labels and system colours: in dark they gain some of the light behind, mostly what has their own colour, in
@@ -404,14 +422,16 @@ static sk_sp<SkBlender> glass_blender(int m) {
             "  t = mix(c, t, d.a);"  // over nothing, as in a layer that fades, it stays as it is
             "  return half4(clamp(clamp(t, 0, 1) * s.a + d.rgb * (1 - s.a), 0, a), a);"
             "}"));
-        std::array<sk_sp<SkBlender>, 8> out;
-        static const float k[8][4] = {{0, 0, 0, 0}, {1, 0, 0, 0}, {0, -0.194f, 0.191f, -0.074f}, {0, -0.196f, 0.068f, -0.328f},
-                                      {0, 0, 0.4f, 0}, {0.33f, 0, 0, 0}, {0, 0, 0.67f, 0}, {0.55f, 0, 0, 0}};
-        for (int i = 0; tint && i < 2; i++) out[i] = tint->makeBlender(SkData::MakeWithCopy(k[i], sizeof(float)));
-        for (int i = 2; effect && i < 8; i++) out[i] = effect->makeBlender(SkData::MakeWithCopy(k[i], sizeof k[i]));
+        std::array<sk_sp<SkBlender>, kGlassBlendCount> out;
+        for (int i = 0; tint && i < 2; i++) out[i] = tint->makeBlender(SkData::MakeWithCopy(kGlassBlends[i], sizeof(float)));
+        for (int i = 2; effect && i < kGlassBlendCount; i++) out[i] = effect->makeBlender(SkData::MakeWithCopy(kGlassBlends[i], sizeof kGlassBlends[i]));
         return out;
     }();
-    return all[m - SR_BLEND_GLASS_TINT_LIGHT];
+    return all;
+}
+int which_glass_blend(const SkBlender *b) {
+    if (b) for (int i = 0; i < kGlassBlendCount; i++) if (glass_blenders()[(size_t)i].get() == b) return i;
+    return -1;
 }
 // The shadow of iOS menus deepens colours more than black would, and a little differently for each: white loses the shadow's
 // alpha, mid grey 1.4 times that, pure red 2.7 times, while blue also gains some red and green. Fitted to
@@ -469,7 +489,7 @@ static SkBlendMode blend_mode(int m) {
     return (unsigned)m < std::size(t) ? t[m] : B::kSrcOver;
 }
 void set_blend(SkPaint &p, int m) {
-    if (is_glass_blend(m)) p.setBlender(glass_blender(m));
+    if (is_glass_blend(m)) p.setBlender(glass_blenders()[(size_t)glass_blend_index(m)]);
     else if (m == SR_BLEND_MENU_SHADOW) p.setBlender(menu_shadow_blender());
     else if (m == SR_BLEND_PLUS_DARKER) p.setBlender(plus_darker_blender());
     else p.setBlendMode(m == SR_BLEND_CUT_SIBLINGS ? SkBlendMode::kDstOut : blend_mode(m));
@@ -688,7 +708,7 @@ SkSamplingOptions ready_to_scale(const SkImage *image, const SkRect &d, const Sk
 
 // A large gradient that stays as it is from frame to frame, such as the one behind a page, is kept as pixels.
 bool is_large_gradient(const SkPaint &paint, const SkRect &pixels) {
-    return paint.getShader() && pixels.width() * pixels.height() >= 4e5f && paint.asBlendMode() == SkBlendMode::kSrcOver && paint.getAlpha() == 255 &&
+    return paint.getShader() && pixels.width() * pixels.height() >= 15000 && paint.asBlendMode() == SkBlendMode::kSrcOver && paint.getAlpha() == 255 &&
            paint.getStyle() == SkPaint::kFill_Style && !paint.getMaskFilter() && !paint.getImageFilter() && !paint.getColorFilter() && !paint.getPathEffect() &&
            as_SB(paint.getShader())->asGradient() != SkShaderBase::GradientType::kNone;
 }
@@ -701,7 +721,7 @@ bool draw_kept_gradient(SkCanvas *canvas, const SkRect &r, const SkPaint &paint,
     if (!m.isScaleTranslate() || !is_large_gradient(paint, d)) return false;
     SkIRect want = canvas->getDeviceClipBounds(), whole;
     d.roundIn(&whole);
-    if (!want.intersect(screen) || !want.intersect(whole) || (int64_t)want.width() * want.height() < 400000) return false;
+    if (!want.intersect(screen) || !want.intersect(whole) || (int64_t)want.width() * want.height() < 15000) return false;
 
     // What it looks like, but for whole pixels that it has moved by.
     SkShaderBase::GradientInfo info;
@@ -713,9 +733,11 @@ bool draw_kept_gradient(SkCanvas *canvas, const SkRect &r, const SkPaint &paint,
     as_SB(paint.getShader())->asGradient(&info, &local);
     for (const SkColor4f &c : colors) key.insert(key.end(), {c.fR, c.fG, c.fB, c.fA});
     const SkMatrix place = SkMatrix::Concat(m, local);
-    const int x = (int)std::floor(place.getTranslateX()), y = (int)std::floor(place.getTranslateY());
+    // What is on its way comes with small errors, such as 809.00006.
+    const float left = std::round(place.getTranslateX() * 64) / 64, top = std::round(place.getTranslateY() * 64) / 64;
+    const int x = (int)std::floor(left), y = (int)std::floor(top);
     key.insert(key.end(), {(float)type, (float)info.fTileMode, (float)info.fPremulInterp, place.getScaleX(), place.getSkewX(), place.getSkewY(), place.getScaleY(),
-                           place.getTranslateX() - (float)x, place.getTranslateY() - (float)y});
+                           left - (float)x, top - (float)y});
     const bool two = type == SkShaderBase::GradientType::kConical;
     key.insert(key.end(), {info.fPoint[0].fX, info.fPoint[0].fY});
     if (type != SkShaderBase::GradientType::kRadial) key.insert(key.end(), {info.fPoint[1].fX, info.fPoint[1].fY});
@@ -724,13 +746,15 @@ bool draw_kept_gradient(SkCanvas *canvas, const SkRect &r, const SkPaint &paint,
 
     const uint64_t now = frames_begun();
     sk_sp<SkImage> pixels;
+    // All of it, unless it is much larger than the screen, as the rest may scroll into sight.
+    const SkIRect full = (int64_t)whole.width() * whole.height() <= 4000000 ? whole : want;
     SkIRect area = want.makeOffset(-x, -y);
     {
         std::lock_guard<std::mutex> hold(lock);
         auto e = std::find_if(all.begin(), all.end(), [&](const Kept &k) { return k.key == key; });
         if (e == all.end()) {
             all.push_front({std::move(key), area, nullptr, now, 0});
-            if (all.size() > 16) all.pop_back();
+            if (all.size() > 64) all.pop_back();
             return false;  // it may well be another one in the next frame
         }
         all.splice(all.begin(), all, e);
@@ -738,6 +762,7 @@ bool draw_kept_gradient(SkCanvas *canvas, const SkRect &r, const SkPaint &paint,
         e->seen = now;
         if (!e->pixels || !e->area.contains(area)) {
             if (!again || (int64_t)area.width() * area.height() > 8000000) return false;
+            area = full.makeOffset(-x, -y);
             auto surface = SkSurfaces::Raster(rgba_info(area.width(), area.height()));
             SkPixmap to;
             if (!surface || !surface->peekPixels(&to)) return false;
@@ -747,7 +772,7 @@ bool draw_kept_gradient(SkCanvas *canvas, const SkRect &r, const SkPaint &paint,
                 if (!to.extractSubset(&band, SkIRect::MakeXYWH(0, i * rows, area.width(), std::min(rows, area.height() - i * rows)))) return;
                 auto s = SkSurfaces::WrapPixels(band);
                 SkCanvas *c = s->getCanvas();
-                c->translate((float)-want.left(), (float)(-want.top() - i * rows));
+                c->translate((float)-full.left(), (float)(-full.top() - i * rows));
                 c->concat(m);
                 SkPaint p;
                 p.setShader(paint.refShader());

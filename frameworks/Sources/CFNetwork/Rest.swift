@@ -338,13 +338,7 @@ nonisolated(unsafe) public let kCFStreamPropertyAllowConstrainedNetworkAccess: C
 nonisolated(unsafe) public let kCFStreamPropertyAllowExpensiveNetworkAccess: CFString = "kCFStreamPropertyAllowExpensiveNetworkAccess"
 nonisolated(unsafe) public let kCFStreamPropertyConnectionIsExpensive: CFString = "kCFStreamPropertyConnectionIsExpensive"
 
-#if !SIM_OBJC_RUNTIME  // The Foundation of the compiler for Objective-C has these: CFProxies.swift and CFHosts.swift in compiler/overlay/Foundation.
-public func CFHostCancelInfoResolution(_ a: CFHost, _ b: CFHostInfoType) { _idle() }
-public func CFHostCreateWithAddress(_ a: CFAllocator?, _ b: CFData) -> Unmanaged<CFHost> { _missing("CFHostCreateWithAddress") }
-public func CFHostCreateWithName(_ a: CFAllocator?, _ b: CFString) -> Unmanaged<CFHost> { _missing("CFHostCreateWithName") }
-public func CFHostGetAddressing(_ a: CFHost, _ b: UnsafeMutablePointer<DarwinBoolean>?) -> Unmanaged<CFArray>? { _idle(); return nil }
-public func CFHostGetNames(_ a: CFHost, _ b: UnsafeMutablePointer<DarwinBoolean>?) -> Unmanaged<CFArray>? { _idle(); return nil }
-public func CFHostStartInfoResolution(_ a: CFHost, _ b: CFHostInfoType, _ c: UnsafeMutablePointer<CFStreamError>?) -> Bool { _idle(); return false }
+#if !SIM_OBJC_RUNTIME  // The Foundation of the compiler for Objective-C has these: CFProxies.swift in compiler/overlay/Foundation.
 public func CFNetworkCopyProxiesForURL(_ a: CFURL, _ b: CFDictionary) -> Unmanaged<CFArray> { _idle(); return .passRetained(NSArray()) }
 nonisolated(unsafe) public let kCFProxyAutoConfigurationJavaScriptKey: CFString = "kCFProxyAutoConfigurationJavaScriptKey"
 nonisolated(unsafe) public let kCFProxyAutoConfigurationURLKey: CFString = "kCFProxyAutoConfigurationURLKey"

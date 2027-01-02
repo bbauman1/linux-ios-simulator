@@ -188,3 +188,40 @@ __attribute__((constructor)) static void SIMTakeFileErrors(void) {
                            @"createDirectoryAtPath:withIntermediateDirectories:attributes:error:", @"moveItemAtPath:toPath:error:", @"copyItemAtPath:toPath:error:"])
     method_exchangeImplementations(class_getInstanceMethod(c, NSSelectorFromString(name)), class_getInstanceMethod(c, NSSelectorFromString([@"sim_" stringByAppendingString:name])));
 }
+
+/// A source that ends with its file handle. It watches a copy of the descriptor, so the app may close its own at any time.
+@interface SIMHandleWatch : NSObject { @public dispatch_source_t source; void (^handler)(NSFileHandle *); }
+@end
+@implementation SIMHandleWatch
+- (void)dealloc { if (source) dispatch_source_cancel(source); }
+@end
+static void SIMWatch(NSFileHandle *file, const void *key, dispatch_source_type_t type, void (^handler)(NSFileHandle *)) {
+  @synchronized(file) {
+    SIMHandleWatch *old = objc_getAssociatedObject(file, key);
+    if (old) dispatch_source_cancel(old->source);
+    SIMHandleWatch *watch = nil;
+    int copy = handler ? dup(file.fileDescriptor) : -1;
+    if (copy >= 0) {
+      watch = [SIMHandleWatch new]; watch->handler = [handler copy];
+      dispatch_source_t source = watch->source = dispatch_source_create(type, (uintptr_t)copy, 0, dispatch_queue_create("com.apple.NSFileHandle.fd_monitoring", NULL));
+      __weak NSFileHandle *weak = file; void (^call)(NSFileHandle *) = watch->handler; __weak dispatch_source_t own = source;
+      dispatch_source_set_event_handler(source, ^{
+        NSFileHandle *file = weak; dispatch_source_t source = own;
+        if (file && source && !dispatch_source_testcancel(source)) call(file);
+      });
+      dispatch_source_set_cancel_handler(source, ^{ close(copy); });
+      dispatch_resume(source);
+    }
+    objc_setAssociatedObject(file, key, watch, OBJC_ASSOCIATION_RETAIN);
+  }
+}
+static const char kReads, kWrites;
+static void (^SIMHandlerOf(NSFileHandle *file, const void *key))(NSFileHandle *) {
+  SIMHandleWatch *watch = objc_getAssociatedObject(file, key); return watch ? watch->handler : nil;
+}
+@implementation NSFileHandle (AppleHandlers)
+- (void (^)(NSFileHandle *))readabilityHandler { return SIMHandlerOf(self, &kReads); }
+- (void)setReadabilityHandler:(void (^)(NSFileHandle *))handler { SIMWatch(self, &kReads, DISPATCH_SOURCE_TYPE_READ, handler); }
+- (void (^)(NSFileHandle *))writeabilityHandler { return SIMHandlerOf(self, &kWrites); }
+- (void)setWriteabilityHandler:(void (^)(NSFileHandle *))handler { SIMWatch(self, &kWrites, DISPATCH_SOURCE_TYPE_WRITE, handler); }
+@end

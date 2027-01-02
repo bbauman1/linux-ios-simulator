@@ -582,6 +582,7 @@ final class PackageLoader {
             values["PRODUCT_MODULE_NAME"] = [library.module]
             if library.hasSwift, library.headers != nil { values["OTHER_SWIFT_FLAGS"] = ["-import-underlying-module"] }
             values["OTHER_LDFLAGS", default: []] += library.systemLibraries.map { "-l:" + $0 }
+            if let path = library.linuxLibrary { values["OTHER_LDFLAGS", default: []] += ["-L" + path.deletingLastPathComponent, "-l:" + path.lastPathComponent] }
             // In Xcode the headers of a package's frameworks find each other, as vorbis' do with ogg's.
             let others = (package["targets"] as? [[String: Any]] ?? []).filter { $0["type"] as? String == "binary" }.compactMap { $0["name"] as? String }.filter { $0 != name }
             values["HEADER_SEARCH_PATHS", default: []] += others.map { options.locations.packages.appending(path: "stand-ins/\(identity)/\($0)/include") }
@@ -631,7 +632,7 @@ final class PackageLoader {
             } catch { graph.diagnostics.error("\(error)", path: directory) }
         }
         if let standIn {
-            if standIn.library.systemLibraries.isEmpty { graph.diagnostics.warn(isCrashReporter ? "package target '\(name)' \(standIn.reason), so it gets a stand-in with its names that does nothing" : "package target '\(name)' is only available compiled, so it gets a stand-in with its names that does nothing: \(standIn.reason)", path: directory) }
+            if standIn.library.systemLibraries.isEmpty, standIn.library.linuxLibrary == nil { graph.diagnostics.warn(isCrashReporter ? "package target '\(name)' \(standIn.reason), so it gets a stand-in with its names that does nothing" : "package target '\(name)' is only available compiled, so it gets a stand-in with its names that does nothing: \(standIn.reason)", path: directory) }
             addFiles([:], root: root, toolsVersion: toolsVersion, to: target)
             // A package says nothing about which of its compiled libraries need each other. Their headers and interfaces do.
             for module in StandIn.imports(in: root) where module != name { pending.append((target, identity, ["target": [module]])) }
@@ -746,8 +747,11 @@ final class PackageLoader {
         let reason: String
         do { try BinaryLibrary.find(in: path).check(); return nil } catch { reason = "\(error)" }
         // Its classes are Objective-C's when it has headers of its own.
-        guard let library = StandIn(xcframework: path), options.toolchain.modulePathsWhenImported[library.module] == nil,  // the target can have another name
+        guard var library = StandIn(xcframework: path), options.toolchain.modulePathsWhenImported[library.module] == nil,  // the target can have another name
               library.headers == nil || options.toolchain.objcInterop || !options.toolchain.objcToolchain.isEmpty else { return nil }
+        if let linux = (json["url"] as? String).flatMap(LinuxLibrary.init) {
+            do { library.use(linuxLibrary: try linux.download(), missing: LinuxLibrary.missing) } catch { graph.diagnostics.warn("\(error)", path: directory) }
+        }
         let folder = options.locations.packages.appending(path: "stand-ins/\(identity)/\(name)")
         do { try library.write(to: folder) } catch { graph.diagnostics.warn("no stand-in for '\(name)': \(error)"); return nil }
         return (library, folder, reason)

@@ -67,3 +67,21 @@ public struct DynamicIsland {
     }.padding(16).frame(width: 371).frame(minHeight: 84, maxHeight: 160).fixedSize(horizontal: false, vertical: true).foregroundStyle(.white).environment(\.colorScheme, .dark).background(Color.black).clipShape(RoundedRectangle(cornerRadius: 44, style: .continuous))
   }
 }
+
+/// Puts what doesn't fit beside the camera below it. The sizes are those of `DynamicIsland.large`.
+struct _BelowCamera<Content: View>: View {
+  let content: Content
+  nonisolated init(content: Content) { self.content = content }
+  var body: some View { BelowCameraLayout { content } }
+}
+private struct BelowCameraLayout: Layout {
+  private let beside: CGFloat = 98, camera: CGFloat = 24
+  private func isWide(_ subviews: Subviews) -> Bool { subviews.contains { $0.sizeThatFits(.unspecified).width > beside } }
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let size = subviews.first?.sizeThatFits(proposal) ?? .zero
+    return CGSize(width: size.width, height: size.height + (isWide(subviews) ? camera : 0))
+  }
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    subviews.first?.place(at: CGPoint(x: bounds.minX, y: bounds.minY + (isWide(subviews) ? camera : 0)), proposal: proposal)
+  }
+}

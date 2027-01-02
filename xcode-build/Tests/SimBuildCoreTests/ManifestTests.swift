@@ -151,6 +151,13 @@ import Testing
         #expect(ToolSteps.importUIKit("public import SwiftUI", checksMembers: true) == "public import SwiftUI; public import UIKit")
         let newer = "// swift-tools-version: 6.4\nlet package = Package(name: \"A\", platforms: [.iOS(.v27), .macOS(.v26)])"
         #expect(PackageLoader.withToolsVersion(.init(major: 6, minor: 3), newer) == "// swift-tools-version:6.3\nlet package = Package(name: \"A\", platforms: [.iOS(\"27.0\"), .macOS(.v26)])")
+        let helper = "extension Named where Self: NSManagedObject {\n  static func one(in c: Context) -> Self { self.init(context: c) }\n  static func two() -> Self { let a = self.init(context: c); return a }\n  init(x: Int) { self.init(context: c) }\n}"
+        #expect(ToolSteps.makeManagedObjects(helper) == helper.replacingOccurrences(of: "Self { self.init", with: "Self { self._made").replacingOccurrences(of: "= self.init", with: "= self._made"))
+        #expect(ToolSteps.makeManagedObjects(helper.replacingOccurrences(of: "NSManagedObject", with: "Other")) == nil)
+        #expect(ToolSteps.yieldObsolete("  @available(iOS, obsoleted: 15, message: \"Old\")\n  @ViewBuilder public func a() {}\n@available(iOS, obsoleted: 15) struct B {}")
+            == "  @_disfavoredOverload @available(iOS, obsoleted: 15, message: \"Old\")\n  @ViewBuilder public func a() {}\n@available(iOS, obsoleted: 15) struct B {}")
+        let library = LinuxLibrary("https://example.com/a/pod-archive-onnxruntime-c-1.24.2.zip")
+        #expect(library?.version == "1.24.2" && LinuxLibrary("https://example.com/other-1.24.2.zip") == nil)
         #expect(ToolSteps.showNetworking("import Foundation\nlet m: CFHTTPMessage; s.property(forKey: kCFName as Stream.PropertyKey)") == "import Foundation; import CFNetwork\nlet m: CFHTTPMessage; s.property(forKey: Stream.PropertyKey(kCFName))")
         #expect(ToolSteps.showNetworking("import Foundation\nlet m = kCFName as String") == nil)
         let color = ("a.swift", "import Foundation\nimport SwiftUI\nlet c = Color(paint)")

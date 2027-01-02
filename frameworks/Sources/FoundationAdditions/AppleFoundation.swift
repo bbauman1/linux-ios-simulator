@@ -38,7 +38,6 @@ extension addrinfo {
   for i in 0..<count { found |= a.load(fromByteOffset: i, as: UInt8.self) ^ b.load(fromByteOffset: i, as: UInt8.self) }
   return found == 0 ? 0 : 1
 }
-#endif
 
 // MARK: Compressed data
 extension NSData {
