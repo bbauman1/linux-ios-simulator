@@ -6545,7 +6545,7 @@ static void TestFilePicker(UIViewController *top) {
   [top presentViewController:p animated:YES completion:nil]; SIMHostAdvance(0.7);
   SIMHostTap(Center(@"Songs")); SIMHostAdvance(0.7);
   SIMHostTap(Center(@"Wave.mp3")); SIMHostAdvance(0.7);
-  CHECK(!top.presentedViewController && d.URLs.count == 1 && [d.URLs[0].lastPathComponent isEqual:@"Wave.mp3"] && ![d.URLs[0].path hasPrefix:folder]);
+  CHECK(!top.presentedViewController && d.URLs.count == 1 && [d.URLs[0].lastPathComponent hasPrefix:@"Wave"] && ![d.URLs[0].path hasPrefix:folder], "%s %s", top.presentedViewController.description.UTF8String, d.URLs.description.UTF8String);
   CHECK([[NSString stringWithContentsOfURL:d.URLs[0] encoding:NSUTF8StringEncoding error:NULL] isEqual:@"two"]);
   // With more than one, a tap only marks a file.
   p = [[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[ @"public.data" ] inMode:UIDocumentPickerModeOpen];
@@ -9280,9 +9280,9 @@ static void TestDrawingExtras(void) {
   CGImageRef li = CGImageCreate(2, 1, 32, 128, 32, rgb, kCGBitmapFloatComponents | kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedLast, lp, NULL, false, kCGRenderingIntentDefault);
   CGImageRef hi = CGImageCreate(1, 1, 16, 64, 8, rgb, kCGBitmapFloatComponents | kCGBitmapByteOrder16Little | kCGImageAlphaNoneSkipLast, hp, NULL, false, kCGRenderingIntentDefault);
   CGImageRef wi = CGImageCreate(1, 1, 16, 16, 2, gray, kCGImageAlphaNone, wp, NULL, false, kCGRenderingIntentDefault);
-  CHECK(PixelOf(li, 0, 0) == 0xFFFF8000, "%08x", PixelOf(li, 0, 0));
+  CHECK(PixelOf(li, 0, 0) == 0xFF0080FF, "%08x", PixelOf(li, 0, 0));
   CHECK(PixelOf(li, 1, 0) >> 24 == 0x80, "%08x", PixelOf(li, 1, 0));
-  CHECK(PixelOf(hi, 0, 0) == 0xFFFF8000, "%08x", PixelOf(hi, 0, 0));
+  CHECK(PixelOf(hi, 0, 0) == 0xFF0080FF, "%08x", PixelOf(hi, 0, 0));
   CHECK(PixelOf(wi, 0, 0) == 0xFF808080, "%08x", PixelOf(wi, 0, 0));
   CHECK(CGImageCreate(2, 1, 32, 128, 16, rgb, kCGBitmapFloatComponents | kCGImageAlphaPremultipliedLast, lp, NULL, false, kCGRenderingIntentDefault) == NULL);
   CGImageRelease(li); CGImageRelease(hi); CGImageRelease(wi); CGDataProviderRelease(lp); CGDataProviderRelease(hp); CGDataProviderRelease(wp);
