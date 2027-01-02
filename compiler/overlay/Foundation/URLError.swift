@@ -19,6 +19,8 @@ extension CocoaError: _ObjectiveCBridgeableError {
   }
 }
 extension POSIXError: _ObjectiveCBridgeableError {
+  /// As with stock Swift, the error keeps only its code.
+  public init(_ code: Code, userInfo: [String: Any]) { self.init(code) }
   public init?(_bridgedNSError error: __shared NSError) {
     guard error.domain == NSPOSIXErrorDomain, let code = Code(rawValue: Int32(error.code)) else { return nil }
     self.init(code)

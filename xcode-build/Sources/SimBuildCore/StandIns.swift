@@ -14,6 +14,7 @@ public struct StandIn {
     public var hasSwift = false
     /// The Objective-C classes in the headers, each with the class it builds on
     private var superclasses: [String: String] = [:]
+    private var demands = HeaderDemands()
     /// Swift for the methods in the headers that take Metal's objects
     private var metal: [String] = []
 
@@ -47,7 +48,7 @@ public struct StandIn {
             addObjectiveC(from: folder, importing: (umbrella.map { [$0] } ?? own).map { "<\(module)/\($0)>" })
         }
         if let interface, let text = readText(interfaces.appending(path: interface)) {
-            files[module + ".swift"] = SwiftInterface.sources(from: text, module: module, hasHeaders: headers != nil, superclasses: superclasses, extra: metal)
+            files[module + ".swift"] = SwiftInterface.sources(from: text, module: module, hasHeaders: headers != nil, superclasses: superclasses, demands: demands, extra: metal)
             hasSwift = true
         }
         if files.isEmpty { return nil }
@@ -64,15 +65,16 @@ public struct StandIn {
 
     /// Classes, constants, and functions, which all do nothing
     private mutating func addObjectiveC(from folder: String, importing: [String]) {
-        var classes: [String] = [], constants: [String] = [], others: [String: String] = [:], methods: [String: [String: String]] = [:]
+        var classes: [String] = [], constants: [String] = [], others: [String: String] = [:], methods: [String: [String: String]] = [:], all = ""
         for file in Files.walk(folder, skip: { _ in false }) where ["h", "hh", "hpp"].contains(file.pathExtension) && !file.hasSuffix("-Swift.h") {
             let text = readText(folder.appending(path: file)) ?? "", found = Self.objectiveC(in: MetalNames.removed(from: text))
-            metal += MetalNames.functions(in: text)
+            metal += MetalNames.functions(in: text); all += text + "\n"
             classes += found.classes; constants += found.constants
             for (name, list) in Self.methods(in: MetalNames.removed(from: text)) { methods[name, default: [:]].merge(list) { a, _ in a } }
             others.merge(Self.definitions(in: MetalNames.removed(from: text))) { a, _ in a }
             superclasses.merge(found.superclasses) { a, _ in a }
         }
+        demands = HeaderDemands(in: all, superclasses: &superclasses)
         guard !classes.isEmpty || !constants.isEmpty || !others.isEmpty else { return }
         for name in constants { others[name] = nil }
         files["\(module)-ObjC.m"] = "#import <Foundation/Foundation.h>\n" + importing.map { "#import \($0)\n" }.joined()
@@ -204,13 +206,13 @@ enum SwiftInterface {
     /// Say something about the finished library that isn't so here.
     private static let dropped = ["@_hasMissingDesignatedInitializers", "@_inheritsConvenienceInitializers", "@_hasInitialValue", "@_hasStorage", "@_specialize", "@usableFromInline"]
 
-    static func sources(from text: String, module: String, hasHeaders: Bool, superclasses: [String: String] = [:], extra: [String] = []) -> String {
+    static func sources(from text: String, module: String, hasHeaders: Bool, superclasses: [String: String] = [:], demands: HeaderDemands = HeaderDemands(), extra: [String] = []) -> String {
         var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)[...]
         // Names of Apple's modules that ours don't have
         lines = lines.map { $0.replacingOccurrences(of: "SwiftUICore.", with: "SwiftUI.").replacingOccurrences(of: "CoreFoundation.CG", with: "CoreGraphics.CG")
             .replacingOccurrences(of: "Foundation.ObservableObject", with: "Combine.ObservableObject") }[...]
         let nodes = parse(&lines)
-        var writer = Writer(module: module, hasHeaders: hasHeaders, superclasses: superclasses)
+        var writer = Writer(module: module, hasHeaders: hasHeaders, superclasses: superclasses, demands: demands)
         writer.collect(nodes, in: "")
         writer.write(nodes, in: nil, path: "", indent: "")
         return """
@@ -233,8 +235,10 @@ enum SwiftInterface {
     private static func parse(_ lines: inout ArraySlice<String>) -> [Node] {
         var nodes: [Node] = [], attributes: [String] = []
         while let line = lines.popFirst() {
-            let text = line.trimmingCharacters(in: .whitespaces)
+            var text = line.trimmingCharacters(in: .whitespaces)
             if text.isEmpty || text.hasPrefix("//") { continue }
+            // A closure as a default value goes on over several lines.
+            while isOpen(text), let next = lines.popFirst() { text += "\n" + next.trimmingCharacters(in: .whitespaces) }
             if text.hasPrefix("}") { break }
             let node = Node()
             if text.hasPrefix("#") { node.line = text; node.keyword = "#"; nodes.append(node); continue }
@@ -269,6 +273,15 @@ enum SwiftInterface {
             rest = rest[end...].drop { $0 == " " }
         }
         return (found, String(rest))
+    }
+    private static func isOpen(_ text: String) -> Bool {
+        var depth = 0, inText = false, last: Character = " "
+        for c in text {
+            if c == "\"", last != "\\" { inText.toggle() }
+            if !inText { if c == "(" { depth += 1 } else if c == ")" { depth -= 1 } }
+            last = c
+        }
+        return depth > 0
     }
     /// The place after the bracket that belongs to the one at `start`
     private static func closing(_ text: Substring, from start: String.Index) -> String.Index {
@@ -333,13 +346,13 @@ enum SwiftInterface {
     // MARK: Writing
 
     struct Kind {
-        var name: String, keyword: String, parents: [String], rawEnum = false, stored: [(name: String, type: String, isConstant: Bool)] = [], hasInit = false, hasPlainInit = false
+        var name: String, keyword: String, parents: [String], rawEnum = false, stored: [(name: String, type: String, isConstant: Bool)] = [], hasInit = false, hasPlainInit = false, hasDesignatedInit = false
         var firstCase: String?, inits: [Node] = [], hasPayload = false, comparesItself = false, takesRawValue = false
     }
     struct Writer {
-        let module: String, hasHeaders: Bool, superclasses: [String: String]
+        let module: String, hasHeaders: Bool, superclasses: [String: String], demands: HeaderDemands
         var output: [String] = [], kinds: [String: Kind] = [:], aliases: [String: String] = [:]
-        init(module: String, hasHeaders: Bool, superclasses: [String: String]) { self.module = module; self.hasHeaders = hasHeaders; self.superclasses = superclasses }
+        init(module: String, hasHeaders: Bool, superclasses: [String: String], demands: HeaderDemands) { self.module = module; self.hasHeaders = hasHeaders; self.superclasses = superclasses; self.demands = demands }
 
         private static func name(_ rest: String) -> String { String(rest.prefix { !" :<{(".contains($0) }) }
         private func full(_ name: String, in path: String) -> String { path.isEmpty ? name : path + "." + name }
@@ -366,6 +379,7 @@ enum SwiftInterface {
                         if halves.count > 1 { kind.stored.append((halves[0], halves[1], child.keyword == "let")) }
                     case "init":
                         kind.hasInit = true; kind.inits.append(child)
+                        if !child.modifiers.contains("convenience") { kind.hasDesignatedInit = true }
                         if child.rest == "()" { kind.hasPlainInit = true }
                         if child.rest.hasPrefix("(rawValue: ") { kind.takesRawValue = true }
                     case "case":
@@ -451,12 +465,18 @@ enum SwiftInterface {
                 if node.rest == module { if hasHeaders { put(node.line) } } else { put(node.line) }
             case "extension", "class", "struct", "enum", "actor", "protocol":
                 let isExtension = node.keyword == "extension", name = Self.name(node.rest)
+                // Its methods aren't in the interface, so it can't say that it has them.
+                if isExtension, node.children.allSatisfy({ $0.line.isEmpty }), let parents = SwiftInterface.pieces(node.rest, at: ":").dropFirst().first,
+                   SwiftInterface.pieces(parents, at: ",").contains(where: { demands.protocols.contains(own($0)) }) { return }
                 let here = isExtension ? own(name) : full(name, in: path), inner = isExtension ? nil : kinds[here]
                 put(node.line + " {")
                 write(node.children, in: inner, path: here, indent: indent + "  ", isProtocol: node.keyword == "protocol")
-                if let inner, node.keyword == "class" || node.keyword == "actor", !inner.hasInit,
+                if let inner, node.keyword == "class" || node.keyword == "actor", !inner.hasDesignatedInit,
                    inner.stored.contains(where: { value($0.type) == nil || $0.isConstant }) {
                     output.append(indent + "  init(_noValues: Swift.Void) { _standIn(\"\(here)\") }")
+                }
+                if let inner, node.keyword == "class", !inner.hasPlainInit, let parent = inner.parents.first, demands.classes.contains(own(parent)) {
+                    output.append(indent + "  public required init() { _standIn(\"\(here)\") }")
                 }
                 output.append(indent + "}")
             case "deinit": break
@@ -484,7 +504,7 @@ enum SwiftInterface {
                 let name = node.keyword == "subscript" ? "subscript" : halves[0]
                 let type = node.keyword == "subscript" ? Signature(node.rest).result : halves.dropFirst().joined(separator: ": ")
                 guard node.hasBlock else {
-                    if node.modifiers.contains("static") || kind == nil { put("\(node.line) = \(value(type) ?? "_standIn(\"\(label(name))\")")") }
+                    if node.modifiers.contains("static") || kind == nil { put("\(node.line) = \(value(type) ?? "{ _standIn(\"\(label(name))\") }()")") }
                     else if node.keyword == "var", let v = value(type), v != "nil" { put("\(node.line) = \(v)") }
                     else { put(node.line) }
                     return
@@ -545,13 +565,37 @@ enum SwiftInterface {
     }
 }
 
+/// What protocols in the headers ask of the classes that take them, and that Swift's interface leaves out
+struct HeaderDemands {
+    /// With methods that every class has to have, and the classes whose subclasses have to have `init()`
+    var protocols: Set<String> = [], classes: Set<String> = []
+    init() {}
+    /// Also adds the names that classes have in Swift to `superclasses`.
+    init(in headers: String, superclasses: inout [String: String]) {
+        let name = "[A-Za-z_][A-Za-z0-9_]*"
+        for found in MetalNames.matches(headers, "NS_SWIFT_NAME\\((\(name))\\)\\s*(?:#[^\\n]*\\n\\s*)*@interface\\s+(\(name))") where superclasses[found[1]] == nil { superclasses[found[1]] = found[2] }
+        // Macros such as `NO_INIT`, which take `init` away and so ask for it
+        let macros = MetalNames.matches(headers, "^[ \\t]*#[ \\t]*define[ \\t]+(\(name))((?:[^\\n]*\\\\\\n)*[^\\n]*)").filter { $0[2].contains(")init") || $0[2].contains(") init") }.map { $0[1] }
+        var asksForInit: Set<String> = []
+        for found in MetalNames.matches(headers, "^[ \\t]*@protocol\\s+(\(name))([^;]*?\\n.*?)@end") {
+            let required = found[2].components(separatedBy: "@optional")[0]
+            if !MetalNames.matches(required, "^[ \\t]*[-+][ \\t]*\\(").isEmpty { protocols.insert(found[1]) }
+            let words = Set(required.split { !$0.isLetter && !$0.isNumber && $0 != "_" }.map(String.init))
+            if macros.contains(where: words.contains) || !MetalNames.matches(required, "\\)[ \\t]*init\\b").isEmpty { asksForInit.insert(found[1]) }
+        }
+        for found in MetalNames.matches(headers, "@interface\\s+(\(name))\\s*:\\s*\(name)\\s*<([^>]*)>")
+            where found[2].split(separator: ",").contains(where: { asksForInit.contains($0.trimmingCharacters(in: .whitespacesAndNewlines)) }) { classes.insert(found[1]) }
+        while let more = superclasses.first(where: { classes.contains($0.value) && !classes.contains($0.key) }) { classes.insert(more.key) }
+    }
+}
+
 /// Metal's types are Swift's own here, so Swift can't use them through Objective-C headers. The copies of the headers do without
 /// them, and methods that take Metal's objects are written again in Swift.
 enum MetalNames {
     private static func replace(_ text: String, _ pattern: String, _ by: String) -> String {
         text.replacingOccurrences(of: pattern, with: by, options: .regularExpression)
     }
-    private static func matches(_ text: String, _ pattern: String) -> [[String]] {
+    static func matches(_ text: String, _ pattern: String) -> [[String]] {
         let all = NSRange(text.startIndex..., in: text)
         return (try? NSRegularExpression(pattern: pattern, options: [.dotMatchesLineSeparators, .anchorsMatchLines]))?.matches(in: text, range: all).map { m in
             (0..<m.numberOfRanges).map { Range(m.range(at: $0), in: text).map { String(text[$0]) } ?? "" }

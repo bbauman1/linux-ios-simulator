@@ -176,16 +176,6 @@ extension UIColor {
   }
 }
 
-extension UIInterfaceOrientation {
-    public var isPortrait: Bool { self == .portrait || self == .portraitUpsideDown }
-    public var isLandscape: Bool { self == .landscapeLeft || self == .landscapeRight }
-}
-extension UIDeviceOrientation {
-    public var isPortrait: Bool { self == .portrait || self == .portraitUpsideDown }
-    public var isLandscape: Bool { self == .landscapeLeft || self == .landscapeRight }
-    public var isFlat: Bool { self == .faceUp || self == .faceDown }
-    public var isValidInterfaceOrientation: Bool { isPortrait || isLandscape }
-}
 extension NSAdaptiveImageGlyph {
   /// What `imageContent` is: a HEIC file.
   public class var contentType: UTType { .heic }

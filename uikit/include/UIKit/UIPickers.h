@@ -1,5 +1,5 @@
 #pragma once
-// Pickers for files. There are none, so each shows an empty page that can only be cancelled.
+// Pickers for files. They show the folder that SIM_FILES names, or the app's own Documents.
 #import <UIKit/UINavigationController.h>
 NS_ASSUME_NONNULL_BEGIN
 

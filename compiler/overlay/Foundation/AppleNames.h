@@ -23,6 +23,7 @@
 #import <Foundation/NSBundle.h>
 #import <Foundation/NSProcessInfo.h>
 #import <Foundation/NSTimer.h>
+#import <Foundation/NSUndoManager.h>
 
 // Which iOS versions have a name. Everything here is new enough.
 #ifndef NS_EXTENSION_UNAVAILABLE_IOS
@@ -153,6 +154,15 @@ __attribute__((swift_name("URLSessionTaskMetrics"))) GS_EXPORT_CLASS
 @property(readonly) NSUInteger redirectCount;
 @end
 
+// A macro, which Swift reads as a constant too
+#define NSMultipleUnderlyingErrorsKey @"NSMultipleUnderlyingErrorsKey"
+@interface NSBundle (AppleNames)
+/// Where the App Store would put a receipt. There is never one.
+@property(readonly, copy, nullable) NSURL *appStoreReceiptURL;
+@end
+@interface NSURLProtocol (AppleNames)
++ (void)removePropertyForKey:(NSString *)key inRequest:(NSMutableURLRequest *)request;
+@end
 #ifndef __swift__  // Swift's Foundation has its own form of these.
 typedef NSUInteger NSDataWritingOptions;  // NSData.h has NSDataWritingAtomic
 enum { NSDataWritingWithoutOverwriting = 2, NSDataWritingFileProtectionNone = 0x10000000, NSDataWritingFileProtectionComplete = 0x20000000,
@@ -234,6 +244,8 @@ typedef struct __attribute__((objc_bridge(id))) __SecTrust *SecTrustRef;
 // Swift's Data.ReadingOptions and WritingOptions are types of the Swift module, which a header can't name.
 typedef NSUInteger NSDataReadingOptions, NSDataWritingOptions;
 #endif
+/// After a group of changes was closed, but not while undoing or redoing. Documents take it for a change.
+extern NSNotificationName const NSUndoManagerDidCloseUndoGroupNotification;
 #pragma clang assume_nonnull end
 
 // Older code spells _Nonnull this way. glibc has a macro of the same name with an argument, so its headers that use it go first.
@@ -312,3 +324,10 @@ NS_ASSUME_NONNULL_BEGIN
 @property(readonly, copy) NSString *debugDescription;
 @end
 NS_ASSUME_NONNULL_END
+// Guesses the encoding of text that says nothing about it.
+typedef NSString *NSStringEncodingDetectionOptionsKey __attribute__((swift_wrapper(struct))) __attribute__((swift_name("StringEncodingDetectionOptionsKey")));
+FOUNDATION_EXPORT NSStringEncodingDetectionOptionsKey const NSStringEncodingDetectionSuggestedEncodingsKey, NSStringEncodingDetectionDisallowedEncodingsKey, NSStringEncodingDetectionUseOnlySuggestedEncodingsKey,
+  NSStringEncodingDetectionAllowLossyKey, NSStringEncodingDetectionFromWindowsKey, NSStringEncodingDetectionLossySubstitutionKey, NSStringEncodingDetectionLikelyLanguageKey;
+@interface NSString (EncodingDetection)
++ (NSStringEncoding)stringEncodingForData:(NSData *)data encodingOptions:(nullable NSDictionary<NSStringEncodingDetectionOptionsKey, id> *)options convertedString:(NSString *_Nullable *_Nullable)string usedLossyConversion:(nullable BOOL *)lossy;
+@end

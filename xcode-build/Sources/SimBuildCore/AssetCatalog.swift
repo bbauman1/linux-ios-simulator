@@ -307,7 +307,7 @@ enum AssetSymbols {
             text += declare("UIKit.UIColor", colors) { name, asset in "static var \(name): UIKit.UIColor { .init(named: \(swiftLiteral(asset)), in: resourceBundle, compatibleWith: nil) ?? .init() }" }
             text += declare("UIKit.UIImage", images) { name, asset in "static var \(name): UIKit.UIImage { .init(named: \(swiftLiteral(asset)), in: resourceBundle, compatibleWith: nil) ?? .init() }" }
             text += "#endif\n#if canImport(SwiftUI)\n"
-            text += declare("SwiftUI.Color", colors) { name, _ in "static var \(name): SwiftUI.Color { .init(DeveloperToolsSupport.ColorResource.\(name)) }" }
+            text += declare("SwiftUI.Color", colors) { name, asset in "static var \(name): SwiftUI.Color { .init(DeveloperToolsSupport.ColorResource(name: \(swiftLiteral(asset)), bundle: resourceBundle)) }" }
             text += declare("SwiftUI.ShapeStyle where Self == SwiftUI.Color", colors) { name, _ in
                 "static var \(name): SwiftUI.Color { .init(DeveloperToolsSupport.ColorResource.\(name)) }"
             }
@@ -318,11 +318,11 @@ enum AssetSymbols {
 
     private static func declare(_ type: String, _ names: [(path: [String], asset: String)],
                                 _ line: (String, String) -> String) -> String {
-        // Namespaced folders only have names on the resource types.
-        let isResource = type.hasPrefix("DeveloperToolsSupport")
+        // A protocol can't have types inside.
+        let canNest = !type.contains(" where ")
         var lines: [String] = []
         for (path, asset) in names where path.count == 1 { lines.append("    " + line(path[0], asset)) }
-        if isResource {
+        if canNest {
             lines += nested(names.filter { $0.path.count > 1 }.map { ($0.path[...], $0.asset) }, line)
         }
         return lines.isEmpty ? "" : "extension \(type) {\n" + lines.joined(separator: "\n") + "\n}\n\n"

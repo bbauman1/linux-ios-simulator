@@ -25,7 +25,6 @@ extension NSCalendar {
 }
 
 extension Scanner {
-  @discardableResult public func scanHexInt64(_ result: UnsafeMutablePointer<UInt64>?) -> Bool { var n: UInt64 = 0; let ok = scanHexLongLong(&n); if ok { result?.pointee = n }; return ok }
   @discardableResult public func scanHexInt32(_ result: UnsafeMutablePointer<UInt32>?) -> Bool { var n: UInt32 = 0; let ok = scanHexInt(&n); if ok { result?.pointee = n }; return ok }
 }
 
@@ -203,6 +202,12 @@ extension Scanner {
   public func scanUpTo(_ string: String, into result: UnsafeMutablePointer<NSString?>?) -> Bool {
     guard let text = scanUpToString(string) else { return false }
     result?.pointee = text as NSString; return true
+  }
+  @available(*, deprecated, renamed: "scanUInt64(representation:)")
+  @discardableResult
+  public func scanHexInt64(_ result: UnsafeMutablePointer<UInt64>?) -> Bool {
+    guard let number = scanUInt64(representation: .hexadecimal) else { return false }
+    result?.pointee = number; return true
   }
 }
 /// Stands for System's FilePath in `URL(filePath: "…")`, which can fail.

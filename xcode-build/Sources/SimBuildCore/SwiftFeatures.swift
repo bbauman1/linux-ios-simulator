@@ -48,10 +48,12 @@ enum SwiftFeatures {
 }
 
 enum Templates {
-    static func moduleMap(_ name: String, umbrella: String, isFolder: Bool, framework: Bool, swiftHeader: String?) -> String {
+    static func moduleMap(_ name: String, umbrella: String, isFolder: Bool, framework: Bool, swiftHeader: String?, first: String? = nil, headers: [String] = []) -> String {
+        // Clang reads an umbrella header before all others, whatever the order here. So with a header that has to come first, all are listed.
+        let main = headers.isEmpty ? "umbrella \(isFolder ? "" : "header ")\"\(umbrella)\"" : ([umbrella] + headers).map { "header \"\($0)\"" }.joined(separator: "\n  ")
         var text = """
         \(framework ? "framework " : "")module \(name) {
-          umbrella \(isFolder ? "" : "header ")"\(umbrella)"
+        \(first.map { "  header \"\($0)\"\n" } ?? "")  \(main)
           export *
         \(framework ? "  module * { export * }\n" : "")}
 
