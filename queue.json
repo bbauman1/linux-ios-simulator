@@ -101,6 +101,14 @@
    "body": "More of SwiftUI's movement follows recordings of Apple's simulator.\n\n- On iOS 27 a menu closes as one drop of glass while a submenu is open in it. The submenu shrinks with the drop and stays sharp.\n- Pulling to refresh starts under the finger, at 171 points. The spinner's spokes appear one after the other, make half a turn and then spin. The first 60 points follow the finger freely, and the page stays in place while the room for the spinner opens or closes.\n- Large titles and search fields come down with a page that is pulled down, and the spinner is above them.",
    "since": 1798852100.4693866,
    "hurry": false
+  },
+  {
+   "pr": 1000255,
+   "branch": "glass/after-676",
+   "sha": "bb40f5c90b505f1c1d46adb7bde652695bebfaff",
+   "title": "Glass flows out of neighbours also with an offset, text menus with AutoFill and Look Up",
+   "body": "Found by opening iOS 26 style apps and comparing them with iOS.\n\n- New glass in a container comes out of its neighbour also when `.offset` moves it away. How near it was laid out counts when it comes, how near it is seen when it goes. Test app 14 has a page for it, `-page flow-offset`.\n- UIKit's menu over text has AutoFill, Look Up and Share, as on iOS.\n- The gray of a segmented control is made of image views, which apps with an own look hide, and its radius is the one of iOS 26.\n- The band in the wheels of a date picker's pop-up has its color for glass.\n\nChecked: 736 SwiftUI tests, UIKit's tests, and the pictures of the calendar and text test apps next to iOS 27.2.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
+   "since": 1798852691.4968817
   }
  ],
  "refused": {
@@ -126,8 +134,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798852669.7311614,
-  "beat": 1798852669.7311614
+  "since": 1798852693.897915,
+  "beat": 1798852693.8979151
  },
  "limit": 8,
  "runs": [
@@ -419,7 +427,7 @@
   1000248,
   1000249
  ],
- "last": 1000254,
+ "last": 1000255,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
