@@ -25,7 +25,6 @@ extension Entity {
   public static func animate(_ a: Animation, body: @escaping () -> Void, completion: (() -> Void)?) { completion?() }
   public func moveCharacter(by: SIMD3<Float>, deltaTime: Float, relativeTo: Entity?, collisionHandler: ((CharacterControllerComponent.Collision) -> Void)?) -> CharacterControllerComponent.CollisionFlags { [] }
   public func teleportCharacter(to: SIMD3<Float>, relativeTo: Entity?) {  }
-  public func attach(_ a: GeometricPin?, to: GeometricPin) {  }
   public func applyTapForBehaviors() -> Bool { false }
 }
 public protocol Resource: Sendable {
@@ -77,9 +76,6 @@ extension Entity.ConfigurationCatalog { public struct ConfigurationCombination: 
   public init(entity: Entity, configurationSpecifications: [String : String]) { self.entity = entity; self.configurationSpecifications = configurationSpecifications }
   init() {}
 } }
-extension HasTransform {
-  public func align(_ a: GeometricPin, to: GeometricPin) -> float4x4? { nil }
-}
 extension Entity { public enum CoordinateSpaceReference: Sendable {
   case immersiveSpace
   case scene
@@ -3911,106 +3907,6 @@ extension ForceEffectBase {
   public var spatialFalloff: SpatialForceFalloff? { nil }
   public var strengthScale: Float { 0 }
   public var timedFalloff: TimedForceFalloff? { nil }
-}
-public struct GeometricPin: Hashable, @unchecked Sendable {
-  public var entity: Entity? = nil
-  public var name: String = ""
-  private var _offsetOrientation: simd_quatf?; public var offsetOrientation: simd_quatf { get { _offsetOrientation ?? simd_quatf(ix: 0, iy: 0, iz: 0, r: 1) } set { _offsetOrientation = newValue } }
-  public var offsetPosition: SIMD3<Float> = .zero
-  public var orientation: simd_quatf? = nil
-  public var position: SIMD3<Float>? = nil
-  public init(named: String, offsetPosition: SIMD3<Float>, offsetOrientation: simd_quatf) { self.offsetPosition = offsetPosition; self.offsetOrientation = offsetOrientation }
-  public init(named: String, skeletalJointName: String, offsetPosition: SIMD3<Float>, offsetOrientation: simd_quatf) { self.offsetPosition = offsetPosition; self.offsetOrientation = offsetOrientation }
-  init() {}
-  public func orientation(relativeTo: Entity?) -> simd_quatf? { nil }
-  public func position(relativeTo: Entity?) -> SIMD3<Float>? { nil }
-}
-public struct GeometricPinsComponent: Component, @unchecked Sendable {
-  public var pins: Set<GeometricPin> = []
-  public init() {  }
-  public func removePin(named: String) -> GeometricPin? { nil }
-  public func set(pin: GeometricPin) {  }
-}
-public protocol PhysicsJoint: Equatable {
-  var checksForInternalCollisions: Bool { get }
-  var isActive: Bool { get }
-  var pin0: GeometricPin { get }
-  var pin1: GeometricPin { get }
-  func addToSimulation() throws -> Entity
-}
-extension PhysicsJoint {
-  public var checksForInternalCollisions: Bool { false }
-  public var isActive: Bool { false }
-  public func addToSimulation() throws -> Entity { throw _unavailable() }
-}
-public struct PhysicsJointsComponent: Component, @unchecked Sendable {
-  private var _joints: PhysicsJoints?; public var joints: PhysicsJoints { get { _joints ?? .init() } set { _joints = newValue } }
-  public init() {  }
-}
-@MainActor public struct EntityGeometricPins: @unchecked Sendable {
-  public var count: Int = 0
-  private var _entity: Entity?; public var entity: Entity { get { _entity ?? _missing() } set { _entity = newValue } }
-  public var isEmpty: Bool = true
-  init() {}
-  public func makeIterator() -> EntityGeometricPins.Iterator { _missing("makeIterator") }
-  public func remove(named: String) {  }
-  public func set(named: String, position: SIMD3<Float>, orientation: simd_quatf) -> GeometricPin { _missing("set") }
-  public func set(named: String, position: SIMD3<Float>, orientation: simd_quatf, relativeTo: Entity?) -> GeometricPin { _missing("set") }
-  public func set(named: String, skeletalJointName: String, position: SIMD3<Float>, orientation: simd_quatf) -> GeometricPin { _missing("set") }
-}
-extension EntityGeometricPins { public struct Iterator: @unchecked Sendable {
-  init() {}
-} }
-public struct AttachedTransformComponent: Component, @unchecked Sendable {
-  public var source: GeometricPin? = nil
-  private var _target: GeometricPin?; public var target: GeometricPin { get { _target ?? .init() } set { _target = newValue } }
-  public init(source: GeometricPin?, target: GeometricPin) { self.source = source; self.target = target }
-  init() {}
-}
-public struct PhysicsRevoluteJoint: @unchecked Sendable {
-  public var angularLimit: ClosedRange<Float>? = nil
-  public init(pin0: GeometricPin, pin1: GeometricPin, angularLimit: ClosedRange<Float>?, checksForInternalCollisions: Bool) { self.angularLimit = angularLimit }
-  init() {}
-}
-public struct PhysicsPrismaticJoint: @unchecked Sendable {
-  public var linearLimit: ClosedRange<Float>? = nil
-  public init(pin0: GeometricPin, pin1: GeometricPin, linearLimit: ClosedRange<Float>?, checksForInternalCollisions: Bool) { self.linearLimit = linearLimit }
-  init() {}
-}
-public struct PhysicsSphericalJoint: @unchecked Sendable {
-  public var angularLimitInYZ: (Float, Float)? = nil
-  public init(pin0: GeometricPin, pin1: GeometricPin, angularLimitInYZ: (Float, Float)?, checksForInternalCollisions: Bool) { self.angularLimitInYZ = angularLimitInYZ }
-  init() {}
-}
-public struct PhysicsCustomJoint: @unchecked Sendable {
-  public var angularMotionAroundX: PhysicsCustomJoint.MotionLimit = .fixed
-  public var angularMotionAroundY: PhysicsCustomJoint.MotionLimit = .fixed
-  public var angularMotionAroundZ: PhysicsCustomJoint.MotionLimit = .fixed
-  public var linearMotionAlongX: PhysicsCustomJoint.MotionLimit = .fixed
-  public var linearMotionAlongY: PhysicsCustomJoint.MotionLimit = .fixed
-  public var linearMotionAlongZ: PhysicsCustomJoint.MotionLimit = .fixed
-  public init(pin0: GeometricPin, pin1: GeometricPin, linearMotionAlongX: PhysicsCustomJoint.MotionLimit, linearMotionAlongY: PhysicsCustomJoint.MotionLimit, linearMotionAlongZ: PhysicsCustomJoint.MotionLimit, angularMotionAroundX: PhysicsCustomJoint.MotionLimit, angularMotionAroundY: PhysicsCustomJoint.MotionLimit, angularMotionAroundZ: PhysicsCustomJoint.MotionLimit, checksForInternalCollisions: Bool) { self.linearMotionAlongX = linearMotionAlongX; self.linearMotionAlongY = linearMotionAlongY; self.linearMotionAlongZ = linearMotionAlongZ; self.angularMotionAroundX = angularMotionAroundX; self.angularMotionAroundY = angularMotionAroundY; self.angularMotionAroundZ = angularMotionAroundZ }
-  init() {}
-}
-extension PhysicsCustomJoint { public enum MotionLimit: Sendable {
-  case fixed
-  case range(ClosedRange<Float>)
-  case unlimited
-} }
-public struct PhysicsDistanceJoint: @unchecked Sendable {
-  private var _distanceLimit: ClosedRange<Float>?; public var distanceLimit: ClosedRange<Float> { get { _distanceLimit ?? _missing() } set { _distanceLimit = newValue } }
-  public var tolerance: Float = 0
-  public init(pin0: GeometricPin, pin1: GeometricPin, distanceLimit: ClosedRange<Float>, checksForInternalCollisions: Bool) { self.distanceLimit = distanceLimit }
-  init() {}
-}
-public struct PhysicsFixedJoint: @unchecked Sendable {
-  public var checksForInternalCollisions: Bool = false
-  public init(pin0: GeometricPin, pin1: GeometricPin) {  }
-  init() {}
-}
-public struct PhysicsJoints: @unchecked Sendable {
-  public init(_ a: any Sequence<any PhysicsJoint>) {  }
-  init() {}
 }
 public struct ClothSimulationComponent: Component, @unchecked Sendable {
   private var _solver: ClothSimulationComponent.Solver?; public var solver: ClothSimulationComponent.Solver { get { _solver ?? .init() } set { _solver = newValue } }

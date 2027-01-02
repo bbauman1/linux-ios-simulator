@@ -121,8 +121,8 @@ public protocol HasTransform: Entity {}
   }
   open func removeFromParent(preservingWorldTransform keep: Bool = false) { if let parent { parent.removeChild(self, preservingWorldTransform: keep) } else { home?.remove(self) } }
   open func setParent(_ new: Entity?, preservingWorldTransform keep: Bool = false) { if let new { new.addChild(self, preservingWorldTransform: keep) } else { removeFromParent(preservingWorldTransform: keep) } }
-  func enter(_ scene: Scene) { scene.send(SceneEvents.DidAddEntity(entity: self), self); if isActive { scene.send(SceneEvents.DidActivateEntity(entity: self), self) }; scene.motions += motions.filter { !$0.isComplete }; for kid in kids { kid.enter(scene) } }
-  func leave() { guard let scene else { return }; for kid in kids { kid.leave() }; if isActive { scene.send(SceneEvents.WillDeactivateEntity(entity: self), self) }; scene.send(SceneEvents.WillRemoveEntity(entity: self), self); scene.motions.removeAll { $0.entity === self } }
+  func enter(_ scene: Scene) { scene.links.isStale = true; scene.send(SceneEvents.DidAddEntity(entity: self), self); if isActive { scene.send(SceneEvents.DidActivateEntity(entity: self), self) }; scene.motions += motions.filter { !$0.isComplete }; for kid in kids { kid.enter(scene) } }
+  func leave() { guard let scene else { return }; scene.links.isStale = true; for kid in kids { kid.leave() }; if isActive { scene.send(SceneEvents.WillDeactivateEntity(entity: self), self) }; scene.send(SceneEvents.WillRemoveEntity(entity: self), self); scene.motions.removeAll { $0.entity === self } }
   open func findEntity(named name: String) -> Entity? { if self.name == name { return self }; for kid in kids { if let found = kid.findEntity(named: name) { return found } }; return nil }
   func walk(_ visit: (Entity) -> Void) { visit(self); for kid in kids { kid.walk(visit) } }
 
