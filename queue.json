@@ -128,6 +128,14 @@
    "body": "For apps that contain Objective-C:\n\n- The compiler no longer checks its own intermediate code, as Apple's doesn't either. The check stopped at the Composable Architecture's macro for optional fields and at async functions with typed errors.\n- A date formatter keeps an app's own words for months, days, am and pm, also after its format changes and in copies. `veryShortWeekdaySymbols` are single letters.\n- A number formatter reads the number at the start of a text and tells its range, also as a decimal.\n- `Progress` describes how far it is, until the app sets a text.\n- Undo takes up changes that an observer still held back, as Core Data's undo needs.\n- Sockets have Apple's constants, `SO_NOSIGPIPE` and `SO_NREAD` included. Text with unknown bytes can be read with a stand-in.\n- `#keyPath(AVPlayerItem.status)` and its neighbors, and `@objc` methods that answer a play or pause button, compile.\n- CloudKit's sorting by distance keeps its place, and network services are the ones that stock Swift already uses.\n\nTwo lines in AVFoundation and MapKit now name their types, because Swift 6.4 reads them differently.\n\nThe repairs in GNUstep's Foundation reach apps with the next compiler release. The others work with the published compiler too.\n\nTested with the newest compiler build: 653 language checks, 44 test apps, all framework modules.",
    "since": 1798861841.2284708,
    "hurry": false
+  },
+  {
+   "pr": 1000291,
+   "branch": "sound/gaps",
+   "sha": "7d0966d23ab6ad0057ddc3a699ad1f357236144b",
+   "title": "Sampled instruments, gliding parameters, and Audio Toolbox for Objective-C",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc91BxMwV22xHcQV7cGBuLyd3)_\n\nThree gaps that kept sound apps from working, and what the first apps that use them still missed.\n\n**Sampled instruments.** `AVAudioUnitSampler` and the sampler audio unit play SoundFont 2 and DLS banks: keys, velocities, loops, envelopes, filters, pitch and modulation. Nine instruments were compared with FluidSynth and match.\n\n**Gliding parameters.** `scheduleParameterBlock` and scheduled ramps of audio units move a parameter over time, to the sample.\n\n**Audio Toolbox for Objective-C, C and C++.** It existed only in Swift. Now about 200 functions, their structures and some 1,300 constants can be called from .m, .c, .cpp and .mm files: queues, files, streams, converters, audio units, graphs, sequences, system sounds, and the old C audio session. `compiler/overlay/c-functions.py` writes the header and the wrappers from the Swift module, so they stay in step. Accelerate's signal functions (vDSP) come the same way, 631 of them.\n\nWhat old sound libraries also need:\n- `CFReadStream` and `CFHTTPMessage` load over HTTP, `CFRunLoopRun`, `CFRunLoopStop` and run loop timers work in C, and blocks queued from a block no longer wait.\n- M4A with AAC or Apple Lossless in `AudioFile` and `AudioFileStream`. `AudioConverter` accepts a magic cookie; it was refused before.\n- Apps that are all Objective-C link, and a static library from a neighboring project is found by its name.\n\nAlso fixed:\n- A build that has nothing to build, such as a project with only a Mac app, ended as a success without a word. It fails now and says why.\n- `scripts/get-objc-compiler.sh` failed when it ran again after the path of the C compiler had changed.\n- Swift 4 names: `UISegmentedControlNoSegment`, `setCategory(_:with:)`, `setActive(_:with:)`.\n\nStreamingKit's example app (Objective-C) builds without changes and is heard playing MP3 over HTTP, an Icecast stream, its own M4A file and WAVE over HTTP, against a local server.\n\nTests: sound banks 42, engine 1449, audio units 965, streams 411, `audio_toolbox.m` 105 and `c_streams.m` 13, all pass.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rjhoAcgCgt1VJWYyw",
+   "since": 1798861934.5531492
   }
  ],
  "refused": {
@@ -154,8 +162,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798861924.2486985,
-  "beat": 1798861924.2486987
+  "since": 1798861936.1963,
+  "beat": 1798861936.1963003
  },
  "limit": 8,
  "runs": [
@@ -495,7 +503,7 @@
   1000276,
   1000279
  ],
- "last": 1000290,
+ "last": 1000291,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
