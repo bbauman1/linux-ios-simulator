@@ -112,6 +112,11 @@ int main(int argc, char **argv) {
     [n.topViewController performSegueWithIdentifier:@"up" sender:nil];
     SIMHostAdvance(1);
     CHECK([gLog.lastObject isEqual:@"to Home"] && n.viewControllers.count == 1);
+    // At the root of a presented navigation controller, it goes back to the page that presented it.
+    UINavigationController *own = [[UINavigationController alloc] initWithRootViewController:[[UIStoryboard storyboardWithName:@"Main" bundle:nil] instantiateViewControllerWithIdentifier:@"List"]];
+    own.title = @"Own"; [n presentViewController:own animated:NO completion:nil]; SIMHostAdvance(0.5);
+    [own.topViewController performSegueWithIdentifier:@"up" sender:nil]; SIMHostAdvance(1);
+    CHECK([gLog.lastObject isEqual:@"to Home"] && !n.presentedViewController);
 
     Tap(@"Add");
     CHECK([n.presentedViewController isKindOfClass:[SheetController class]]);

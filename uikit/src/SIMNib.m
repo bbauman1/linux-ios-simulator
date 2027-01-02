@@ -150,13 +150,17 @@ static Class SwiftClassNamed(NSString *module, NSString *name) {
 
 // The one that takes an unwind in `c` or anywhere below it, such as a page of a navigation controller inside a tab bar. What `c` holds
 // is asked first, the front page before the ones under it, so an action that every controller has reaches the page before.
-static UIViewController *UnwindTarget(UIViewController *c, SEL action, UIViewController *source, id sender) {
+// A controller that holds the source is where nothing would close, so it is only the last resort: `holder`. (Not measured. Without it,
+// the close button at the root of a navigation controller would do nothing in IBAnimatable's example.)
+static UIViewController *UnwindTarget(UIViewController *c, SEL action, UIViewController *source, id sender, UIViewController **holder) {
   if (c == source) return nil;
   for (UIViewController *child in c.childViewControllers.reverseObjectEnumerator) {
-    UIViewController *found = UnwindTarget(child, action, source, sender);
+    UIViewController *found = UnwindTarget(child, action, source, sender, holder);
     if (found) return found;
   }
-  return [c canPerformUnwindSegueAction:action fromViewController:source sender:sender] ? c : nil;
+  if (![c canPerformUnwindSegueAction:action fromViewController:source sender:sender]) return nil;
+  for (UIViewController *p = source.parentViewController; p; p = p.parentViewController) if (p == c) { *holder = *holder ?: c; return nil; }
+  return c;
 }
 
 /// Text that is set to Attributed in Interface Builder. Its attributes have the names that NSAttributedString uses.
@@ -634,9 +638,11 @@ static NSAttributedString *Styled(SIMNibContext *nib, NSArray *fragments) {
   if ([s[@"kind"] isEqual:@"unwind"]) {
     SEL action = NSSelectorFromString(s[@"unwindAction"]);
     // Outwards from the source: its parents, whoever presented it, and what those hold.
+    UIViewController *holder = nil;
     for (UIViewController *c = source; c;) {
       c = c.parentViewController ?: c.presentingViewController;
-      UIViewController *found = UnwindTarget(c, action, source, sender);
+      UIViewController *found = UnwindTarget(c, action, source, sender, &holder);
+      if (!found && !(c.parentViewController ?: c.presentingViewController)) found = holder;
       if (!found) continue;
       UIStoryboardSegue *segue = [[UIStoryboardSegue alloc] initWithIdentifier:identifier source:source destination:found];
       [source prepareForSegue:segue sender:sender];
