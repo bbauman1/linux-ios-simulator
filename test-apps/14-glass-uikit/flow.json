@@ -84,6 +84,7 @@
     { "args": ["-page", "own-views", "-views", "bottom"], "steps": [{ "shot": "own-views-bottom" }] },
     { "args": ["-page", "filled"], "steps": [{ "shot": "filled" }] },
     { "args": ["-page", "solid"], "steps": [{ "shot": "solid" }] },
-    { "args": ["-page", "tinted"], "steps": [{ "shot": "tinted" }] }
+    { "args": ["-page", "tinted"], "steps": [{ "shot": "tinted" }] },
+    { "args": ["-page", "own-views", "-views", "segments"], "steps": [{ "shot": "own-views-segments" }] }
   ]
 }
