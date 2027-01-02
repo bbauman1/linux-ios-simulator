@@ -170,9 +170,11 @@ final class ScrollItem: UnaryItem {
         let asked = place(from: current, limit, rect.size, context.host)
         if let asked { current = asked }
         let position = CGPoint(x: min(max(current.x, 0), limit.x), y: min(max(current.y, 0), limit.y))
-        let bar = axes.contains(.vertical) ? env.tabBarEdge.flatMap { abs(context.origin.y + rect.maxY - $0.contentBottom) < 1 ? $0 : nil } : nil
+        // With an inset of the app's own above the bar, it is the content that goes on under it.
+        func reaches(_ bottom: CGFloat) -> Bool { abs(context.origin.y + rect.maxY - bottom) < 1 || context.origin.y + area.maxY > bottom + 1 }
+        let bar = axes.contains(.vertical) ? env.tabBarEdge.flatMap { reaches($0.contentBottom) ? $0 : nil } : nil
         if let bar { bar.found = position.y < limit.y - 0.5 }
-        if let edge = title?.bottom, abs(context.origin.y + rect.maxY - edge.contentBottom) < 1 { edge.found = position.y < limit.y - 0.5 }
+        if let edge = title?.bottom, reaches(edge.contentBottom) { edge.found = position.y < limit.y - 0.5 }
         let scrolled = max(position.y - room, 0), pulled = room + stretch.height - position.y
         if isUnderTitle, let title, title.offset.current != scrolled { context.host.scheduleAfterLayout { title.offset.set(scrolled, transaction: .current) } }
         // A large title comes down with the content.

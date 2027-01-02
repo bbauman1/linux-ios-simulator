@@ -1,8 +1,12 @@
 // CFNetwork, SystemConfiguration, Security and sysctl. What each covers is in the headers.
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE  // dlinfo
+#endif
 #import <SIMFoundation.h>
 #import <CFNetwork/CFNetwork.h>
 #import <Security/Security.h>
 #import <SystemConfiguration/SystemConfiguration.h>
+#import <dlfcn.h>
 #import <errno.h>
 #import <ifaddrs.h>
 #import <net/if.h>
@@ -251,16 +255,48 @@ int SecRandomCopyBytes(SecRandomRef rnd, size_t count, void *bytes) {
   }
   return errSecSuccess;
 }
-NAME(kSecClass) NAME(kSecClassKey) NAME(kSecClassGenericPassword) NAME(kSecClassInternetPassword) NAME(kSecClassCertificate) NAME(kSecClassIdentity)
-NAME(kSecUseDataProtectionKeychain) NAME(kSecAttrAccount) NAME(kSecAttrSynchronizable) NAME(kSecAttrService) NAME(kSecAttrServer) NAME(kSecAttrAccessGroup) NAME(kSecAttrLabel) NAME(kSecAttrApplicationTag) NAME(kSecAttrAccessible)
-NAME(kSecAttrKeyType) NAME(kSecAttrKeyTypeRSA) NAME(kSecAttrKeyClass) NAME(kSecAttrKeyClassPublic) NAME(kSecAttrKeyClassPrivate) NAME(kSecAttrKeySizeInBits)
-NAME(kSecAttrGeneric) NAME(kSecAttrDescription) NAME(kSecAttrComment) NAME(kSecAttrCreator) NAME(kSecAttrType) NAME(kSecAttrIsInvisible) NAME(kSecAttrCreationDate) NAME(kSecAttrModificationDate) NAME(kSecAttrProtocol) NAME(kSecAttrPort) NAME(kSecAttrPath) NAME(kSecAttrSecurityDomain) NAME(kSecAttrAuthenticationType)
-NAME(kSecAttrAccessibleWhenUnlocked) NAME(kSecAttrAccessibleAfterFirstUnlock) NAME(kSecAttrAccessibleWhenUnlockedThisDeviceOnly) NAME(kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly)
-NAME(kSecValueData) NAME(kSecValueRef) NAME(kSecReturnData) NAME(kSecReturnAttributes) NAME(kSecReturnRef) NAME(kSecReturnPersistentRef) NAME(kSecMatchLimit) NAME(kSecMatchLimitOne) NAME(kSecMatchLimitAll)
-OSStatus SecItemAdd(CFDictionaryRef a, CFTypeRef *r) { return errSecUnimplemented; }
-OSStatus SecItemCopyMatching(CFDictionaryRef q, CFTypeRef *r) { return errSecUnimplemented; }
-OSStatus SecItemUpdate(CFDictionaryRef q, CFDictionaryRef c) { return errSecUnimplemented; }
-OSStatus SecItemDelete(CFDictionaryRef q) { return errSecUnimplemented; }
+// The values are those of iOS, and of frameworks/Sources/Security, which keeps the items.
+#define SEC(name, value) const CFStringRef name = (__bridge CFStringRef)@value;
+SEC(kSecClass, "class") SEC(kSecClassKey, "keys") SEC(kSecClassGenericPassword, "genp") SEC(kSecClassInternetPassword, "inet") SEC(kSecClassCertificate, "cert")
+SEC(kSecClassIdentity, "idnt") SEC(kSecUseDataProtectionKeychain, "nleg") SEC(kSecAttrAccount, "acct") SEC(kSecAttrSynchronizable, "sync") SEC(kSecAttrService, "svce")
+SEC(kSecAttrServer, "srvr") SEC(kSecAttrAccessGroup, "agrp") SEC(kSecAttrLabel, "labl") SEC(kSecAttrApplicationTag, "atag") SEC(kSecAttrAccessible, "pdmn") SEC(kSecAttrKeyType, "type")
+SEC(kSecAttrKeyTypeRSA, "42") SEC(kSecAttrKeyClass, "kcls") SEC(kSecAttrKeyClassPublic, "0") SEC(kSecAttrKeyClassPrivate, "1") SEC(kSecAttrKeySizeInBits, "bsiz")
+SEC(kSecAttrGeneric, "gena") SEC(kSecAttrDescription, "desc") SEC(kSecAttrComment, "icmt") SEC(kSecAttrCreator, "crtr") SEC(kSecAttrType, "type") SEC(kSecAttrIsInvisible, "invi")
+SEC(kSecAttrCreationDate, "cdat") SEC(kSecAttrModificationDate, "mdat") SEC(kSecAttrProtocol, "ptcl") SEC(kSecAttrPort, "port") SEC(kSecAttrPath, "path") SEC(kSecAttrSecurityDomain, "sdmn")
+SEC(kSecAttrAuthenticationType, "atyp") SEC(kSecAttrAccessibleWhenUnlocked, "ak") SEC(kSecAttrAccessibleAfterFirstUnlock, "ck") SEC(kSecAttrAccessibleWhenUnlockedThisDeviceOnly, "aku")
+SEC(kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly, "cku") SEC(kSecValueData, "v_Data") SEC(kSecValueRef, "v_Ref") SEC(kSecReturnData, "r_Data") SEC(kSecReturnAttributes, "r_Attributes")
+SEC(kSecReturnRef, "r_Ref") SEC(kSecReturnPersistentRef, "r_PersistentRef") SEC(kSecMatchLimit, "m_Limit") SEC(kSecMatchLimitOne, "m_LimitOne") SEC(kSecMatchLimitAll, "m_LimitAll")
+SEC(kSecAttrKeyTypeEC, "73") SEC(kSecAttrKeyTypeECSECPrimeRandom, "73") SEC(kSecAttrTokenID, "tkid") SEC(kSecAttrTokenIDSecureEnclave, "com.apple.setoken")
+SEC(kSecPrivateKeyAttrs, "private") SEC(kSecPublicKeyAttrs, "public") SEC(kSecAttrIsPermanent, "perm") SEC(kSecAttrAccessControl, "accc")
+SEC(kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, "akpu") SEC(kSecUseOperationPrompt, "u_OpPrompt") SEC(kSecUseAuthenticationContext, "u_AuthCtx") SEC(kSecAttrAccessibleAlways, "dk")
+SEC(kSecAttrAccessibleAlwaysThisDeviceOnly, "dku") SEC(kSecAttrSynchronizableAny, "syna") SEC(kSecAttrApplicationLabel, "klbl") SEC(kSecAttrIsNegative, "nega") SEC(kSecAttrIssuer, "issr")
+SEC(kSecAttrSerialNumber, "slnr") SEC(kSecAttrSubject, "subj") SEC(kSecAttrPublicKeyHash, "pkhh") SEC(kSecAttrEffectiveKeySize, "esiz") SEC(kSecAttrCanEncrypt, "encr")
+SEC(kSecAttrCanDecrypt, "decr") SEC(kSecAttrCanSign, "sign") SEC(kSecAttrCanVerify, "vrfy") SEC(kSecAttrProtocolHTTP, "http") SEC(kSecAttrProtocolHTTPS, "htps")
+SEC(kSecAttrAuthenticationTypeDefault, "dflt") SEC(kSecAttrAuthenticationTypeHTTPBasic, "http") SEC(kSecAttrAuthenticationTypeHTMLForm, "form")
+SEC(kSecValuePersistentRef, "v_PersistentRef") SEC(kSecMatchCaseInsensitive, "m_CaseInsensitive") SEC(kSecMatchItemList, "m_ItemList") SEC(kSecUseAuthenticationUI, "u_AuthUI")
+SEC(kSecUseAuthenticationUIAllow, "u_AuthUIA") SEC(kSecUseAuthenticationUIFail, "u_AuthUIF") SEC(kSecUseAuthenticationUISkip, "u_AuthUIS") SEC(kSecUseNoAuthenticationUI, "u_NoAuthUI")
+/// The keychain is written in Swift. Its library is loaded on first use, from where the app looks for libraries. Without it there is no keychain.
+static void *Keychain(const char *function) {
+  static void *library; static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    if (dlsym(RTLD_DEFAULT, "_simSecItemAdd")) { library = RTLD_DEFAULT; return; }
+    void *app = dlopen(NULL, RTLD_LAZY); Dl_serinfo size;
+    if (!(library = dlopen("libswiftSecurity.so", RTLD_LAZY)) && app && !dlinfo(app, RTLD_DI_SERINFOSIZE, &size)) {
+      Dl_serinfo *paths = malloc(size.dls_size); dlinfo(app, RTLD_DI_SERINFOSIZE, paths);
+      if (!dlinfo(app, RTLD_DI_SERINFO, paths))
+        for (unsigned i = 0; i < paths->dls_cnt && !library; i++)
+          library = dlopen([NSString stringWithFormat:@"%s/libswiftSecurity.so", paths->dls_serpath[i].dls_name].UTF8String, RTLD_LAZY);
+      free(paths);
+    }
+    if (!library) library = dlopen(NULL, RTLD_LAZY);  // where the function isn't found
+  });
+  return dlsym(library, function);
+}
+#define KEYCHAIN(name, types, ...) OSStatus name types { OSStatus (*f) types = Keychain("_sim" #name); return f ? f(__VA_ARGS__) : errSecUnimplemented; }
+KEYCHAIN(SecItemAdd, (CFDictionaryRef a, CFTypeRef *r), a, r)
+KEYCHAIN(SecItemCopyMatching, (CFDictionaryRef q, CFTypeRef *r), q, r)
+KEYCHAIN(SecItemUpdate, (CFDictionaryRef q, CFDictionaryRef c), q, c)
+KEYCHAIN(SecItemDelete, (CFDictionaryRef q), q)
 size_t SecKeyGetBlockSize(SecKeyRef k) { return 0; }
 bool SecTrustEvaluateWithError(SecTrustRef trust, CFErrorRef *error) {
   if (error) *error = (__bridge_retained CFErrorRef)[NSError errorWithDomain:NSOSStatusErrorDomain code:errSecUnimplemented userInfo:nil];
@@ -270,8 +306,7 @@ OSStatus SecKeyEncrypt(SecKeyRef k, SecPadding p, const uint8_t *in, size_t n, u
 OSStatus SecKeyDecrypt(SecKeyRef k, SecPadding p, const uint8_t *in, size_t n, uint8_t *out, size_t *m) { return errSecUnimplemented; }
 
 SSLContextRef SSLCreateContext(CFAllocatorRef a, SSLProtocolSide side, SSLConnectionType type) { return NULL; }
-#define SECURE(name) const CFStringRef name = (__bridge CFStringRef) @ #name;
-SECURE(kSecAttrKeyTypeEC) SECURE(kSecAttrKeyTypeECSECPrimeRandom) SECURE(kSecAttrTokenID) SECURE(kSecAttrTokenIDSecureEnclave) SECURE(kSecPrivateKeyAttrs) SECURE(kSecPublicKeyAttrs) SECURE(kSecAttrIsPermanent) SECURE(kSecAttrAccessControl) SECURE(kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly) SECURE(kSecUseOperationPrompt) SECURE(kSecUseAuthenticationContext) SECURE(kSecKeyAlgorithmECIESEncryptionCofactorX963SHA256AESGCM)
+const SecKeyAlgorithm kSecKeyAlgorithmECIESEncryptionCofactorX963SHA256AESGCM = (__bridge CFStringRef)@"algid:encrypt:ECIES:ECDHC:KDFX963:SHA256:AESGCM";
 static void *NoKey(CFErrorRef *e) {
   if (e) *e = (__bridge_retained CFErrorRef)[NSError errorWithDomain:NSOSStatusErrorDomain code:errSecUnimplemented userInfo:nil];
   return NULL;

@@ -1,8 +1,7 @@
 # Builds the ready-made package from main, tries it on a clean Ubuntu, and publishes it for install.sh.
 name: Release
 on:
-  # Off for now, so that only a release that somebody started is published. It was:
-  # schedule: [{ cron: '17 */6 * * *' }]  # skipped when main has not changed
+  schedule: [{ cron: '17 */6 * * *' }]  # skipped when main has not changed
   workflow_dispatch:
 concurrency: { group: release }
 permissions: { contents: write }
@@ -85,7 +84,7 @@ jobs:
         run: |
           { grep -E '^Broken:|no longer does|error: ' trial.log | sort -u | head -n 12; tail -n 25 trial.log; } | cut -c1-250 | tail -c 3500 > end.txt
           echo "::warning::Not published, because it failed on a clean Ubuntu:%0A$(sed 's/%/%25/g' end.txt | sed ':a;N;$!ba;s/\n/%0A/g')"
-      # The second package, for apps with Objective-C. If anything about it fails, the first one is published alone.
+      # The second package, for apps with Objective-C. If anything about it fails, nothing is published, because such apps would stop working with an update.
       - name: Compile everything for apps with Objective-C
         id: objc
         if: steps.new.outputs.yes
@@ -110,13 +109,13 @@ jobs:
           apps --build
           docker network disconnect bridge clean
           apps --open
-      - name: Leave out the second package if it doesn't work
+      - name: Hold the release if that doesn't work
         if: steps.new.outputs.yes && steps.tried.outcome != 'success'
         run: |
-          rm -f dist/tapsim-objc-*
           # Cloud sessions can read this note, but not the log.
           end=$(tail -n 40 objc.log 2> /dev/null | cut -c1-300 | tail -c 3500 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
-          echo "::warning::This release has no package for apps with Objective-C, because that failed. The end of the output:%0A$end"
+          echo "::warning::Not published, because the package for apps with Objective-C failed. The end of the output:%0A$end"
+          exit 1
       - name: Publish
         if: steps.new.outputs.yes
         env: { GH_TOKEN: '${{ github.token }}' }
