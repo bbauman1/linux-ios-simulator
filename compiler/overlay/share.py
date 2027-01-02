@@ -53,7 +53,7 @@ def close(text, i):
 class Member:
     """One declaration inside a type."""
     def __init__(s, text):
-        s.text = text; t = re.sub(r'^\s*(//[^\n]*\n\s*)*', '', text); s.code = t.strip(); s.kind = s.name = s.key = None; s.params = []; s.type = ''; s.modifiers = []; s.throws = s.isasync = False
+        s.text = text; t = re.sub(r'^\s*(//[^\n]*\n\s*)*', '', text); s.code = re.sub(r'  //[^\n]*$', '', t.strip()); s.kind = s.name = s.key = None; s.params = []; s.type = ''; s.modifiers = []; s.throws = s.isasync = False
         m = re.match(rf'((?:@{WORD}(?:\([^)]*\))?\s+|/\*.*?\*/\s*)*)((?:(?:public|open|final|class|static|override|required|convenience|internal|private|fileprivate|private\(set\)|internal\(set\)|public internal\(set\)|weak|unowned|lazy|mutating|nonisolated|dynamic|unowned\(unsafe\)|nonisolated\(unsafe\))\s+)*)(func|var|let|init|subscript|case|typealias|enum|struct|class|deinit)\b([?!]?)\s*', t)
         if not m: return
         s.attributes, s.modifiers, s.kind = m[1], m[2].split(), m[3]; rest = t[m.end():]; s.at = len(text) - len(t) + m.start(2)
@@ -97,27 +97,36 @@ def declarations(text): return [Declaration(p) for p in split(text, '\n') if p.s
 NUMBERS = {'Int': 'NSInteger', 'UInt': 'NSUInteger', 'Bool': 'BOOL', 'Float': 'float', 'Double': 'double', 'Int8': 'int8_t', 'UInt8': 'uint8_t', 'Int16': 'int16_t', 'UInt16': 'uint16_t',
            'Int32': 'int32_t', 'UInt32': 'uint32_t', 'Int64': 'int64_t', 'UInt64': 'uint64_t', 'CGFloat': 'CGFloat'}
 VALUES = {'NSRange', 'CGSize', 'CGPoint', 'CGRect', 'TimeInterval', 'CFTimeInterval', 'Void'}
-OBJECTS = {'String', 'Data', 'URL', 'Error', 'Any', 'AnyObject', 'NSObject', 'NSNumber', 'NSError', 'Date', 'Bundle', 'NSObjectProtocol', 'DispatchQueue', 'IOSurfaceRef', 'NSZone'}
+OBJECTS = {'String', 'Data', 'URL', 'Error', 'Any', 'AnyObject', 'NSObject', 'NSNumber', 'NSError', 'Date', 'Bundle', 'NSObjectProtocol', 'DispatchQueue', 'IOSurfaceRef', 'NSZone', 'CGImage', 'CGColorSpace', 'UIView', 'UIImage', 'CALayer', 'RunLoop', 'RunLoop.Mode', 'NSCoder', 'AnyHashable', 'AnyClass', 'CGContext', 'CGColor', 'NSValue'}
 POINTERS = {'UnsafeRawPointer', 'UnsafeMutableRawPointer', 'OpaquePointer'}
 
 class Shared:
-    def __init__(s, files, names):
-        """files: {path: text}; names: the lines of objc/NAME.names."""
+    def __init__(s, files, names, given='', others=(), parts=False):
+        """files: {path: text}; names: the lines of objc/NAME.names; given: objc/NAME.h; others: the modules that this one builds on.
+        parts: Objective-C also gets protocols that it can express only in part. A class of an app's own can't be one of those."""
         s.files = {f: declarations(t) for f, t in files.items()}; s.all = [d for l in s.files.values() for d in l]; s.names = {}; s.left = []; table = None
         for l in names.split('\n'):
             if l.startswith('#') or not l.strip(): continue
             if not l.startswith(' '): table = s.names.setdefault(l.strip(), {})
             else: k, v = l.split(); table[k] = v
         s.aliases = {m[1]: m[2].strip() for d in s.all if d.kind == 'typealias' for m in [re.search(r'typealias (\w+) = (.*)', d.text)] if m and '<' not in m[1]}
+        s.aliases |= {m[1]: m[2].strip() for d in s.all if d.kind == 'class' for x in d.members if x.kind == 'typealias' for m in [re.search(r'typealias (\w+) = (.*)', x.code)] if m}
         s.classes = {d.name: d for d in s.all if d.kind == 'class'}; s.protocols = {d.name: d for d in s.all if d.kind == 'protocol'}
+        for o in others:
+            for mine, theirs in ((s.aliases, o.aliases), (s.protocols, o.protocols), (s.classes, o.classes)):
+                for k, v in theirs.items(): mine.setdefault(k, v)
         for d in s.protocols.values():   # One that builds on something of Swift's alone stays Swift's.
             if d.name.startswith('_') or set(d.parents) - set(s.protocols) - {'NSObjectProtocol', 'NSCopying', 'Sendable', 'AnyObject'}: d.public = False
         for d in s.classes.values():
             if d.name.startswith('_'): d.public = False
-        s.plain = {}; s.header = []; s.numbers()
+        s.plain = {k: v for o in others for k, v in o.plain.items()}; s.header = []; s.numbers(); s.words = {k: k for o in others for k in o.words} | {m: m for m in re.findall(r'typedef NSString \*(\w+) NS_TYPED', given)}
         while True:   # A structure can hold others.
             new = [d for d in s.all if d.kind == 'struct' and d.public and d.name not in s.plain and s.structure(d)]
             if not new: break
+        while not parts:
+            new = [d for d in s.all if d.kind == 'protocol' and d.public and (any(m.kind and not s.keeps(d.name, m) for m in d.members) or any(p in s.protocols and not s.protocols[p].public for p in d.parents))]
+            if not new: break
+            for d in new: d.public = False
 
     # MARK: Numbers and structures, for the header
     def numbers(s):
@@ -176,9 +185,10 @@ class Shared:
         return f'{"NSUInteger" if kind == "Int" else NUMBERS.get(kind) or kind} {name}' if kind in NUMBERS or kind in s.plain else None
 
     # MARK: What Objective-C can express
-    def object(s, t): t = re.sub(r'^any ', '', t.strip().strip('()') if not t.strip().startswith('(any') else t.strip()[1:-1]); t = s.aliases.get(t, t); return t in OBJECTS or t in s.protocols and s.protocols[t].public or t in s.classes and s.classes[t].public
+    inside = ''
+    def object(s, t): t = re.sub(r'^any ', '', t.strip().strip('()') if not t.strip().startswith('(any') else t.strip()[1:-1]); t = s.aliases.get(t, t); return t in OBJECTS or t in s.words or f'{s.inside}{t}' in s.words or t in s.protocols and s.protocols[t].public or t in s.classes and s.classes[t].public
     def fits(s, t):
-        t = re.sub(r'@(escaping|Sendable|autoclosure)\s+|\binout ', '', t.strip()).strip(); t = s.aliases.get(t, t); t = re.sub(r'^@Sendable ', '', t)
+        t = re.sub(r'@(escaping|Sendable|autoclosure)\s+|\binout |\bSwift\.', '', t.strip()).strip(); t = s.aliases.get(t, t); t = re.sub(r'^@Sendable |\bSwift\.', '', t)
         if t in ('', 'Void', '()') or t in NUMBERS or t in VALUES or t in POINTERS or t in s.plain: return True
         if t[-1] in '?!': i = t[:-1]; return not (i in NUMBERS or i in VALUES or i in s.plain) and s.fits(i)
         if t[0] == '(' and close(t, 0) == len(t) - 1: return len(split(t[1:-1], ',')) == 1 and s.fits(t[1:-1])
@@ -200,7 +210,7 @@ class Shared:
             if d: todo += d.parents
     def keeps(s, type, m):
         """Whether Objective-C can call the member as it is."""
-        if m.name.startswith('_') or m.isasync or getattr(m, 'generic', False) or not all(s.fits(p[2]) and '...' not in p[2] for p in m.params) or m.kind != 'init' and not s.fits(m.type): return False
+        if m.name.startswith('_') or m.key == 'zone' or m.isasync or getattr(m, 'generic', False) or not all(s.fits(p[2]) and '...' not in p[2] for p in m.params) or m.kind != 'init' and not s.fits(m.type): return False
         if m.throws and m.type and not (m.type[-1] == ')' or s.object(m.type)): return False
         n = s.selector(type, m); return not n or m.kind in ('var', 'let', 'subscript') or n.count(':') == len(m.params) + m.throws
     def attribute(s, type, m):
@@ -208,6 +218,7 @@ class Shared:
     def shim(s, type, m, call):
         """A method for Objective-C that stands in for one with ranges or lists: its declaration and its body."""
         n = s.selector(type, m); name = '_objc_' + m.name
+        if m.key == 'zone': return None   # NSObject has a method of this name.
         if m.kind in ('var', 'let'):
             if m.type == 'Range<Int>':
                 return f'@objc({n or m.name}) var {name}: NSRange', (f'get {{ NSRange({call}) }}' + (f' set {{ {call} = newValue.location..<newValue.location + newValue.length }}' if m.settable else ''), m.settable)
@@ -258,6 +269,12 @@ class Shared:
             return d.lead + (f'extension {d.name}{": " + ", ".join(conform) if conform else ""} {{\n' + '\n'.join(m.text.strip('\n') for m in rest) + '\n}' if rest or conform else '')
         if d.kind == 'protocol' and d.public: return s.protocol(d)
         if d.kind == 'class': return s.kind(d)
+        if d.kind == 'extension' and d.name in s.hidden:   # What a protocol gives to all, for what stays Swift's
+            mine = [m for m in d.members if any(m.key == h.key and [p[2] for p in m.params] == [p[2] for p in h.params] and m.isasync == h.isasync for h in s.hidden[d.name])]
+            if mine:
+                text = d.text
+                for m in mine: text = text.replace(m.text, '', 1)
+                return text + f'\nextension _Swift{d.name} {{\n' + '\n'.join('  ' + m.code for m in mine) + '\n}'
         if d.kind == 'func' and d.public and not d.name.startswith('_'):
             m = Member(d.text)
             if not m.generic and not m.throws and not m.isasync and all(p[0] == '_' and s.fits(p[2]) for p in m.params) and s.fits(m.type): return d.text[:m.at] + f'@_cdecl("{m.name}") ' + d.text[m.at:]
@@ -273,10 +290,10 @@ class Shared:
             lines.append('  ' + x.replace(')', ') optional', 1) + (' { get set }' if sets is True else ' { get }' if sets is False else f' {{ @objc({sets}) get }}' if sets else ''))
         out = f'{d.lead}@objc({n}) public protocol {n}: {", ".join(d.parents)} {{\n' + '\n'.join(lines) + '\n}'
         if hidden:
-            out += f'\npublic protocol _Swift{n} {{\n' + '\n'.join('  ' + m.code for m in hidden) + f'\n}}\nextension {n} {{\n'
+            out += f'\npublic protocol _Swift{n}: {n} {{\n' + '\n'.join('  ' + m.code for m in hidden) + f'\n}}\nextension {n} {{\n'
             for m in hidden:
                 me = f'(self as! any _Swift{n}).{m.name}'
-                if m.kind == 'var': out += f'  public var {m.name}: {m.type} {{ get {{ {me} }}' + (f' nonmutating set {{ let x = self as! any _Swift{n} & AnyObject; x.{m.name} = newValue }}' if 'set' in m.code.split('{')[1] else '') + ' }\n'
+                if m.kind == 'var': out += f'  public var {m.name}: {m.type} {{ get {{ {me} }}' + (f' set {{ let x = self as! any _Swift{n}; x.{m.name} = newValue }}' if 'set' in m.code.split('{')[1] else '') + ' }\n'
                 else: out += f'  {m.attributes}public {m.code[len(m.attributes):]} {{ {"try " if m.throws else ""}{"await " if m.isasync else ""}{me}({", ".join(("" if p[0] == "_" else p[0] + ": ") + p[1] for p in m.params)}) }}\n'
             out += '}'
         return out
@@ -303,19 +320,29 @@ class Shared:
             p = next((p for p in dict.fromkeys(below) if any(m.key == x.key and x not in s.hidden.get(p, []) for x in s.protocols[p].members if x.kind)), None) if m.kind in ('func', 'var', 'let') and '@objc' not in m.text else None
             if p: text = text.replace(m.text, m.text[:m.at] + s.attribute(p, m) + ' ' + m.text[m.at:], 1)
         if d.public:
+            s.inside = d.name; used = set(); vars = {m.name for m in d.members if m.kind == 'var'}
             for m in d.members:
+                n = re.match(r'(\w+)', m.code.split('struct ', 1)[-1]) if m.kind == 'struct' else None
+                if n and d.name + n[1] in s.words: text = text.replace(m.text, f'\n  public typealias {n[1]} = {d.name}{n[1]}', 1); continue
+                # Setters that only the Objective-C runtime looks for. The properties have them here.
+                if m.kind == 'func' and '@objc' in m.attributes and m.name[:3] == 'set' and m.name[3:4].lower() + m.name[4:] in vars | {'paused'}: text = text.replace(m.text, '', 1); continue
                 if m.kind == 'init' and not m.shown and not {'override', 'required'} & set(m.modifiers): text = text.replace(m.text, m.text[:m.at] + '@nonobjc ' + m.text[m.at:], 1)
                 if not m.shown or m.kind not in ('func', 'var', 'let', 'init') or 'override' in m.modifiers: continue
+                n = s.selector(d.name, m)
+                if m.kind == 'init' and m.params and not n: n = 'initWith' + m.params[0][0].upper() + ':' * len(m.params)
+                if n and m.kind in ('func', 'init') and s.keeps(d.name, m):
+                    if n.lower() in used: text = text.replace(m.text, m.text[:m.at] + '@nonobjc ' + m.text[m.at:], 1); continue
+                    used.add(n.lower())
                 n = s.selector(d.name, m)
                 if s.keeps(d.name, m) or m.kind in ('var', 'let') and not m.type:
                     if n and n != m.name and not (m.kind in ('var', 'let') and m.several):
                         text = text.replace(m.text, m.text[:m.at] + f'@objc({n}) ' + m.text[m.at:], 1)
-                        if m.kind in ('var', 'let') and re.match(r'(is|are)[A-Z]', m.name): shims.append(f'  @objc({m.name}) var _objc_{m.name}: Bool {{ {m.name} }}')
+                        if m.kind in ('var', 'let') and re.match(r'(is|are)[A-Z]', m.name): shims.append(f'  @objc({m.name}) public {"class " if {"class", "static"} & set(m.modifiers) else ""}var _objc_{m.name}: Bool {{ {m.name} }}')
                     elif n and n != m.name: s.left.append(f'{d.name}.{m.key}')
                 else:
                     x = s.shim(d.name, m, ('Self.' if {'class', 'static'} & set(m.modifiers) else 'self.') + m.name)
-                    if x and not {'class', 'static'} & set(m.modifiers): shims.append(f'  {x[0]} {{ {x[1][0]} }}')
+                    if x and not {'class', 'static'} & set(m.modifiers): shims.append('  ' + x[0].replace(') ', ') public ', 1) + f' {{ {x[1][0]} }}')
                     else: s.left.append(f'{d.name}.{m.key}')
-                    if m.kind != 'init' and n: text = text.replace(m.text, m.text[:m.at] + '@nonobjc ' + m.text[m.at:], 1)
+                    if m.kind != 'init' and (n or m.isasync or m.key == 'zone'): text = text.replace(m.text, m.text[:m.at] + '@nonobjc ' + m.text[m.at:], 1)
             text = text.replace(d.head.strip()[:20], f'@objc({d.name}) @objcMembers ' + d.head.strip()[:20], 1)
         return text + (f'\nextension {d.name} {{\n' + '\n'.join(shims) + '\n}' if shims else '')

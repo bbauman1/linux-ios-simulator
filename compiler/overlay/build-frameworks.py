@@ -98,14 +98,17 @@ def coreaudiotypes(): modules('CoreAudioCTypes', 'CoreMIDITypes'); return []
 # compiler/overlay/objc/NAME.h has what such a header can't: structures, sets of choices and delegates, for Swift too. NAME.swift is compiled along.
 OBJC = {'DeviceCheck', 'MapKit', 'SafariServices', 'StoreKit', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit'}
 # Of these, Objective-C gets everything that it can express, under the names in objc/NAME.names. share.py says how. objc/NAME.more.h has what comes after the classes.
-SHARED = {'Metal'}
-OBJC |= SHARED
+SHARED = {'Metal': [], 'ModelIO': [], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
+def shared(n, files=None):
+    read = lambda p: open(p).read() if os.path.exists(p) else ''
+    return share.Shared({f: open(f).read() for f in files or swift_files(folder(n))}, read(f'{here}/objc/{n}.names'), read(own(n)), [shared(o) for o in SHARED[n]], n == 'Metal')
+OBJC |= set(SHARED)
 # Modules that objc-frameworks/ has for Objective-C code. A header that Swift reads through another one gets only objc/NAME.h, because the rest are C's forms
 # of what the Swift module has.
 IN_C = {'CoreText', 'ImageIO', 'MobileCoreServices'}
 # Classes that Objective-C code makes subclasses of. Those lack Swift's table of methods, so each method is found by its Objective-C name
 # or can't be overridden.
-SUBCLASSED = {'WebKit': 'WKWebView'}
+SUBCLASSED = {'WebKit': 'WKWebView', 'MetalKit': 'MTKView', '_Metal_UIKit': 'CAMetalLayer'}
 NOT_IN_OBJC = re.compile(r'\basync\b|Result<|: FullscreenState|_ javaScript: String, in frame|WKFindConfiguration|completionHandler: \(@MainActor @Sendable \(Result')
 def own(n): return f'{here}/objc/{n}.h'
 def constants(n, files):
@@ -124,8 +127,8 @@ def header(n, files):
     if n not in OBJC | IN_C: return [], lambda: None
     d = f'{inc}/{n}'; os.makedirs(d, exist_ok=True); types = own(n); more = f'{here}/objc/{n}.more.h'
     if n in SHARED:
-        s = share.Shared({f: open(f).read() for f in files}, open(f'{here}/objc/{n}.names').read()); types = f'{tmp}/{n}/{n}Types.h'
-        for f, t in s.write().items(): open(f, 'w').write(t)
+        s = shared(n, files); types = f'{tmp}/{n}/{n}Types.h'
+        for f, t in s.write().items(): open(f, 'w').write(subclassed(n, t))
         with open(types, 'w') as f: f.write((open(own(n)).read() if os.path.exists(own(n)) else '#import <Foundation/Foundation.h>\n') + '\n'.join(s.header) + '\n')
     has = os.path.exists(types); flags = []; parts = ''
     def module(*names):
@@ -141,6 +144,8 @@ def header(n, files):
     if body:
         with open(f'{tmp}/{n}/constants.m', 'w') as f: f.write('#import <Foundation/Foundation.h>\n' + '\n'.join(body).replace('const CFStringRef', 'const void *const').replace('(CFStringRef)', '(const void *)') + '\n')
         subprocess.run(['clang', *objc_flags(), '-c', f'{tmp}/{n}/constants.m', '-o', f'{tmp}/{n}/constants.o'], check=True); flags += [f'{tmp}/{n}/constants.o']
+    if os.path.exists(f'{here}/objc/{n}.m'):
+        subprocess.run(['clang', *objc_flags(), '-c', f'{here}/objc/{n}.m', '-o', f'{tmp}/{n}/{n}ForObjC.o'], check=True); flags += [f'{tmp}/{n}/{n}ForObjC.o']
     if n in SUBCLASSED:
         c = SUBCLASSED[n]
         subprocess.run([*CLANG, '-c', here + '/objc/allocate.c', '-o', f'{tmp}/{n}/allocate.o'], check=True)
@@ -149,14 +154,18 @@ def header(n, files):
     if os.path.exists(f'{here}/objc/{n}.swift'): shutil.copy(f'{here}/objc/{n}.swift', f'{tmp}/{n}/{n}ForObjC.swift'); flags += [f'{tmp}/{n}/{n}ForObjC.swift']
     def finish():
         t = open(f'{d}/{n}-Swift.h').read(); c = SUBCLASSED.get(n)
-        if c: t = re.sub(r'__attribute__\(\(objc_subclassing_restricted\)\) ?', '', t)
+        if c: t = re.sub(r'__attribute__\(\(objc_subclassing_restricted\)\) ?', '', t); t = re.sub(rf'^SWIFT_CLASS_NAMED\("{c}"\)(?=\n@interface {c} )', f'SWIFT_COMPILE_NAME("{c}")', t, flags=re.M)   # Another module's header can have set the macro.
         if has:  # C functions that the types' header declares with their real types
             real = set(re.findall(r'\b(\w+)\(', open(f'{d}/{n}Types.h').read()))
             t = re.sub(r'^SWIFT_EXTERN [^;\n]*?\b(\w+)\([^;\n]*;\n', lambda m: '' if m[1] in real else m[0], t, flags=re.M)
         if n in SHARED: t = re.sub(r'(?<!baseVertex:\()\bNSInteger\b', 'NSUInteger', t)   # Swift has one kind of whole number for both.
+        words = {'Float': 'float', 'Double': 'double', 'Int32': 'int', 'UInt32': 'uint', 'Int16': 'short', 'UInt16': 'ushort', 'Int8': 'char', 'UInt8': 'uchar'}
+        t = re.sub(r'/\* SIMD(\d+)<(\w+)> \*/', lambda m: f'simd_{words[m[2]]}{m[1]}' if m[2] in words else m[0], t)
+        # For code that isn't compiled with modules
+        before = ''.join(f'#if __has_include(<{m}/{m}.h>)\n#import <{m}/{m}.h>\n#endif\n' for m in dict.fromkeys(re.findall(r'^@import (\w+);', t, re.M) + SHARED.get(n, [])) if m not in ('Foundation', 'ObjectiveC')) if n in SHARED else ''
         open(f'{d}/{n}-Swift.h', 'w').write(t)
         with open(f'{d}/{n}.h', 'w') as f:
-            f.write(f'// {n} for Objective-C. The classes are Swift ones.\n#import <Foundation/Foundation.h>\n' + (f'#import <{n}/{n}Types.h>\n' if has else '') + f'#import <{n}/{n}-Swift.h>\n')
+            f.write(f'// {n} for Objective-C. The classes are Swift ones.\n#import <Foundation/Foundation.h>\n' + (f'#import <{n}/{n}Types.h>\n' if has else '') + before + f'#import <{n}/{n}-Swift.h>\n')
             if head: f.write('#ifndef __swift__  // Swift has these from its own module.\n' + '\n'.join(head) + '\n#endif\n')
             if os.path.exists(more): f.write('#ifndef __swift__\n' + open(more).read() + '#endif\n')
         module(f'{n}.h', *([f'{n}Types.h'] if has else []), f'{n}-Swift.h')
@@ -213,7 +222,7 @@ def build(n):
         t = t.replace('  public static func new() -> Self {', '  override public class func new() -> Self {')
         t = re.sub(r'@_specialize\(where T == \w+\) ?', '', t) # The compiler stops on some of these. The optimizer makes the versions that are called by itself.
         t = re.sub(r'\b(FoundationAdditions|FoundationNetworking|Glibc)\.(?=\w)', 'Foundation.', re.sub(r'^import Glibc$', 'import Foundation', t, flags=re.M))
-        t = subclassed(n, t)
+        t = t if n in SHARED else subclassed(n, t)
         if n in OBJC and f.endswith('/Rest.swift'): t = re.sub(r'^extension (?=(\w+) )', lambda m: '@nonobjc extension ' if m[1] in classes else m[0], t, flags=re.M)  # names for Swift that do nothing
         if t != s: open(f, 'w').write(t)
     try: objc, finish = header(n, files)
