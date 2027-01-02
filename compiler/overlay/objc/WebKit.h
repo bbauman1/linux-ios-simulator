@@ -46,7 +46,7 @@ __attribute__((swift_attr("@MainActor"))) @protocol WKDownloadDelegate <NSObject
 - (void)download:(WKDownload *)download didFailWithError:(NSError *)error resumeData:(nullable NSData *)resumeData NS_SWIFT_NAME(download(_:didFailWithError:resumeData:));
 @end
 
-@class WKContextMenuElementInfo, WKFrameInfo, WKPreviewElementInfo, WKSecurityOrigin, WKWebViewConfiguration, WKWindowFeatures;
+@class WKContextMenuElementInfo, WKFrameInfo, WKOpenPanelParameters, WKPreviewElementInfo, WKSecurityOrigin, WKWebViewConfiguration, WKWindowFeatures;
 @protocol WKPreviewActionItem <UIPreviewActionItem>
 @property(nonatomic, readonly, copy) NSString *identifier;
 @end
@@ -61,6 +61,7 @@ __attribute__((swift_attr("@MainActor"))) @protocol WKUIDelegate <NSObject>
 // Never asked: pages get no camera, microphone or place.
 - (void)webView:(WKWebView *)webView requestMediaCapturePermissionForOrigin:(WKSecurityOrigin *)origin initiatedByFrame:(WKFrameInfo *)frame type:(WKMediaCaptureType)type decisionHandler:(SIM_ANSWER void (^)(WKPermissionDecision decision))decisionHandler NS_SWIFT_NAME(webView(_:requestMediaCapturePermissionFor:initiatedByFrame:type:decisionHandler:)) __attribute__((swift_async_name("webView(_:decideMediaCapturePermissionsFor:initiatedBy:type:)")));
 - (void)webView:(WKWebView *)webView requestGeolocationPermissionForOrigin:(WKSecurityOrigin *)origin initiatedByFrame:(WKFrameInfo *)frame decisionHandler:(SIM_ANSWER void (^)(WKPermissionDecision decision))decisionHandler NS_SWIFT_NAME(webView(_:requestGeolocationPermissionFor:initiatedByFrame:decisionHandler:));
+- (void)webView:(WKWebView *)webView runOpenPanelWithParameters:(WKOpenPanelParameters *)parameters initiatedByFrame:(WKFrameInfo *)frame completionHandler:(SIM_ANSWER void (^)(NSArray<NSURL *> *_Nullable URLs))completionHandler NS_SWIFT_NAME(webView(_:runOpenPanelWith:initiatedByFrame:completionHandler:));
 // Nothing here shows a page's own menus yet.
 - (void)webView:(WKWebView *)webView contextMenuConfigurationForElement:(WKContextMenuElementInfo *)elementInfo completionHandler:(SIM_ANSWER void (^)(UIContextMenuConfiguration *_Nullable_result configuration))completionHandler;
 - (void)webView:(WKWebView *)webView contextMenuWillPresentForElement:(WKContextMenuElementInfo *)elementInfo;

@@ -82,7 +82,7 @@ simbuild() {  # command, app folder, options of simbuild
   command=("$sim/build/simbuild/release/simbuild" "$action" "$app" --toolchain "$sim/toolchain.json" -o "$sim/apps/$id" "$@")
   [ "$action" != build ] || command=(node "$here/viewer/src/build.ts" "$sim/apps/$id/build.log" -- "${command[@]}" --keep-going)
 }
-has_project() { compgen -G "$1/*.xcodeproj" > /dev/null || compgen -G "$1/*.xcworkspace" > /dev/null || [ -f "$1/Package.swift" ] || [ -f "$1/project.yml" ] || [[ $1 =~ \.(xcodeproj|xcworkspace)/?$ ]]; }
+has_project() { compgen -G "$1/*.xcodeproj" > /dev/null || compgen -G "$1/*.xcworkspace" > /dev/null || [ -f "$1/Package.swift" ] || [ -f "$1/project.yml" ] || [ -f "$1/MODULE.bazel" ] || [ -f "$1/WORKSPACE" ] || [[ $1 =~ \.(xcodeproj|xcworkspace)/?$ ]]; }
 # Whether `test` got an app of the user's. Our own test apps, which have a script to play, can be named with or without their folder.
 tests_app() {
   case ${1:-} in '') has_project . && return; [ "$packaged" ] ;; *) [ ! -f "$here/test-apps/$(basename "$1")/flow.json" ] && [ -e "$1" ] ;; esac

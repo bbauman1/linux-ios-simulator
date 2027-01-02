@@ -87,6 +87,8 @@ public struct ScriptPhase: Codable, Sendable {
     public var alwaysOutOfDate: Bool
     /// Ran before the first Sources phase in the project file.
     public var beforeSources: Bool
+    /// The script finds stand-ins for a Mac's tools.
+    public var bringsTools = false
 }
 
 public struct PackageProductReference: Codable, Hashable, Sendable {
@@ -127,6 +129,9 @@ public final class BuildTarget {
 
     /// Set for pods that are static libraries: a module map that has to be beside the library, with its umbrella header.
     var podModuleMap: (source: String, umbrella: String, destination: String)?
+
+    /// Set for the C and Objective-C libraries of a Bazel workspace.
+    var headerList: HeaderList?
 
     /// Set for package targets.
     public var package: PackageTargetInfo?

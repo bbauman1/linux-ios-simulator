@@ -53,7 +53,7 @@ public final class Planner {
         var extraModules: Set<String> = []
     }
 
-    private struct Key: Hashable { var id: String; var host: Bool }
+    struct Key: Hashable { var id: String; var host: Bool }
 
     private let graph: BuildGraph
     private let toolchain: Toolchain
@@ -616,9 +616,27 @@ public final class Planner {
         return found
     }
 
+    /// What every Objective-C file gets with `-include`. A module's headers don't see that, so they get it as their first header.
+    private func moduleStart(_ target: BuildTarget, _ layout: Layout) throws -> String? {
+        guard toolchain.objcInterop, let place = toolchain.objcFlags.firstIndex(of: "-include"), place + 1 < toolchain.objcFlags.count,
+              target.sources.contains(where: { ["m", "mm"].contains($0.path.pathExtension) }) else { return nil }
+        return try write("#if defined(__OBJC__) && !defined(__swift__)\n#import \"\(toolchain.objcFlags[place + 1])\"\n#endif\n", layout.intermediates.appending(path: "ModuleStart.h"))
+    }
+
     private func planHeaders(_ target: BuildTarget, _ layout: Layout, hasSwift: Bool) throws -> Headers {
         var result = Headers()
         let settings = target.settings
+        if let list = target.headerList {
+            let folders = list.folders.map { "-I" + $0 }
+            result.internal = folders + ["-iquote" + list.root]
+            result.exported = result.internal + list.defines.map { "-D" + $0 }
+            guard !list.module.isEmpty else { return result }
+            var lines = list.module.map { "  header \"\($0)\"" }
+            if let first = try moduleStart(target, layout) { lines.insert("  header \"\(first)\"", at: 0) }
+            let map = try write("module \(target.moduleName) {\n\(lines.joined(separator: "\n"))\n  export *\n}\n", layout.intermediates.appending(path: "module.modulemap"))
+            result.exported.append("-fmodule-map-file=" + map); result.outputs = [map]
+            return result
+        }
         if let package = target.package {
             guard let folder = package.publicHeaders, Files.isDirectory(folder) else { return result }
             let custom = folder.appending(path: "module.modulemap")
@@ -629,13 +647,7 @@ public final class Planner {
                                 folder.appending(path: target.moduleName + "/" + target.moduleName + ".h")]
                     .first(where: headers.contains)
                 if headers.isEmpty { return result }
-                // What every Objective-C file gets with `-include`. A module's headers don't see that, so they get it as their first header.
-                var first: String?
-                if toolchain.objcInterop, let place = toolchain.objcFlags.firstIndex(of: "-include"), place + 1 < toolchain.objcFlags.count,
-                   target.sources.contains(where: { ["m", "mm"].contains($0.path.pathExtension) }) {
-                    first = try write("#if defined(__OBJC__) && !defined(__swift__)\n#import \"\(toolchain.objcFlags[place + 1])\"\n#endif\n",
-                                      layout.intermediates.appending(path: "ModuleStart.h"))
-                }
+                let first = try moduleStart(target, layout)
                 map = try write(Templates.moduleMap(target.moduleName, umbrella: umbrella ?? folder,
                                                     isFolder: umbrella == nil, framework: false, swiftHeader: nil, first: first,
                                                     headers: first == nil ? [] : umbrella.map { headersRead(by: $0, among: headers) } ?? []),
@@ -1700,7 +1712,7 @@ public final class Planner {
         for (index, phase) in target.scripts.enumerated() where phase.beforeSources == beforeSources {
             let root = settings.string("SRCROOT")
             let inputs = phase.inputPaths(settings), outputs = phase.outputPaths(settings)
-            let macTools = MacTools.used(in: phase.script, settings: settings)
+            let macTools = phase.bringsTools ? [] : MacTools.used(in: phase.script, settings: settings)
             switch options.scripts {
             case .none:
                 diagnostics.warn("\(target.id): script '\(phase.name)' was not run")
