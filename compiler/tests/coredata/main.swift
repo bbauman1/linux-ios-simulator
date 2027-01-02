@@ -27,6 +27,13 @@ precondition(new.awakened == 1 && last.awakened == 1 && new.entity.name == "Note
 try context.save()
 let all = try context.fetch(Note.fetchRequest())
 precondition(all.count == 3 && (all.compactMap { $0 as? Child }.first?.extra) == "more")
+// An object's ID stands for the object, and so does the same object in another context
+func count(_ predicate: NSPredicate, in context: NSManagedObjectContext) throws -> Int { let r: NSFetchRequest<Note> = Note.fetchRequest(); r.predicate = predicate; return try context.count(for: r) }
+let other = container.newBackgroundContext()
+for (predicate, n) in [(NSPredicate(format: "SELF == %@", new.objectID), 1), (NSPredicate(format: "SELF == %@", new), 1), (NSPredicate(format: "SELF != %@", new.objectID), 2), (NSPredicate(format: "SELF IN %@", [new.objectID, last.objectID]), 2),
+                       (NSCompoundPredicate(andPredicateWithSubpredicates: [NSPredicate(format: "SELF == %@", new.objectID), NSPredicate(format: "title == 'child'")]), 0)] {
+  precondition(try! count(predicate, in: context) == n && other.performAndWait { try! count(predicate, in: other) } == n, "\(predicate)")
+}
 let titled = try context.noteTitled("from Swift")
 precondition(titled === new)
 let results = NSFetchedResultsController(fetchRequest: { let r = Note.fetchRequest(); r.sortDescriptors = [NSSortDescriptor(key: "title", ascending: true)]; return r }(), managedObjectContext: context, sectionNameKeyPath: nil, cacheName: nil)
