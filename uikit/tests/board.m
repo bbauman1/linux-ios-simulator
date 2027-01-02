@@ -10,6 +10,16 @@ static NSMutableArray *gLog;
 @end
 @implementation AppDelegate
 @end
+// Has a window of its own class ready and ignores the one it is given, as Vocable's does.
+@interface ReadyWindow : UIWindow @end
+@implementation ReadyWindow @end
+@interface ReadyDelegate : UIResponder <UIApplicationDelegate>
+@property(nonatomic, strong) UIWindow *window;
+@end
+@implementation ReadyDelegate { ReadyWindow *_own; }
+- (UIWindow *)window { if (!_own) _own = [[ReadyWindow alloc] initWithFrame:UIScreen.mainScreen.bounds]; return _own; }
+- (void)setWindow:(UIWindow *)w { [gLog addObject:@"ignored"]; }
+@end
 @interface SceneDelegate : UIResponder <UIWindowSceneDelegate>
 @property(nonatomic, strong) UIWindow *window;
 @end
@@ -83,6 +93,9 @@ static void Tap(NSString *name) {
   SIMHostTap(CGPointMake([f[0] doubleValue] + [f[2] doubleValue] / 2, [f[1] doubleValue] + [f[3] doubleValue] / 2));
   SIMHostAdvance(1);
 }
+@interface UIApplication (Opening)
+- (UIWindow *)simOpen:(UIStoryboard *)board scene:(UIWindowScene *)scene for:(id)delegate;
+@end
 int main(int argc, char **argv) {
   @autoreleasepool {
     NSString *dir = argc > 1 ? @(argv[1]) : @"/tmp/uikit-out";
@@ -164,6 +177,10 @@ int main(int argc, char **argv) {
     w.rootViewController = holder; SIMHostAdvance(0.1);
     UIViewController *part = holder.childViewControllers.firstObject;
     CHECK([part.title isEqual:@"From the framework"] && CGRectEqualToRect([part.view convertRect:part.view.bounds toView:holder.view], CGRectMake(20, 300, 200, 40)));
+    // A main storyboard goes into the window that the delegate has ready.
+    ReadyDelegate *ready = [ReadyDelegate new]; UIStoryboard *board = [UIStoryboard storyboardWithName:@"Main" bundle:nil];
+    UIWindow *opened = [UIApplication.sharedApplication simOpen:board scene:nil for:ready];
+    CHECK(opened == ready.window && [opened isKindOfClass:[ReadyWindow class]] && opened.rootViewController && ![gLog.lastObject isEqual:@"ignored"]);
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }
   return gFailures != 0;

@@ -15,6 +15,7 @@
 		22480E8DE3936CE0E8CC1F10 /* FlowPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 666D91320AD0C7AAEF3E9F10 /* FlowPage.swift */; };
 		2F665A7332D67E7F725C4D9F /* ExtensionPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0A60BFFCD5C0487B393EAF8 /* ExtensionPage.swift */; };
 		FE21505ACFA99A0012AB88D3 /* LooksPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = D82E51D72B3371FC9481A3F9 /* LooksPages.swift */; };
+		FE21505ACFA99A0012AB88D4 /* MorePages.swift in Sources */ = {isa = PBXBuildFile; fileRef = D82E51D72B3371FC9481A3FA /* MorePages.swift */; };
 		6451A43AE155A070EE318DAE /* GlassApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54DD4E5687943A727ECCB442 /* GlassApp.swift */; };
 /* End PBXBuildFile section */
 
@@ -27,6 +28,7 @@
 		666D91320AD0C7AAEF3E9F10 /* FlowPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowPage.swift; sourceTree = "<group>"; };
 		E0A60BFFCD5C0487B393EAF8 /* ExtensionPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtensionPage.swift; sourceTree = "<group>"; };
 		D82E51D72B3371FC9481A3F9 /* LooksPages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LooksPages.swift; sourceTree = "<group>"; };
+		D82E51D72B3371FC9481A3FA /* MorePages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MorePages.swift; sourceTree = "<group>"; };
 		A195DEC91486911195421D16 /* GlassSwiftUI.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = GlassSwiftUI.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C502F18157225D581631E9C7 /* ControlsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlsPage.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -60,6 +62,7 @@
 				666D91320AD0C7AAEF3E9F10 /* FlowPage.swift */,
 				E0A60BFFCD5C0487B393EAF8 /* ExtensionPage.swift */,
 				D82E51D72B3371FC9481A3F9 /* LooksPages.swift */,
+				D82E51D72B3371FC9481A3FA /* MorePages.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -128,6 +131,7 @@
 				22480E8DE3936CE0E8CC1F10 /* FlowPage.swift in Sources */,
 				2F665A7332D67E7F725C4D9F /* ExtensionPage.swift in Sources */,
 				FE21505ACFA99A0012AB88D3 /* LooksPages.swift in Sources */,
+				FE21505ACFA99A0012AB88D4 /* MorePages.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

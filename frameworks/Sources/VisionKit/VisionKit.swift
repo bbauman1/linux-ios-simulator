@@ -6,7 +6,7 @@ import CoreImage
 // Both scanners need a camera. Without one, as in Apple's simulator, they say that they aren't supported, and a scanner that is shown anyway reports an error.
 // With a camera from SIM_CAMERA the scanner for data finds codes. It finds no text, and the one for documents stays unsupported.
 
-public protocol VNDocumentCameraViewControllerDelegate: NSObjectProtocol {
+@MainActor public protocol VNDocumentCameraViewControllerDelegate: NSObjectProtocol {
   func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan)
   func documentCameraViewControllerDidCancel(_ controller: VNDocumentCameraViewController)
   func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFailWithError error: any Error)

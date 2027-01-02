@@ -138,6 +138,17 @@ INSIDE = {'_Metal_UIKit': 'Metal', '_StoreKit_UIKit': 'StoreKit'}
 IN_C = {'CoreText', 'ImageIO', 'MobileCoreServices', 'CoreMedia', 'AVFoundation'}
 # Of these, Swift reads the rest of the header too, where an app's own headers mention it.
 REST_IN_C = {'CoreMedia'}
+# That header brings these modules' C names along. What Swift has itself is hidden from it there (as __NAME), or each use would be ambiguous.
+ALONG = ['CoreMedia', 'CoreVideo', 'CoreAudioTypes', 'CoreAudio']
+def hide(d, n):
+    words = ''.join(open(f).read() for m in ALONG for f in sorted(glob.glob(f'{fw}/Sources/{m}/*.swift')))
+    functions = sorted(set(re.findall(r'^(?:@\w+(?:\([^)]*\))? )*public func (\w+)', words, re.M)))
+    values = set()
+    for line in re.findall(r'^(?:@\w+ |nonisolated\(unsafe\) )*public (?:let|var) (.*)', words, re.M): values |= set(re.findall(r'\b(k[A-Z]\w*)\s*(?::[^=,{]+)?(?=[=,{]|$)', line))
+    with open(f'{d}/{n}.apinotes', 'w') as f:
+        f.write(f'---\nName: {n}\n')
+        for kind, names in ('Functions', functions), ('Globals', sorted(values)), ('Enumerators', sorted(values)):
+            f.write(f'{kind}:\n' + ''.join(f'- Name: {x}\n  SwiftPrivate: true\n' for x in names))
 # Classes that Objective-C code makes subclasses of. Those lack Swift's table of methods, so each method is found by its Objective-C name
 # or can't be overridden.
 SUBCLASSED = {'CoreImage': 'CIFilter', 'WebKit': 'WKWebView', 'MetalKit': 'MTKView', '_Metal_UIKit': 'CAMetalLayer', 'AudioToolbox': 'AUAudioUnit'}
@@ -177,6 +188,7 @@ def header(n, files):
     for h in (f'{n}.h', f'{n}-Swift.h'): os.path.exists(f'{d}/{h}') and os.remove(f'{d}/{h}')
     if n in IN_C:
         with open(f'{d}/{n}.h', 'w') as f: f.write('#ifdef __swift__\n' + (open(own(n)).read() if has else '#import <Foundation/Foundation.h>\n') + (f'#if __has_include_next(<{n}/{n}.h>)\n#include_next <{n}/{n}.h>\n#endif\n' if n in REST_IN_C else '') + f'#else\n#include_next <{n}/{n}.h>\n#endif\n')
+        if n in REST_IN_C: hide(d, n)
         module(f'{n}.h'); return ['-import-underlying-module'] if has and n != 'AVFoundation' else [], lambda: None
     if has: shutil.copy(types, f'{d}/{n}Types.h'); module(f'{d}/{n}Types.h', to=own_map); flags += ['-import-underlying-module', '-Xcc', f'-fmodule-map-file={own_map}']
     head, body = constants(n, files); numbers = []
@@ -284,7 +296,7 @@ def build(n):
         t = re.sub(r'canImport\((FoundationAdditions|FoundationNetworking)\)', 'true', t).replace('/*override*/', 'override')
         t = re.sub(r'/\*(@(?:non)?objc\w*(?:\([\w:]*\))?)\*/', r'\1', t)
         t = t.replace('@IBOutlet ', '')   # Marks properties for the rewriter. Their types are Swift's own.
-        t = t.replace('  public static func new() -> Self {', '  override public class func new() -> Self {')
+        t = re.sub(r'^(  (?:open|public)) (?:static|class) func new\(\) -> Self \{', lambda m: '  override ' + m[1][2:] + ' class func new() -> Self {', t, flags=re.M)
         t = re.sub(r'@_specialize\(where T == \w+\) ?', '', t) # The compiler stops on some of these. The optimizer makes the versions that are called by itself.
         t = re.sub(r'\b(FoundationAdditions|FoundationNetworking|Glibc)\.(?=\w)', 'Foundation.', re.sub(r'^import Glibc$', 'import Foundation', t, flags=re.M))
         t = re.sub(r'\b(?:Foundation\.)?(SOCK_(?:STREAM|DGRAM|RAW|SEQPACKET|RDM))\.rawValue\b', r'UInt32(\1)', t)  # numbers in this Foundation, as in Apple's
