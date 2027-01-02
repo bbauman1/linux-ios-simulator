@@ -1706,6 +1706,29 @@ static void TestEffects(void) {
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return 1; }
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p { UITableViewCell *c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil]; c.textLabel.text = @"One"; return c; }
 @end
+@interface UIViewController (SIMContentUnderTests)
+- (void)simShowContentUnder:(NSNumber *)edges;
+@end
+static void TestContentUnderBars(void) {
+  // A page without a scroll view of UIKit's says itself whether its content goes on under the bars, as SwiftUI's pages do.
+  UIViewController *page = [UIViewController new];
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:page];
+  UITabBarController *t = [UITabBarController new];
+  t.viewControllers = @[ n ];
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+  w.rootViewController = t;
+  [w makeKeyAndVisible];
+  [w layoutIfNeeded];
+  BOOL (^solid)(UIView *) = ^BOOL(UIView *bar) { [w layoutIfNeeded]; return [[bar valueForKey:@"simShowsBackground"] boolValue]; };
+  CHECK(!solid(n.navigationBar) && !solid(t.tabBar));
+  [page simShowContentUnder:@(UIRectEdgeTop)];
+  CHECK(solid(n.navigationBar) && !solid(t.tabBar));
+  [page simShowContentUnder:@(UIRectEdgeBottom)];
+  CHECK(!solid(n.navigationBar) && solid(t.tabBar));
+  [page simShowContentUnder:@0];
+  CHECK(!solid(n.navigationBar) && !solid(t.tabBar));
+  w.hidden = YES;
+}
 static void TestNarrowTables(void) {
   // Tables at most 320 wide have margins of 16 on iOS 18.
   for (NSNumber *wide in @[ @320, @393 ]) {
@@ -13458,7 +13481,7 @@ int main(int argc, char **argv) {
       if (argc > 3) {  // one test alone, while working on it
         gWindow = UIApplication.sharedApplication.keyWindow ?: gWindow;
         if (!strcmp(argv[3], "title")) TestTitleMenu(dir);
-        if (!strcmp(argv[3], "narrow")) TestNarrowTables();
+        if (!strcmp(argv[3], "narrow")) { TestNarrowTables(); TestContentUnderBars(); }
         if (!strcmp(argv[3], "hole")) TestScaledHole(dir);
         if (!strcmp(argv[3], "centers")) TestCrowdedCenters();
         if (!strcmp(argv[3], "reload")) TestReloadKeepsViews();
@@ -13516,7 +13539,7 @@ int main(int argc, char **argv) {
       TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestLinks();
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestConstraintInWeakOutlet(); TestLabelSettingsByName(); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
-    TestNarrowTables();
+    TestNarrowTables(); TestContentUnderBars();
     TestCommonNames();
     TestGeometryText();
     TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestOwnBars(); TestBarButtonWithoutTarget(); TestBarHiddenByApp(); TestInsetBeforeFirstLayout(); TestTurnedCells(); TestOwnDealloc(); TestBarRegions(); TestDynamicRangeNames(); TestRestlessLayout(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);

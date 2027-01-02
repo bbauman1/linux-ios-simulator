@@ -185,6 +185,10 @@ final class ScrollItem: UnaryItem {
         if let bar { bar.found = position.y < limit.y - 0.5 }
         if let edge = title?.bottom, reaches(edge.contentBottom) { edge.found = position.y < limit.y - 0.5 }
         let scrolled = max(position.y - room, 0), pulled = room + stretch.height - position.y
+        if axes.contains(.vertical) {
+            if scrolled > 0.5, context.origin.y + area.minY < context.container.minY + 1 { context.host.contentUnder.top = true }
+            if position.y < limit.y - 0.5, context.origin.y + area.maxY > context.container.maxY - 1 { context.host.contentUnder.bottom = true }
+        }
         if isUnderTitle, let title, title.offset.current != scrolled { context.host.scheduleAfterLayout { title.offset.set(scrolled, transaction: .current) } }
         // A large title comes down with the content.
         if isUnderTitle, let title, title.pull.current != max(pulled, 0) { context.host.scheduleAfterLayout { title.pull.set(max(pulled, 0), transaction: .current) } }

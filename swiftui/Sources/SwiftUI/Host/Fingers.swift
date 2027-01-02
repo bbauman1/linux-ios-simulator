@@ -10,6 +10,15 @@ import Foundation
     var otherTouches: [TouchTracker] { Array(others.values) + [parked].compactMap { $0 } }
 }
 extension ViewHost {
+    /// Whether a finger that came down at a point, on a view that the host doesn't draw, and moved on would scroll something or move a sheet.
+    @_spi(Host) public func scrolls(from point: CGPoint, by moved: CGSize) -> Bool {
+        let isHorizontal = abs(moved.width) > abs(moved.height)
+        return interactions(at: point).contains { hit in
+            let i = hit.interaction
+            guard i.isEnabled else { return false }
+            return i.onScroll != nil && i.scrollAxes.contains(isHorizontal ? .horizontal : .vertical) || i.pull != nil && !isHorizontal && (moved.height > 0 || i.pullsBothWays)
+        }
+    }
     /// Puts a finger down. `id` tells it apart until it lifts.
     public func fingerBegan(_ id: Int, at point: CGPoint, time: Double) {
         guard fingers.places[id] == nil else { return }

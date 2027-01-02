@@ -69,6 +69,7 @@ void so_set_swift(void *object, so_ref swift);
 /// For an object of an app's class that was in use before it got its Swift half.
 void so_move_counts(void *object, void *swift);
 void so_safe_area_changed(void *view);
+void so_content_under(void *page, bool top, bool bottom);
 /// How far SwiftUI's bars reach over a view that may hold a scroll view, and the height of the one at the top by itself
 void so_veil_bars(void *view, double top, double bottom, double own);
 void so_touches_above(void *view, void *_Nullable above);

@@ -1592,10 +1592,11 @@ UIView *SIMViewOfTab(id tab) {
 - (void)simUpdateBackground {
   if (_tabBar.hidden) return;
   UINavigationController *n = self.simNav;
-  UIScrollView *s = SIMScrollOf(n ? n.simShown : self.simFront);
+  UIViewController *page = n ? n.simShown : self.simFront;
+  UIScrollView *s = SIMScrollOf(page);
   // Clear as long as nothing lies under the bar.
   if (_carrier) return;
-  _tabBar.simShowsBackground = s && s.contentSize.height - s.contentOffset.y > s.bounds.size.height - s.adjustedContentInset.bottom + 0.5;
+  _tabBar.simShowsBackground = !s ? (page.simContentUnder & UIRectEdgeBottom) != 0 : s.contentSize.height - s.contentOffset.y > s.bounds.size.height - s.adjustedContentInset.bottom + 0.5;
 }
 - (void)simContentScrolled:(UIScrollView *)s { [self simUpdateBackground]; }
 - (void)viewDidLayoutSubviews {

@@ -1938,7 +1938,7 @@ static const char kAsksForTools;
   // Pulling past the top makes room for the title, not for the field.
   _navigationBar.simSearchShown = MAX(0, MIN(self.simSearchFold, shown - title));
   _navigationBar.simLarge = shown - _navigationBar.simSearchShown;
-  _navigationBar.simShowsBackground = placed && y > -(top + h) + 0.5 && !s.simVeiledTop;
+  _navigationBar.simShowsBackground = s ? placed && y > -(top + h) + 0.5 && !s.simVeiledTop : (_shown.simContentUnder & UIRectEdgeTop) != 0;
   [self.tabBarController simUpdateBackground];
 }
 - (void)simSearchChanged:(UISearchController *)search {

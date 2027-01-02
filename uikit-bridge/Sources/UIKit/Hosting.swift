@@ -28,6 +28,8 @@ nonisolated(unsafe) private var _withRole: Set<_P> = []
     v.frame = frame
     if v.safeAreaInsets != before { so_safe_area_changed(v._o) }
 }
+/// Whether content of `page` that isn't a UIScrollView goes on under the bars at its top and bottom, which are solid then.
+@MainActor public func _simShowContentUnder(_ page: UIViewController, top: Bool, bottom: Bool) { so_content_under(page._o, top, bottom) }
 /// For a view that has another safe area now.
 /// A scroll view inside `v` shows a veil where it scrolls under SwiftUI's bars. `own` is the height of the one at the top by itself.
 @MainActor public func _simVeilBars(_ v: UIView, top: CGFloat, bottom: CGFloat, own: CGFloat) { so_veil_bars(v._o, top, bottom, own) }

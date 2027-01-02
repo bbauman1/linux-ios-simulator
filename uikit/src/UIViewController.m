@@ -245,6 +245,15 @@ BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or 
 - (void)setRestoresFocusAfterTransition:(BOOL)v { objc_setAssociatedObject(self, @selector(restoresFocusAfterTransition), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 - (BOOL)performsActionsWhilePresentingModally { NSNumber *n = objc_getAssociatedObject(self, @selector(performsActionsWhilePresentingModally)); return n ? n.boolValue : YES; }
 - (void)setPerformsActionsWhilePresentingModally:(BOOL)v { objc_setAssociatedObject(self, @selector(performsActionsWhilePresentingModally), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+static char kContentUnder;
+- (UIRectEdge)simContentUnder { return [objc_getAssociatedObject(self, &kContentUnder) unsignedIntegerValue]; }
+// From SwiftUI's hosting controllers, whose scroll views aren't UIKit's. The bars become solid over the content.
+- (void)simShowContentUnder:(NSNumber *)edges {
+  if (self.simContentUnder == edges.unsignedIntegerValue) return;
+  objc_setAssociatedObject(self, &kContentUnder, edges, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  [self.navigationController.viewIfLoaded setNeedsLayout];
+  [self.tabBarController.viewIfLoaded setNeedsLayout];
+}
 - (void)setContentScrollView:(UIScrollView *)s { [self setContentScrollView:s forEdge:NSDirectionalRectEdgeAll]; }
 - (void)setContentScrollView:(UIScrollView *)s forEdge:(NSDirectionalRectEdge)e {
   NSMutableDictionary *all = [objc_getAssociatedObject(self, @selector(contentScrollViewForEdge:)) mutableCopy] ?: [NSMutableDictionary new];

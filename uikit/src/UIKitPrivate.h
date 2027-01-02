@@ -388,6 +388,8 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (UIEdgeInsets)simSafeAreaAt:(CGRect)frame in:(CGRect)bounds with:(UIEdgeInsets)parentSafeArea;
 @end
 @interface UIViewController ()
+/// Edges where content other than a UIScrollView goes on under the bars.
+@property(nonatomic, readonly) UIRectEdge simContentUnder;
 /// Appearance callbacks, each sent once per change however often these are called.
 - (void)simBeginAppear:(BOOL)animated;
 - (void)simEndAppear;
