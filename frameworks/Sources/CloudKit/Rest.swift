@@ -28,7 +28,7 @@ extension CKAsset { public struct ExportedAssetID: @unchecked Sendable {
 /// The nearest first.
 open class CKLocationSortDescriptor: NSSortDescriptor, @unchecked Sendable {
   public let relativeLocation: CLLocation
-  public init(key: String, relativeLocation: CLLocation) { 
+  public init(key: String, relativeLocation: CLLocation) {
     self.relativeLocation = relativeLocation
     let nearer: Comparator = { a, b in
       let a = (a as? CLLocation)?.distance(from: relativeLocation) ?? .infinity, b = (b as? CLLocation)?.distance(from: relativeLocation) ?? .infinity
