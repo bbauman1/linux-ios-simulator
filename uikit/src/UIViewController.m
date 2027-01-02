@@ -152,7 +152,6 @@ BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or 
   if (_view) return;
   [self loadView];
   if (!_view) [NSException raise:NSInternalInconsistencyException format:@"-[%@ loadView] didn't set a view", NSStringFromClass([self class])];
-  if ([self isKindOfClass:[UITableViewController class]]) [(UITableViewController *)self simPlaceRefreshControl];
   if ([self methodForSelector:@selector(updateViewConstraints)] != [UIViewController instanceMethodForSelector:@selector(updateViewConstraints)]) [self.view setNeedsUpdateConstraints];
   [self viewDidLoad];
 }
