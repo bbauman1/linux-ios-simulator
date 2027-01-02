@@ -74,10 +74,10 @@ public typealias simd_bool = Bool
 @inlinable public func simd_abs<V: SIMD>(_ a: V) -> V where V.Scalar: FixedWidthInteger & SignedInteger { a.replacing(with: 0 &- a, where: a .< 0) }
 @inlinable public func simd_sign<V: SIMD>(_ a: V) -> V where V.Scalar: FloatingPoint { V.zero.replacing(with: 1, where: a .> 0).replacing(with: -1, where: a .< 0) }
 @inlinable public func sign<V: SIMD>(_ a: V) -> V where V.Scalar: FloatingPoint { V.zero.replacing(with: 1, where: a .> 0).replacing(with: -1, where: a .< 0) }
-@inlinable public func simd_min<V: SIMD>(_ a: V, _ b: V) -> V where V.Scalar: Comparable { a.replacing(with: b, where: b .< a) }
-@_disfavoredOverload @inlinable public func min<V: SIMD>(_ a: V, _ b: V) -> V where V.Scalar: Comparable { a.replacing(with: b, where: b .< a) }
-@inlinable public func simd_max<V: SIMD>(_ a: V, _ b: V) -> V where V.Scalar: Comparable { a.replacing(with: b, where: b .> a) }
-@_disfavoredOverload @inlinable public func max<V: SIMD>(_ a: V, _ b: V) -> V where V.Scalar: Comparable { a.replacing(with: b, where: b .> a) }
+@inlinable public func simd_min<V: SIMD>(_ a: V, _ b: V) -> V where V.Scalar: Comparable { a.replacing(with: b, where: (b .< a) .| (a .!= a)) }
+@_disfavoredOverload @inlinable public func min<V: SIMD>(_ a: V, _ b: V) -> V where V.Scalar: Comparable { a.replacing(with: b, where: (b .< a) .| (a .!= a)) }
+@inlinable public func simd_max<V: SIMD>(_ a: V, _ b: V) -> V where V.Scalar: Comparable { a.replacing(with: b, where: (b .> a) .| (a .!= a)) }
+@_disfavoredOverload @inlinable public func max<V: SIMD>(_ a: V, _ b: V) -> V where V.Scalar: Comparable { a.replacing(with: b, where: (b .> a) .| (a .!= a)) }
 @inlinable public func simd_clamp<V: SIMD>(_ a: V, _ low: V, _ high: V) -> V where V.Scalar: Comparable { simd_min(simd_max(a, low), high) }
 @inlinable public func clamp<V: SIMD>(_ a: V, min: V, max: V) -> V where V.Scalar: Comparable { simd_clamp(a, min, max) }
 @inlinable public func clamp<V: SIMD>(_ a: V, min: V.Scalar, max: V.Scalar) -> V where V.Scalar: Comparable { simd_clamp(a, V(repeating: min), V(repeating: max)) }

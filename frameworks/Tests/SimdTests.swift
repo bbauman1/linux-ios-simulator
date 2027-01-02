@@ -15,6 +15,8 @@ import simd
     gray = (SIMD3(0.93, 0.995, 1.10) * part * 0.72 + base * 0.28) * (1 - max(part, 0) * 0.62)
     let lit = base * max(sin(part * s), 0.02) * 0.105 + base * 0.62 + gray * 0.25 + base * part * 0.05
     check(abs(gray.x - 0.42421) < 0.0001 && abs(lit.x - (0.05034 + 0.62 + 0.10605 + 0.025)) < 0.0001, "long arithmetic on vectors")
+    let odd = SIMD3<Float>(.nan, 2, .nan), low = SIMD3<Float>(0, 0, 1)
+    check(simd_clamp(odd, low, SIMD3(repeating: 15.9)) == [0, 2, 1] && simd_min(low, odd) == [0, 0, 1] && simd_max(SIMD8<Float>(repeating: .nan), .one) == .one && simd_min(Float.nan, 3) == 3 && simd_max(3, Float.nan) == 3, "a number wins")
     // Vectors beside all of that
     let x = SIMD3<Float>(1, 0, 0), y = SIMD3<Float>(0, 1, 0), z = SIMD3<Float>(0, 0, 1), inner = SIMD3<Float>(2, 3, 4), u = (Float(0.5), Float(0)), d = SIMD3<Float>(0.6, 0, 0.8)
     let flat = x * u.0 * simd_dot(abs(x), inner) + y * u.1 * simd_dot(abs(y), inner) + z * simd_dot(abs(z), inner), facing = simd_normalize(z + x * tan(u.1 * .pi / 4) + y * tan(u.1 * .pi / 4))

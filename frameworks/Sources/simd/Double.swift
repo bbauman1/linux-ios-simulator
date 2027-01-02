@@ -605,18 +605,19 @@ private func slerp(_ a: simd_quatd, _ b: simd_quatd, _ t: Double) -> simd_quatd 
 @inlinable public func sign(_ a: SIMD2<Double>) -> SIMD2<Double> { SIMD2<Double>.zero.replacing(with: 1, where: a .> 0).replacing(with: -1, where: a .< 0) }
 @inlinable public func sign(_ a: SIMD3<Double>) -> SIMD3<Double> { SIMD3<Double>.zero.replacing(with: 1, where: a .> 0).replacing(with: -1, where: a .< 0) }
 @inlinable public func sign(_ a: SIMD4<Double>) -> SIMD4<Double> { SIMD4<Double>.zero.replacing(with: 1, where: a .> 0).replacing(with: -1, where: a .< 0) }
-@inlinable public func simd_min(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> SIMD2<Double> { a.replacing(with: b, where: b .< a) }
-@inlinable public func simd_min(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> SIMD3<Double> { a.replacing(with: b, where: b .< a) }
-@inlinable public func simd_min(_ a: SIMD4<Double>, _ b: SIMD4<Double>) -> SIMD4<Double> { a.replacing(with: b, where: b .< a) }
-@_disfavoredOverload @inlinable public func min(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> SIMD2<Double> { a.replacing(with: b, where: b .< a) }
-@_disfavoredOverload @inlinable public func min(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> SIMD3<Double> { a.replacing(with: b, where: b .< a) }
-@_disfavoredOverload @inlinable public func min(_ a: SIMD4<Double>, _ b: SIMD4<Double>) -> SIMD4<Double> { a.replacing(with: b, where: b .< a) }
-@inlinable public func simd_max(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> SIMD2<Double> { a.replacing(with: b, where: b .> a) }
-@inlinable public func simd_max(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> SIMD3<Double> { a.replacing(with: b, where: b .> a) }
-@inlinable public func simd_max(_ a: SIMD4<Double>, _ b: SIMD4<Double>) -> SIMD4<Double> { a.replacing(with: b, where: b .> a) }
-@_disfavoredOverload @inlinable public func max(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> SIMD2<Double> { a.replacing(with: b, where: b .> a) }
-@_disfavoredOverload @inlinable public func max(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> SIMD3<Double> { a.replacing(with: b, where: b .> a) }
-@_disfavoredOverload @inlinable public func max(_ a: SIMD4<Double>, _ b: SIMD4<Double>) -> SIMD4<Double> { a.replacing(with: b, where: b .> a) }
+// As with C's fmin and fmax, a number wins over one that isn't a number. Apps clamp colors and then make them whole numbers.
+@inlinable public func simd_min(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> SIMD2<Double> { a.replacing(with: b, where: (b .< a) .| (a .!= a)) }
+@inlinable public func simd_min(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> SIMD3<Double> { a.replacing(with: b, where: (b .< a) .| (a .!= a)) }
+@inlinable public func simd_min(_ a: SIMD4<Double>, _ b: SIMD4<Double>) -> SIMD4<Double> { a.replacing(with: b, where: (b .< a) .| (a .!= a)) }
+@_disfavoredOverload @inlinable public func min(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> SIMD2<Double> { a.replacing(with: b, where: (b .< a) .| (a .!= a)) }
+@_disfavoredOverload @inlinable public func min(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> SIMD3<Double> { a.replacing(with: b, where: (b .< a) .| (a .!= a)) }
+@_disfavoredOverload @inlinable public func min(_ a: SIMD4<Double>, _ b: SIMD4<Double>) -> SIMD4<Double> { a.replacing(with: b, where: (b .< a) .| (a .!= a)) }
+@inlinable public func simd_max(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> SIMD2<Double> { a.replacing(with: b, where: (b .> a) .| (a .!= a)) }
+@inlinable public func simd_max(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> SIMD3<Double> { a.replacing(with: b, where: (b .> a) .| (a .!= a)) }
+@inlinable public func simd_max(_ a: SIMD4<Double>, _ b: SIMD4<Double>) -> SIMD4<Double> { a.replacing(with: b, where: (b .> a) .| (a .!= a)) }
+@_disfavoredOverload @inlinable public func max(_ a: SIMD2<Double>, _ b: SIMD2<Double>) -> SIMD2<Double> { a.replacing(with: b, where: (b .> a) .| (a .!= a)) }
+@_disfavoredOverload @inlinable public func max(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> SIMD3<Double> { a.replacing(with: b, where: (b .> a) .| (a .!= a)) }
+@_disfavoredOverload @inlinable public func max(_ a: SIMD4<Double>, _ b: SIMD4<Double>) -> SIMD4<Double> { a.replacing(with: b, where: (b .> a) .| (a .!= a)) }
 @inlinable public func simd_clamp(_ a: SIMD2<Double>, _ low: SIMD2<Double>, _ high: SIMD2<Double>) -> SIMD2<Double> { simd_min(simd_max(a, low), high) }
 @inlinable public func simd_clamp(_ a: SIMD3<Double>, _ low: SIMD3<Double>, _ high: SIMD3<Double>) -> SIMD3<Double> { simd_min(simd_max(a, low), high) }
 @inlinable public func simd_clamp(_ a: SIMD4<Double>, _ low: SIMD4<Double>, _ high: SIMD4<Double>) -> SIMD4<Double> { simd_min(simd_max(a, low), high) }
@@ -712,8 +713,8 @@ private func cosineOfHalfTurns(_ x: Double) -> Double {
 // Single numbers, as in simd's C header
 @inlinable public func simd_abs(_ a: Double) -> Double { Swift.abs(a) }
 @inlinable public func simd_sign(_ a: Double) -> Double { a > 0 ? 1 : a < 0 ? -1 : 0 }
-@inlinable public func simd_min(_ a: Double, _ b: Double) -> Double { b < a ? b : a }
-@inlinable public func simd_max(_ a: Double, _ b: Double) -> Double { b > a ? b : a }
+@inlinable public func simd_min(_ a: Double, _ b: Double) -> Double { b < a || a != a ? b : a }
+@inlinable public func simd_max(_ a: Double, _ b: Double) -> Double { b > a || a != a ? b : a }
 @inlinable public func simd_clamp(_ a: Double, _ low: Double, _ high: Double) -> Double { simd_min(simd_max(a, low), high) }
 @inlinable public func simd_mix(_ a: Double, _ b: Double, _ t: Double) -> Double { a + (b - a) * t }
 @inlinable public func simd_smoothstep(_ low: Double, _ high: Double, _ a: Double) -> Double { let t = simd_clamp((a - low) / (high - low), 0, 1); return t * t * (3 - 2 * t) }
