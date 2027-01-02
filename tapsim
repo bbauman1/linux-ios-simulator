@@ -34,8 +34,9 @@ Options of run:
   --background               Return once the app is on screen, and keep it running until $SIMVIEW_NAME stop.
                              After a change, the same command shows the new version.
                              With other arguments after -- it starts the app again with those
-  --device <id>              iphone-17 (default), iphone-17-pro-max, iphone-16, iphone-se, ipad-11,
-                             ipad-pro-11. Apps that are only for iPad start on ipad-11
+  --device <id>              iphone-17 (default), iphone-17-pro-max, iphone-16, iphone-duo (folds),
+                             iphone-se, ipad-11, ipad-pro-11. Apps that are only for iPad start on ipad-11
+  --hinge <degrees>          How far iphone-duo is open at the start: 0 is closed, 180 flat (default)
   --dark                     Start in dark mode
   --ios <18 | 27>            Whose look to use. 27 has Liquid Glass, and is the default for apps that need iOS 26 or newer
   --session <name>           Run several apps side by side. Pass it to the other commands too
@@ -97,7 +98,7 @@ read_arguments() {
       --filter) filter=("$1" "${2:?$1 needs a value}"); shift 2 ;;
       --scheme|--target|--configuration|--set) building+=("$1" "${2:?$1 needs a value}"); shift 2 ;;
       --keep-toolchain) building+=("$1"); shift ;;
-      --session|--device|--ios|--port|--host) options+=("$1" "${2:?$1 needs a value}"); shift 2 ;;
+      --session|--device|--ios|--hinge|--port|--host) options+=("$1" "${2:?$1 needs a value}"); shift 2 ;;
       -*) options+=("$1"); shift ;;
       *) [ ! "$app" ] || { echo "Two app folders are named: $app and $1. Put arguments for the app after --"; exit 1; }
         app=$1; shift ;;
@@ -110,7 +111,7 @@ named_folder() {
   while [ $# -gt 0 ]; do
     case $1 in
       --) return ;;
-      --filter|--scheme|--target|--configuration|--set|--session|--device|--ios|--port|--host) shift; [ $# = 0 ] || shift ;;
+      --filter|--scheme|--target|--configuration|--set|--session|--device|--ios|--hinge|--port|--host) shift; [ $# = 0 ] || shift ;;
       -*) shift ;;
       *) printf %s "$1"; return ;;
     esac

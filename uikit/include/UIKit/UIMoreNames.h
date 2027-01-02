@@ -187,7 +187,7 @@ typedef NS_ENUM(NSInteger, UITabAccessoryEnvironment) { UITabAccessoryEnvironmen
 @end
 
 #pragma mark Vertical bars
-// iPhone Duo puts the bars at the side of the screen when it is open. No device here does, so there is no edge, and the wishes have no effect.
+// iPhone Duo puts the bars at the side of the screen, except when it is open and held upright.
 typedef NS_ENUM(NSInteger, UIVerticalBarEdge) { UIVerticalBarEdgeUnspecified, UIVerticalBarEdgeLeading, UIVerticalBarEdgeTrailing };
 typedef NS_ENUM(NSInteger, UIVerticalBarBehavior) { UIVerticalBarBehaviorAutomatic, UIVerticalBarBehaviorDisabled };
 typedef NS_ENUM(NSInteger, UIBarButtonItemAxisBehavior) { UIBarButtonItemAxisBehaviorAutomatic, UIBarButtonItemAxisBehaviorHorizontalOnly, UIBarButtonItemAxisBehaviorVerticalPreferred } NS_SWIFT_NAME(UIBarButtonItem.AxisBehavior);

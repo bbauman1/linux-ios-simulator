@@ -354,6 +354,7 @@ static void decode(simlink *l, const char *json, simlink_event *e) {
     e->safe_right = number(json, "safeRight");
     e->dark = boolean(json, "dark");
     e->by_app = boolean(json, "byApp");
+    e->hinge = number_or_nan(json, "hinge");
     e->phase = is(json, "phase", "began") ? SIMLINK_BEGAN
              : is(json, "phase", "moved") ? SIMLINK_MOVED
              : is(json, "phase", "ended") ? SIMLINK_ENDED : SIMLINK_CANCELLED;

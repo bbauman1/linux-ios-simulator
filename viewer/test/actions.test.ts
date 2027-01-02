@@ -250,6 +250,32 @@ test("an app can be left and opened again", async () => {
   }
 });
 
+test("a folding iPhone opens and closes", async () => {
+  const { startFake } = await import("./helpers.ts");
+  const duo = await startFake("iphone-duo"), now = () => [duo.state.device.width, duo.state.device.height, duo.state.device.safeRight, duo.state.device.hinge];
+  try {
+    assert.deepEqual(now(), [951, 669, 84, 180]);
+    await perform(duo, "fold", { angle: 120 });
+    assert.deepEqual(now(), [951, 669, 84, 120]);
+    await perform(duo, "rotate", { orientation: "portrait" });
+    assert.deepEqual(now(), [669, 951, 0, 120]);
+    await perform(duo, "fold", { angle: 0 });
+    assert.deepEqual(now(), [466, 678, 84, 0]);
+    assert.deepEqual([duo.framebuffer.width, duo.framebuffer.height], [1398, 2034]);
+    await perform(duo, "fold", { angle: 180 });
+    assert.deepEqual(now(), [951, 669, 84, 180]);
+    await assert.rejects(perform(duo, "resize_window", { width: 400 }), /Only an iPad/);
+  } finally {
+    await duo.close();
+  }
+  const phone = await startFake();
+  try {
+    await assert.rejects(perform(phone, "fold", { angle: 0 }), /Only a folding iPhone/);
+  } finally {
+    await phone.close();
+  }
+});
+
 test("an app on an iPad gets a narrower window and the whole screen again", async () => {
   const { startFake } = await import("./helpers.ts");
   const pad = await startFake("ipad-pro-11");

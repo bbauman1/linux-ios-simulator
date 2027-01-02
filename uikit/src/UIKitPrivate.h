@@ -880,6 +880,14 @@ extern BOOL SIMAskToTurnTo(UIInterfaceOrientationMask m);
 /// Whether the app has a wide window on an iPad. In a narrow one it looks as it does on an iPhone.
 extern BOOL SIMIsPad(void);
 extern BOOL SIMOnPad(void);
+/// How far a folding iPhone is open, in degrees from 0 to 180. Negative on other devices.
+extern CGFloat SIMHinge(void);
+/// Whether it shows the display inside.
+extern BOOL SIMIsOpen(void);
+/// Whether the bars are at the trailing side, as on a folding iPhone except where it is open and held upright.
+extern BOOL SIMHasVerticalBar(void);
+extern void SIMHingeMoved(void);
+extern void SIMHingeFrame(void);
 // A value of the app's Info.plist, where a key that ends in ~iphone or ~ipad goes first.
 extern id SIMInfo(NSString *key);
 extern BOOL SIMTurnsAllWays(void);  // all four orientations are in Info.plist

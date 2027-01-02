@@ -19,6 +19,8 @@ const step = z.strictObject({
   swipe: z.tuple([z.number(), z.number(), z.number(), z.number()]),
   /** The width of an iPad's window after this step. Apple's gets it from the drag, so capture.py doesn't look at it. */
   window: z.number(),
+  /** How far a folding iPhone is open after this step, in degrees */
+  hinge: z.number().min(0).max(180),
   /** from, to, and how many seconds the finger rests before it moves */
   drag: z.tuple([z.number(), z.number(), z.number(), z.number()]).or(z.tuple([z.number(), z.number(), z.number(), z.number(), z.number()])),
   /** x, y, scale and degrees (clockwise) */
@@ -156,6 +158,7 @@ async function perform(sim: Simulator, s: z.infer<typeof step>, base: string, rt
       // The capture tool rests at the end too, so nothing moves on by itself (test-apps/README.md).
       ...Array.from({ length: 12 }, () => at(s.drag![2], s.drag![3]))]);
   }
+  if (s.hinge !== undefined) await sim.fold(s.hinge);
   if (s.pinch) await pinch(sim, at(s.pinch[0], s.pinch[1]), s.pinch[2], s.pinch[3] ?? 0, 500);
   if (s.swipeLeft !== undefined) {
     const { frame: [x, y, w, h] } = await find(sim, { identifier: s.swipeLeft });

@@ -229,7 +229,8 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
         case SIMLINK_IDLE: waitingForIdle.append(id)
         case SIMLINK_TURN:
             let isLandscape = event.screen_width > event.screen_height
-            guard event.by_app != 0 || allows(landscape: isLandscape, pad: Self.isPad(event)) else {
+            let fold = Self.fold(event)
+            guard event.by_app != 0 || fold?.isOpen == true || allows(landscape: isLandscape, pad: Self.isPad(event)) else {
                 simlink_reply_error(link, id, "this app only runs \(isLandscape ? "upright" : "sideways"), by UISupportedInterfaceOrientations in Info.plist")
                 return
             }
@@ -238,8 +239,11 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
             size = CGSize(width: event.width, height: event.height)
             host.size = size
             host.safeAreaInsets = insets(event)
-            host.updateEnvironment { [size] in Self.setSizeClasses(&$0, size, onPad: Self.isPad(event), screen: event.screen_width) }
-            statusBar = StatusBar(size: size, insets: insets(event), version: host.environment.systemVersion, isDark: isDark, hasWindowButtons: host.environment.hasWindowButtons)
+            host.updateEnvironment { [size] in
+                $0.deviceFold = fold
+                Self.setSizeClasses(&$0, size, onPad: Self.isPad(event), screen: event.screen_width)
+            }
+            statusBar = StatusBar(size: size, insets: insets(event), version: host.environment.systemVersion, isDark: isDark, hasWindowButtons: host.environment.hasWindowButtons, fold: fold)
             needsRender = true
             simlink_reply_ok(link, id)
         case SIMLINK_APPEARANCE:
@@ -264,9 +268,10 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
         loadAssets(text)
         SwiftUI.Color.lookUp = { [weak self] name, isDark in MainActor.assumeIsolated { self?.assets.color(name, isDark: isDark) } }
         var values = launchValues(isDark: isDark)
+        values.deviceFold = Self.fold(event)
         Self.setSizeClasses(&values, size, onPad: Self.isPad(event), screen: event.screen_width)
         values.scenePhase = .inactive
-        statusBar = StatusBar(size: size, insets: insets(event), version: values.systemVersion, isDark: isDark, hasWindowButtons: values.hasWindowButtons)
+        statusBar = StatusBar(size: size, insets: insets(event), version: values.systemVersion, isDark: isDark, hasWindowButtons: values.hasWindowButtons, fold: values.deviceFold)
         host = ViewHost(size: size, safeAreaInsets: insets(event), textEngine: text, environment: values, imageSize: { [weak self] in self?.assets.size($0) },
                         symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, hasSymbol: Symbols.exists, rootView: makeRootView())
         host.playsAnimatedValues = true
@@ -278,10 +283,12 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
     private func insets(_ event: simlink_event) -> EdgeInsets {
         EdgeInsets(top: event.safe_top, leading: event.safe_left, bottom: event.safe_bottom, trailing: event.safe_right)
     }
+    private static func fold(_ event: simlink_event) -> DeviceFold? { event.hinge.isNaN ? nil : DeviceFold(angle: event.hinge, screen: CGSize(width: event.width, height: event.height)) }
     private static func isPad(_ event: simlink_event) -> Bool { min(event.screen_width, event.screen_height) >= 700 }
     /// A window that is only a part of an iPad's screen is compact up to 639 points and regular from 678 on, by the table of
     /// sizes in Apple's Human Interface Guidelines.
     static func setSizeClasses(_ values: inout EnvironmentValues, _ size: CGSize, onPad isPad: Bool, screen: CGFloat = 0) {
+        if values.deviceFold?.isOpen == true { (values.horizontalSizeClass, values.verticalSizeClass, values.hasWindowButtons) = (.regular, .regular, false); return }
         values.hasWindowButtons = isPad && values.systemVersion >= 26 && size.width < screen - 0.5
         let isWide = size.width > size.height
         values.horizontalSizeClass = isPad ? size.width >= 660 ? .regular : .compact : isWide && size.width > 900 ? .regular : .compact  // the largest iPhones are regular too

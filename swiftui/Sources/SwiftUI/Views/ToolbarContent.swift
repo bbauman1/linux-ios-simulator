@@ -171,8 +171,8 @@ public struct ToolbarVerticalCompressionBehavior: Hashable, Sendable {
 }
 extension View { nonisolated public func toolbarVerticalCompressionBehavior(_ behavior: ToolbarVerticalCompressionBehavior) -> some View { self } }
 extension EnvironmentValues {
-    /// The side of a vertical bar: always `nil`, as on every device without one.
-    public var toolbarVerticalEdge: HorizontalEdge? { nil }
+    /// The side of a vertical bar. It is at the right in every language. Only a folding iPhone has one.
+    public var toolbarVerticalEdge: HorizontalEdge? { deviceFold?.hasVerticalBar == true ? layoutDirection == .rightToLeft ? .leading : .trailing : nil }
 }
 
 /// Lets the properties inside `value` find their storage.

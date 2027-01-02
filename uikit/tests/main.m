@@ -13201,6 +13201,54 @@ static void TestPadWindows(void) {
   w.hidden = YES;
 }
 
+@interface RegionView : UIView @property(nonatomic) int asked; @end
+@implementation RegionView
+- (void)layoutSubviews { [super layoutSubviews]; _asked++; }
+@end
+#pragma mark The folding iPhone
+static void TestFolding(void) {
+  SIMDevice open = {951, 669, 3, {28, 0, 34, 84}, CGSizeZero, YES, 180}, half = open, closed = {466, 678, 3, {28, 0, 34, 84}, CGSizeZero, YES, 0}, tall = {669, 951, 3, {62, 0, 34, 0}, CGSizeZero, YES, 180};
+  half.hinge = 120;
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  UIViewController *page = [UIViewController new];
+  w.rootViewController = page;
+  [w makeKeyAndVisible];
+  NSMutableArray<NSString *> *told = [NSMutableArray new];
+  UIHingeInteraction *hinge = [[UIHingeInteraction alloc] initWithUpdateHandler:^(UIHingeInteraction *i, UIHingeInteractionUpdate *u) {
+    [told addObject:u.hinge ? [NSString stringWithFormat:@"%ld %.0f", (long)u.hinge.status, u.hinge.angle * 180 / M_PI] : @"none"];
+  }];
+  [page.view addInteraction:hinge];
+  RegionView *v = [[RegionView alloc] initWithFrame:CGRectMake(100, 100, 600, 300)];
+  [page.view addSubview:v];
+  SIMHostAdvance(0.1);
+  CHECK(told.count == 0 && page.traitCollection.verticalBarEdge == UIVerticalBarEdgeUnspecified && ![v reservedRegionsWithKind:UIViewReservedRegionKindDivision].count);
+  CHECK(!SIMHostTurn(open, NO));
+  SIMHostAdvance(0.1);
+  UITraitCollection *t = page.traitCollection;
+  CHECK(t.horizontalSizeClass == UIUserInterfaceSizeClassRegular && t.verticalSizeClass == UIUserInterfaceSizeClassRegular && t.verticalBarEdge == UIVerticalBarEdgeTrailing);
+  CHECK(UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone && w.safeAreaInsets.right == 84 && ![SIMHostStatusBar() isEqual:@"hidden"]);
+  CHECK(![v reservedRegionsWithKind:UIViewReservedRegionKindDivision].count && [v simReservedRegionsWithKind:UIViewReservedRegionKindDivision inactive:YES].count == 1);
+  int asked = v.asked;
+  CHECK(!SIMHostTurn(half, NO));
+  SIMHostAdvance(0.1);
+  UIViewReservedRegion *fold = [v reservedRegionsWithKind:UIViewReservedRegionKindDivision].firstObject;
+  CHECK(v.asked > asked && fold.active && CGRectEqualToRect(fold.frame, CGRectMake(355.5, -100, 40, 669)) && fold.margins.left == 20);
+  CHECK(![v reservedRegionsWithKind:UIViewReservedRegionKindOcclusion].count && [w reservedRegionsWithKind:UIViewReservedRegionKindOcclusion].count == 1);
+  CHECK(!SIMHostTurn(tall, NO));
+  SIMHostAdvance(0.1);
+  CHECK(page.traitCollection.verticalBarEdge == UIVerticalBarEdgeUnspecified && page.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular);
+  CHECK(!SIMHostTurn(closed, NO));
+  SIMHostAdvance(0.1);
+  t = page.traitCollection;
+  CHECK(t.horizontalSizeClass == UIUserInterfaceSizeClassCompact && t.verticalSizeClass == UIUserInterfaceSizeClassRegular && t.verticalBarEdge == UIVerticalBarEdgeTrailing);
+  CHECK(![w simReservedRegionsWithKind:UIViewReservedRegionKindDivision inactive:YES].count);
+  NSString *all = [told componentsJoinedByString:@", "];
+  CHECK([all isEqual:@"3 180, 2 120, 3 180, 1 0"], "%s", all.UTF8String);
+  CHECK(!SIMHostTurn(SIMDeviceIPhone17, YES));
+  SIMHostAdvance(0.1);
+  CHECK([told.lastObject isEqual:@"none"]);
+  w.hidden = YES;
+}
 static void TestTurning(NSString *dir) {
   SIMDevice up = SIMDeviceIPhone17, side = {874, 402, 3, {20, 62, 20, 62}};
   UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
@@ -13493,6 +13541,7 @@ int main(int argc, char **argv) {
     if (argc > 2 && !strcmp(argv[2], "turning")) {
       LaunchForTests();
       TestTurning(dir);
+      if (SIMSystemVersion() >= 26) TestFolding();
       printf("%d checks while turning, %d failed\n", gChecks, gFailures);
       return gFailures > 0;
     }

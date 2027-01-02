@@ -21,11 +21,14 @@ import Foundation
     /// iOS 27: whether the window has buttons of its own in place of a status bar, because it is narrower than the iPad's screen.
     private let hasWindowButtons: Bool
     var isDark: Bool
-    init(size: CGSize, insets: EdgeInsets, version: Int, isDark: Bool, hasWindowButtons: Bool = false) {
+    /// A folding iPhone's bar at the side, with the time and the signals at its top.
+    private let side: DeviceFold?
+    init(size: CGSize, insets: EdgeInsets, version: Int, isDark: Bool, hasWindowButtons: Bool = false, fold: DeviceFold? = nil) {
         (self.isDark, self.hasWindowButtons) = (isDark, hasWindowButtons)
+        side = fold.flatMap { $0.hasVerticalBar ? $0 : nil }
         (width, height, safeTop, safeBottom, self.version, look, isHomeLight) = (size.width, size.height, insets.top, insets.bottom, version, isDark ? 3 : 0, isDark)
         // A phone on its side has no status bar.
-        fits = safeTop > 0 && !hasWindowButtons && (size.height > size.width || insets.top > 20)  // an iPad's is 24 or 32
+        fits = safeTop > 0 && !hasWindowButtons && (side != nil || size.height > size.width || insets.top > 20)  // an iPad's is 24 or 32
     }
     /// Whether a frame has decided already.
     private var hasLooked = false
@@ -45,9 +48,11 @@ import Foundation
     private func record() {
         if let recorded { sr_release(UnsafeMutableRawPointer(recorded.picture)) }
         recorded = nil
-        guard let context = sr_context_create_recording(SrSize(width: Double(width), height: Double(safeTop))) else { return }
+        guard let context = sr_context_create_recording(SrSize(width: Double(width), height: side == nil ? Double(safeTop) : Double(height))) else { return }
         defer { sr_release(UnsafeMutableRawPointer(context)) }
-        sim_status_bar_draw(context, Double(width), Double(safeTop), Int32(version), look | (turnsAllWays ? 4 : 0), name)
+        if let side { sim_status_side_draw(context, Double(width), Double(height), !side.isOpen, look == 3) } else {
+            sim_status_bar_draw(context, Double(width), Double(safeTop), Int32(version), look | (turnsAllWays ? 4 : 0), name)
+        }
         if let picture = sr_context_finish_recording(context) { recorded = (picture, look) }
     }
     isolated deinit { if let recorded { sr_release(UnsafeMutableRawPointer(recorded.picture)) } }
@@ -60,7 +65,8 @@ import Foundation
             isHomeLight = new
         }
         guard fits, !wish.isHidden, wish.scheme == nil else { return changes }
-        let new = sim_status_bar_wants_light(pixels, Int64(bytesPerRow), Double(scale), Double(width), Double(safeTop), Int32(version), hasLooked ? look : isDark ? -2 : -1)
+        let new = side.map { sim_status_side_wants_light(pixels, Int64(bytesPerRow), Double(scale), Double(width), Double(height), !$0.isOpen, hasLooked ? look == 3 : isDark) ? 3 : 0 }
+            ?? sim_status_bar_wants_light(pixels, Int64(bytesPerRow), Double(scale), Double(width), Double(safeTop), Int32(version), hasLooked ? look : isDark ? -2 : -1)
         defer { (look, hasLooked) = (new, true) }
         return changes || new != look
     }

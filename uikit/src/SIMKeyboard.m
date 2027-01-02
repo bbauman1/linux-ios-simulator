@@ -17,7 +17,7 @@ NSString *const UIKeyboardIsLocalUserInfoKey = @"UIKeyboardIsLocalUserInfoKey";
 static const CGFloat kRow = 54;
 static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
 // Sideways on a phone the rows are lower, and the keys stay clear of the notch. A guess, no capture shows it.
-static BOOL Low(void) { CGSize s = SIMWindowBounds().size; return !SIMOnPad() && s.width > s.height; }
+static BOOL Low(void) { CGSize s = SIMWindowBounds().size; return !SIMOnPad() && !SIMIsOpen() && s.width > s.height; }
 static const CGFloat kSquash = 0.7;
 #define kKeysFull (Glass() ? 216.0 : 233.0)
 // The keyboard of an iPad, measured on an 11-inch one with iOS 18.0, held upright and on its side.

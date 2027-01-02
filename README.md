@@ -101,6 +101,7 @@ The install gives you the latest release, and this page describes that one.
 | `tapsim set_location latitude=40.7 longitude=-74.0` | Moves the device. `altitude`, `speed`, `course` and `heading` are optional |
 | `tapsim follow_route gpx=walk.gpx` | Moves it along a GPX file, or along `points` |
 | `tapsim rotate orientation=landscape` | Turns the device on its side, or back with `portrait` |
+| `tapsim fold angle=120` | Opens or closes the folding iPhone of `--device iphone-duo`. 0 is closed, 180 is flat |
 | `tapsim background`, then `tapsim foreground` | Leaves the app and comes back to it |
 | `tapsim send_push payload='{"aps":{"alert":"Hello"}}'` | Sends the app a push |
 | `tapsim notifications` | Lists the app's own notifications. It can also show or open one |
@@ -112,7 +113,7 @@ The install gives you the latest release, and this page describes that one.
 | `tapsim stop` | Stops the app |
 | `tapsim help` | Lists everything else: typing, swiping, dark mode, links, logs. `tapsim help tap` explains one command |
 
-Apps run on an iPhone and look like iOS 18, or 27 if they need iOS 26 or newer. Add `--device ipad-11` to `tapsim run` for an iPad, or `--ios 27` for Liquid Glass. Coding agents can also connect over MCP, with `tapsim mcp`.
+Apps run on an iPhone and look like iOS 18, or 27 if they need iOS 26 or newer. Add `--device ipad-11` to `tapsim run` for an iPad, `--device iphone-duo` for the folding iPhone, or `--ios 27` for Liquid Glass. Coding agents can also connect over MCP, with `tapsim mcp`.
 What an app saves stays when you stop it, build it again or update tapsim.
 
 A setting before the command stands in for what a phone has and your computer doesn't. This gives the app a camera that sees a picture or a video:

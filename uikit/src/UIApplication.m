@@ -46,12 +46,18 @@ static CGAffineTransform FromSmall(void) {
 BOOL SIMOnPad(void) { CGSize s = Screen(gDevice); return MIN(s.width, s.height) >= 700; }
 // By Apple's table of sizes in the Human Interface Guidelines, windows of up to 639 points are compact and those from 678 on regular.
 BOOL SIMIsPad(void) { return SIMOnPad() && gDevice.width >= 660; }
+// Apple's angles for both aren't measured.
+CGFloat SIMHinge(void) { return gDevice.folds ? gDevice.hinge : -1; }
+static BOOL IsOpen(SIMDevice d) { return d.folds && d.hinge >= 10; }
+BOOL SIMIsOpen(void) { return IsOpen(gDevice); }
+BOOL SIMHasVerticalBar(void) { return gDevice.folds && (!SIMIsOpen() || gDevice.width > gDevice.height); }
 // While the device turns, the scene and the screen are ahead of the windows. Measured on iOS 18.0 and 27.2.
 static UIInterfaceOrientation gSceneNext, gGeometryNow;
 static const SIMDevice *gScreenNext;
 UIInterfaceOrientation SIMSceneOrientation(void) { return gSceneNext ?: SIMOrientation(); }
 UIInterfaceOrientation SIMOrientation(void) { return Sideways(gDevice) ? UIInterfaceOrientationLandscapeRight : UIInterfaceOrientationPortrait; }
 UIUserInterfaceSizeClass SIMSizeClass(BOOL vertical) {
+  if (SIMIsOpen()) return UIUserInterfaceSizeClassRegular;
   if (SIMOnPad()) return vertical || SIMIsPad() ? UIUserInterfaceSizeClassRegular : UIUserInterfaceSizeClassCompact;
   if (vertical) return gDevice.width > gDevice.height ? UIUserInterfaceSizeClassCompact : UIUserInterfaceSizeClassRegular;
   return gDevice.width > 900 ? UIUserInterfaceSizeClassRegular : UIUserInterfaceSizeClassCompact;  // the largest iPhones on their side
@@ -779,7 +785,12 @@ static void CollectResting(UIView *v, NSMutableArray<UIScrollView *> *found) {
 static void Turn(SIMDevice d) {
   const SIMDevice held = d;
   if (gSmall) d = SmallWindow(d);
-  if (d.width == gDevice.width && d.height == gDevice.height && CGSizeEqualToSize(Screen(d), Screen(gDevice))) return;
+  const BOOL bends = d.folds && d.hinge != gDevice.hinge;
+  if (d.width == gDevice.width && d.height == gDevice.height && CGSizeEqualToSize(Screen(d), Screen(gDevice))) {
+    gDevice.hinge = gWhole.hinge = held.hinge;
+    if (bends) { SIMHingeMoved(); Layout(); }
+    return;
+  }
   UIInterfaceOrientation before = SIMOrientation(), after = Sideways(d) ? UIInterfaceOrientationLandscapeRight : UIInterfaceOrientationPortrait;
   BOOL turns = before != after;  // or the app only gets more or less of the screen
   NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
@@ -839,11 +850,14 @@ static void Turn(SIMDevice d) {
     [(id<UIWindowSceneDelegate>)s.delegate windowScene:(UIWindowScene *)s didUpdateEffectiveGeometry:old];
   for (UIViewController *vc in screens) if (turns) [vc didRotateFromInterfaceOrientation:before];
   [k end];
+  if (bends) SIMHingeMoved();
 }
 static BOOL Allows(UIInterfaceOrientationMask m, BOOL sideways) { return (m & (sideways ? UIInterfaceOrientationMaskLandscape : UIInterfaceOrientationMaskPortrait)) != 0; }
 NSString *SIMHostTurn(SIMDevice d, BOOL byApp) {
   BOOL sideways = Sideways(d);
+  if (IsOpen(d)) byApp = YES;  // the display inside doesn't ask which orientations an app supports, by Apple's talk about it
   if (!gHeldKnown) { gHeldSideways = Sideways(gDevice); gHeldKnown = YES; }
+  if (d.folds && d.hinge != gDevice.hinge) gHeldSideways = sideways;
   if (byApp) { Turn(d); return nil; }
   BOOL changed = SIMHeldSideways() != sideways;
   gHeldSideways = sideways;
@@ -856,6 +870,7 @@ NSString *SIMHostTurn(SIMDevice d, BOOL byApp) {
   return nil;
 }
 BOOL SIMAskToTurnTo(UIInterfaceOrientationMask m) {
+  if (SIMIsOpen()) return NO;
   m &= Allowed();
   BOOL sideways = !Allows(m, NO);
   if (!SIMAskToTurn || !Allows(m, sideways)) return NO;
@@ -864,7 +879,7 @@ BOOL SIMAskToTurnTo(UIInterfaceOrientationMask m) {
 }
 // After the front screen or what it allows has changed: turns to how the device is held, if that is allowed now.
 void SIMTurnIfNeeded(void) {
-  if (!SIMAskToTurn || !gApp) return;
+  if (!SIMAskToTurn || !gApp || SIMIsOpen()) return;
   UIInterfaceOrientationMask m = Allowed();
   BOOL now = Sideways(gDevice), held = SIMHeldSideways(), wanted = Allows(m, held) ? held : Allows(m, now) ? now : !now;
   if (wanted != now) SIMAskToTurn(wanted);
@@ -897,6 +912,7 @@ void SIMFrameWithoutMainQueue(void) {
     SIMRunFrameClients(now);
     SIMUpdateKeyboard();
     Layout();
+    SIMHingeFrame();
     if (gWatchers) { gWatchers(); Layout(); }
     SIMEndImplicitTransaction();
     SIMRunAfterLayout();

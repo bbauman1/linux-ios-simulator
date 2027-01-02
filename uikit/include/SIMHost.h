@@ -3,14 +3,15 @@
 #pragma once
 #import <UIKit/UIKit.h>
 NS_ASSUME_NONNULL_BEGIN
-/// `screen` is the whole screen if the app has only part of an iPad's, or zero.
-typedef struct { CGFloat width, height, scale; UIEdgeInsets safeArea; CGSize screen; } SIMDevice;
+/// `screen` is the whole screen if the app has only part of an iPad's, or zero. `folds`: a folding iPhone, and `hinge` is how far it is open, in
+/// degrees from 0 (closed) to 180 (flat).
+typedef struct { CGFloat width, height, scale; UIEdgeInsets safeArea; CGSize screen; BOOL folds; CGFloat hinge; } SIMDevice;
 UIKIT_EXTERN const SIMDevice SIMDeviceIPhone17, SIMDeviceIPhone16;
 /// Call before launching. Defaults to iPhone 17.
 UIKIT_EXTERN void SIMHostSetDevice(SIMDevice device);
 /// For tests: as if the Info.plist had no launch screen. Set it before the device. iOS 18 then gives a phone app 320 x 480 points.
 UIKIT_EXTERN BOOL SIMHostSmallWindow;
-/// Turns the running app. Answers why not if the app doesn't turn that way. `byApp`: the app asked, so it isn't asked again.
+/// Turns the running app, or opens and closes a folding iPhone. Answers why not if the app doesn't turn that way. `byApp`: the app asked, so it isn't asked again.
 UIKIT_EXTERN NSString *_Nullable SIMHostTurn(SIMDevice turned, BOOL byApp);
 /// Called when the app wants to be sideways or upright. SIMHostTurn should follow, after this returns.
 UIKIT_EXTERN void (*_Nullable SIMAskToTurn)(BOOL landscape);

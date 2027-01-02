@@ -59,6 +59,7 @@ typedef struct {
     double latitude, longitude, altitude;
     double speed, course, heading; /* NaN if not given */
     double screen_width, screen_height; /* the whole screen. On an iPad, width can be less: the app has part of it */
+    double hinge;     /* how far a folding iPhone is open, in degrees from 0 (closed) to 180 (flat). NaN on other devices */
     int by_app;       /* the turn is an answer to simlink_ask_to_turn */
     const char *text; /* UTF-8, valid until the next simlink_next call */
 } simlink_event;

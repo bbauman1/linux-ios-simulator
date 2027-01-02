@@ -172,7 +172,7 @@ static char kGrows;
 
 #pragma mark Vertical bars
 @implementation UITraitCollection (UIVerticalBar)
-- (UIVerticalBarEdge)verticalBarEdge { return UIVerticalBarEdgeUnspecified; }
+- (UIVerticalBarEdge)verticalBarEdge { return SIMHasVerticalBar() ? UIVerticalBarEdgeTrailing : UIVerticalBarEdgeUnspecified; }
 @end
 @implementation UIViewController (UIVerticalBar)
 - (UIVerticalBarBehavior)preferredVerticalBarBehavior { return UIVerticalBarBehaviorAutomatic; }

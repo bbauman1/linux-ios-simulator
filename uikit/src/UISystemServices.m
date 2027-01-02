@@ -250,19 +250,6 @@ NSNotificationName const UILargeContentViewerInteractionEnabledStatusDidChangeNo
 - (void)willMoveToView:(UIView *)v {}
 - (void)didMoveToView:(UIView *)v { _view = v; }
 @end
-@implementation UIHinge
-- (id)copyWithZone:(NSZone *)z { return self; }
-- (BOOL)isEqual:(id)o { return [o isKindOfClass:[UIHinge class]] && _angle == [o angle] && _status == [(UIHinge *)o status]; }
-- (NSUInteger)hash { return (NSUInteger)(_angle * 1000) ^ _status; }
-@end
-@implementation UIHingeInteractionUpdate
-@end
-@implementation UIHingeInteraction { void (^_handler)(UIHingeInteraction *, UIHingeInteractionUpdate *); }
-@synthesize view = _view;
-- (instancetype)initWithUpdateHandler:(void (^)(UIHingeInteraction *, UIHingeInteractionUpdate *))h { if ((self = [super init])) { _handler = [h copy]; _enabled = YES; } return self; }
-- (void)willMoveToView:(UIView *)v {}
-- (void)didMoveToView:(UIView *)v { _view = v; }
-@end
 #define KEPT(type, get, set, box, unbox) \
   - (type)get { return [objc_getAssociatedObject(self, @selector(get)) unbox]; } \
   - (void)set:(type)v { objc_setAssociatedObject(self, @selector(get), box, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }

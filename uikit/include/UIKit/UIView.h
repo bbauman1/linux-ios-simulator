@@ -256,13 +256,16 @@ UIKIT_EXTERN const UIAccessibilityTraits UIAccessibilityTraitNone, UIAccessibili
 UIKIT_EXTERN CGContextRef _Nullable UIGraphicsGetCurrentContext(void) __attribute__((cf_returns_not_retained));
 UIKIT_EXTERN void UIGraphicsPushContext(CGContextRef context);
 UIKIT_EXTERN void UIGraphicsPopContext(void);
-/// Parts of a view that a fold or a camera takes; there are none here.
+/// Parts of a view that the fold of a half open iPhone or something over the page takes. Other devices have none. In Swift it is `UIView.ReservedRegion`.
 typedef NS_ENUM(NSInteger, UIViewReservedRegionKind) { UIViewReservedRegionKindOcclusion, UIViewReservedRegionKindDivision };
 @interface UIViewReservedRegion : NSObject
 @property(nonatomic, readonly) CGRect frame;
+@property(nonatomic, readonly) UIEdgeInsets margins;
 @property(nonatomic, readonly, getter=isActive) BOOL active;
 @end
 @interface UIView (UIReservedRegions)
-- (NSArray<UIViewReservedRegion *> *)reservedRegionsWithKind:(UIViewReservedRegionKind)kind NS_SWIFT_NAME(reservedRegions(kind:));
+/// Only those that are active.
+- (NSArray<UIViewReservedRegion *> *)reservedRegionsWithKind:(UIViewReservedRegionKind)kind NS_SWIFT_NAME(simReservedRegions(kind:));
+- (NSArray<UIViewReservedRegion *> *)simReservedRegionsWithKind:(UIViewReservedRegionKind)kind inactive:(BOOL)inactive;
 @end
 NS_ASSUME_NONNULL_END

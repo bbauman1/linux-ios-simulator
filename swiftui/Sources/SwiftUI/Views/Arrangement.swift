@@ -1,6 +1,7 @@
 import Foundation
 
-// Two views that share a container by its shape: `ArrangementView`, new in iOS 27.1. None of our devices folds, so the forms for a folded screen never show.
+// Two views that share a container by its shape: `ArrangementView`, new in iOS 27.1. Where a folding iPhone is half open,
+// the two stand on both sides of the fold. The rules are from Apple's documentation and from pictures of a catalog app by others; nothing is measured yet.
 
 public struct ArrangementView<Primary: View, Secondary: View>: View {
     let primary: Primary, secondary: Secondary
@@ -48,14 +49,25 @@ extension ArrangementViewStyle where Self == AutomaticArrangementViewStyle { non
 extension ArrangementViewStyle where Self == SplitArrangementViewStyle { nonisolated public static var split: Self { .init() } }
 extension ArrangementViewStyle where Self == OverlayArrangementViewStyle { nonisolated public static var overlay: Self { .init() } }
 
+extension GeometryProxy {
+    /// Where the fold of a half open iPhone divides this view, if it runs across the axis.
+    fileprivate func fold(across axis: Axis) -> ClosedRange<CGFloat>? {
+        guard let frame = reservedRegions(kind: .division).first?.frame, (frame.height > frame.width) == (axis == .horizontal) else { return nil }
+        let (start, end, length) = axis == .horizontal ? (frame.minX, frame.maxX, size.width) : (frame.minY, frame.maxY, size.height)
+        return start > 0 && end < length ? start...end : nil
+    }
+}
 private struct SplitArrangement: View {
     let configuration: ArrangementViewStyleConfiguration, axes: Axis.Set
+    @Environment(\.deviceFold) private var fold
     var body: some View {
         GeometryReader { proxy in
             let axis = proxy.size.width > proxy.size.height ? Axis.horizontal : .vertical
-            SplitLayout(axis: axis) {
+            // A closed iPhone Duo on its side only has room for one.
+            let isLow = fold.map { !$0.isOpen && $0.screen.width > $0.screen.height } ?? false
+            SplitLayout(axis: axis, fold: proxy.fold(across: axis)) {
                 configuration.primary
-                if axes.contains(axis == .horizontal ? .horizontal : .vertical) { configuration.secondary }
+                if axes.contains(axis == .horizontal ? .horizontal : .vertical), !isLow { configuration.secondary }
             }
             .environment(\.splitArrangementAxis, axis)
         }
@@ -65,10 +77,10 @@ private struct OverlayArrangement: View {
     let configuration: ArrangementViewStyleConfiguration, axes: Axis.Set
     var body: some View {
         GeometryReader { proxy in
-            let isWide = proxy.size.width > proxy.size.height
-            OverlayLayout(isWide: isWide) {
+            let isWide = proxy.size.width > proxy.size.height, axis = isWide ? Axis.horizontal : .vertical, fold = proxy.fold(across: axis)
+            OverlayLayout(axis: axis, fold: fold) {
                 if axes.contains(isWide ? .horizontal : .vertical) { configuration.secondary.environment(\.overlayArrangementZIndex, 0) }
-                configuration.primary.environment(\.overlayArrangementZIndex, 1)
+                configuration.primary.environment(\.overlayArrangementZIndex, fold == nil ? 1 : 0)
             }
         }
     }
@@ -77,11 +89,13 @@ private struct OverlayArrangement: View {
 private struct SplitWish {
     struct Range { var low: CGFloat?, ideal: CGFloat?, high: CGFloat? }
     var ratio: [Axis: Range] = [:], size: [Axis: Range] = [:], isFixed: Set<Axis> = []
+    func keepsSize(along axis: Axis) -> Bool { isFixed.contains(axis) || ratio[axis]?.high != nil || size[axis]?.high != nil }
 }
 private struct SplitWishKey: LayoutValueKey { nonisolated(unsafe) static let defaultValue = SplitWish() }
 private struct OverlayEdgeKey: LayoutValueKey { static let defaultValue: HorizontalEdge? = nil }
 private struct SplitLayout: Layout {
     let axis: Axis
+    var fold: ClosedRange<CGFloat>?
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { proposal.replacingUnspecifiedDimensions() }
     /// The length that a view asks for, if it does.
     private func wish(_ view: LayoutSubview, _ length: CGFloat, _ size: CGSize) -> CGFloat? {
@@ -104,21 +118,32 @@ private struct SplitLayout: Layout {
         var share = length
         // The first view's wish counts, and then that of the second one. Without any, both get half.
         if subviews.count > 1 { share = wish(first, length, bounds.size) ?? wish(subviews[1], length, bounds.size).map { length - $0 } ?? length / 2 }
-        var start: CGFloat = 0
-        for (view, part) in zip(subviews, [share, length - share]) {
+        // Both views go beside the fold, unless one has a fixed size or a largest one.
+        var parts = [(0, share), (share, length - share)]
+        if let fold, subviews.count > 1, !subviews.contains(where: { $0[SplitWishKey.self].keepsSize(along: axis) }) {
+            parts = [(0, fold.lowerBound), (fold.upperBound, length - fold.upperBound)]
+        }
+        for (view, (start, part)) in zip(subviews, parts) {
             let frame = axis == .horizontal ? CGRect(x: bounds.minX + start, y: bounds.minY, width: part, height: bounds.height) : CGRect(x: bounds.minX, y: bounds.minY + start, width: bounds.width, height: part)
             view.place(at: CGPoint(x: frame.midX, y: frame.midY), anchor: .center, proposal: ProposedViewSize(frame.size))
-            start += part
         }
     }
 }
 private struct OverlayLayout: Layout {
-    let isWide: Bool
+    let axis: Axis, fold: ClosedRange<CGFloat>?
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { proposal.replacingUnspecifiedDimensions() }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for view in subviews {
-            let edge = isWide ? view[OverlayEdgeKey.self] : nil
-            view.place(at: CGPoint(x: edge == .leading ? bounds.minX : edge == .trailing ? bounds.maxX : bounds.midX, y: bounds.midY), anchor: edge == .leading ? .leading : edge == .trailing ? .trailing : .center, proposal: ProposedViewSize(bounds.size))
+        guard let front = subviews.last else { return }
+        let edge = front[OverlayEdgeKey.self] ?? (subviews.count > 1 ? subviews[0][OverlayEdgeKey.self].map { $0 == .leading ? .trailing : .leading } : nil)
+        for (i, view) in subviews.enumerated() {
+            var area = bounds
+            // On both sides of a fold the front view is at the end: at the trailing side or below, unless it asks for the other side.
+            if let fold, subviews.count > 1 {
+                let isFirst = (i == subviews.count - 1) == (axis == .horizontal && edge == .leading)
+                let (start, end) = isFirst ? (0, fold.lowerBound) : (fold.upperBound, axis == .horizontal ? bounds.width : bounds.height)
+                area = axis == .horizontal ? CGRect(x: bounds.minX + start, y: bounds.minY, width: end - start, height: bounds.height) : CGRect(x: bounds.minX, y: bounds.minY + start, width: bounds.width, height: end - start)
+            }
+            view.place(at: area.origin, anchor: .topLeading, proposal: ProposedViewSize(area.size))
         }
     }
 }
