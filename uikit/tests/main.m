@@ -1018,7 +1018,21 @@ static void TestImages(void) {
 - (void)viewDidDisappear:(BOOL)a { Log([NSString stringWithFormat:@"%@ didDisappear %d", _name, a]); }
 @end
 static LogVC *Named(NSString *n) { LogVC *v = [LogVC new]; v.name = n; v.title = n; return v; }
+// Chooses its pages when its view is loaded. Their views come later, so that code which watches what it reads doesn't watch theirs.
+@interface LateNav : UINavigationController
+@property(nonatomic, strong) UIViewController *page;
+@property(nonatomic) BOOL early;
+@end
+@implementation LateNav
+- (void)viewDidLoad { [super viewDidLoad]; self.viewControllers = @[ [UIViewController new] ]; self.viewControllers = @[ _page ]; _early = _page.isViewLoaded; }
+@end
 static void TestNavigation(void) {
+  LateNav *late = [LateNav new];
+  late.page = Named(@"Late");
+  [late loadViewIfNeeded];
+  CHECK(!late.early && late.topViewController == late.page && late.childViewControllers.count == 1);
+  [late.view layoutIfNeeded];
+  CHECK(late.page.viewIfLoaded.superview != nil && late.childViewControllers.count == 1);
   [gLog removeAllObjects];
   LogVC *a = Named(@"A"), *b = Named(@"B");
   UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:a];
@@ -1207,6 +1221,12 @@ static void TestTextField(void) {
   CHECK(!f.isFirstResponder && [gLog.lastObject isEqual:@"end"]);
   f.secureTextEntry = YES;
   CHECK([SIMHostFindElement(@"field")[@"value"] isEqual:@"••••••••"]);
+  // Passwords start with a small letter.
+  f.text = @"";
+  [f becomeFirstResponder];
+  SIMHostType(@"ab");
+  CHECK([f.text isEqual:@"ab"], "%@", f.text);
+  [f resignFirstResponder];
 }
 
 // 1,000 rows whose text wraps, changed in batches.
@@ -2770,6 +2790,7 @@ static void TestBarsAndCommands(void) {
   hiding.delegate = hiding;
   (void)hiding.view;
   [hiding pushViewController:[UIViewController new] animated:NO];
+  [hiding.view layoutIfNeeded];  // off the screen, that is when pages change
   CHECK(hiding.shows == 1, "a delegate that an app hides is still asked: %d", hiding.shows);
   HidingTextView *hidden = [[HidingTextView alloc] initWithFrame:CGRectMake(0, 0, 100, 50)];
   hidden.delegate = hidden;
@@ -5126,6 +5147,9 @@ static void TestSegmentWidths(void) {
   BOOL now = SIMSystemVersion() >= 26;
   // The widths of Apple's segments.
   NSDictionary *each = @{@"Two" : @44, @"Three" : @55, @"Only" : @47, @"i" : now ? @32 : @22, @"A much longer one" : @135};
+  UISegmentedControl *none = [UISegmentedControl new];
+  none.selectedSegmentIndex = 0;  // nothing to choose, and no exception
+  CHECK(none.selectedSegmentIndex == UISegmentedControlNoSegment);
   for (NSString *t in each) NEAR([[UISegmentedControl alloc] initWithItems:@[ t ]].intrinsicContentSize.width, [each[t] doubleValue], 0.01);
   UISegmentedControl *s = [[UISegmentedControl alloc] initWithItems:@[ @"One", @"A much longer one", @"3" ]];
   CGFloat wide = 135 * 3 + (now ? 0 : 2);

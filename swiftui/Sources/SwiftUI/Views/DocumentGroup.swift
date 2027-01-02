@@ -218,7 +218,7 @@ extension EnvironmentValues {
     /// Opens a file in the group for its type.
     @MainActor public var openDocument: OpenDocumentAction { OpenDocumentAction(actions: documentActions) }
 }
-@MainActor public struct OpenDocumentAction {
+@MainActor @preconcurrency public struct OpenDocumentAction {
     let actions: DocumentActions?
     public func callAsFunction(at url: URL) async throws {
         guard let actions else { throw CocoaError(.featureUnsupported) }
