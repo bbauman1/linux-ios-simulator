@@ -876,6 +876,8 @@ extern BOOL SIMAskToTurnTo(UIInterfaceOrientationMask m);
 /// Whether the app has a wide window on an iPad. In a narrow one it looks as it does on an iPhone.
 extern BOOL SIMIsPad(void);
 extern BOOL SIMOnPad(void);
+// A value of the app's Info.plist, where a key that ends in ~iphone or ~ipad goes first.
+extern id SIMInfo(NSString *key);
 extern BOOL SIMTurnsAllWays(void);  // all four orientations are in Info.plist
 /// What the app has of the screen. Its windows start in the corner of it.
 extern CGRect SIMWindowBounds(void);

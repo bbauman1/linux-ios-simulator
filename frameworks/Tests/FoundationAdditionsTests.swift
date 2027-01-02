@@ -405,6 +405,8 @@ for (text, value, length) in [("1,234.5", 1234.5, 7), ("12abc", 12, 2), ("1.2.3"
 }
 var nothing: AnyObject?, whole = NSRange(location: 0, length: 3)
 check((try? reader.getObjectValue(&nothing, for: "abc", range: &whole)) == nil, "no number in a word")
+let early = NSDate(timeIntervalSince1970: 0), old: NSDate = early.addingTimeInterval(60), either = early.addingTimeInterval(60)
+check(old.timeIntervalSince1970 == 60 && type(of: either) == Date.self, "a later date of the old kind")
 same(Notification.Name.NSCalendarDayChanged.rawValue, "NSCalendarDayChangedNotification", "one name for the next day")
 do { var room = [UInt8](repeating: 1, count: 4); room.withUnsafeMutableBytes { let start: UnsafeMutableRawPointer? = $0.baseAddress; memset(start, 7, 3) }; same(room, [7, 7, 7, 1], "memset with an optional pointer") }
 finish("FoundationAdditions")

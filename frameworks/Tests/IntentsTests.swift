@@ -53,6 +53,7 @@ final class Store: @unchecked Sendable { var names: [String] = [] }
 @main struct Main {
   static func main() async throws {
     let store = Store(); AppDependencyManager.shared.add(dependency: store)
+    check(IntentModes.Current.foreground != .background && IntentModes.Current.background.debugDescription == "background", "modes")
     let intent = AddCity(); same(intent.tab, .search, "default"); check(intent.name == nil, "optional"); intent.city = City.all[1]
     let result = try await intent.perform(); same(result.value, 2, "value"); same(result.dialog.map { String(localized: $0.full) }, "Added Oslo", "dialog"); same(store.names, ["Oslo"], "dependency")
     let config = Config(); config.city = City.all[0]; same(config.city?.name, "Rome", "a constant's parameter"); _ = try await config.perform()
