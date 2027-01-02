@@ -26,6 +26,7 @@ struct KeptLayer {
     sk_sp<SkImage> image;
     SkIRect area = SkIRect::MakeEmpty();  // of the image, on the screen, when the layer was at `from`
     float scale = 0, last_scale = 0;  // the same for its scale, if the picture serves others too
+    float wide = 0, high = 0;  // for a picture that is tilted: pixels for each point
     bool exact = false;  // drawn while the layer stood still
     // The image's middle, if it is all solid or all clear
     bool looked = false, clear = false;

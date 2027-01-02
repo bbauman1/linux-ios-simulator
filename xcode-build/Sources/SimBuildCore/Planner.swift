@@ -655,21 +655,21 @@ public final class Planner {
         return result
     }
 
+    /// Folders in which a setting says to look, seen from the project's folder. "/**" adds all folders inside.
+    private func searchFolders(_ setting: String, _ settings: SettingsScope) -> [String] {
+        settings.list(setting).flatMap { entry -> [String] in
+            let recursive = entry.hasSuffix("/**")
+            let path = absolute(recursive ? String(entry.dropLast(3)) : entry, relativeTo: settings.string("SRCROOT"))
+            return recursive ? [path] + Files.subfolders(path) : [path]
+        }
+    }
+
     private func commonClangFlags(_ target: BuildTarget, _ layout: Layout, host: Bool) throws -> [String] {
         let settings = target.settings
-        let root = settings.string("SRCROOT")
         var flags = settings.list("GCC_PREPROCESSOR_DEFINITIONS").map { "-D" + $0 }
-        func folders(_ setting: String) -> [String] {
-            settings.list(setting).flatMap { entry -> [String] in
-                let recursive = entry.hasSuffix("/**")
-                let path = absolute(recursive ? String(entry.dropLast(3)) : entry, relativeTo: root)
-                guard recursive else { return [path] }
-                return [path] + Files.subfolders(path)
-            }
-        }
-        flags += folders("USER_HEADER_SEARCH_PATHS").map { "-iquote" + $0 }
-        flags += folders("HEADER_SEARCH_PATHS").map { "-I" + $0 }
-        flags += folders("FRAMEWORK_SEARCH_PATHS").map { "-F" + $0 }
+        flags += searchFolders("USER_HEADER_SEARCH_PATHS", settings).map { "-iquote" + $0 }
+        flags += searchFolders("HEADER_SEARCH_PATHS", settings).map { "-I" + $0 }
+        flags += searchFolders("FRAMEWORK_SEARCH_PATHS", settings).map { "-F" + $0 }
         if let package = target.package { flags.append("-I" + package.directory) }
         flags.append("-I" + layout.derived)
         if !host {
@@ -1270,7 +1270,7 @@ public final class Planner {
     /// All of a target's shaders become one library, because they may call each other's functions.
     private func planShaders(_ shaders: [String], of target: BuildTarget, into folder: String) -> String {
         let settings = target.settings, output = folder.appending(path: "default.metallib")
-        let options = settings.list("MTL_HEADER_SEARCH_PATHS").flatMap { ["-I", $0] } + settings.list("MTL_PREPROCESSOR_DEFINITIONS").flatMap { ["-D", $0] }
+        let options = searchFolders("MTL_HEADER_SEARCH_PATHS", settings).flatMap { ["-I", $0] } + settings.list("MTL_PREPROCESSOR_DEFINITIONS").flatMap { ["-D", $0] }
         // Shaders and the app's own code often share headers.
         let headers = target.headers.map { settings.expand($0.path) }.filter(Files.exists)
         add("Compile Metal shaders of \(target.name)", toolchain.metalCompiler + options + ["-o", output] + shaders,

@@ -394,7 +394,7 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
   UIEdgeInsets own = every ? every.UIEdgeInsetsValue : _separatorInset;
   BOOL has = _hasInset || every;
   CGFloat l = has ? own.left : left, r = has ? own.right : Now() ? _simTextMargin : 0;
-  _separator.backgroundColor = self.simTable.separatorColor ?: SIMListLine();
+  _separator.backgroundColor = self.simTable.separatorColor ?: UIColor.separatorColor;
   _separator.frame = CGRectMake(l + dx, h - SeparatorRoom(), MAX(0, w - _simEndRoom - l - r + (r > 0 ? 0 : _simEdges.right)), SeparatorRoom());
   _topSeparator.backgroundColor = _separator.backgroundColor;
   _topSeparator.frame = CGRectMake(20 + dx, 0, MAX(0, w - 20 + _simEdges.right), SeparatorRoom());

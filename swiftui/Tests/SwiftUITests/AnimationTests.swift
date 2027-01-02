@@ -773,6 +773,27 @@ import Testing
         #expect(scales(h.update()).contains { abs($0 - 1.13) < 0.001 })
         #expect(!scales(h.update()).contains(1.07))
     }
+    /// On iOS 27 a sheet is glass until halfway to its full height, and then turns solid by itself.
+    @Test func sheetsTurnSolidHalfwayUp() throws {
+        struct Page: View { @State var isShown = true; var body: some View { Color.clear.sheet(isPresented: $isShown) { Text("In").presentationDetents([.medium, .large]) } } }
+        let h = phone(Page(), ios: 27)
+        func solid() -> Double {
+            var most = 0.0
+            func walk(_ node: RenderNode, _ opacity: Double) {
+                let opacity = opacity * node.opacity
+                if case .shape(_, .color(let c), _) = node.content, c.red == 1, c.green == 1, c.blue == 1, node.frame.width > 350, node.frame.height > 300, node.frame.height < 830 { most = max(most, opacity * Double(c.opacity)) }
+                node.children.forEach { walk($0, opacity) }
+            }
+            walk(h.update(), 1)
+            return most
+        }
+        #expect(solid() == 0)
+        h.touchBegan(at: CGPoint(x: 200, y: 470), time: 0)
+        h.touchMoved(at: CGPoint(x: 200, y: 350), time: 0.3)
+        #expect(solid() == 0)
+        h.touchMoved(at: CGPoint(x: 200, y: 220), time: 0.6)
+        #expect(solid() == 1)
+    }
     /// On iOS 18 an open submenu goes into the button by itself, faster than the menu below it would take it there.
     @Test func submenusCloseIntoTheButton() throws {
         struct Page: View {

@@ -1914,16 +1914,22 @@ class Library:
         gone = "discard_fragment()" in body or "tm_discard" in body
         square = ""
         if words & {"sample", "dfdx", "dfdy", "fwidth"}:
-            # Blocks of four by two pixels, of which this row's four count
-            square = ("  tm_quads = quads;\n  if (quads) {\n    const int upper = s.y & 1;\n    for (int i = *done; i < s.count;) {\n      *done = i;\n"
-                      "      const int from = i - ((s.x + i) & 1), at = i - from, n = 4 - at < s.count - i ? 4 - at : s.count - i;\n      int some = 0;\n      for (int k = 0; k < n; k++) some |= live[i + k];\n"
-                      "      if (!some) { *done = i += n; continue; }\n" + ("      tm_gone = 0;\n" if gone else "") +
+            # Blocks of four by two pixels. This row's four count, and the lower ones wait in `pair` for the next row of the triangle.
+            square = ("  tm_quads = quads;\n  if (quads) {\n    const int upper = s.y & 1;\n    TMPair *const pair = s.pair;\n    for (int i = *done; i < s.count;) {\n      *done = i;\n"
+                      "      const int at = (s.x + i) & 3, from = i - at, n = 4 - at < s.count - i ? 4 - at : s.count - i;\n      int some = 0;\n      for (int k = 0; k < n; k++) some |= live[i + k];\n"
+                      "      if (!some) { *done = i += n; continue; }\n"
+                      "      const uint32_t block = pair ? (uint32_t)(s.x + from) / 4 * targets : 0;\n      const bool keeps = pair && block + targets <= TMPairs;\n"
+                      "      if (upper && keeps && pair->have[block] == pair->now) {\n        memcpy(colors + i * targets * 4, pair->colors + block * 16 + at * targets * 4, n * targets * 16);\n"
+                      + ("        for (int k = 0; k < n; k++) if (pair->gone[block * 4 + at + k]) live[i + k] = 0;\n" if gone else "") +
+                      "        *done = i += n;\n        continue;\n      }\n" + ("      tm_gone = 0;\n" if gone else "") +
                       "      const f8 dx = (f8){0, 1, 2, 3, 0, 1, 2, 3} + (float)from, dy = (f8){0, 0, 0, 0, 1, 1, 1, 1} - (float)upper, x = dx + (float)s.x + .5f, y = dy + (float)s.y + .5f, iw = s.w + s.wX * dx + s.wY * dy, u = 1 / iw;\n"
                       "      const f8 w[3] = {(s.weight[0] + s.weightX[0] * dx + s.weightY[0] * dy) * u, (s.weight[1] + s.weightX[1] * dx + s.weightY[1] * dy) * u, (s.weight[2] + s.weightX[2] * dx + s.weightY[2] * dy) * u};\n"
                       "      const V<F, 4> place{F(x), F(y), F(s.z + s.zX * dx + s.zY * dy), F(iw)};\n      (void)w, (void)place;\n"
                       f"{inputs}      const auto r = tm_file::{name}({', '.join(call)});\n      alignas(32) float all[8 * 4 * targets];\n"
                       + "".join(f"      color(all, targets, {n}, {v});\n" for n, v in outputs)
                       + "      memcpy(colors + i * targets * 4, all + (upper * 4 + at) * targets * 4, n * targets * 16);\n"
+                      + "      if (!upper && keeps) {\n        memcpy(pair->colors + block * 16, all + 16 * targets, 64 * targets);\n"
+                      + ("        for (int k = 0; k < 4; k++) pair->gone[block * 4 + k] = tm_gone[4 + k] != 0;\n" if gone else "") + "        pair->have[block] = pair->now;\n      }\n"
                       + ("      for (int k = 0; k < n; k++) if (tm_gone[upper * 4 + at + k]) live[i + k] = 0;\n" if gone else "")
                       + "      *done = i += n;\n    }\n    return;\n  }\n")
         return ('#include "tapsim_metal_wide_draw.h"\n#include "tapsim_metal_describe.h"\n#pragma clang diagnostic push\n#pragma clang diagnostic ignored "-Weverything"\n'
