@@ -1,23 +1,23 @@
 @_spi(ContactsUI) @_exported import Contacts
 @_exported import UIKit
 
-/// One line of a contact's card.
-open class CNContactProperty: NSObject {
-  public let contact: CNContact, key: String, value: Any?, identifier: String?, label: String?
-  init(_ contact: CNContact, _ key: String, _ value: Any?, _ identifier: String?, _ label: String?) { self.contact = contact; self.key = key; self.value = value; self.identifier = identifier; self.label = label }
+private func property(_ contact: CNContact, _ key: String, _ value: Any?, _ identifier: String?, _ label: String?) -> CNContactProperty {
+  let it = CNContactProperty()
+  it.contact = contact; it.key = key; it.value = value; it.identifier = identifier; it.label = label
+  return it
 }
 private struct Line { var property: CNContactProperty, label: String, text: String }
 private func lines(_ contact: CNContact, _ keys: [String]?) -> [Line] {
   var all: [Line] = []
   func add<T>(_ key: String, _ name: String, _ values: [CNLabeledValue<T>], _ text: (T) -> String) {
     guard contact.isKeyAvailable(key), keys?.contains(key) ?? true else { return }
-    for one in values { all.append(Line(property: CNContactProperty(contact, key, one.value, one.identifier, one.label), label: one.label.map { CNLabeledValue<NSString>.localizedString(forLabel: $0) } ?? name, text: text(one.value))) }
+    for one in values { all.append(Line(property: property(contact, key, one.value, one.identifier, one.label), label: one.label.map { CNLabeledValue<NSString>.localizedString(forLabel: $0) } ?? name, text: text(one.value))) }
   }
   if contact.isKeyAvailable(CNContactPhoneNumbersKey) { add(CNContactPhoneNumbersKey, "phone", contact.phoneNumbers) { $0.stringValue } }
   if contact.isKeyAvailable(CNContactEmailAddressesKey) { add(CNContactEmailAddressesKey, "email", contact.emailAddresses) { $0 as String } }
   if contact.isKeyAvailable(CNContactUrlAddressesKey) { add(CNContactUrlAddressesKey, "url", contact.urlAddresses) { $0 as String } }
   if contact.isKeyAvailable(CNContactPostalAddressesKey) { add(CNContactPostalAddressesKey, "address", contact.postalAddresses) { CNPostalAddressFormatter.string(from: $0, style: .mailingAddress) } }
-  if contact.isKeyAvailable(CNContactNoteKey), !contact.note.isEmpty, keys?.contains(CNContactNoteKey) ?? true { all.append(Line(property: CNContactProperty(contact, CNContactNoteKey, contact.note, nil, nil), label: "Notes", text: contact.note)) }
+  if contact.isKeyAvailable(CNContactNoteKey), !contact.note.isEmpty, keys?.contains(CNContactNoteKey) ?? true { all.append(Line(property: property(contact, CNContactNoteKey, contact.note, nil, nil), label: "Notes", text: contact.note)) }
   return all
 }
 private func fullName(_ contact: CNContact) -> String { CNContactFormatter.string(from: contact, style: .fullName) ?? "No Name" }
