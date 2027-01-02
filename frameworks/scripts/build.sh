@@ -169,6 +169,7 @@ swift_module _MultipeerConnectivityCore Sources/_MultipeerConnectivityCore -swif
 for job in $(jobs -p); do wait "$job"; done
 [ ! -e "$objects/failed" ] || { echo "These modules did not build: $(tr '\n' ' ' < "$objects/failed")" >&2; exit 1; }
 swift_module AppIntents Sources/AppIntents -swift-version 5
+swift_module _UserNotifications_AppIntents Sources/_UserNotifications_AppIntents -swift-version 6
 swift_module WidgetKit Sources/WidgetKit -swift-version 5
 swift_module _PhotosCore Sources/_PhotosCore -swift-version 6
 swift_module PhotosUI Sources/PhotosUI -swift-version 6

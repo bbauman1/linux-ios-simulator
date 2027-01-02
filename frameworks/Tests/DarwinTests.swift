@@ -182,6 +182,10 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     check(access(folder, F_OK) == 0, "access")
     try? FileManager.default.removeItem(atPath: folder)
 #endif
+    // What a process used, and when it started
+    var used_ = rusage(); same(getrusage(RUSAGE_SELF, &used_), 0, "getrusage"); check(used_.ru_maxrss > 0, "memory"); same(getrusage(RUSAGE_CHILDREN, &used_), 0, "its children")
+    var started = kinfo_proc(), bytes_ = MemoryLayout<kinfo_proc>.stride, asked_ = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+    same(sysctl(&asked_, 4, &started, &bytes_, nil, 0), 0, "sysctl"); check(abs(Double(started.kp_proc.p_starttime.tv_sec) - Date().timeIntervalSince1970) < 60, "when this process started")
     finish("Darwin")
   }
 }

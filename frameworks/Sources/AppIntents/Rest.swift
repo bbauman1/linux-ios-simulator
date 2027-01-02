@@ -720,7 +720,7 @@ public struct IntentPerson: @unchecked Sendable {
   public var isMe: Bool = false
   public var image: DisplayRepresentation.Image? = nil
   public var identifier: IntentPerson.Identifier = .unknown
-  public init(identifier: IntentPerson.Identifier, name: IntentPerson.Name, handle: IntentPerson.Handle? = nil, aliases: [IntentPerson.Handle], isMe: Bool, image: DisplayRepresentation.Image? = nil) { self.identifier = identifier; self.name = name; self.handle = handle; self.aliases = aliases; self.isMe = isMe; self.image = image }
+  public init(identifier: IntentPerson.Identifier, name: IntentPerson.Name, handle: IntentPerson.Handle? = nil, aliases: [IntentPerson.Handle] = [], isMe: Bool = false, image: DisplayRepresentation.Image? = nil) { self.identifier = identifier; self.name = name; self.handle = handle; self.aliases = aliases; self.isMe = isMe; self.image = image }
   public init(handle: IntentPerson.Handle) { self.handle = handle }
   init() {}
 }

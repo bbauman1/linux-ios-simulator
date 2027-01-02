@@ -119,3 +119,6 @@ extension Foundation.Progress {
   public nonisolated var localizedDescription: String! { get { simulatorProgressText(self, more: false) } set { simulatorSetProgressText(self, newValue, more: false) } }
   public nonisolated var localizedAdditionalDescription: String! { get { simulatorProgressText(self, more: true) } set { simulatorSetProgressText(self, newValue, more: true) } }
 }
+
+// For Glibc these are an enum's cases, although its getrusage takes a number, as Apple's does.
+nonisolated let RUSAGE_SELF: Int32 = 0, RUSAGE_CHILDREN: Int32 = -1

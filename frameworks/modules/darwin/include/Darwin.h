@@ -228,6 +228,7 @@ kern_return_t thread_info(thread_inspect_t thread, thread_flavor_t flavor, threa
 #define HW_MEMSIZE 24
 #define HW_AVAILCPU 25
 #define P_TRACED 0x00000800
+#define p_starttime p_un.__p_starttime
 // The fields that apps read: whether a debugger is attached, and when the process started.
 struct extern_proc {
   union { struct timeval __p_starttime; } p_un;
