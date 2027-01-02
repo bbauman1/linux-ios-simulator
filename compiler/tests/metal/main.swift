@@ -1,0 +1,38 @@
+// Swift and an Objective-C library work with the same Metal objects, in both directions.
+import MetalKit
+import Painter
+MainActor.assumeIsolated {
+  let device = MTLCreateSystemDefaultDevice()!, painter = Painter(device: device)
+  precondition(painter.device === device)
+  painter.format = .bgra8Unorm; painter.color = MTLClearColor(red: 0, green: 0.5, blue: 1, alpha: 1)
+  weak var seen: (any MTLTexture)?
+  do {
+    let texture: any MTLTexture = try! painter.texture(of: MTLSize(width: 5, height: 6, depth: 1), usage: [.shaderRead, .renderTarget])
+    seen = texture
+    precondition(texture.width == 5 && texture.height == 6 && texture.pixelFormat == .bgra8Unorm && texture.usage == [.shaderRead, .renderTarget] && texture.label == "from Objective-C")
+    precondition(texture.makeTextureView(pixelFormat: .bgra8Unorm_srgb)?.pixelFormat == .bgra8Unorm_srgb)
+    nonisolated(unsafe) var status: MTLCommandBufferStatus?
+    painter.clear(texture) { status = $0.status }
+    precondition(status == .completed)
+    var pixel = [UInt8](repeating: 0, count: 4); texture.getBytes(&pixel, bytesPerRow: 4, from: MTLRegionMake2D(3, 3, 1, 1), mipmapLevel: 0)
+    precondition(pixel == [255, 128, 0, 255], "\(pixel)")
+  }
+  precondition(seen == nil && painter.letsGo())
+  do { _ = try painter.texture(of: MTLSize(width: 0, height: 1, depth: 1), usage: .shaderRead); preconditionFailure() } catch { precondition((error as NSError).domain == "Painter" && (error as NSError).code == 3) }
+  precondition(try! painter.twice([1, 2, 3, 4]) == [2, 4, 6, 8] && painter.refusesBadSource())
+  print("ok Metal's objects go both ways")
+
+  let layer = PaintLayer(); layer.device = device; layer.drawableSize = CGSize(width: 8, height: 4)
+  precondition(painter.draws(on: layer, drawable: layer.nextDrawable()) && layer.asked == 1)
+  let view = PaintView(frame: CGRect(x: 0, y: 0, width: 20, height: 10), device: device)
+  view.isPaused = true; view.draw(); precondition(view.painted == 1)
+  view.delegate = painter; view.drawableSize = CGSize(width: 40, height: 20); view.draw()
+  precondition(painter.drawn == 1 && view.currentDrawable?.texture.width == 40)
+  print("ok Objective-C derives from MTKView and CAMetalLayer")
+
+  let paper = CGContext(data: nil, width: 4, height: 4, bitsPerComponent: 8, bytesPerRow: 16, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+  let loaded = painter.load(paper.makeImage()!, options: [.SRGB: false, .origin: MTKTextureLoader.Origin.topLeft])
+  precondition(loaded?.width == 4 && [.rgba8Unorm, .bgra8Unorm].contains(loaded!.pixelFormat))
+  precondition(painter.byteThroughTextureCache() == 77)
+  print("ok Textures from pictures and pixel buffers")
+}

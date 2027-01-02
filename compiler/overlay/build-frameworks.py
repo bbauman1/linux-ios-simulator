@@ -167,7 +167,7 @@ def header(n, files):
         with open(f'{d}/{n}.h', 'w') as f:
             f.write(f'// {n} for Objective-C. The classes are Swift ones.\n#import <Foundation/Foundation.h>\n' + (f'#import <{n}/{n}Types.h>\n' if has else '') + before + f'#import <{n}/{n}-Swift.h>\n')
             if head: f.write('#ifndef __swift__  // Swift has these from its own module.\n' + '\n'.join(head) + '\n#endif\n')
-            if os.path.exists(more): f.write('#ifndef __swift__\n' + open(more).read() + '#endif\n')
+            if os.path.exists(more): f.write(open(more).read())
         module(f'{n}.h', *([f'{n}Types.h'] if has else []), f'{n}-Swift.h')
     return [*flags, '-emit-objc-header-path', f'{d}/{n}-Swift.h'], finish
 def subclassed(n, text):
