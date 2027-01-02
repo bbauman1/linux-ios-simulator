@@ -268,7 +268,7 @@ FIXES = {
     'NSISO8601DateFormatter.h': [RESETS], 'NSMeasurementFormatter.h': [RESETS],
     # A delegate that takes [String: String] as the attributes is only called with exactly this type.
     # GNUstep's search is abstract: starting it stops the app. Swift gets the one of FoundationAdditions.
-    'NSMetadata.h': [(r'\A', '#ifndef __swift__\n'), (r'\Z', '\n#endif\n')],
+    'NSMetadata.h': [(r'\A', '#ifndef __swift__\n'), (r'\Z', '\n#else\n#import <Foundation/NSObject.h>\n@class NSNetService, NSNetServiceBrowser;  // for headers that name them\n#endif\n')],
     # GNUstep's need a running Avahi service. Swift gets those of FoundationAdditions, which find services of this machine without it.
     'NSNetServices.h': [(r'\A', '#ifndef __swift__\n'), (r'\Z', '\n#endif\n')],
     'NSXMLParser.h': [(r'attributes: \(nullable NSDictionary ?\*\)', 'attributes: (NSDictionary<NSString *, NSString *> *)'),

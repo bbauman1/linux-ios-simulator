@@ -79,7 +79,7 @@ static UIButton *SidebarButton(dispatch_block_t tapped) {
 @end
 
 // Names that don't fit are on pages, with an arrow at each end that has more. The button and the icons are always there.
-@implementation SIMTopTabs { UIButton *_back, *_next; NSUInteger _anchor; BOOL _fromEnd; NSRange _shown; UIView *_plate; SIMGlassView *_glass; BOOL _look; NSArray<_UITopTab *> *_tabs; UIButton *_button; }
+@implementation SIMTopTabs { UIButton *_back, *_next; NSUInteger _anchor; BOOL _fromEnd; NSRange _shown; NSArray *_showing; UIView *_plate; SIMGlassView *_glass; BOOL _look; NSArray<_UITopTab *> *_tabs; UIButton *_button; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     [self addSubview:_plate = [UIView new]];
@@ -127,13 +127,19 @@ static UIButton *SidebarButton(dispatch_block_t tapped) {
   }
   return NSMakeRange(from, to - from);
 }
-- (CGFloat)simStart { [self layoutIfNeeded]; return _plate.frame.origin.x; }
+// Asked for by bars that are being laid out, so this places only the tabs, not the views around them.
+- (CGFloat)simStart { if (self.layer.needsLayout) [self layoutSubviews]; return _plate.frame.origin.x; }
 - (NSString *)accessibilityLabel { return @"Tab Bar"; }
 - (NSString *)simAccessibilityRole { return @"group"; }
 - (void)simMaterial { if (!_glass) _plate.backgroundColor = UIColor.tertiarySystemFillColor; }
 - (void)didMoveToWindow { [super didMoveToWindow]; [self simMaterial]; }
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simMaterial]; }
 - (void)showItems:(NSArray<UITabBarItem *> *)items icons:(NSArray<UITabBarItem *> *)icons {
+  // Every layout of the page comes here. New tabs each time would ask for the next layout, without end.
+  NSMutableArray *now = [NSMutableArray new];
+  for (UITabBarItem *i in items) [now addObject:@[ i, @([icons containsObject:i]), @(i.enabled), i.title ?: @"", i.image ?: NSNull.null, i.badgeValue ?: NSNull.null, i.badgeColor ?: NSNull.null ]];
+  if ([now isEqual:_showing]) return;
+  _showing = now;
   for (UIView *v in _tabs) [v removeFromSuperview];
   NSMutableArray *a = [NSMutableArray new];
   for (UITabBarItem *i in items) {
@@ -365,7 +371,7 @@ static const CGFloat kRow = 44, kSide = 16;
 @end
 
 // Measured on an 11-inch iPad with iOS 18.0 and 27.2. Over the page when the iPad is upright, beside it when it is on its side.
-@implementation SIMTabSidebar { UIScrollView *_list; UIButton *_button, *_edit; UIView *_line; NSArray<SIMGlassView *> *_glass; NSMutableArray<UIView *> *_parts; UIView *_above, *_below, *_bottom; NSMutableSet<NSString *> *_seen; NSMutableSet<NSString *> *_folded; NSArray<UITab *> *_tabs; UITab *_selected; }
+@implementation SIMTabSidebar { UIScrollView *_list; UIButton *_button, *_edit; UIView *_line; NSArray<SIMGlassView *> *_glass; NSMutableArray<UIView *> *_parts; NSArray *_showing; UIView *_above, *_below, *_bottom; NSMutableSet<NSString *> *_seen; NSMutableSet<NSString *> *_folded; NSArray<UITab *> *_tabs; UITab *_selected; }
 + (CGFloat)width { return kSidebar; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
@@ -395,10 +401,25 @@ static const CGFloat kRow = 44, kSide = 16;
   return self;
 }
 - (void)simMaterial { if (Glass()) SIMSetSidebar(self, _covers); else SIMSetMaterial(self.layer, SR_MATERIAL_THICK, self.traitCollection, YES); }
-- (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simMaterial]; }
+- (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simMaterial]; [self simForget]; }
 - (void)setCovers:(BOOL)c { if (c != _covers) { _covers = c; [self simMaterial]; [self setNeedsLayout]; } }
+// What a tab's rows show. They are made again only when it changes, because every layout of the page asks.
+- (void)simNote:(UITab *)t in:(NSMutableArray *)a {
+  [a addObject:@[ t, @(t.hidden), t.title ?: @"", t.subtitle ?: @"", t.image ?: NSNull.null, t.badgeValue ?: NSNull.null ]];
+  if (![t isKindOfClass:[UITabGroup class]]) return;
+  UITabGroup *g = (UITabGroup *)t;
+  [a addObject:@[ @(g.sidebarAppearance), @(g.sidebarDestination), @(g.identifier && [_folded containsObject:g.identifier]), @(g.displayOrder.count) ]];
+  for (UITab *c in g.displayOrder) [self simNote:c in:a];
+  for (UIAction *x in g.sidebarActions) [a addObject:@[ x, @(x.attributes), x.title ?: @"", x.image ?: NSNull.null ]];
+}
+// The app's delegate may give the rows another look.
+- (void)simForget { _showing = nil; }
 // A group is a section of its own, with its tabs.
 - (void)showTabs:(NSArray<UITab *> *)tabs selected:(UITab *)selected {
+  NSMutableArray *now = [NSMutableArray arrayWithObject:selected ?: (id)NSNull.null];
+  for (UITab *t in tabs) [self simNote:t in:now];
+  if ([now isEqual:_showing]) return;
+  _showing = now;
   _tabs = [tabs copy]; _selected = selected;
   for (UIView *v in _parts) [v removeFromSuperview];
   [_parts removeAllObjects];

@@ -30,6 +30,10 @@ static inline kern_return_t vm_allocate(vm_map_t t, vm_address_t *at, vm_size_t 
 enum { ERR_SUCCESS = 0, VM_FLAGS_FIXED = 0 };
 typedef unsigned int vm_inherit_t;
 typedef int boolean_t;
+#ifndef TRUE
+#define TRUE 1
+#define FALSE 0
+#endif
 #define VM_INHERIT_SHARE 0u
 #define VM_INHERIT_COPY 1u
 #define VM_INHERIT_NONE 2u

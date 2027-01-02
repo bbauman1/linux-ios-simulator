@@ -21,6 +21,10 @@ typedef int errno_t;
 typedef int integer_t;
 typedef unsigned int natural_t;
 typedef int boolean_t;
+#ifndef TRUE
+#define TRUE 1
+#define FALSE 0
+#endif
 typedef natural_t mach_port_t;
 typedef mach_port_t task_t;
 typedef mach_port_t task_name_t;

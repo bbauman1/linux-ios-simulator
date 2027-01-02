@@ -9,7 +9,7 @@ nonisolated(unsafe) private var fired = 0, released = 0, seen: [String] = [], to
 
 @main struct CoreFoundationTests {
   static func main() throws {
-    text(); collections(); values(); times(); runLoops(); streams(); signals(); notifications(); tokens(); smaller()
+    text(); collections(); values(); times(); runLoops(); streams(); signals(); notifications(); tokens(); ports(); smaller()
     finish("CoreFoundation")
   }
 
@@ -248,6 +248,25 @@ nonisolated(unsafe) private var fired = 0, released = 0, seen: [String] = [], to
     same(all("One. Two! Three", kCFStringTokenizerUnitSentence), ["One. ", "Two! ", "Three"], "sentences"); same(all("a\nb\n\nc", kCFStringTokenizerUnitParagraph), ["a\n", "b\n", "\n", "c"], "paragraphs")
     let t = CFStringTokenizerCreate(nil, "Привет мир" as NSString, CFRangeMake(0, 10), kCFStringTokenizerUnitWord, nil)
     same(CFStringTokenizerGoToTokenAtIndex(t, 8), .normal, "token at"); same(CFStringTokenizerCopyCurrentTokenAttribute(t, kCFStringTokenizerAttributeLatinTranscription) as? String, "mir", "Latin")
+  }
+
+  /// A port answers what is sent to its name, also while the sender waits on its own thread.
+  static func ports() {
+    final class Box: @unchecked Sendable { var got: [Int32] = [] }
+    let box = Box(), answer: CFMessagePortCallBack = { _, id, data, _ in box.got.append(id); return data.map { Unmanaged.passRetained($0) } }
+    same(CFMessagePortCreateRemote(nil, "nobody" as NSString) == nil, true, "a port that nobody made")
+    let local = CFMessagePortCreateLocal(nil, "echo" as NSString, answer, nil, nil)!
+    CFRunLoopAddSource(CFRunLoopGetCurrent(), CFMessagePortCreateRunLoopSource(nil, local, 0), .commonModes)
+    let remote = CFMessagePortCreateRemote(nil, "echo" as NSString)!, data = NSData(bytes: [7, 8] as [UInt8], length: 2)
+    var back: Unmanaged<CFData>?
+    same(CFMessagePortSendRequest(remote, 1, data, 1, 1, CFRunLoopMode.defaultMode.rawValue, &back), kCFMessagePortSuccess, "sent from the same thread")
+    same((back?.takeRetainedValue()).map { CFDataGetLength($0) }, 2, "its answer")
+    final class Done: @unchecked Sendable { var status: Int32 = 99 }
+    let done = Done(); nonisolated(unsafe) let other = remote
+    Thread.detachNewThread { done.status = CFMessagePortSendRequest(other, 2, nil, 1, 5, CFRunLoopMode.defaultMode.rawValue, nil) }
+    let end = Date() + 5; while done.status == 99, Date() < end { CFRunLoopRunInMode(.defaultMode, 0.05, false) }
+    same(done.status, kCFMessagePortSuccess, "sent from another thread"); same(box.got, [1, 2], "messages")
+    CFMessagePortInvalidate(local); same(CFMessagePortSendRequest(remote, 3, nil, 1, 1, nil, nil), kCFMessagePortIsInvalid, "sent to a port that is gone")
   }
 
   static func smaller() {

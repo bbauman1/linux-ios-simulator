@@ -2,6 +2,25 @@
 // It is in Darwin.h, because Darwin has the C part of these modules.
 @_exported import Darwin
 
+/// What the machine's processor is called, as <mach-o/arch.h> says it
+public struct NXArchInfo { public var name: UnsafePointer<CChar>!, cputype: Int32, cpusubtype: Int32, byteorder: NXByteOrder, description: UnsafePointer<CChar>!
+  public init(name: UnsafePointer<CChar>!, cputype: Int32, cpusubtype: Int32, byteorder: NXByteOrder, description: UnsafePointer<CChar>!) {
+    self.name = name; self.cputype = cputype; self.cpusubtype = cpusubtype; self.byteorder = byteorder; self.description = description
+  }
+}
+public struct NXByteOrder: RawRepresentable, Equatable, Sendable { public var rawValue: UInt32; public init(rawValue: UInt32) { self.rawValue = rawValue }; public init(_ rawValue: UInt32) { self.rawValue = rawValue } }
+public let NX_UnknownByteOrder = NXByteOrder(0), NX_LittleEndian = NXByteOrder(1), NX_BigEndian = NXByteOrder(2)
+nonisolated(unsafe) private let localArchitecture: UnsafePointer<NXArchInfo> = {
+  let place = UnsafeMutablePointer<NXArchInfo>.allocate(capacity: 1)
+  #if arch(arm64)
+  place.initialize(to: NXArchInfo(name: strdup("arm64"), cputype: 0x0100_000C, cpusubtype: 0, byteorder: NX_LittleEndian, description: strdup("ARM64")))
+  #else
+  place.initialize(to: NXArchInfo(name: strdup("x86_64"), cputype: 0x0100_0007, cpusubtype: 3, byteorder: NX_LittleEndian, description: strdup("Intel x86-64")))
+  #endif
+  return UnsafePointer(place)
+}()
+public func NXGetLocalArchInfo() -> UnsafePointer<NXArchInfo>! { localArchitecture }
+
 /// The headers of a Mach-O file, for code that walks through them. No image here has one.
 public struct mach_header { public var magic: UInt32 = 0, cputype: Int32 = 0, cpusubtype: Int32 = 0, filetype: UInt32 = 0, ncmds: UInt32 = 0, sizeofcmds: UInt32 = 0, flags: UInt32 = 0; public init() {} }
 public struct mach_header_64 { public var magic: UInt32 = 0, cputype: Int32 = 0, cpusubtype: Int32 = 0, filetype: UInt32 = 0, ncmds: UInt32 = 0, sizeofcmds: UInt32 = 0, flags: UInt32 = 0, reserved: UInt32 = 0; public init() {} }

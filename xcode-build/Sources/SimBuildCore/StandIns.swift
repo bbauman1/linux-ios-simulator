@@ -93,7 +93,10 @@ public struct StandIn {
         #ifdef __OBJC__
         #import <Foundation/Foundation.h>
         #endif
+        #ifndef SIM_DL_INFO
+        #define SIM_DL_INFO
         struct SIMDlInfo { const char *dli_fname; void *dli_fbase; const char *dli_sname; void *dli_saddr; };
+        #endif
         typedef int kern_return_t;
         typedef unsigned int mach_port_t, task_t, thread_t, thread_act_t, natural_t, mach_msg_type_number_t;
         typedef natural_t *thread_state_t;
@@ -190,7 +193,7 @@ public struct StandIn {
         for match in text.matches(of: start) {
             let statement = text[match.range.upperBound...].prefix { !";{}@#\"".contains($0) }
             guard text[statement.endIndex...].hasPrefix(";") else { continue }
-            let plain = String(statement).replacing(macro) { $0.1 }  // KIT_TYPE(Name)
+            let plain = String(statement).replacing(#/\b(?:NS|CF)_SWIFT_NAME\s*\([^()]*(?:\([^()]*\))?[^()]*\)/#, with: "").replacing(macro) { $0.1 }  // KIT_TYPE(Name)
             if let function = plain.prefixMatch(of: #/([\w\s*<>,]*[\s*>])(\w+)\s*\(((?:[^()]|\([^()]*\))*)\)/#) {
                 let result = function.1.split { $0.isWhitespace }.joined(separator: " ")
                 guard !result.contains("typedef"), !function.3.contains("va_list") else { continue }

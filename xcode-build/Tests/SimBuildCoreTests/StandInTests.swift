@@ -235,6 +235,7 @@ final class StandInTests: XCTestCase {
             extern const double KitRate;
             extern NSInteger const KitCode;
             extern double KitVersionNumber;
+            KIT_EXTERN NSNotificationName const KitLevelChanged NS_SWIFT_NAME(LevelChanged);
             extern "C" void KitC(void);
             static inline int KitInline(void) { return 1; }
             #if KIT_NEW
@@ -243,7 +244,7 @@ final class StandInTests: XCTestCase {
             #endif
             """)
         XCTAssertEqual(code, ["KitStart": "BOOL KitStart(NSString* path) { return (BOOL){0}; }", "KitServers": "NSArray<Server *>* KitServers(void) { return (NSArray<Server *>*){0}; }",
-                              "KitRun": "void KitRun(void (^work)(int), ...) {}", "KitRate": "const double KitRate = {0};", "KitCode": "NSInteger const KitCode = {0};"])
+                              "KitRun": "void KitRun(void (^work)(int), ...) {}", "KitRate": "const double KitRate = {0};", "KitCode": "NSInteger const KitCode = {0};", "KitLevelChanged": "NSNotificationName const KitLevelChanged = {0};"])
     }
 
     func testMethodsOfClassesNamedThroughMacros() {

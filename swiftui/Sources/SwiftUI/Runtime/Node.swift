@@ -38,6 +38,8 @@ class Node {
     }
     deinit { link.node = nil }
 
+    /// Itself, if it wants to hear when it is on the screen.
+    var asDrawn: (any DrawnNode)? { nil }
     /// The animation of the current changes in this part of the tree.
     var scopedAnimation: AnimationScope { .inherited }
     final var currentAnimation: Animation? {
@@ -184,7 +186,10 @@ private func preferenceBit<K: PreferenceKey>(_ key: K.Type) -> UInt64 {
 
 @MainActor
 func makeNode(for view: any View, _ context: NodeContext) -> Node {
-    if let primitive = view as? any PrimitiveView { return primitive.makeNode(context) }
+    if let type = Conformances.type(type(of: view), as: (any PrimitiveView).self, { $0 as? any PrimitiveView.Type }) {
+        func primitive<P: PrimitiveView>(_: P.Type) -> Node { (view as! P).makeNode(context) }
+        return primitive(type)
+    }
     func composite<V: View>(_ view: V) -> Node { CompositeNode<V>(context) }
     return composite(view)
 }
@@ -312,7 +317,8 @@ final class CompositeNode<V: View>: EvaluatingNode {
     private var animated: AnimatedValue?
     private var evaluations = 0
     /// The view to compare the next one with, when that takes more than the view itself
-    private var kept: V?
+    private var kept: (any View)?
+    private lazy var comparesItself = V.self is any Equatable.Type
     override var runsAppCode: Bool { !host.isOurs(V.self) }
     override var children: [Node] { child.map { [$0] } ?? [] }
 
@@ -324,20 +330,19 @@ final class CompositeNode<V: View>: EvaluatingNode {
     }
     /// The content if it, or what is around it, is new.
     private func take(_ view: any View, _ env: EnvironmentValues) -> (any View)? {
-        let new = view as! V
-        let old = self.view as! V?
+        let old = self.view
         let environmentChanged = env.id != self.env.id
         super.update(view, env)
-        let changed = old.map { !valuesMatch(kept ?? $0, new) } ?? true
-        if V.self is any Equatable.Type {
+        let changed = old.map { !viewsMatch(kept ?? $0, view, as: V.self) } ?? true
+        if comparesItself {
             let reader = StateTracking.current
             StateTracking.current = nil
-            kept = FieldAccess.withPresentValues(new)
+            kept = FieldAccess.withPresentValues(view as! V)
             StateTracking.current = reader
         }
         // Finding the animation goes up to the root, so only for what changed.
         if changed, let old, host.playsAnimatedValues, case let animation = currentAnimation, animation != nil || animated != nil {
-            let (from, to) = (Self.animatable(old), Self.animatable(new))
+            let (from, to) = (Self.animatable(old as! V), Self.animatable(view as! V))
             if animated == nil { animated = AnimatedValue.make(for: to) }
             animated?.change(from: from, to: to, animation)
             if animated?.isOver == true { animated = nil }

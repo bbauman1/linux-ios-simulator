@@ -5,7 +5,7 @@
 set -euo pipefail
 commit=df01f95c89b1e93435419ed15ffd51c9d98293db   # 5.4.0
 work=${FRAMEWORKS_CACHE:-$HOME/.cache/simulator-frameworks}/swift-crypto-$commit
-prepared="$work/prepared-4"
+prepared="$work/prepared-5"
 if [ ! -e "$prepared/done" ]; then
   exec 3>&1 1>&2
   mkdir -p "$work"
@@ -17,7 +17,7 @@ if [ ! -e "$prepared/done" ]; then
   src="$work/src/Sources"
   export src prepared
   mkdir -p "$prepared"
-  [ ! -e "$work/prepared-3/done" ] || cp -n "$work/prepared-3/libCCryptoBoringSSL.a" "$prepared/"
+  for old in 4 3; do [ ! -e "$work/prepared-$old/done" ] || cp -n "$work/prepared-$old/libCCryptoBoringSSL.a" "$prepared/"; done
   if [ ! -e "$prepared/libCCryptoBoringSSL.a" ]; then   # the slow part
   mkdir -p "$prepared/objects"
   # The same files that swift-crypto's Package.swift leaves out.
@@ -62,6 +62,8 @@ if [ ! -e "$prepared/done" ]; then
   # Two small helpers exist in both modules.
   rm "$prepared/CryptoKit/BoringWrapper/Wrapper_Data+Span.swift" "$prepared/CryptoKit/Util/BoringSSL/RNG_boring.swift"
   find "$prepared/CryptoKit" -name '*.swift' -exec sed -i -E 's/#if canImport\(CryptoKit\)$/#if false/; s/\bCrypto\./CryptoKit./g; s/\bCryptoBoringWrapper\./CryptoKit./g; /^import CryptoBoringWrapper$/d' {} +
+  # Apps and packages have a property of this name for everything that is ContiguousBytes, which is the one they mean.
+  find "$prepared/CryptoKit" -name '*.swift' -exec sed -i -E 's/^( *)public var bytes: RawSpan/\1@_disfavoredOverload public var bytes: RawSpan/' {} +
   cp "$work/src/LICENSE.txt" "$prepared/LICENSE-swift-crypto.txt"
   touch "$prepared/done"
   exec 1>&3
