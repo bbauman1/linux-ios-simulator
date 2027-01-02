@@ -1843,7 +1843,8 @@ private struct ListsInStackPage: View {
 }
 /// For a clip: the list starts and ends editing, then it is pulled down.
 private struct EditRefreshPage: View {
-    @State private var rows = Array(1..<9), refreshes = 0
+    @State private var rows = Array(1..<9)
+    @State private var refreshes = 0
     var body: some View {
         NavigationStack {
             List {
