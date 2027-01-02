@@ -179,9 +179,10 @@ final class KeptGlass {
             node.opacity *= opacity
             return nil
         }
-        // A card: a material behind other things, cut to a shape. The shape is what casts the shadow.
-        if !spread.shadows.isEmpty, let clip = node.clip, !node.clipsEvenOdd, node.mask == nil, node.transforms.isEmpty, node.compositing == nil, node.blendMode == nil, hasMaterial(node, filling: clip.boundingRect) {
-            for shadow in spread.shadows.reversed() { drawShadow(shadow, of: clip, opacity, context) }
+        // A card: a material behind other things, cut to a shape or drawn as one group. The shape is what casts the shadow.
+        if !spread.shadows.isEmpty, let shape = cardShape(node) {
+            // One that fades has its shadow under it too. Measured on iOS 18.0 and 27.2 with the page "cards" of test app 18.
+            for shadow in spread.shadows.reversed() { drawShadow(shadow, of: shape, opacity, context, isBelow: opacity < 1) }
             node.opacity *= opacity
             return nil
         }
@@ -214,13 +215,15 @@ final class KeptGlass {
         return 1
     }
     /// The part of the shadow outside the shape.
-    private func drawShadow(_ shadow: ShadowEffect, of path: Path, _ opacity: Double, _ context: OpaquePointer) {
+    private func drawShadow(_ shadow: ShadowEffect, of path: Path, _ opacity: Double, _ context: OpaquePointer, isBelow: Bool = false) {
         let reach = shadow.radius * 3 + max(abs(shadow.offset.width), abs(shadow.offset.height))
         var outside = Path(path.boundingRect.insetBy(dx: -reach, dy: -reach))
-        outside.addPath(path)
+        if !isBelow { outside.addPath(path) }
         sr_context_save(context)
         withPath(outside) { sr_context_clip_path(context, $0, true) }
-        sr_context_set_view_shadow(context, SrSize(width: shadow.offset.width, height: shadow.offset.height), Double(shadow.radius) * 2, SrColor({ var color = shadow.color; color.opacity *= Float(opacity); return color }()))
+        // Out of sight, so that only the shadow is drawn.
+        let aside = isBelow ? path.boundingRect.width + reach * 2 + 100 : 0, path = isBelow ? path.offsetBy(dx: aside, dy: 0) : path
+        sr_context_set_view_shadow(context, SrSize(width: shadow.offset.width - aside, height: shadow.offset.height), Double(shadow.radius) * 2, SrColor({ var color = shadow.color; color.opacity *= Float(opacity); return color }()))
         sr_context_set_fill_color(context, SrColor(r: 0, g: 0, b: 0, a: 1))
         withPath(path) { sr_context_draw_path(context, $0, UInt32(SR_DRAW_FILL)) }
         sr_context_restore(context)
@@ -279,7 +282,8 @@ final class KeptGlass {
             sr_context_begin_layer(context)
             layers += 1
         }
-        if let mode = node.compositing {
+        // A material in a group still shows the page behind it.
+        if let mode = node.compositing, mode != .group || !hasMaterial(node) {
             sr_context_set_blend_mode(context, Self.blend(mode))
             sr_context_begin_layer(context)
             layers += 1
@@ -451,6 +455,14 @@ final class KeptGlass {
         if node.glassBlend != nil { return true }
         if case .glass = node.content { return true }
         return node.children.contains(where: hasMaterial)
+    }
+    /// The shape of a material with other things on it, if it is cut to that shape or is the back of a group.
+    private func cardShape(_ node: RenderNode, isGroup: Bool = false) -> Path? {
+        guard node.opacity == 1, !node.clipsEvenOdd, node.mask == nil, node.transforms.isEmpty, node.blendMode == nil, node.compositing == nil || node.compositing == .group else { return nil }
+        if let clip = node.clip { return hasMaterial(node, filling: clip.boundingRect) ? clip : nil }
+        guard isGroup || node.compositing != nil else { return nil }
+        if case .shape(let path, .material, let drawing) = node.content, drawing.stroke == nil { return path }
+        return node.children.lazy.compactMap { child in self.cardShape(child, isGroup: true)?.offsetBy(dx: child.frame.minX, dy: child.frame.minY) }.first
     }
     /// Whether a material lies behind everything in this area, which is in the node's own coordinates.
     private func hasMaterial(_ node: RenderNode, filling area: CGRect) -> Bool {
