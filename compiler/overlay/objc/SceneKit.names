@@ -11,6 +11,7 @@ SCNAction
  move(to:duration:) moveTo:duration:
  moveBy(x:y:z:duration:) moveByX:y:z:duration:
  playAudio(_:waitForCompletion:) playAudioSource:waitForCompletion:
+ repeat(_:count:) repeatAction:count:
  repeatForever(_:) repeatActionForever:
  reversed() reversedAction
  rotate(by:around:duration:) rotateByAngle:aroundAxis:duration:
@@ -209,6 +210,7 @@ SCNPhysicsBody
  init(type:shape:) bodyWithType:shape:
  isAffectedByGravity affectedByGravity
  kinematic() kinematicBody
+ static() staticBody
  setResting(_:) setResting:
 SCNPhysicsConeTwistJoint
  init(body:frame:) jointWithBody:frame:

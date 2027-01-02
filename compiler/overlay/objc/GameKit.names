@@ -314,6 +314,7 @@ GKVoiceChatClient
  voiceChatService(_:send:toParticipantID:) voiceChatService:sendData:toParticipantID:
  voiceChatService(_:sendRealTime:toParticipantID:) voiceChatService:sendRealTimeData:toParticipantID:
 GKVoiceChatService
+ default() defaultVoiceChatService
  acceptCallID(_:) acceptCallID:error:
  denyCallID(_:) denyCallID:
  isInputMeteringEnabled inputMeteringEnabled

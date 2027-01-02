@@ -35,6 +35,7 @@ SKAction
  moveTo(y:duration:) moveToY:duration:
  perform(_:onTarget:) performSelector:onTarget:
  playSoundFileNamed(_:waitForCompletion:) playSoundFileNamed:waitForCompletion:
+ repeat(_:count:) repeatAction:count:
  repeatForever(_:) repeatActionForever:
  resize(byWidth:height:duration:) resizeByWidth:height:duration:
  resize(toHeight:duration:) resizeToHeight:duration:

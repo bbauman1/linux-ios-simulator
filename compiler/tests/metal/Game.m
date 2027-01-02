@@ -54,6 +54,9 @@ BOOL SIMSpaceKinds(void) {
     if ([[SCNNode node] getBoundingBoxMin:&low max:&high]) return NO;
     [rocket removeFromParentNode]; if (rocket.parentNode || space.rootNode.childNodes.count) return NO;
   }
+  // Names that Swift writes in backticks
+  if ([SCNPhysicsBody staticBody].type != SCNPhysicsBodyTypeStatic || [SCNAction repeatAction:[SCNAction waitForDuration:2] count:3].duration != 6) return NO;
+  if ([SKAction repeatAction:[SKAction waitForDuration:2] count:3].duration != 6) return NO;
   // Shapes from plain arrays, as older games make them
   SCNVector3 corners[] = {{0, 0, 0}, {2, 0, 0}, {0, 3, 0}}; uint16_t order[] = {0, 1, 2};
   SCNGeometrySource *source = [SCNGeometrySource geometrySourceWithVertices:corners count:3];
