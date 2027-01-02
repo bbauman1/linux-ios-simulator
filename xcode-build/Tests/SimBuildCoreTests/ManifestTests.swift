@@ -107,8 +107,9 @@ import Testing
         // swift-tools-version: 5.9
         import PackageDescription
         let package = Package(name: "P", targets: [
-            .target(name: "Low"), .target(name: "Middle", dependencies: ["Low"]), .target(name: "High", dependencies: ["Middle"]), .target(name: "Asks")])
+            .target(name: "Low"), .target(name: "Middle", dependencies: ["Low"]), .target(name: "High", dependencies: ["Middle"]), .target(name: "Asks"), .target(name: "Debugs")])
         """, to: folder + "/Package.swift")
+        try Files.writeIfChanged("#if DEBUG\nimport Darwin\n#endif\n", to: folder + "/Sources/Debugs/File.swift")
         try Files.writeIfChanged("#if canImport(Darwin)\nimport Darwin\n#endif\n", to: folder + "/Sources/Low/File.swift")
         try Files.writeIfChanged("import Darwin\n", to: folder + "/Sources/Middle/File.swift")
         try Files.writeIfChanged("let x = 1\n", to: folder + "/Sources/High/File.swift")
@@ -118,7 +119,7 @@ import Testing
         #expect(result.status == 0, "\(result.output)\(result.errors)")
         let users = Files.allFiles(folder + "/out/Intermediates").filter { $0.hasSuffix("arguments.rsp") && readText($0)?.contains("only-darwin") == true }
         // Asks uses the system by the C library's names, which Apple's Foundation brings along.
-        #expect(users.count == 3 && !users.contains { $0.contains("/Low") }, "\(users)")
+        #expect(users.count == 4 && !users.contains { $0.contains("/Low") }, "\(users)")
         #expect(!Files.allFiles(folder + "/out/Intermediates").contains { readText($0)?.contains("bare-slash") == true }, "packages ask for /regex/ themselves")
     }
 }
@@ -140,6 +141,7 @@ import Testing
         #expect(ToolSteps.rewriteSubmoduleImports("import MachO.dyld") == "import MachO     ")
         #expect(ToolSteps.rewriteSubmoduleImports("#if canImport(FoundationNetworking)\nimport FoundationNetworking\n#endif") == nil)
         #expect(ToolSteps.rewriteSubmoduleImports("#if canImport(FoundationNetworking)\nextension URLSession { struct AsyncBytes {} }\n#endif")?.hasPrefix("#if false ") == true)
+        #expect(ToolSteps.rewriteSubmoduleImports("internal import CoreImage.CIFilterBuiltins") == "public   import CoreImage                 ")
         #expect(ToolSteps.rewriteSubmoduleImports("import SceneKit.ModelIO") == "import SceneKit; import ModelIO")
         #expect(ToolSteps.writeKeyPaths("a(#keyPath(AVPlayerItem.status), #keyPath(AVPlayer.currentItem.duration), #keyPath(Model.name))")
                 == "a(\"status\", \"currentItem.duration\", #keyPath(Model.name))")

@@ -18,6 +18,18 @@ struct AlbumQuery: EntityQuery {
   case vivid, noir
   static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [.vivid: "Vivid", .noir: "Noir"]
 }
+@AppEntity(.generable) struct FlightSearch: TransientAppEntity {
+  static let typeDisplayRepresentation: TypeDisplayRepresentation = "Flight Search"
+  @Property(title: "Origin", description: "Code of the airport") var origin: String
+  init() {}
+  var displayRepresentation: DisplayRepresentation { "\(origin)" }
+}
+@AppIntent(.tool) struct FindFlights: AppIntent {
+  static let title: LocalizedStringResource = "Find Flights"
+  @Parameter(title: "Search", description: "The route") var search: FlightSearch
+  func perform() async throws -> some IntentResult { .result() }
+}
+@AppIntent([.tool], schema: .photos.openAlbum) struct OpenTripIntent: OpenIntent { var target: AlbumEntity; func perform() async throws -> some IntentResult { .result() } }
 @AppIntent(schema: .photos.openAlbum) struct OpenAlbumIntent: OpenIntent {
   var target: AlbumEntity
   @MainActor static var opened = ""
@@ -34,6 +46,8 @@ struct ShelfIntent: AppIntent {
   var filter: FilterType
   func perform() async throws -> some IntentResult & ReturnsValue<String> { .result(value: filter.rawValue) }
 }
+/// Its parameter has the name of what an intent is called.
+@AppIntent(.tool, schema: .journal.createEntry) struct LogMealIntent { var title: String?; var entryDate: Date?; func perform() async throws -> some IntentResult { .result() } }
 @AppEntity(.generable) struct Draft {
   @Property(title: "Name", description: "Such as eggs") var name: String
   @Property(title: "Amount") var amount: Double?
@@ -100,6 +114,7 @@ struct Recipes: EntityQuery { func entities(for ids: [Int]) async throws -> [Rec
     same(try await add.perform().value, "Eggs", "a tool takes a value that Siri writes")
     let rename = RenameIntent(); rename.title = "A"; same(try await rename.perform().value, "A", "a parameter called title"); same(RenameIntent.title.key, "Rename", "and the intent's own title")
     same(AppSchema(.photos.openAlbum as _AppSchemaIntent)._schema, "photos.openAlbum", "a schema knows its name")
+    check(FindFlights() as Any is any ToolIntent && OpenTripIntent.self as Any is any ToolIntent.Type && FlightSearch() as Any is any GenerableEntity && !(OpenAlbumIntent.self as Any is any ToolIntent.Type), "tools for Siri"); same(String(localized: LogMealIntent.title), "Log meal", "a parameter called title")
     finish("Schemas")
   }
 }

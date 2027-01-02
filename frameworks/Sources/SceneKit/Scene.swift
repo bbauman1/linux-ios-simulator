@@ -1,7 +1,10 @@
+import ModelIO
 public enum SCNFogKind: Sendable { case linear }
 
 open class SCNScene: NSObject {
   public let rootNode = SCNNode(), background = SCNMaterialProperty(), lightingEnvironment = SCNMaterialProperty()
+  /// Light from all sides for physically based surfaces of a scene without surroundings of its own, for RealityKit: overall, and how much more from the right, above and the front
+  public var _usualLight: SIMD4<Float>? { didSet { Changes.note() } }
   open var isPaused = false { didSet { Changes.note() } }
   open var wantsScreenSpaceReflection = false
   open var fogStartDistance: CGFloat = 0 { didSet { Changes.note() } }
@@ -14,7 +17,7 @@ open class SCNScene: NSObject {
   var identified: [String: NSObject] = [:]
   public override init() { super.init(); rootNode.owner = self }
   public required init?(coder: NSCoder) { nil }
-  /// Reads .scn, .dae and .obj files.
+  /// Reads .scn, .dae, .obj, .usdz, .usdc and .usda files.
   public convenience init?(named name: String) { self.init(named: name, inDirectory: nil, options: nil) }
   public convenience init?(named name: String, inDirectory directory: String?, options: [LoadingOption: Any]? = nil) {
     let full = (name as NSString).pathExtension.isEmpty ? name + ".scn" : name
@@ -22,6 +25,7 @@ open class SCNScene: NSObject {
     try? self.init(url: URL(fileURLWithPath: path))
   }
   public convenience init(url: URL, options: [LoadingOption: Any]? = nil) throws {
+    if _USDStage.reads(url.pathExtension) { let file = USDScene(try _USDStage(url: url)); self.init(); file.fill(self, options: options); return }
     guard url.pathExtension.lowercased() == "obj" else {
       // Apple's own format also hides behind .dae: Xcode turns models into it and keeps their names.
       let data = try Data(contentsOf: url)

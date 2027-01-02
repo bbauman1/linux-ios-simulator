@@ -123,8 +123,8 @@ public final class CHHapticEngine: @unchecked Sendable {
     public init() throws { throw CHHapticError(.notSupported) }
     public init(audioSession: AnyObject?) throws { throw CHHapticError(.notSupported) }
     public func start() throws { throw CHHapticError(.notSupported) }
-    public func start(completionHandler: (@Sendable (Error?) -> Void)? = nil) { completionHandler?(CHHapticError(.notSupported)) }
-    public func stop(completionHandler: (@Sendable (Error?) -> Void)? = nil) { completionHandler?(nil) }
+    @preconcurrency public func start(completionHandler: (@Sendable (Error?) -> Void)? = nil) { completionHandler?(CHHapticError(.notSupported)) }
+    @preconcurrency public func stop(completionHandler: (@Sendable (Error?) -> Void)? = nil) { completionHandler?(nil) }
     public func notifyWhenPlayersFinished(finishedHandler: @escaping (Error?) -> FinishedAction) { _ = finishedHandler(CHHapticError(.notSupported)) }
     public func makePlayer(with pattern: CHHapticPattern) throws -> any CHHapticPatternPlayer { throw CHHapticError(.notSupported) }
     public func makeAdvancedPlayer(with pattern: CHHapticPattern) throws -> any CHHapticAdvancedPatternPlayer { throw CHHapticError(.notSupported) }

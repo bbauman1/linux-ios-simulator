@@ -66,7 +66,7 @@ private final class Watch: @unchecked Sendable {
   private var timer: Timer?
   init(_ look: @escaping () -> Bool) {
     nonisolated(unsafe) let look = look
-    let timer = Timer(timeInterval: 0.01, repeats: true) { if look() { $0.invalidate() } }
+    let timer = Timer(fire: Date(timeIntervalSinceNow: 0.01), interval: 0.01, repeats: true) { if look() { $0.invalidate() } }
     RunLoop.current.add(timer, forMode: .default)
     self.timer = timer
   }

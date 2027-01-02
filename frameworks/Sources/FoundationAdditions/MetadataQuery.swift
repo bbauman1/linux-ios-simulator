@@ -1,7 +1,7 @@
 import Foundation
 
-// Searches for files by what is known about them. There is no iCloud here, so searches of its folders end without results.
-// Folders that an app names itself are searched.
+// Searches for files by what is known about them. Folders that an app names itself are searched,
+// and with SIM_ICLOUD those that stand in for iCloud Drive. A search goes on until it is stopped, and tells what came, went or changed.
 
 extension Notification.Name {
   public static let NSMetadataQueryDidStartGathering = Self("NSMetadataQueryDidStartGatheringNotification"), NSMetadataQueryGatheringProgress = Self("NSMetadataQueryGatheringProgressNotification")
@@ -29,10 +29,16 @@ open class NSMetadataItem: NSObject, @unchecked Sendable {
   let all: [String: Any]
   public init?(url: URL) {
     guard let facts = try? FileManager.default.attributesOfItem(atPath: url.path) else { return nil }
-    var all: [String: Any] = [NSMetadataItemURLKey: url as NSURL, NSMetadataItemPathKey: url.path, NSMetadataItemFSNameKey: url.lastPathComponent, NSMetadataItemDisplayNameKey: url.deletingPathExtension().lastPathComponent, NSMetadataItemIsUbiquitousKey: false]
+    var all: [String: Any] = [NSMetadataItemURLKey: url as NSURL, NSMetadataItemPathKey: url.path, NSMetadataItemFSNameKey: url.lastPathComponent, NSMetadataItemDisplayNameKey: url.deletingPathExtension().lastPathComponent, NSMetadataItemIsUbiquitousKey: _CloudFiles.holds(url)]
     all[NSMetadataItemFSSizeKey] = facts[.size]
     all[NSMetadataItemFSCreationDateKey] = facts[.creationDate] ?? facts[.modificationDate]
     all[NSMetadataItemFSContentChangeDateKey] = facts[.modificationDate]
+    if _CloudFiles.holds(url) {  // always here, and never on its way
+      all[NSMetadataUbiquitousItemDownloadingStatusKey] = NSMetadataUbiquitousItemDownloadingStatusCurrent
+      for key in [NSMetadataUbiquitousItemIsUploadedKey] { all[key] = true }
+      for key in [NSMetadataUbiquitousItemIsDownloadingKey, NSMetadataUbiquitousItemIsUploadingKey, NSMetadataUbiquitousItemHasUnresolvedConflictsKey, NSMetadataUbiquitousItemIsSharedKey] { all[key] = false }
+      for key in [NSMetadataUbiquitousItemPercentDownloadedKey, NSMetadataUbiquitousItemPercentUploadedKey] { all[key] = 100.0 }
+    }
     self.all = all
   }
   open func value(forAttribute key: String) -> Any? { all[key] }
@@ -55,7 +61,7 @@ open class NSMetadataQuery: NSObject, @unchecked Sendable {
   open var notificationBatchingInterval: TimeInterval = 1, searchScopes: [Any] = [], searchItems: [Any]?, operationQueue: OperationQueue?
   open private(set) var isStarted = false, isGathering = false, isStopped = false
   open private(set) var results: [Any] = []
-  private var turn = 0
+  private var turn = 0, raw: [NSMetadataItem] = []
   public override init() { super.init() }
 
   @discardableResult open func start() -> Bool {
@@ -66,17 +72,39 @@ open class NSMetadataQuery: NSObject, @unchecked Sendable {
     tell(.NSMetadataQueryDidStartGathering)
     let search: @Sendable () -> Void = { [weak self] in
       guard let self, isStarted, turn == mine else { return }
-      results = find().map { self.delegate?.metadataQuery(self, replacementObjectForResultObject: $0) ?? $0 }
+      raw = find()
+      results = raw.map { self.delegate?.metadataQuery(self, replacementObjectForResultObject: $0) ?? $0 }
       isGathering = false
       tell(.NSMetadataQueryDidFinishGathering)
+      look(mine)
     }
     if let operationQueue { operationQueue.addOperation(search) } else { DispatchQueue.main.async(execute: search) }
     return true
   }
   open func stop() { (isStarted, isGathering, isStopped) = (false, false, true) }
-  /// The results only change when the search starts again.
-  open func disableUpdates() {}
-  open func enableUpdates() {}
+  private var paused = 0
+  open func disableUpdates() { paused += 1 }
+  open func enableUpdates() { paused = max(0, paused - 1) }
+  /// Looks again from time to time, and tells what came, went or changed.
+  private func look(_ mine: Int) {
+    let again: @Sendable () -> Void = { [weak self] in
+      guard let self, isStarted, turn == mine else { return }
+      if paused == 0 {
+        func path(_ o: Any) -> String { (o as? NSMetadataItem)?.value(forAttribute: NSMetadataItemPathKey) as? String ?? "" }
+        func date(_ o: Any) -> Date? { (o as? NSMetadataItem)?.value(forAttribute: NSMetadataItemFSContentChangeDateKey) as? Date }
+        let now = find(), old = Dictionary(raw.map { (path($0), $0) }, uniquingKeysWith: { $1 }), paths = Set(now.map { path($0) })
+        let added = now.filter { old[path($0)] == nil }, changed = now.filter { item in old[path(item)].map { date($0) != date(item) } ?? false }, removed = raw.filter { !paths.contains(path($0)) }
+        if !(added.isEmpty && changed.isEmpty && removed.isEmpty) {
+          raw = now
+          results = now.map { self.delegate?.metadataQuery(self, replacementObjectForResultObject: $0) ?? $0 }
+          NotificationCenter.default.post(name: .NSMetadataQueryDidUpdate, object: self, userInfo: [NSMetadataQueryUpdateAddedItemsKey: added, NSMetadataQueryUpdateChangedItemsKey: changed, NSMetadataQueryUpdateRemovedItemsKey: removed])
+        }
+      }
+      look(mine)
+    }
+    let wait = DispatchTime.now() + max(0.5, notificationBatchingInterval), queue = operationQueue
+    DispatchQueue.main.asyncAfter(deadline: wait) { if let queue { queue.addOperation(again) } else { again() } }
+  }
   open var resultCount: Int { results.count }
   open func result(at index: Int) -> Any { results[index] }
   open func index(ofResult result: Any) -> Int { results.firstIndex { ($0 as AnyObject) === (result as AnyObject) } ?? NSNotFound }
@@ -91,6 +119,16 @@ open class NSMetadataQuery: NSObject, @unchecked Sendable {
   private func find() -> [NSMetadataItem] {
     var found: [NSMetadataItem] = []
     for scope in searchScopes {
+      if let name = scope as? String, name == NSMetadataQueryUbiquitousDocumentsScope || name == NSMetadataQueryUbiquitousDataScope {
+        for box in _CloudFiles.containers {  // what is in its Documents, or everything else
+          let documents = box.appendingPathComponent("Documents").standardizedFileURL.path
+          for case let file as URL in FileManager.default.enumerator(at: box, includingPropertiesForKeys: nil) ?? .init() {
+            let path = file.standardizedFileURL.path
+            if path != documents, path.hasPrefix(documents + "/") == (name == NSMetadataQueryUbiquitousDocumentsScope), let item = NSMetadataItem(url: file) { found.append(item) }
+          }
+        }
+        continue
+      }
       guard let folder = scope as? URL ?? (scope as? NSURL).map({ $0 as URL }) ?? (scope as? String).flatMap({ $0.hasPrefix("/") ? URL(fileURLWithPath: $0) : nil }) else { continue }
       for case let file as URL in FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil) ?? .init() { if let item = NSMetadataItem(url: file) { found.append(item) } }
     }
@@ -108,7 +146,7 @@ public struct URLUbiquitousItemDownloadingStatus: RawRepresentable, Hashable, Se
   public static let notDownloaded = Self(rawValue: "NSURLUbiquitousItemDownloadingStatusNotDownloaded")
 }
 extension URLResourceValues {
-  /// Nothing of a file is in iCloud.
+  /// The address isn't known here, so a file in iCloud has this from NSMetadataItem only.
   public var ubiquitousItemDownloadingStatus: URLUbiquitousItemDownloadingStatus? { nil }
   public var ubiquitousItemIsShared: Bool? { nil }
 }

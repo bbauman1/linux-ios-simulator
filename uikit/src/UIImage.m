@@ -81,6 +81,7 @@ UIImage *SIMAppIcon(void) {
 - (id)copyWithZone:(NSZone *)z { return self; }
 @end
 @implementation UIImageSymbolConfiguration { @package CGFloat _size; UIImageSymbolWeight _weight; UIImageSymbolScale _scale; NSArray<UIColor *> *_colors; }  // colours: front layer first
++ (UIImageSymbolConfiguration *)unspecifiedConfiguration { return [UIImageSymbolConfiguration new]; }
 + (instancetype)configurationWithPointSize:(CGFloat)p { return [self configurationWithPointSize:p weight:0]; }
 + (instancetype)configurationWithPointSize:(CGFloat)p weight:(UIImageSymbolWeight)w { return [self configurationWithPointSize:p weight:w scale:0]; }
 + (instancetype)configurationWithPointSize:(CGFloat)p weight:(UIImageSymbolWeight)w scale:(UIImageSymbolScale)s {
@@ -398,6 +399,7 @@ static SimSymbolMatch Find(NSString *n, double size, NSInteger weight, NSInteger
 + (UIImage *)checkmarkImage { return [self systemImageNamed:@"checkmark"]; }
 + (UIImage *)strokedCheckmarkImage { return [self systemImageNamed:@"checkmark.circle"]; }
 - (UIImageConfiguration *)configuration { return _config; }
+- (UIImageSymbolConfiguration *)symbolConfiguration { return _config ?: _symbol ? UIImageSymbolConfiguration.unspecifiedConfiguration : nil; }
 - (UIImage *)imageByApplyingSymbolConfiguration:(UIImageSymbolConfiguration *)c {
   if (!_symbol) return self;
   UIImage *i = [self simSymbolWithConfiguration:_config ? [_config configurationByApplyingConfiguration:c] : c];
@@ -661,7 +663,11 @@ SIMCGContext *SIMImageContext(size_t w, size_t h, double k, BOOL opaque);  // CG
   return self;
 }
 - (CGContextRef)CGContext { return _c.ref; }
-- (UIImage *)currentImage { return [[UIImage alloc] initTaking:sr_context_copy_image(_c->_c)]; }
+- (UIImage *)currentImage {
+  UIImage *i = [[UIImage alloc] initTaking:sr_context_copy_image(_c->_c)]; SIMCGImage *g = (__bridge SIMCGImage *)(void *)i.CGImage;
+  if (g) { g->_drawn = YES; g->_opaque = [(UIGraphicsImageRendererFormat *)self.format opaque]; }
+  return i;
+}
 @end
 
 @implementation UIGraphicsImageRenderer { CGRect _bounds; }

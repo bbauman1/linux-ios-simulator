@@ -203,8 +203,8 @@ func noise(_ x: Int, _ y: Int, _ c: UInt32) -> Float {
 }
 
 func addMeasures(_ all: inout [String: Recipe]) {
-  let part: [String: Any] = [kCIInputExtentKey: CIVector(x: 0, y: 0, z: 640, w: 80)]
-  func pixels(_ f: CIFilter) -> [SIMD4<Float>] { guard let image = f.image() else { return [] }; let r = f.rect(kCIInputExtentKey).intersection(image.extent); return r.isNull || r.isEmpty ? [] : image.render(Area(r)).data }
+  let part: [String: Any] = [kCIInputExtentKey: CIVector(x: 0, y: 0, z: 0, w: 0)]
+  func pixels(_ f: CIFilter) -> [SIMD4<Float>] { guard let image = f.image() else { return [] }; let r = f.part(of: image); return r.isNull || r.isEmpty ? [] : image.render(Area(r)).data }
   /// A picture `width` pixels wide and one high, counted once when it is first drawn
   func row(_ width: Int, _ make: @escaping () -> [SIMD4<Float>]) -> CIImage {
     let made = Cache(make); return CIImage(CGRect(x: 0, y: 0, width: width, height: 1)) { let row = made.value; return Pixels($0) { x, y in y == 0 && row.indices.contains(x) ? row[x] : .zero } }
@@ -228,7 +228,7 @@ func addMeasures(_ all: inout [String: Recipe]) {
   all["CIAreaLogarithmicHistogram"] = histogram(["inputCount": 64, kCIInputScaleKey: 1, "inputMinimumStop": -10, "inputMaximumStop": 4]) { f in let a = f.number("inputMinimumStop"), b = max(f.number("inputMaximumStop"), a + 0.001); return { $0 <= 0 ? 0 : (log2f($0) - a) / (b - a) } }
   func means(_ rows: Bool) -> Recipe {
     Recipe(part) { f in
-      guard let image = f.image() else { return nil }; let r = f.rect(kCIInputExtentKey).intersection(image.extent); if r.isNull || r.isEmpty || r.isInfinite { return nil }
+      guard let image = f.image() else { return nil }; let r = f.part(of: image); if r.isNull || r.isEmpty || r.isInfinite { return nil }
       let area = Area(r), n = rows ? area.height : area.width, made = Cache { () -> [SIMD4<Float>] in
         let all = image.render(area); var out = [SIMD4<Float>](repeating: .zero, count: n); for y in 0..<area.height { for x in 0..<area.width { out[rows ? y : x] += all.data[y * area.width + x] } }; return out.map { $0 / Float(rows ? area.width : area.height) }
       }

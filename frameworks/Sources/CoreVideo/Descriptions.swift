@@ -35,7 +35,7 @@ public struct CVPixelFormatDescription: Sendable {
   public struct PixelLayout: Sendable {
     public var blockSize: CVImageSize, bitsPerBlock: Int, bitsPerComponent: Int?, blockAlignment: Dimensions, subsampling: Dimensions, blackBlock: Data?
     public var fillExtendedPixels: (@Sendable (inout CVMutablePixelBuffer) -> Void)?, cgBitmapInfo: CGBitmapInfo?
-    public init(blockSize: CVImageSize = .init(width: 1, height: 1), bitsPerBlock: Int, bitsPerComponent: Int? = nil, blockAlignment: Dimensions = .init(horizontal: 1, vertical: 1), subsampling: Dimensions = .init(horizontal: 1, vertical: 1), blackBlock: Data? = nil, fillExtendedPixels: (@Sendable (inout CVMutablePixelBuffer) -> Void)? = nil, cgBitmapInfo: CGBitmapInfo? = nil) {
+    @preconcurrency public init(blockSize: CVImageSize = .init(width: 1, height: 1), bitsPerBlock: Int, bitsPerComponent: Int? = nil, blockAlignment: Dimensions = .init(horizontal: 1, vertical: 1), subsampling: Dimensions = .init(horizontal: 1, vertical: 1), blackBlock: Data? = nil, fillExtendedPixels: (@Sendable (inout CVMutablePixelBuffer) -> Void)? = nil, cgBitmapInfo: CGBitmapInfo? = nil) {
       (self.blockSize, self.bitsPerBlock, self.bitsPerComponent, self.blockAlignment, self.subsampling, self.blackBlock, self.fillExtendedPixels, self.cgBitmapInfo) = (blockSize, bitsPerBlock, bitsPerComponent, blockAlignment, subsampling, blackBlock, fillExtendedPixels, cgBitmapInfo)
     }
   }

@@ -262,48 +262,37 @@ public func CFBundlePreflightExecutable(_ a: CFBundle!, _ b: UnsafeMutablePointe
 public func CFBundleUnloadExecutable(_ a: CFBundle!) { _CFBundleUnloadExecutable(a?.raw) }
 @_silgen_name("CFCalendarGetTypeID") private func _CFCalendarGetTypeID() -> CFTypeID
 public func CFCalendarGetTypeID() -> CFTypeID { _CFCalendarGetTypeID() }
-@_silgen_name("CFCharacterSetAddCharactersInRange") private func _CFCharacterSetAddCharactersInRange(_ a: CFMutableCharacterSet?, _ b: CFRange)
-public func CFCharacterSetAddCharactersInRange(_ a: CFMutableCharacterSet!, _ b: CFRange) { _CFCharacterSetAddCharactersInRange(a, b) }
-@_silgen_name("CFCharacterSetAddCharactersInString") private func _CFCharacterSetAddCharactersInString(_ a: CFMutableCharacterSet?, _ b: CFString?)
-public func CFCharacterSetAddCharactersInString(_ a: CFMutableCharacterSet!, _ b: CFString!) { _CFCharacterSetAddCharactersInString(a, b) }
+public func CFCharacterSetAddCharactersInRange(_ a: CFMutableCharacterSet!, _ b: CFRange) { a.addCharacters(in: NSRange(location: b.location, length: b.length)) }
+public func CFCharacterSetAddCharactersInString(_ a: CFMutableCharacterSet!, _ b: CFString!) { a.addCharacters(in: b as String) }
 @_silgen_name("CFCharacterSetCreateBitmapRepresentation") private func _CFCharacterSetCreateBitmapRepresentation(_ a: UnsafeRawPointer?, _ b: CFCharacterSet?) -> UnsafeRawPointer?
 public func CFCharacterSetCreateBitmapRepresentation(_ a: CFAllocator!, _ b: CFCharacterSet!) -> CFData! { taken(_CFCharacterSetCreateBitmapRepresentation(plain(a), b)) }
 @_silgen_name("CFCharacterSetCreateCopy") private func _CFCharacterSetCreateCopy(_ a: UnsafeRawPointer?, _ b: CFCharacterSet?) -> UnsafeRawPointer?
 public func CFCharacterSetCreateCopy(_ a: CFAllocator!, _ b: CFCharacterSet!) -> CFCharacterSet! { taken(_CFCharacterSetCreateCopy(plain(a), b)) }
-@_silgen_name("CFCharacterSetCreateInvertedSet") private func _CFCharacterSetCreateInvertedSet(_ a: UnsafeRawPointer?, _ b: CFCharacterSet?) -> UnsafeRawPointer?
-public func CFCharacterSetCreateInvertedSet(_ a: CFAllocator!, _ b: CFCharacterSet!) -> CFCharacterSet! { taken(_CFCharacterSetCreateInvertedSet(plain(a), b)) }
-@_silgen_name("CFCharacterSetCreateMutable") private func _CFCharacterSetCreateMutable(_ a: UnsafeRawPointer?) -> UnsafeRawPointer?
-public func CFCharacterSetCreateMutable(_ a: CFAllocator!) -> CFMutableCharacterSet! { taken(_CFCharacterSetCreateMutable(plain(a))) }
-@_silgen_name("CFCharacterSetCreateMutableCopy") private func _CFCharacterSetCreateMutableCopy(_ a: UnsafeRawPointer?, _ b: CFCharacterSet?) -> UnsafeRawPointer?
-public func CFCharacterSetCreateMutableCopy(_ a: CFAllocator!, _ b: CFCharacterSet!) -> CFMutableCharacterSet! { taken(_CFCharacterSetCreateMutableCopy(plain(a), b)) }
+public func CFCharacterSetCreateInvertedSet(_ a: CFAllocator!, _ b: CFCharacterSet!) -> CFCharacterSet! { b.inverted as NSCharacterSet }
+public func CFCharacterSetCreateMutable(_ a: CFAllocator!) -> CFMutableCharacterSet! { NSMutableCharacterSet() }
+public func CFCharacterSetCreateMutableCopy(_ a: CFAllocator!, _ b: CFCharacterSet!) -> CFMutableCharacterSet! { (b.mutableCopy() as! NSMutableCharacterSet) }
 @_silgen_name("CFCharacterSetCreateWithBitmapRepresentation") private func _CFCharacterSetCreateWithBitmapRepresentation(_ a: UnsafeRawPointer?, _ b: CFData?) -> UnsafeRawPointer?
 public func CFCharacterSetCreateWithBitmapRepresentation(_ a: CFAllocator!, _ b: CFData!) -> CFCharacterSet! { taken(_CFCharacterSetCreateWithBitmapRepresentation(plain(a), b)) }
 @_silgen_name("CFCharacterSetCreateWithCharactersInRange") private func _CFCharacterSetCreateWithCharactersInRange(_ a: UnsafeRawPointer?, _ b: CFRange) -> UnsafeRawPointer?
 public func CFCharacterSetCreateWithCharactersInRange(_ a: CFAllocator!, _ b: CFRange) -> CFCharacterSet! { taken(_CFCharacterSetCreateWithCharactersInRange(plain(a), b)) }
-@_silgen_name("CFCharacterSetCreateWithCharactersInString") private func _CFCharacterSetCreateWithCharactersInString(_ a: UnsafeRawPointer?, _ b: CFString?) -> UnsafeRawPointer?
-public func CFCharacterSetCreateWithCharactersInString(_ a: CFAllocator!, _ b: CFString!) -> CFCharacterSet! { taken(_CFCharacterSetCreateWithCharactersInString(plain(a), b)) }
+public func CFCharacterSetCreateWithCharactersInString(_ a: CFAllocator!, _ b: CFString!) -> CFCharacterSet! { CharacterSet(charactersIn: b as String) as NSCharacterSet }
 @_silgen_name("CFCharacterSetGetPredefined") private func _CFCharacterSetGetPredefined(_ a: Int) -> UnsafeRawPointer?
 public func CFCharacterSetGetPredefined(_ a: CFCharacterSetPredefinedSet) -> CFCharacterSet! { borrowed(_CFCharacterSetGetPredefined(a.rawValue)) }
 @_silgen_name("CFCharacterSetGetTypeID") private func _CFCharacterSetGetTypeID() -> CFTypeID
 public func CFCharacterSetGetTypeID() -> CFTypeID { _CFCharacterSetGetTypeID() }
 @_silgen_name("CFCharacterSetHasMemberInPlane") private func _CFCharacterSetHasMemberInPlane(_ a: CFCharacterSet?, _ b: CFIndex) -> UInt8
 @discardableResult public func CFCharacterSetHasMemberInPlane(_ a: CFCharacterSet!, _ b: CFIndex) -> Bool { _CFCharacterSetHasMemberInPlane(a, b) != 0 }
-@_silgen_name("CFCharacterSetIntersect") private func _CFCharacterSetIntersect(_ a: CFMutableCharacterSet?, _ b: CFCharacterSet?)
-public func CFCharacterSetIntersect(_ a: CFMutableCharacterSet!, _ b: CFCharacterSet!) { _CFCharacterSetIntersect(a, b) }
-@_silgen_name("CFCharacterSetInvert") private func _CFCharacterSetInvert(_ a: CFMutableCharacterSet?)
-public func CFCharacterSetInvert(_ a: CFMutableCharacterSet!) { _CFCharacterSetInvert(a) }
+public func CFCharacterSetIntersect(_ a: CFMutableCharacterSet!, _ b: CFCharacterSet!) { a.formIntersection(with: b as CharacterSet) }
+public func CFCharacterSetInvert(_ a: CFMutableCharacterSet!) { a.invert() }
 @_silgen_name("CFCharacterSetIsCharacterMember") private func _CFCharacterSetIsCharacterMember(_ a: CFCharacterSet?, _ b: UniChar) -> UInt8
 @discardableResult public func CFCharacterSetIsCharacterMember(_ a: CFCharacterSet!, _ b: UniChar) -> Bool { _CFCharacterSetIsCharacterMember(a, b) != 0 }
 @_silgen_name("CFCharacterSetIsLongCharacterMember") private func _CFCharacterSetIsLongCharacterMember(_ a: CFCharacterSet?, _ b: UTF32Char) -> UInt8
 @discardableResult public func CFCharacterSetIsLongCharacterMember(_ a: CFCharacterSet!, _ b: UTF32Char) -> Bool { _CFCharacterSetIsLongCharacterMember(a, b) != 0 }
 @_silgen_name("CFCharacterSetIsSupersetOfSet") private func _CFCharacterSetIsSupersetOfSet(_ a: CFCharacterSet?, _ b: CFCharacterSet?) -> UInt8
 @discardableResult public func CFCharacterSetIsSupersetOfSet(_ a: CFCharacterSet!, _ b: CFCharacterSet!) -> Bool { _CFCharacterSetIsSupersetOfSet(a, b) != 0 }
-@_silgen_name("CFCharacterSetRemoveCharactersInRange") private func _CFCharacterSetRemoveCharactersInRange(_ a: CFMutableCharacterSet?, _ b: CFRange)
-public func CFCharacterSetRemoveCharactersInRange(_ a: CFMutableCharacterSet!, _ b: CFRange) { _CFCharacterSetRemoveCharactersInRange(a, b) }
-@_silgen_name("CFCharacterSetRemoveCharactersInString") private func _CFCharacterSetRemoveCharactersInString(_ a: CFMutableCharacterSet?, _ b: CFString?)
-public func CFCharacterSetRemoveCharactersInString(_ a: CFMutableCharacterSet!, _ b: CFString!) { _CFCharacterSetRemoveCharactersInString(a, b) }
-@_silgen_name("CFCharacterSetUnion") private func _CFCharacterSetUnion(_ a: CFMutableCharacterSet?, _ b: CFCharacterSet?)
-public func CFCharacterSetUnion(_ a: CFMutableCharacterSet!, _ b: CFCharacterSet!) { _CFCharacterSetUnion(a, b) }
+public func CFCharacterSetRemoveCharactersInRange(_ a: CFMutableCharacterSet!, _ b: CFRange) { a.removeCharacters(in: NSRange(location: b.location, length: b.length)) }
+public func CFCharacterSetRemoveCharactersInString(_ a: CFMutableCharacterSet!, _ b: CFString!) { a.removeCharacters(in: b as String) }
+public func CFCharacterSetUnion(_ a: CFMutableCharacterSet!, _ b: CFCharacterSet!) { a.formUnion(with: b as CharacterSet) }
 @_silgen_name("CFCopyHomeDirectoryURL") private func _CFCopyHomeDirectoryURL() -> UnsafeRawPointer?
 public func CFCopyHomeDirectoryURL() -> CFURL! { taken(_CFCopyHomeDirectoryURL()) }
 @_silgen_name("CFCopyTypeIDDescription") private func _CFCopyTypeIDDescription(_ a: CFTypeID) -> UnsafeRawPointer?

@@ -139,7 +139,7 @@ open class CSSearchableIndex: NSObject, @unchecked Sendable {
   open func deleteAllSearchableItems() async throws { await withCheckedContinuation { c in deleteAllSearchableItems { _ in c.resume() } } }
 
   open func beginBatch() { queue.sync { batch = [] } }
-  open func endBatch(withClientState clientState: Data, completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) {
+  @preconcurrency open func endBatch(withClientState clientState: Data, completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) {
     queue.async { [self] in
       let changes = batch ?? []
       batch = nil
@@ -147,7 +147,7 @@ open class CSSearchableIndex: NSObject, @unchecked Sendable {
       completionHandler?(nil)
     }
   }
-  open func fetchLastClientState(completionHandler: @escaping @Sendable (Data?, (any Error)?) -> Void) {
+  @preconcurrency open func fetchLastClientState(completionHandler: @escaping @Sendable (Data?, (any Error)?) -> Void) {
     queue.async { [self] in completionHandler(shelf.change({ _, state in state }, saves: false), nil) }
   }
   func all() -> [Entry] { queue.sync { shelf.change({ entries, _ in entries.values.filter { $0.expires > Date() }.sorted { $0.id < $1.id } }, saves: false) } }
