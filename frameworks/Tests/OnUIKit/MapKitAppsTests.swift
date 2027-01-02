@@ -109,6 +109,13 @@ func picture(_ done: @escaping (UIImage?) -> Void) {
   setenv("SIM_LOCATION", "41.9,12.5", 1); let manager = CLLocationManager(); manager.requestWhenInUseAuthorization()
   var me: CLLocation?; let host = UIHostingController(rootView: Me { me = $0 }); window.rootViewController = host; host.view.layoutIfNeeded(); soon("the device's place") { host.view.setNeedsLayout(); window.layoutIfNeeded(); return me != nil }; check(abs((me?.coordinate.latitude ?? 0) - 41.9) < 1e-6, "where it is")
   let page = UIHostingController(rootView: Page()); window.rootViewController = page; page.view.layoutIfNeeded(); check(page.view.bounds.width == 300, "a page")
+  // Packages write a shape that may fail to be made with `try?`.
+  struct Cell: MapContent {
+    let corners: () throws -> [CLLocationCoordinate2D]
+    var body: some MapContent { try? MapPolygon(coordinates: corners()) }
+  }
+  check(Cell { [.init(latitude: 1, longitude: 1), .init(latitude: 1, longitude: 2), .init(latitude: 2, longitude: 1)] }._marks.count == 1, "a shape that was made")
+  check(Cell { throw CancellationError() }._marks.isEmpty, "a shape that wasn't")
   finish("MapKitAppsTests")
  }
 }

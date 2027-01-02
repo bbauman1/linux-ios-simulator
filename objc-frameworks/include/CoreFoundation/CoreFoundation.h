@@ -171,8 +171,15 @@ typedef CF_ENUM(CFIndex, CFStringEncodings) {
   kCFStringEncodingShiftJIS = 0x0A01, kCFStringEncodingKOI8_R = 0x0A02, kCFStringEncodingBig5 = 0x0A03, kCFStringEncodingHZ_GB_2312 = 0x0A05, kCFStringEncodingBig5_HKSCS_1999 = 0x0A06, kCFStringEncodingKOI8_U = 0x0A08,
 };
 #endif
-typedef CF_OPTIONS(CFOptionFlags, CFStringCompareFlags) { kCFCompareCaseInsensitive = 1, kCFCompareBackwards = 4, kCFCompareNumerically = 64 };
-#if __has_feature(objc_arc)
+typedef CF_OPTIONS(CFOptionFlags, CFStringCompareFlags) {
+  kCFCompareCaseInsensitive = 1, kCFCompareBackwards = 4, kCFCompareAnchored = 8, kCFCompareNonliteral = 16, kCFCompareLocalized = 32, kCFCompareNumerically = 64,
+  kCFCompareDiacriticInsensitive = 128, kCFCompareWidthInsensitive = 256, kCFCompareForcedOrdering = 512,
+};
+#ifndef __OBJC__
+/// The same object for the same text, which stays.
+CF_EXPORT CFStringRef __CFStringMakeConstantString(const char *s);
+#define CFSTR(s) __CFStringMakeConstantString("" s "")
+#elif __has_feature(objc_arc)
 #define CFSTR(s) ((__bridge CFStringRef)@"" s)
 #else
 #define CFSTR(s) ((CFStringRef)@"" s)
@@ -180,6 +187,12 @@ typedef CF_OPTIONS(CFOptionFlags, CFStringCompareFlags) { kCFCompareCaseInsensit
 CF_EXPORT CFTypeID CFStringGetTypeID(void);
 CF_EXPORT CFStringRef CFStringCreateWithCString(CFAllocatorRef a, const char *s, CFStringEncoding e) CF_RETURNS_RETAINED;
 CF_EXPORT CFStringRef CFStringCreateWithBytes(CFAllocatorRef a, const UInt8 *bytes, CFIndex n, CFStringEncoding e, Boolean hasBOM) CF_RETURNS_RETAINED;
+/// Copies the bytes, and then frees them when `free` is an allocator that frees.
+CF_EXPORT CFStringRef CFStringCreateWithBytesNoCopy(CFAllocatorRef a, const UInt8 *bytes, CFIndex n, CFStringEncoding e, Boolean hasBOM, CFAllocatorRef free) CF_RETURNS_RETAINED;
+CF_EXPORT CFStringRef CFStringCreateWithCStringNoCopy(CFAllocatorRef a, const char *s, CFStringEncoding e, CFAllocatorRef free) CF_RETURNS_RETAINED;
+CF_EXPORT CFStringRef CFStringCreateWithFormat(CFAllocatorRef a, CFDictionaryRef options, CFStringRef format, ...) CF_RETURNS_RETAINED;
+CF_EXPORT CFIndex CFStringGetMaximumSizeForEncoding(CFIndex length, CFStringEncoding e);
+CF_EXPORT CFRange CFStringFind(CFStringRef s, CFStringRef what, CFStringCompareFlags flags);
 CF_EXPORT CFStringRef CFStringCreateCopy(CFAllocatorRef a, CFStringRef s) CF_RETURNS_RETAINED;
 CF_EXPORT CFIndex CFStringGetLength(CFStringRef s);
 CF_EXPORT UniChar CFStringGetCharacterAtIndex(CFStringRef s, CFIndex i);
@@ -218,6 +231,7 @@ typedef struct {
 CF_EXPORT CFAllocatorRef CFAllocatorCreate(CFAllocatorRef a, CFAllocatorContext *c) CF_RETURNS_RETAINED;
 CF_EXPORT CFAllocatorRef CFAllocatorGetDefault(void);
 CF_EXPORT CFIndex CFErrorGetCode(CFErrorRef e);
+CF_EXPORT CFStringRef CFErrorCopyDescription(CFErrorRef e) CF_RETURNS_RETAINED;
 CF_EXPORT void CFAllocatorGetContext(CFAllocatorRef a, CFAllocatorContext *c);
 
 /// Members must be objects. A CFArray's own `retain` callback is used when it is created. The other callbacks are ignored: collections
@@ -258,6 +272,8 @@ CF_EXPORT CFIndex CFDictionaryGetCount(CFDictionaryRef d);
 CF_EXPORT const void *CFDictionaryGetValue(CFDictionaryRef d, const void *key);
 CF_EXPORT Boolean CFDictionaryContainsKey(CFDictionaryRef d, const void *key);
 CF_EXPORT void CFDictionarySetValue(CFMutableDictionaryRef d, const void *key, const void *value);
+/// Leaves a value that is there already.
+CF_EXPORT void CFDictionaryAddValue(CFMutableDictionaryRef d, const void *key, const void *value);
 CF_EXPORT void CFDictionaryRemoveValue(CFMutableDictionaryRef d, const void *key);
 
 typedef CF_ENUM(CFIndex, CFNumberType) {
@@ -302,6 +318,8 @@ CF_EXPORT CFRunLoopRunResult CFRunLoopRunInMode(CFRunLoopMode mode, double secon
 CF_EXPORT void CFRunLoopStop(CFRunLoopRef loop);
 CF_EXPORT CFRunLoopRef CFRunLoopGetMain(void);
 CF_EXPORT CFRunLoopRef CFRunLoopGetCurrent(void);
+/// The mode that it runs in, or NULL.
+CF_EXPORT CFRunLoopMode CFRunLoopCopyCurrentMode(CFRunLoopRef r) CF_RETURNS_RETAINED;
 CF_EXPORT void CFRunLoopWakeUp(CFRunLoopRef r);
 /// Adds a timer from any thread.
 typedef void (*CFRunLoopTimerCallBack)(CFRunLoopTimerRef timer, void *info);

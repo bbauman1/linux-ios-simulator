@@ -61,7 +61,7 @@ func near(_ a: [UInt8], _ b: [UInt8], _ by: Int) -> Bool { a.count == b.count &&
     same(CMSampleBufferCreateReadyWithImageBuffer(allocator: nil, imageBuffer: b, formatDescription: format!, sampleTiming: &timing, sampleBufferOut: &sample), kCMSampleBufferError_InvalidMediaFormat, "another size")
 
     // JPEG video there and back, and codecs that are not here
-    var coder: VTCompressionSession?; same(VTCompressionSessionCreate(allocator: nil, width: 16, height: 8, codecType: kCMVideoCodecType_H264, encoderSpecification: nil, imageBufferAttributes: nil, compressedDataAllocator: nil, outputCallback: nil, refcon: nil, compressionSessionOut: &coder), kVTCouldNotFindVideoEncoderErr, "no H.264")
+    var coder: VTCompressionSession?; same(VTCompressionSessionCreate(allocator: nil, width: 16, height: 8, codecType: kCMVideoCodecType_HEVC, encoderSpecification: nil, imageBufferAttributes: nil, compressedDataAllocator: nil, outputCallback: nil, refcon: nil, compressionSessionOut: &coder), kVTCouldNotFindVideoEncoderErr, "no HEVC")
     same(VTCompressionSessionCreate(allocator: nil, width: 16, height: 8, codecType: kCMVideoCodecType_JPEG, encoderSpecification: nil, imageBufferAttributes: nil, compressedDataAllocator: nil, outputCallback: nil, refcon: nil, compressionSessionOut: &coder), 0, "JPEG")
     let plain = made(16, 8, kCVPixelFormatType_32BGRA); plain._simFill(rgba: (0..<128).flatMap { _ in [200, 100, 50, 255] as [UInt8] }, rowBytes: 64); nonisolated(unsafe) var packed: CMSampleBuffer?, back: CVImageBuffer?
     VTCompressionSessionEncodeFrame(coder!, imageBuffer: plain, presentationTimeStamp: .zero, duration: .invalid, frameProperties: nil, infoFlagsOut: nil) { _, _, s in packed = s }
