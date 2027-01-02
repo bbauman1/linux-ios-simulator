@@ -49,17 +49,6 @@
    "on": "63dba5d1e54141f60f96775ed30870efec3bf04e"
   },
   {
-   "pr": 1000270,
-   "branch": "uikit-bridge/blear",
-   "sha": "f05f4d082cc5787bcae492b3e7a4a86ef2b62422",
-   "title": "Apps with Objective-C: CloudKit, vImage and optional selectors",
-   "body": "Fixes for apps with Objective-C, found with Blear, an open source photo app, and with CloudKit.\n\n- CloudKit compiles again with the compiler that knows Objective-C. Its sort by place used an initializer that only stock Swift's Foundation has, so apps with Objective-C and CloudKit didn't build.\n- `@import Accelerate;` in Objective-C gives vImage's functions. The module was empty for Objective-C.\n- `perform(_:)` takes an optional selector, and `NSError` has `underlyingErrors`.\n- The recovery method of `NSObject` has Apple's label `didRecoverSelector`.\n\nTested together with the coming Swift 6.4.4 branch: all framework modules build with the compiler that knows Objective-C, CloudKit included. Blear builds from its unedited project and opens, and its blur follows the slider. Not tested: saving a picture, choosing one from the library, and a CloudKit app with Objective-C.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
-   "since": 1798857780.8220053,
-   "ok": "f05f4d082cc5787bcae492b3e7a4a86ef2b62422",
-   "on": "63dba5d1e54141f60f96775ed30870efec3bf04e",
-   "pull": 700
-  },
-  {
    "pr": 1000271,
    "branch": "swiftui/merge",
    "sha": "958aa1f9358985c195c6c885866c92bdab994ff6",
@@ -295,9 +284,6 @@
  ],
  "failed": [],
  "landed": [
-  1000084,
-  1000086,
-  1000089,
   1000090,
   1000078,
   1000092,
@@ -494,7 +480,10 @@
   1000252,
   1000253,
   1000266,
-  1000263
+  1000263,
+  1000266,
+  1000263,
+  1000270
  ],
  "last": 1000278,
  "pulls": {
