@@ -126,6 +126,14 @@
    "title": "Release compiler-4 of the compiler for Objective-C",
    "body": "Builds and publishes release compiler-4 (Swift 6.3.3), reusing what the run for compiler-3 compiled.\n\nNew since compiler-3: patch 0022 (a second simple Swift error could end an app), the weak pointer fix in the Objective-C runtime, and Foundation fixes found with DuckDuckGo, Wikipedia and NetNewsWire. Foundation's 558 checks pass with it. Installs stay on compiler-2 until the published package has been tested.",
    "since": 1798874573.875028
+  },
+  {
+   "pr": 1000347,
+   "branch": "frameworks/system-modules",
+   "sha": "2d618f5d1a1f0c13749646f191cfa464308bc723",
+   "title": "Core ML runs real models, an app's own Core Image kernels, and more of Apple's system frameworks",
+   "body": "Core ML runs real models, and more of Apple's system frameworks, found by building open source projects that use them.\n\n- **Core ML**: neural networks and ML Programs (about 170 operations, compressed weights, states, several functions) run on the processor, next to the trees, regressions and pipelines that ran before. YOLO26n takes about 0.08 seconds for a picture. Models learn on the device with `MLUpdateTask`. An app's own layers (`MLCustomLayer`, also those that work only with Metal) and models (`MLCustomModel`) run, and `MLModelStructure` and `MLComputePlan` tell what a model is made of.\n- **Core Image**: an app's own kernels run, written in Metal (`[[stitchable]]` or `extern \"C\"`, from a `.ci.metallib` or the app's library) or in the older kernel language: color, warp, general and blend kernels, samplers, accumulators and processors that work in tiles. They are compiled to code that handles eight pixels at a time. Categories, names, defaults and slider ranges of the filters are those of Apple's simulator.\n- **Vision**: requests with an app's own models. Turned photos of 20 megapixels take 0.06 to 0.2 seconds instead of up to 30.\n- **simbuild**: classes generated for models that learn (`\u2026TrainingInput`); Vapor and its packages build inside an app; imports inside `#if` get the modules they need; older versions of The Composable Architecture build.\n- **UIKit**: pictures that UIKit draws have blue first, as at Apple, so apps that read their bytes get the right colors. An app whose scene manifest lists no configurations gets its window from its storyboard.\n- **Core Media with the Objective-C compiler**: `CMTime` and `CMTimeRange` are C structures, so `@objc` methods can take them.\n- **Darwin**: statistics of the processors together and one by one, of the app's threads, and `vm_allocate`/`vm_deallocate`. The network's first connection goes by a phone's name for Wi-Fi, `en0`.\n- **App Intents**: the tools for Siri of iOS 27 (`@AppIntent(.tool)`, `@AppEntity(.generable)`), both also with a schema.\n- **CloudKit**: one-time links for shares, participant identifiers.\n- **Foundation**: `Progress` says what it does in Apple's words, also for files (\"1.0 MB of 3.0 MB (250 KB/s) \u2014 About 1 minute, 15 seconds remaining\"), and has the names for files. The parts of a `Decimal` were read from the wrong bits.\n- `AXNameFromColor`, the types that `AVURLAsset` plays and the operations that `MLModelStructure` lists are named as on Apple's simulator. `internal import CoreImage.CIFilterBuiltins` next to a plain `import CoreImage` builds.\n- **Foundation Models**: `ImageReference` in tools and answers finds its picture in the session's history. **MetricKit**: `mxSignpost` and `makeLogHandle`.\n- Errors of Contacts, Event Kit, Core ML and Multipeer Connectivity keep their words as an `NSError`; `NSUserActivity` can be dragged and dropped; camera limits of maps by their Swift names; 11 types that are option sets at Apple are now.\n\nTried with unedited apps: an object detector, a background changer, a symbol reader, one that follows a person's joints, one that takes things out of photos, one that learns from its user's pictures, a mirror effect for the camera, three samples with their own Core Image kernels, the photo editor Brightroom and the contacts app StevePinyin.",
+   "since": 1798874596.5447125
   }
  ],
  "refused": {
@@ -152,8 +160,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798874593.878002,
-  "beat": 1798874593.8780022
+  "since": 1798874598.3729296,
+  "beat": 1798874598.3729296
  },
  "limit": 8,
  "runs": [
@@ -500,7 +508,7 @@
   1000332,
   1000331
  ],
- "last": 1000346,
+ "last": 1000347,
  "pulls": {
   "1000015": 521,
   "1000018": 522,
