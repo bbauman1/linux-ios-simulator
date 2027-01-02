@@ -42,12 +42,13 @@ private struct AtTheSide: ViewModifier {
 }
 
 /// Takes the buttons with symbols out of a page's bars and shows them at the side. `row` is the horizontal bar with the rest.
-struct SideBarItems<Row: View>: View {
+struct SideBarItems: View {
     let bar: BarContent, title: TitleCollapse, back: (@MainActor () -> Void)?, backTitle: Text?
-    @ViewBuilder let row: @MainActor (BarContent) -> Row
+    let row: @MainActor (BarContent) -> AnyView
     @Environment(\.deviceFold) private var fold
     @Environment(\.sideTabsHeight) private var tabs
     @Environment(\.tintColor) private var tintColor
+    @Environment(\.isWideWindow) private var isWide
 
     /// Neighbors on one piece of glass.
     private struct Piece { var children: [ChildView] = [], ownGlass = false, isFixed = false, isLow = false; var id: Int { children.first?.id ?? 0 } }
@@ -67,11 +68,12 @@ struct SideBarItems<Row: View>: View {
     }
     var body: some View {
         let all = Array(bar.items.enumerated()), held = title.heldItems.get(), texts = held.count == all.count ? held.places : []
-        let moving = all.filter { mayMove($0.element) && !texts.contains($0.offset) }
+        let inOrder = isWide ? all.sorted { ($1.element.layer, $0.offset) < ($0.element.layer, $1.offset) } : all  // as in other wide bars
+        let moving = inOrder.filter { mayMove($0.element) && !texts.contains($0.offset) }
         let buttons = moving.filter { !$0.element.isSpacer && !$0.element.placement.isSecondary && $0.element.overflow == nil }
         ChildrenReader(ForEach(buttons, id: \.offset) { offset, entry in
             Group { if entry.placement.isEmphasized { entry.barContent.buttonStyle(.glassProminent) } else { entry.barContent } }.trait { $0.barEntry = offset }
-        }.modifier(BarButtonLook()).environment(\.fontWeight, .medium).environment(\.barRow, .item).environment(\.barButtonSize, SideBar.size)) { children in
+        }.tint(Color.primary).modifier(BarButtonLook()).environment(\.fontWeight, .medium).environment(\.barRow, .item).environment(\.barButtonSize, SideBar.size)) { children in
             let found = Set(children.filter { child in
                 let isSymbol = child.traits.isButton && child.traits.textLeading == nil
                 return !isSymbol && child.traits.barEntry.map { bar.items[$0].axis != .verticalPreferred } == true
