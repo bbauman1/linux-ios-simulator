@@ -138,17 +138,6 @@
    "hurry": false
   },
   {
-   "pr": 1000412,
-   "branch": "viewer/field-lines",
-   "sha": "5d2c770d6ec11afe90606ef63ac60a0e7cd88626",
-   "title": "Long lines in text fields follow the cursor, and fields align their text",
-   "body": "SwiftUI's text fields of one line, found by looking at pictures of open source apps while something typed into them:\n\n- A text longer than its field ended in \"\u2026\" while someone typed, and the cursor stood below the line, somewhere in the middle. The line now moves along so that the cursor stays in view, and only as far as it has to. Without the keyboard it ends in dots, as before.\n- `multilineTextAlignment(.trailing)` and `.center` were ignored in fields of one line, for the text and the placeholder. They are common in forms, for amounts.\n- The line below a list's row starts at the field's edge, wherever its text stands.\n\nTested with new tests (`FieldLineTests`), all 856 tests of SwiftUI before the last point and the tests of lists, rows and fields after it, and a form with every case as a picture.",
-   "since": 1798892076.8561351,
-   "ok": "5d2c770d6ec11afe90606ef63ac60a0e7cd88626",
-   "on": "2a6f945a177c5372a2750874072abe399f29ea5b",
-   "hurry": false
-  },
-  {
    "pr": 1000414,
    "branch": "uikit-bridge/swift-6.4.4",
    "sha": "088ae9f691cd45262868d1fbac06aba419cb24b9",
@@ -217,13 +206,14 @@
   "1000396": "it conflicts with main in xcode-build/Sources/SimBuildCore/Planner.swift. Merge origin/main into your branch, commit, and run this again",
   "1000402": "it conflicts with main in frameworks/Sources/CoreImage/Rest.swift. Merge origin/main into your branch, commit, and run this again",
   "1000411": "it conflicts with main in uikit-bridge/Sources/UIKit/MoreNames.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000413": "it conflicts with main in frameworks/Sources/Darwin/Control.swift, frameworks/Sources/FoundationAdditions/AppleFoundation.swift, uikit-bridge/Sources/UIKit/MoreNames.swift, uikit/src/UIApplication.m. Merge origin/main into your branch, commit, and run this again"
+  "1000413": "it conflicts with main in frameworks/Sources/Darwin/Control.swift, frameworks/Sources/FoundationAdditions/AppleFoundation.swift, uikit-bridge/Sources/UIKit/MoreNames.swift, uikit/src/UIApplication.m. Merge origin/main into your branch, commit, and run this again",
+  "1000412": "setup or the test apps fail on your branch together with main at 7f8f5ca. If main alone fails too, tell the thread that owns the part. The end of the output:\nhed<swift::TypeCheckPrimaryFileRequest, swift::TypeCheckPrimaryFileRequest::OutputType swift::evaluateOrDefault<swift::TypeCheckPrimaryFileRequest>(swift::Evaluator&, swift::TypeCheckPrimaryFileRequest, swift::TypeCheckPrimaryFileRequest::OutputType)::'lambda'()>(swift::TypeCheckPrimaryFileRequest const&, swift::TypeCheckPrimaryFileRequest::OutputType swift::evaluateOrDefault<swift::TypeCheckPrimaryFileRequest>(swift::Evaluator&, swift::TypeCheckPrimaryFileRequest, swift::TypeCheckPrimaryFileRequest::OutputType)::'lambda'()) crtstuff.c:0:0\n#49 0x0000560830b80aa5 swift::performTypeChecking(swift::SourceFile&) (/tmp/ov/.sim/merge/.sim/swift/usr/bin/swift-frontend+0x1da0aa5)\n#50 0x000056082fa2ae19 bool llvm::function_ref<bool (swift::SourceFile&)>::callback_fn<swift::CompilerInstance::performSema()::$_10>(long, swift::SourceFile&) Frontend.cpp:0:0\n#51 0x000056082fa206da swift::CompilerInstance::forEachFileToTypeCheck(llvm::function_ref<bool (swift::SourceFile&)>) (/tmp/ov/.sim/merge/.sim/swift/usr/bin/swift-frontend+0xc406da)\n#52 0x000056082fa2065b swift::CompilerInstance::performSema() (/tmp/ov/.sim/merge/.sim/swift/usr/bin/swift-frontend+0xc4065b)\n#53 0x000056082f734f21 performCompile(swift::CompilerInstance&, int&, swift::FrontendObserver*, llvm::ArrayRef<char const*>) FrontendTool.cpp:0:0\n#54 0x000056082f73257f swift::performFrontend(llvm::ArrayRef<char const*>, char const*, void*, swift::FrontendObserver*) (/tmp/ov/.sim/merge/.sim/swift/usr/bin/swift-frontend+0x95257f)\n#55 0x000056082f4b79aa swift::mainEntry(int, char const**) (/tmp/ov/.sim/merge/.sim/swift/usr/bin/swift-frontend+0x6d79aa)\n#56 0x00007f899342a1ca __libc_start_call_main ./csu/../sysdeps/nptl/libc_start_call_main.h:74:3\n#57 0x00007f899342a28b call_init ./csu/../csu/libc-start.c:128:20\n#58 0x00007f899342a28b __libc_start_main ./csu/../csu/libc-start.c:347:5\n#59 0x000056082f4b6115 _start (/tmp/ov/.sim/merge/.sim/swift/usr/bin/swift-frontend+0x6d6115)\n\n*** Signal 11: Backtracing from 0x7f899352716d... done ***\n\n*** Program crashed: Bad pointer dereference at 0x00007f8a70dc139c ***\n\nPlatform: x86_64 Linux (Ubuntu 24.04.5 LTS)\n\nThread 0 \"swift-frontend\" crashed:\n\n  0  0x00007f899352716d syscall + 29 in libc.so.6\n...\n\n\nRegisters:\n\nrax 0x0000000000000000  0\nrdx 0x000000000000000b  11\nrcx 0x00007f899352716d  48 3d 01 f0 ff ff 73 01 c3 48 8b 0d 7b bc 0d 00  H=\u00b7\u00f0\u00ff\u00ffs\u00b7\u00c3H\u00b7\u00b7{\u00bc\u00b7\u00b7\nrbx 0x000000000000000b  11\nrsi 0x0000000000000b61  2913\nrdi 0x0000000000000b61  2913\nrbp 0x0000000000000b61  2913\nrsp 0x0000560860b580e8  7b fd 0e 36 08 56 00 00 70 83 b5 60 08 56 00 00  {\u00fd\u00b76\u00b7V\u00b7\u00b7p\u00b7\u00b5`\u00b7V\u00b7\u00b7\n r8 0x0000560860b58370  0b 00 00 00 00 00 00 00 01 00 00 00 00 00 00 00  \u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\n r9 0x0000560860b58370  0b 00 00 00 00 00 00 00 01 00 00 00 00 00 00 00  \u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\nr10 0x0000560860b58370  0b 00 00 00 00 00 00 00 01 00 00 00 00 00 00 00  \u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\nr11 0x0000000000000246  582\nr12 0x0000560861c93920  55 6e 73 61 66 65 52 61 77 50 6f 69 6e 74 65 72  UnsafeRawPointer\nr13 0x0000560861c93920  55 6e 73 61 66 65 52 61 77 50 6f 69 6e 74 65 72  UnsafeRawPointer\nr14 0x0000000000000000  0\nr15 0x0000560860b58188  ff ff ff 7f fe ff ff ff 00 00 00 00 00 00 00 00  \u00ff\u00ff\u00ff\u00b7\u00fe\u00ff\u00ff\u00ff\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\nrip 0x00007f899352716d  48 3d 01 f0 ff ff 73 01 c3 48 8b 0d 7b bc 0d 00  H=\u00b7\u00f0\u00ff\u00ffs\u00b7\u00c3H\u00b7\u00b7{\u00bc\u00b7\u00b7\n\nrflags 0x0000000000000246  ZF PF\n\ncs 0x0033  fs 0x0000  gs 0x0000\n\n\nImages (55 omitted):\n\n0x00007f8993400000\u20130x00007f89935afcb9 36332baa6d9a6dea0fc8a69c4fabb902da2741ed libc.so.6 /usr/lib/x86_64-linux-gnu/libc.so.6\n\nBacktrace took 0.02s"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798895133.9647315,
-  "beat": 1798895133.9647317
+  "since": 1798895140.8190513,
+  "beat": 1798895140.8190515
  },
  "limit": 8,
  "runs": [
@@ -250,18 +240,6 @@
    ],
    "since": 1798893463.0926447,
    "beat": 1798895104.7503045
-  },
-  {
-   "by": "75a813e8",
-   "kind": "train",
-   "prs": [
-    1000412
-   ],
-   "shas": [
-    "5d2c770d6ec11afe90606ef63ac60a0e7cd88626"
-   ],
-   "since": 1798893757.5151234,
-   "beat": 1798895045.107082
   },
   {
    "by": "3fb8300e",
