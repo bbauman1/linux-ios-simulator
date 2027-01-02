@@ -12,18 +12,6 @@
    "on": "75eafa9bf48ba0aaa25bb1f9a29b20a065a9765f"
   },
   {
-   "pr": 1000260,
-   "branch": "viewer/check-objc-swiftui",
-   "sha": "02c562402c2a8fdb1366908da574e280e5f4dad9",
-   "title": "The merge test also builds SwiftUI for apps with Objective-C",
-   "body": "Shared SwiftUI and Charts code broke the build for apps with Objective-C twice, and the test before a merge didn't notice, because setup and the test apps use stock Swift. The check with the other compiler now also builds SwiftUI, Charts and what joins them to UIKit and Core Data. It takes 210 s, was 132, and runs beside the test apps.\n\n- Tried: passes with the current code, and with a mistake put into a SwiftUI file it names the file and the line.",
-   "since": 1798855292.2496593,
-   "ok": "02c562402c2a8fdb1366908da574e280e5f4dad9",
-   "on": "63dba5d1e54141f60f96775ed30870efec3bf04e",
-   "hurry": false,
-   "pull": 706
-  },
-  {
    "pr": 1000262,
    "branch": "mapkit/address-filter",
    "sha": "e4b859d04223f4b36f5b72cd7a882efc3ee1916c",
@@ -33,18 +21,6 @@
    "ok": "e4b859d04223f4b36f5b72cd7a882efc3ee1916c",
    "on": "207e2ded54b71ce5721616ddaac44c3e396b9636",
    "hurry": false
-  },
-  {
-   "pr": 1000271,
-   "branch": "swiftui/merge",
-   "sha": "958aa1f9358985c195c6c885866c92bdab994ff6",
-   "title": "Search fields, lists and transitions move as on iOS, and apps with Objective-C tell their elements apart",
-   "body": "Lists in editing mode, `geometryGroup()` and the start of an app as on iOS, and two faults in apps with Objective-C.\n\n- When a list starts editing, its content, the delete buttons and the handles slide in together in 0.3 seconds, as in the recording from Apple's simulator. Before, the buttons faded in place while the text ran over them.\n- `geometryGroup()` did nothing. Now the contents of a view move with it as one.\n- On iOS 18 the tasks of the first page start before the scene becomes active.\n- Apps with Objective-C: every button and text made with SwiftUI was listed as \"genericElement\" in the accessibility tree, because UIView's own answer was found instead of ours.\n- Apps with Objective-C: `MachO` is a library now and not only a list of names, so packages that walk through its structures link, such as Composable Architecture.\n- Search fields open and close as in new recordings from Apple's simulator, where they used to jump: 0.3 seconds on iOS 18, a spring on iOS 27. The title and the buttons fade beside them, and \"Cancel\" slides in.\n- Each part of a combined transition keeps its own animation, as in `.move(edge: .top).combined(with: .opacity.animation(.linear))`.\n- Cards with a material that are cut to a shape and have a shadow show the page behind them. They were dark gray.\n\nTested with 762 tests with the frameworks and 715 without, and with 54 pictures of three test apps, which are unchanged.",
-   "since": 1798857843.520007,
-   "hurry": false,
-   "ok": "958aa1f9358985c195c6c885866c92bdab994ff6",
-   "on": "63dba5d1e54141f60f96775ed30870efec3bf04e",
-   "pull": 707
   },
   {
    "pr": 1000272,
@@ -67,18 +43,6 @@
    "ok": "4bff84b90719c7109d49eff89e323d3964443144",
    "on": "63dba5d1e54141f60f96775ed30870efec3bf04e",
    "hurry": false
-  },
-  {
-   "pr": 1000274,
-   "branch": "glass/free-shapes",
-   "sha": "aa0e24afe44858a2efde907340819f60cc74f157",
-   "title": "Glass in any shape, and fixes from five iOS 26 style apps",
-   "body": "Fixes from five more iOS 26 style apps, compared with their own pictures from iOS.\n\n**Glass**\n- `glassEffect(in:)` with any shape: a star, a ring, a written word. Its edge is lit and bends what lies behind it, as deep as the shape is thick. Until now the shape was only cut out of a flat box. The renderer measures the distance from the outline, 3 to 5 ms for a word of 320 points that changes every frame, and keeps it while the shape stays the same. Pieces in a container flow together as before.\n- Glass that is rotated keeps its glass instead of a plain fill.\n- `.blur(radius:)` around glass no longer makes it black. In a container the glass stays sharp, as in an app's pictures from iOS 26.\n- Bars on glass follow `toolbarColorScheme`, and prominent glass buttons keep a label color of their own.\n\n**Paths**\n- `union`, `normalized` and the others follow the even-odd rule, and shapes as small as a unit square no longer fall apart.\n- Fixed a crash when a temporary path was released while it was being read.\n\n**Apple Intelligence**\n- `@Generable` types inside other types, guides with a key and a pattern, attachments from a `CIImage`.\n- `@AppIntent(.tool)` and `@AppEntity(.generable)`, and `#Playground` blocks, which do nothing in an app.\n\nNew test pages `shapes` and `bar-scheme` in 14-glass-swiftui. How iOS 27.2 draws them is not captured yet.\n\nGlass symbols that fly, grow and blur are drawn about three times faster: an outline is measured again only after it grew by about 1.4 times, empty space between pieces is skipped, glass larger than the screen is worked out for the visible part only, and finished glass is blurred by the renderer's own blur. In an intro with 16 glass symbols, the busiest change of page went from 82 to 29 ms a frame.\n\n`MLTensor.replacing` takes `Float` numbers.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
-   "since": 1798858568.1499765,
-   "hurry": false,
-   "ok": "aa0e24afe44858a2efde907340819f60cc74f157",
-   "on": "51a12a2bb76d4d3b8e3c844ed170afc868c77f8d",
-   "pull": 708
   },
   {
    "pr": 1000276,
@@ -266,10 +230,6 @@
  ],
  "failed": [],
  "landed": [
-  1000095,
-  1000081,
-  1000091,
-  1000085,
   1000101,
   1000100,
   1000103,
@@ -465,7 +425,11 @@
   1000270,
   1000268,
   1000258,
-  1000277
+  1000277,
+  1000260,
+  1000277,
+  1000271,
+  1000274
  ],
  "last": 1000281,
  "pulls": {
