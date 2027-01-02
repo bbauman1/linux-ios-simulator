@@ -380,6 +380,7 @@ extension UIViewController.Transition {
     public static func zoom(sourceViewProvider: @escaping (ZoomSourceViewProviderContext) -> UIView?) -> UIViewController.Transition { zoom(options: nil, sourceViewProvider: sourceViewProvider) }
 }
 
+extension UIPointerRegion { public convenience init(rect: CGRect) { self.init(rect: rect, identifier: nil) } }
 extension UIButton {
     public typealias PointerStyleProvider = (UIButton, UIPointerEffect, UIPointerShape) -> UIPointerStyle?
     /// Kept, but never asked: there is no pointer.

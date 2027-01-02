@@ -423,13 +423,15 @@ kern_return_t vm_region_64(task_t task, vm_address_t *address, vm_size_t *size, 
   return result;
 }
 
-// Linux has no SO_NOSIGPIPE for a socket. Turning it on makes the app ignore SIGPIPE, unless it handles that itself. These two stand before
+// Linux has no SO_NREAD, and no SO_NOSIGPIPE for a socket. Turning it on makes the app ignore SIGPIPE, unless it handles that itself. These two stand before
 // the C library's, because Swift would find two functions of the same name unclear in generic code.
 #include <errno.h>
 #include <signal.h>
+#include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/syscall.h>
 #define SIM_SO_NOSIGPIPE 0x1022
+#define SIM_SO_NREAD 0x1020  // how many bytes wait to be read
 int setsockopt(int file, int level, int option, const void *value, socklen_t size) {
   if (level != SOL_SOCKET || option != SIM_SO_NOSIGPIPE) return (int)syscall(SYS_setsockopt, file, level, option, value, size);
   if (!value || size < sizeof(int)) { errno = EINVAL; return -1; }
@@ -438,8 +440,14 @@ int setsockopt(int file, int level, int option, const void *value, socklen_t siz
   return 0;
 }
 int getsockopt(int file, int level, int option, void *value, socklen_t *size) {
-  if (level != SOL_SOCKET || option != SIM_SO_NOSIGPIPE) return (int)syscall(SYS_getsockopt, file, level, option, value, size);
+  if (level != SOL_SOCKET || (option != SIM_SO_NOSIGPIPE && option != SIM_SO_NREAD)) return (int)syscall(SYS_getsockopt, file, level, option, value, size);
   if (!value || !size || *size < sizeof(int)) { errno = EINVAL; return -1; }
+  if (option == SIM_SO_NREAD) {
+    int waiting = 0;
+    if (ioctl(file, FIONREAD, &waiting)) return -1;
+    *(int *)value = waiting; *size = sizeof(int);
+    return 0;
+  }
   struct sigaction now;
   *(int *)value = !sigaction(SIGPIPE, NULL, &now) && !(now.sa_flags & SA_SIGINFO) && now.sa_handler == SIG_IGN;
   *size = sizeof(int);

@@ -18,8 +18,8 @@
 @_alwaysEmitIntoClient public var ICMP_ECHO: Int32 { 8 }
 @_alwaysEmitIntoClient public var ICMP_TIMXCEED: Int32 { 11 }
 
-/// See darwin.c for what it does.
-@_alwaysEmitIntoClient public var SO_NOSIGPIPE: Int32 { 0x1022 }
+/// See darwin.c for what it does. Foundation has the name too, for files that import only that.
+@_disfavoredOverload @_alwaysEmitIntoClient public var SO_NOSIGPIPE: Int32 { 0x1022 }
 
 // What FD_SET, FD_CLR and FD_ISSET are in Apple's headers
 @_alwaysEmitIntoClient public func __darwin_fd_set(_ file: Int32, _ set: UnsafeMutablePointer<fd_set>) {
