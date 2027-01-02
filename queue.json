@@ -78,18 +78,6 @@
    "on": "30f63496a1451436cb10369cca21275bb03ceaa4"
   },
   {
-   "pr": 1000386,
-   "branch": "viewer/refresh-in-storyboard",
-   "sha": "f30bffa5ef7573935ddb9371786013e14f37a27f",
-   "title": "Storyboard tables with pull-to-refresh keep their cells",
-   "body": "A storyboard sets a table page's `refreshControl` before the page has its view. tapsim then asked the page for its table, which loaded an empty one in place of the storyboard's, so its prototype cells were missing. Alamofire's example app ended when a download finished. The control now waits until the table is there.\n\nFound by tapping through the apps of the README with the public release.",
-   "since": 1798884974.9293723,
-   "ok": "f30bffa5ef7573935ddb9371786013e14f37a27f",
-   "on": "1ae2318ae53dc76feb0b7586565f548a2b925a3f",
-   "hurry": false,
-   "pull": 783
-  },
-  {
    "pr": 1000387,
    "branch": "viewer/web-actions",
    "sha": "d2de34acf1222d28f5fd991179bc557931daebd6",
@@ -248,9 +236,6 @@
   }
  ],
  "landed": [
-  1000186,
-  1000187,
-  1000172,
   1000172,
   1000189,
   1000194,
@@ -447,7 +432,10 @@
   1000385,
   1000373,
   1000373,
-  1000382
+  1000382,
+  1000373,
+  1000382,
+  1000386
  ],
  "last": 1000392,
  "pulls": {
