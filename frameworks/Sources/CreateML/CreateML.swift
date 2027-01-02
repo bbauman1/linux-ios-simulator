@@ -192,6 +192,19 @@ extension String: MLDataValueConvertible {
   public init?(from dataValue: MLDataValue) { guard case .string(let it) = dataValue else { return nil }; self = it }
   public var dataValue: MLDataValue { .string(self) }
 }
+extension Array: MLDataValueConvertible where Element: MLDataValueConvertible {
+  public static var dataValueType: MLDataValue.ValueType { .sequence }
+  public init?(from dataValue: MLDataValue) { guard let all = dataValue.sequenceValue?.values.map({ Element(from: $0) }), !all.contains(where: { $0 == nil }) else { return nil }; self = all.compactMap { $0 } }
+  public var dataValue: MLDataValue { .sequence(.init(map(\.dataValue))) }
+}
+extension Dictionary: MLDataValueConvertible where Key: MLDataValueConvertible, Value: MLDataValueConvertible {
+  public static var dataValueType: MLDataValue.ValueType { .dictionary }
+  public init?(from dataValue: MLDataValue) {
+    guard let all = dataValue.dictionaryValue?.values else { return nil }; self = [:]
+    for (key, value) in all { guard let key = Key(from: key), let value = Value(from: value) else { return nil }; self[key] = value }
+  }
+  public var dataValue: MLDataValue { .dictionary(.init(uniqueKeysWithValues: map { ($0.key.dataValue, $0.value.dataValue) })) }
+}
 
 public protocol MLDataValueConvertible {
   init()

@@ -44,7 +44,7 @@ extension Runner { static let maker = "tapsim" }
 /// Numbers that describe a picture: Vision works them out, and classifiers of pictures start from them. Vision is loaded when the first one asks.
 enum PicturePrint {
     typealias Work = @convention(c) (UnsafeRawPointer, UnsafeMutablePointer<Float>, Int) -> Int
-    private static let work: Work? = dlopen("libVision.so", RTLD_NOW).flatMap { dlsym($0, "tapsim_picture_print") }.map { unsafeBitCast($0, to: Work.self) }
+    private static let work: Work? = (["libVision.so", "libswiftVision.so"] as [String]).lazy.compactMap { (name: String) in dlopen(name, RTLD_NOW) }.compactMap { dlsym($0, "tapsim_picture_print") }.first.map { unsafeBitCast($0, to: Work.self) }
     static func numbers(_ image: CVPixelBuffer) throws -> [Float] {
         guard let work else { throw MLModelError(.generic, "Vision, which looks at the picture, can't be loaded") }
         let all = [Float](unsafeUninitializedCapacity: 2048) { room, count in count = work(Unmanaged.passUnretained(image as AnyObject).toOpaque(), room.baseAddress!, 2048) }
