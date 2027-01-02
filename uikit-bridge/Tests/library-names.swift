@@ -109,6 +109,8 @@ final class Archived: UIView {
     check(face.pointSize == 20 && face.fontDescriptor.symbolicTraits.contains(.traitBold) && [wide].map { $0 as UIFont }.first?.pointSize == 17, "fonts of both kinds")
     #endif
     check(UIKeyboardHIDUsage.keyboardLockingCapsLock.rawValue == 0x82 && UIKeyboardHIDUsage.keyboardLANG9.rawValue == 0x98 && UIButton(type: .roundedRect).buttonType == .system, "keys and buttons")
+    var tinted = UIButton.Configuration.plain(); tinted.activityIndicatorColorTransformer = .init { _ in .white }; tinted.indicatorColorTransformer = .init { _ in .red }
+    check(tinted.activityIndicatorColorTransformer?.transform(.blue) == .white && tinted.indicatorColorTransformer?.transform(.blue) == .red && tinted.imageColorTransformer == nil, "colors of a button's parts")
     check(UITapGestureRecognizer().modifierFlags.isEmpty && UIPointerRegionRequest().modifiers.isEmpty, "modifiers"); _ = UIPointerStyle(shape: .verticalBeam(length: 10))
     #if !_runtime(_ObjC)
     check(width(UIFont.systemFont(ofSize: 9)) == 9 && width(wide) == 17, "either font as a CTFont")
