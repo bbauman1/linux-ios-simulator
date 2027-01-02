@@ -47,6 +47,8 @@ func near(_ a: Double, _ b: Double, _ tolerance: Double, _ name: String) { check
         check(CTFontCopyFontDescriptor(bold).isEqual(CTFontCopyFontDescriptor(bold)), "descriptors are equal")
         same(CTFontCreateWithFontDescriptor(CTFontCopyFontDescriptor(bold), 0, nil), bold, "there and back")
         let faces = CTFontDescriptorCreateMatchingFontDescriptors(CTFontDescriptorCreateWithAttributes([kCTFontFamilyNameAttribute: "DejaVu Serif"] as CFDictionary), nil) as? [CTFontDescriptor]
+        check((CTFontManagerCopyAvailableFontFamilyNames() as? [String])?.contains("DejaVu Serif") == true, "families")
+        check((CTFontManagerCopyAvailablePostScriptNames() as? [String])?.contains("DejaVuSerif-Bold") == true, "names of faces")
         if let faces { check(faces.contains { CTFontDescriptorCopyAttribute($0, kCTFontNameAttribute) as? String == "DejaVuSerif-Bold" }, "faces of a family") }
     }
 

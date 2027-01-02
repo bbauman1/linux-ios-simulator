@@ -846,9 +846,27 @@ public let kLTAGCurrentVersion: Int = 1
 public let kMORXCoverLogicalOrder: Int = 268435456
 public let kSTKCrossStreamReset: Int = 8192
 public func CTFontManagerCompareFontFamilyNames(_ a: UnsafeRawPointer, _ b: UnsafeRawPointer, _ c: UnsafeMutableRawPointer?) -> CFComparisonResult { _missing("CTFontManagerCompareFontFamilyNames") }
-public func CTFontManagerCopyAvailableFontFamilyNames() -> CFArray { _idle(); return NSArray() }
+public func CTFontManagerCopyAvailableFontFamilyNames() -> CFArray { _families() as NSArray }
+private func _families() -> [String] {
+  final class Names { var all: [String] = [] }
+  let names = Names()
+  sr_fonts_visit_families({ user, family in
+    if let user, let family { Unmanaged<Names>.fromOpaque(user).takeUnretainedValue().all.append(String(cString: family)) }
+  }, Unmanaged.passUnretained(names).toOpaque())
+  return withExtendedLifetime(names) { names.all.sorted() }
+}
 public func CTFontManagerCopyAvailableFontURLs() -> CFArray { _idle(); return NSArray() }
-public func CTFontManagerCopyAvailablePostScriptNames() -> CFArray { _idle(); return NSArray() }
+/// The renderer gives the closest face to a weight, so asking for all of them finds each one.
+public func CTFontManagerCopyAvailablePostScriptNames() -> CFArray {
+  var found: Set<String> = []
+  for family in _families() { for italic in [false, true] { for weight in stride(from: 100, through: 900, by: 100) {
+    guard let font = sr_font_create(family, 12, Double(weight), italic) else { continue }
+    var name = [CChar](repeating: 0, count: 256)
+    if sr_font_postscript_name(font, &name, name.count) != 0 { found.insert(String(cString: name)) }
+    sr_release(.init(font))
+  } } }
+  return found.sorted() as NSArray
+}
 @discardableResult public func CTFontManagerCreateFontRequestRunLoopSource(_ a: CFIndex, _ b: @escaping (CFDictionary, pid_t) -> Unmanaged<CFArray>) -> CFRunLoopSource? { _idle(); return nil }
 public func CTFontManagerEnableFontDescriptors(_ a: CFArray, _ b: Bool) { _idle() }
 public func CTFontManagerGetAutoActivationSetting(_ a: CFString?) -> CTFontManagerAutoActivationSetting { _idle(); return .`default` }
