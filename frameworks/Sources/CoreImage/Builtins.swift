@@ -5,7 +5,7 @@ import Foundation
 public protocol CIFilterProtocol: AnyObject { var outputImage: CIImage? { get } }
 extension CIFilter: CIFilterProtocol {}
 /// Values of every filter, by name. The protocols below choose which ones a filter shows.
-public final class CITypedFilter: CIFilter, @unchecked Sendable {
+public class CITypedFilter: CIFilter, @unchecked Sendable {
   public var inputImage: CIImage? { get { image("inputImage") } set { set(newValue, "inputImage") } }
   public var radius: Float { get { number("inputRadius") } set { set(newValue, "inputRadius") } }
   public var intensity: Float { get { number("inputIntensity") } set { set(newValue, "inputIntensity") } }
@@ -44,9 +44,9 @@ public final class CITypedFilter: CIFilter, @unchecked Sendable {
   public var width: Float { get { number("inputWidth") } set { set(newValue, "inputWidth") } }
   public var message: Data { get { value(forKey: "inputMessage") as? Data ?? Data() } set { set(newValue, "inputMessage") } }
   public var correctionLevel: String { get { value(forKey: "inputCorrectionLevel") as? String ?? "" } set { set(newValue, "inputCorrectionLevel") } }
-  public override func copy(with zone: NSZone? = nil) -> Any { let other = CITypedFilter(name: name, recipe: recipes[name]!); for key in inputKeys { other.setValue(value(forKey: key), forKey: key) }; return other }
+  public override func copy(with zone: NSZone? = nil) -> Any { let other = typed(name); for key in inputKeys { other.setValue(value(forKey: key), forKey: key) }; return other }
 }
-func typed(_ name: String) -> CITypedFilter { CITypedFilter(name: name, recipe: recipes[name]!) }
+func typed(_ name: String) -> CITypedFilter { kind(of: name).init(name: name, recipe: recipes[name]!) }
 
 public protocol CIGaussianBlur: CIFilterProtocol { var inputImage: CIImage? { get set }; var radius: Float { get set } }
 public protocol CIBoxBlur: CIFilterProtocol { var inputImage: CIImage? { get set }; var radius: Float { get set } }

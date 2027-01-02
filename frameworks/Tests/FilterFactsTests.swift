@@ -7,7 +7,7 @@ final class Swap: CIFilter {
   override var outputImage: CIImage? { inputImage.map { $0.applyingFilter("CIColorInvert") } }
   override var attributes: [String: Any] { [kCIAttributeFilterDisplayName: "Swapped"] }
 }
-struct Maker: CIFilterConstructor { func filter(withName name: String) -> CIFilter? { name == "MySwap" ? Swap() : nil } }
+final class Maker: NSObject, CIFilterConstructor { func filter(withName name: String) -> CIFilter? { name == "MySwap" ? Swap() : nil } }
 
 func plain(_ v: Any?) -> [Double]? {
   switch v {

@@ -38,7 +38,7 @@ open class MPSCNNMultiaryKernel: MPSKernel {
   open func destinationImageDescriptor(sourceImages s: [MPSImage], sourceStates: [MPSState]?) -> MPSImageDescriptor {
     let o = all[0], a = s[0], format = a.featureChannelFormat == .none ? .float16 : a.featureChannelFormat
     let d = MPSImageDescriptor(channelFormat: format, width: (a.width + o.stepX - 1) / o.stepX, height: (a.height + o.stepY - 1) / o.stepY, featureChannels: min(o.most, a.featureChannels - o.from), numberOfImages: a.numberOfImages, usage: [.shaderRead, .shaderWrite])
-    return padding.destinationImageDescriptor(forSourceImages: s, sourceStates: sourceStates, for: self, suggestedDescriptor: d)
+    return padding.chosen(s, sourceStates, self, d)
   }
   open func encode(commandBuffer b: any MTLCommandBuffer, sourceImages s: [MPSImage]) -> MPSImage {
     let d = destinationImageAllocator.image(for: b, imageDescriptor: destinationImageDescriptor(sourceImages: s, sourceStates: nil), kernel: self); encode(commandBuffer: b, sourceImages: s, destinationImage: d); return d

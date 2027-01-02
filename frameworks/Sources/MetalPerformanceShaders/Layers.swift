@@ -42,7 +42,7 @@ open class MPSCNNKernel: MPSKernel {
     }
     if m.contains(.excludeEdges) { edgeMode = .clamp }
     let format = s.featureChannelFormat == .none ? .float16 : s.featureChannelFormat, d = MPSImageDescriptor(channelFormat: format, width: w, height: h, featureChannels: resultChannels(min(sourceFeatureChannelMaxCount, s.featureChannels - sourceFeatureChannelOffset)), numberOfImages: s.numberOfImages, usage: [.shaderRead, .shaderWrite])
-    return m.contains(.custom) || type(of: padding) != MPSNNDefaultPadding.self ? padding.destinationImageDescriptor(forSourceImages: all, sourceStates: sourceStates, for: self, suggestedDescriptor: d) : d
+    return m.contains(.custom) || type(of: padding) != MPSNNDefaultPadding.self ? padding.chosen(all, sourceStates, self, d) : d
   }
   /// Makes the image for the result, and moves `offset` to where the padding wants it.
   open func encode(commandBuffer b: any MTLCommandBuffer, sourceImage s: MPSImage) -> MPSImage {
@@ -358,7 +358,7 @@ open class MPSCNNConvolutionTranspose: MPSCNNKernel {
     func start(_ k: Int, _ step: Int) -> (Int, Int) { let all = same ? 0 : full ? -((k - 1) / 2) : k / 2, whole = all >= 0 ? all / step : -((step - 1 - all) / step); return (whole, all - whole * step) }
     let (x, moreX) = start(across, strideInPixelsX), (y, moreY) = start(down, strideInPixelsY); offset = MPSOffset(x: x, y: y, z: 0); (kernelOffsetX, kernelOffsetY) = (moreX, moreY)
     let d = MPSImageDescriptor(channelFormat: s.featureChannelFormat == .none ? .float16 : s.featureChannelFormat, width: size(s.width, strideInPixelsX, across), height: size(s.height, strideInPixelsY, down), featureChannels: outputFeatureChannels, numberOfImages: s.numberOfImages, usage: [.shaderRead, .shaderWrite])
-    return m.contains(.custom) || type(of: padding) != MPSNNDefaultPadding.self ? padding.destinationImageDescriptor(forSourceImages: all, sourceStates: sourceStates, for: self, suggestedDescriptor: d) : d
+    return m.contains(.custom) || type(of: padding) != MPSNNDefaultPadding.self ? padding.chosen(all, sourceStates, self, d) : d
   }
   open func encode(commandBuffer b: any MTLCommandBuffer, sourceImage s: MPSImage, convolutionGradientState: MPSCNNConvolutionGradientState?) -> MPSImage { encode(commandBuffer: b, sourceImage: s) }
   open func encode(commandBuffer b: any MTLCommandBuffer, sourceImage s: MPSImage, convolutionGradientState: MPSCNNConvolutionGradientState?, destinationImage d: MPSImage) { encode(commandBuffer: b, sourceImage: s, destinationImage: d) }
@@ -611,7 +611,7 @@ open class MPSCNNBinaryKernel: MPSKernel {
   open func destinationImageDescriptor(forSourceImages all: [MPSImage], sourceStates: [MPSState]?) -> MPSImageDescriptor {
     let a = all[0], b = all[1], d = MPSImageDescriptor(channelFormat: a.featureChannelFormat, width: (a.width + primaryStrideInPixelsX - 1) / max(1, primaryStrideInPixelsX), height: (a.height + primaryStrideInPixelsY - 1) / max(1, primaryStrideInPixelsY), featureChannels: max(a.featureChannels, b.featureChannels), numberOfImages: a.numberOfImages, usage: [.shaderRead, .shaderWrite])
     if primaryStrideInPixelsX == 1, secondaryStrideInPixelsX == 1 { d.width = max(a.width, b.width) }; if primaryStrideInPixelsY == 1, secondaryStrideInPixelsY == 1 { d.height = max(a.height, b.height) }
-    return padding.destinationImageDescriptor(forSourceImages: all, sourceStates: sourceStates, for: self, suggestedDescriptor: d)
+    return padding.chosen(all, sourceStates, self, d)
   }
   open var primarySourceFeatureChannelOffset = 0, secondarySourceFeatureChannelOffset = 0, primarySourceFeatureChannelMaxCount = Int.max, secondarySourceFeatureChannelMaxCount = Int.max
   var shape = Frame()

@@ -148,9 +148,9 @@ class Shared:
             if d.name in values | alone: d.public = False
             if d.name.startswith('_') and d.name not in s.names or set(d.parents) - set(s.protocols) - {'NSObjectProtocol', 'NSCopying', 'Sendable', 'AnyObject'}: d.public = False
             # An app's class doesn't have to have all of it, and defaults that Swift gives can't stand in for what Objective-C asks for.
-            if d.name.endswith(('DataSource', 'Delegate', 'Listener')):
+            if d.name.endswith(('DataSource', 'Delegate', 'Listener', 'Padding')):
                 mine = {m.key: m for m in d.members if m.kind}; defaults = [m for e in s.all if e.kind == 'extension' and e.name == d.name for m in e.members if m.key in mine]
-                if defaults and all(m.kind == 'func' and re.search(r'\{\s*(false|true|nil|\w+\((\[:\]|false)?\))?\s*\}$', m.code) for m in defaults): s.choices[d.name] = {m.key for m in defaults}   # Methods that do nothing or have a fixed answer are optional ones.
+                if defaults and all(m.kind == 'func' and re.search(r'\{\s*(false|true|nil|""|d|\w+\((\[:\]|false)?\))?\s*\}$', m.code) for m in defaults): s.choices[d.name] = {m.key for m in defaults}   # Methods that do nothing or have a fixed answer are optional ones.
                 elif defaults: d.public = False
         for d in s.classes.values():
             if d.name.startswith('_') or all(p.split()[-1] in ('Sendable', 'Hashable', 'Equatable', 'Identifiable') or p in s.protocols for p in d.parents) or any('<' in p for p in d.parents[:1]): d.public = False   # Without NSObject above it, or with a generic class, which Objective-C can't have

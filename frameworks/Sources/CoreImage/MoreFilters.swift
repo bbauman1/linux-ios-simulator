@@ -357,3 +357,31 @@ extension CIFilter {
   public class func systemToneMap() -> any CIFilter & CISystemToneMap { typed("CISystemToneMap") }
   public class func meshGenerator() -> any CIFilter & CIMeshGenerator { typed("CIMeshGenerator") }
 }
+
+// Some filters have a property of the same name with another type: `text`, `size`, `correctionLevel`. Objective-C finds it by the
+// name alone, so these filters get a class of their own.
+#if SIM_OBJC_RUNTIME
+private final class TextFilter: CITypedFilter, @unchecked Sendable {}
+private final class CropFilter: CITypedFilter, @unchecked Sendable {}
+private final class LevelFilter: CITypedFilter, @unchecked Sendable {}
+private func add(_ type: AnyClass, _ name: String, _ work: Any, _ types: String) { class_replaceMethod(type, NSSelectorFromString(name), imp_implementationWithBlock(work), types) }
+private let ready: Void = {
+  add(TextFilter.self, "text", { ($0 as! CIFilter).value(forKey: "inputText") as AnyObject } as @convention(block) (AnyObject) -> AnyObject, "@16@0:8")
+  add(TextFilter.self, "setText:", { ($0 as! CIFilter).setValue($1, forKey: "inputText") } as @convention(block) (AnyObject, AnyObject) -> Void, "v24@0:8@16")
+  add(CropFilter.self, "size", { ($0 as! CITypedFilter)._stretchSize } as @convention(block) (AnyObject) -> CGPoint, "{CGPoint=dd}16@0:8")
+  add(CropFilter.self, "setSize:", { ($0 as! CITypedFilter)._stretchSize = $1 } as @convention(block) (AnyObject, CGPoint) -> Void, "v32@0:8{CGPoint=dd}16")
+  add(LevelFilter.self, "correctionLevel", { ($0 as! CITypedFilter)._aztecLevel } as @convention(block) (AnyObject) -> Float, "f16@0:8")
+  add(LevelFilter.self, "setCorrectionLevel:", { ($0 as! CITypedFilter)._aztecLevel = $1 } as @convention(block) (AnyObject, Float) -> Void, "v20@0:8f16")
+}()
+func kind(of name: String) -> CITypedFilter.Type {
+  _ = ready
+  switch name {
+  case "CITextImageGenerator", "CIAttributedTextImageGenerator": return TextFilter.self
+  case "CIStretchCrop": return CropFilter.self
+  case "CIAztecCodeGenerator", "CIPDF417BarcodeGenerator": return LevelFilter.self
+  default: return CITypedFilter.self
+  }
+}
+#else
+func kind(of name: String) -> CITypedFilter.Type { CITypedFilter.self }
+#endif
