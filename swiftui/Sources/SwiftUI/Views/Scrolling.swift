@@ -763,18 +763,20 @@ private struct ListRow: View {
     @Environment(\.splitColumn) private var column
     @Environment(\.defaultMinListRowHeight) private var minimumHeight
     @Environment(\.usesGlass) private var usesGlass
+    /// What editing adds comes from beside the row together with the row's own content, fading as far as it has moved. Measured on iOS 18.0.
+    private func slidesIn(from x: CGFloat) -> AnyTransition { .offset(x: direction == .rightToLeft ? -x : x).combined(with: .opacity) }
     @ViewBuilder private func content(picks: Bool, deletes: Bool, isChosen: Bool) -> some View {
         HStack(spacing: 16) {
             if picks {
-                Image(systemName: isChosen ? "checkmark.circle.fill" : "circle").font(.system(size: 22)).foregroundStyle(isChosen ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.tertiary)).accessibilityHidden(true)
+                Image(systemName: isChosen ? "checkmark.circle.fill" : "circle").font(.system(size: 22)).foregroundStyle(isChosen ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.tertiary)).accessibilityHidden(true).transition(slidesIn(from: -41.3))
             } else if deletes {
-                Image(systemName: "minus.circle.fill").font(.system(size: 22)).foregroundStyle(Color.red).background { Circle().fill(Color.white).padding(4) }.padding(.vertical, -4).accessibilityLabel("Remove").onTapGesture { aside.open(place.id, editing?.host) }
+                Image(systemName: "minus.circle.fill").font(.system(size: 22)).foregroundStyle(Color.red).background { Circle().fill(Color.white).padding(4) }.padding(.vertical, -4).accessibilityLabel("Remove").onTapGesture { aside.open(place.id, editing?.host) }.transition(slidesIn(from: -41.3))
             }
             // What is too wide doesn't make the list wider, and sticks out on both sides.
-            ScopedAnimationView(content: SelectionMenuRow(row: row, tag: isEditing ? nil : row.traits.tag, chosen: selection?.chosen), scope: .transform { [outer] _ in outer.value }).frame(maxWidth: .infinity, alignment: .leading).frame(minWidth: 0, maxWidth: .infinity)
+            ScopedAnimationView(content: SelectionMenuRow(row: row, tag: isEditing ? nil : row.traits.tag, chosen: selection?.chosen), scope: .transform { [outer] _ in outer.value }).geometryGroup().frame(maxWidth: .infinity, alignment: .leading).frame(minWidth: 0, maxWidth: .infinity)
             if let badge = row.traits.list.badge, !row.traits.list.showsBadge { badge }
             if isEditing, row.traits.rowDrop?.move != nil {
-                Image(systemName: "line.3.horizontal").foregroundStyle(Color.tertiary).frame(minHeight: 22).contentShape(Rectangle()).interactive { $0.liftsAtOnce = true }.accessibilityLabel("Reorder")
+                Image(systemName: "line.3.horizontal").foregroundStyle(Color.tertiary).frame(minHeight: 22).contentShape(Rectangle()).interactive { $0.liftsAtOnce = true }.accessibilityLabel("Reorder").transition(slidesIn(from: 55))
             }
         }
     }

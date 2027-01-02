@@ -78,6 +78,14 @@ private let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent(
         for name in ["swiftc", "swift-autolink-extract"] { try FileManager.default.createSymbolicLink(atPath: folder + "/bin/" + name, withDestinationPath: "swiftly") }
         let proxied = try runProcess([tool, "tool", "link", "--", folder + "/bin/swiftc", "-o", folder + "/twice"] + objects)
         #expect(proxied.status == 0, "\(proxied.output)\(proxied.errors)")
+
+        // The compiler for Objective-C has the older driver, and a script in front of it. That driver can't be told to use another tool.
+        try Files.writeIfChanged("#!/bin/sh\nSWIFT_USE_OLD_DRIVER=1 exec '\(real)' -use-ld=lld \"$@\"\n", to: folder + "/old driver/swiftc")
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder + "/old driver/swiftc")
+        let old = try runProcess([tool, "tool", "link", "--", folder + "/old driver/swiftc", "-Xlinker", "--trace", "-o", folder + "/three times"] + objects)
+        try #require(old.status == 0, "\(old.output)\(old.errors)")
+        #expect((old.output + old.errors).split(separator: "\n").filter { $0.hasSuffix("/libFoundation.so") }.count == 1)
+        #expect(try runProcess([folder + "/three times"]).output == "true\n")
     }
 
     @Test(arguments: ["Debug", "Release"]) func buildsAndRuns(configuration: String) throws {
