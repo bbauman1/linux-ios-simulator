@@ -80,7 +80,9 @@
    "sha": "497694fc627e7f08e69b359baebf43dcbcf73be2",
    "title": "Large apps with Objective-C link again",
    "body": "Large apps with Objective-C didn't link: `ld.lld: cannot open libswiftIOSurface.so: Cannot allocate memory`.\n\nEvery Swift object names the libraries it needs, and the linker opens a library again for each of them, until Linux's limit of 65,530 mapped files is reached. simbuild already keeps each name once with stock Swift, through a setting of its driver. The compiler for Objective-C has the older driver, which ignores that setting. simbuild now asks that driver which two programs it would run (`-driver-print-jobs`) and runs them itself, with the list cleaned in between.\n\nFound with an app of 2,629 objects, which now links in 2 seconds. The test links with stock Swift's older driver.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
-   "since": 1798854949.4999874
+   "since": 1798854949.4999874,
+   "ok": "497694fc627e7f08e69b359baebf43dcbcf73be2",
+   "on": "bc6f03e70778066c78b7d85a908bba2917eabcd0"
   },
   {
    "pr": 1000259,
@@ -130,8 +132,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798855855.5419388,
-  "beat": 1798855855.541939
+  "since": 1798855862.1935942,
+  "beat": 1798855862.1935942
  },
  "limit": 8,
  "runs": [
@@ -146,18 +148,6 @@
    ],
    "since": 1798854769.2077365,
    "beat": 1798855851.5660753
-  },
-  {
-   "by": "dbe478b7",
-   "kind": "check",
-   "prs": [
-    1000258
-   ],
-   "shas": [
-    "497694fc627e7f08e69b359baebf43dcbcf73be2"
-   ],
-   "since": 1798854966.3060105,
-   "beat": 1798855836.8436818
   },
   {
    "by": "3ca1fc3c",
