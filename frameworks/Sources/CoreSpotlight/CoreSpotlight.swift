@@ -27,7 +27,7 @@ open class CSSearchableItemAttributeSet: NSObject, NSCopying, @unchecked Sendabl
   open var latitude: NSNumber?, longitude: NSNumber?, altitude: NSNumber?, namedLocation: String?, city: String?, country: String?, stateOrProvince: String?, fullyFormattedAddress: String?, postalCode: String?, thoroughfare: String?
   open var duration: NSNumber?, rating: NSNumber?, ratingDescription: String?, pageCount: NSNumber?, pageWidth: NSNumber?, pageHeight: NSNumber?, fileSize: NSNumber?, playCount: NSNumber?, trackNumber: NSNumber?, rankingHint: NSNumber?, allDay: NSNumber?, userCreated: NSNumber?, userOwned: NSNumber?, userCurated: NSNumber?
   open var supportsNavigation: NSNumber?, supportsPhoneCall: NSNumber?, information: String?, version: String?, actionIdentifiers: [String] = []
-  open var htmlContentData: Data?
+  open var htmlContentData: Data?, providerDataTypeIdentifiers: [String]?, providerFileTypeIdentifiers: [String]?, providerInPlaceFileTypeIdentifiers: [String]?
   private var custom: [String: Any] = [:]
   public init(itemContentType: String) { contentType = itemContentType }
   public override init() {}

@@ -11,6 +11,7 @@ public struct CGBitmapInfo: OptionSet, Hashable, Sendable {
     public let rawValue: UInt32
     public init(rawValue: UInt32) { self.rawValue = rawValue }
     public init(alpha: CGImageAlphaInfo, byteOrder: CGImageByteOrderInfo = .orderDefault) { rawValue = alpha.rawValue | byteOrder.rawValue }
+    public init(alpha: CGImageAlphaInfo, component: CGImageComponentInfo, byteOrder: CGImageByteOrderInfo = .orderDefault) { rawValue = alpha.rawValue | component.rawValue | byteOrder.rawValue }
     public static let alphaInfoMask = Self(rawValue: 0x1f)
     public static let floatInfoMask = Self(rawValue: 0xf00)
     public static let floatComponents = Self(rawValue: 0x100)

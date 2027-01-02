@@ -235,6 +235,33 @@ import Testing
         #expect(ToolSteps.holdTimers("weak var a: B?") == nil)
     }
 
+    /// Linux's takes the empty ending of a backup for the command.
+    @Test func changesFilesInPlaceAsOnAMac() throws {
+        let folder = NSTemporaryDirectory() + "sed-\(getpid())"
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try Files.writeIfChanged("one two", to: folder + "/a b.txt")
+        try Files.writeIfChanged("sed -i '' 's/one/1/' 'a b.txt'; sed -i 's/two/2/' 'a b.txt'; sed -i '' -e 's/1/3/' 'a b.txt'", to: folder + "/edit.sh")
+        let spec = ScriptSpec(shell: "/bin/sh", script: folder + "/edit.sh", directory: folder, environment: [:], outputs: [])
+        try JSONEncoder().encode(spec).write(to: URL(fileURLWithPath: folder + "/spec.json"))
+        try ToolSteps.runScript(spec: folder + "/spec.json", stamp: folder + "/stamp")
+        #expect(readText(folder + "/a b.txt") == "3 2")
+    }
+    @Test func writesOptionalsWithParentheses() {
+        let spell = ToolSteps.spellOptionals
+        #expect(spell("let a: any Store? = nil, b: [any Box<Int>?]") == "let a: (any Store)? = nil, b: [(any Box<Int>)?]")
+        #expect(spell("func f(_ a: any A.B?) -> any Error? { x as? any C? }") == "func f(_ a: (any A.B)?) -> (any Error)? { x as? (any C)? }")
+        #expect(spell("let a = \"x\"; let b: any Store?") == "let a = \"x\"; let b: (any Store)?")
+        for same in ["let a: (any Store)?", "print(\"Well: any Questions?\")", "// as: any Store?", "let t = \"\"\"\nAnd, any Questions?\n\"\"\"", "let a: any Store"] { #expect(spell(same) == nil) }
+    }
+
+    @Test func findsPackagesNamedByAPath() {
+        #expect(PackageLoader.neighbours(in: """
+            .package(path: "../Radio"), .package(name: "Old", path: "../../Kits/Old"), .package(path: "/opt/Fixed"),
+            .package(url: "https://example.com/a.git", from: "1.0.0"), .target(name: "A", path: "Sources"), .package(
+                path: "Inner")
+            """) == ["../Radio", "../../Kits/Old", "Inner"])
+    }
+
     @Test func readsManifestsForNewerTools() {
         let manifest = "// Copyright\n\n// swift-tools-version: 6.4\nimport PackageDescription"
         #expect(PackageLoader.toolsVersion(manifest) == .init(major: 6, minor: 4))

@@ -59,6 +59,9 @@ extern NSString *_Nonnull const NSStreamNetworkServiceTypeVoIP, *_Nonnull const 
 // added at run time with a loosely written encoding ("v:@") would never be called. These use the
 // encoding of the method the class already has or inherits.
 #include <objc/runtime.h>
+#if __has_include(<CoreGraphics/SIMSelectorKeys.h>)
+#include <CoreGraphics/SIMSelectorKeys.h>
+#endif
 #ifdef __cplusplus
 extern "C" {
 #endif
