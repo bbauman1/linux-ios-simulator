@@ -7,7 +7,9 @@
    "title": "Apps with swift-http-types build again",
    "body": "Apps with swift-http-types stopped building: \"cannot use conformance of 'String' to 'RegexComponent' here; 'RegexBuilder' was not imported by this file\".\n\nThe Markdown reader in Foundation imported RegexBuilder. Apps load what Foundation imports, and with RegexBuilder loaded, `split(separator: \"; \")` takes its separator for a regex. A package that turns on MemberImportVisibility then fails, since it doesn't import RegexBuilder itself. The one place that used a builder is now one regex.\n\n`OwnNamesTests` is built with MemberImportVisibility and has the package's line in it, so this can't come back unnoticed. All 320 checks of FoundationAdditions pass.",
    "since": 1798894412.3017197,
-   "hurry": true
+   "hurry": true,
+   "ok": "0eec1ac4888ef626238dbe662402ed5702dfbd22",
+   "on": "7f8f5ca8395c8d81eeaa86afe916064977f2da08"
   },
   {
    "pr": 1000420,
@@ -238,8 +240,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798896066.7909746,
-  "beat": 1798896066.790975
+  "since": 1798896075.9614198,
+  "beat": 1798896075.9614198
  },
  "limit": 8,
  "runs": [
@@ -254,18 +256,6 @@
    ],
    "since": 1798894330.7646904,
    "beat": 1798896003.4785118
-  },
-  {
-   "by": "2788a4ac",
-   "kind": "check",
-   "prs": [
-    1000421
-   ],
-   "shas": [
-    "0eec1ac4888ef626238dbe662402ed5702dfbd22"
-   ],
-   "since": 1798894418.7583637,
-   "beat": 1798896066.7909725
   },
   {
    "by": "b7e14176",
