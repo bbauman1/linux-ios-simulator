@@ -84,6 +84,14 @@
    "title": "Glass in any shape, and fixes from five iOS 26 style apps",
    "body": "Fixes from five more iOS 26 style apps, compared with their own pictures from iOS.\n\n**Glass**\n- `glassEffect(in:)` with any shape: a star, a ring, a written word. Its edge is lit and bends what lies behind it, as deep as the shape is thick. Until now the shape was only cut out of a flat box. The renderer measures the distance from the outline, 3 to 5 ms for a word of 320 points that changes every frame, and keeps it while the shape stays the same. Pieces in a container flow together as before.\n- Glass that is rotated keeps its glass instead of a plain fill.\n- `.blur(radius:)` around glass no longer makes it black. In a container the glass stays sharp, as in an app's pictures from iOS 26.\n- Bars on glass follow `toolbarColorScheme`, and prominent glass buttons keep a label color of their own.\n\n**Paths**\n- `union`, `normalized` and the others follow the even-odd rule, and shapes as small as a unit square no longer fall apart.\n- Fixed a crash when a temporary path was released while it was being read.\n\n**Apple Intelligence**\n- `@Generable` types inside other types, guides with a key and a pattern, attachments from a `CIImage`.\n- `@AppIntent(.tool)` and `@AppEntity(.generable)`, and `#Playground` blocks, which do nothing in an app.\n\nNew test pages `shapes` and `bar-scheme` in 14-glass-swiftui. How iOS 27.2 draws them is not captured yet.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
    "since": 1798857650.2778735
+  },
+  {
+   "pr": 1000270,
+   "branch": "uikit-bridge/blear",
+   "sha": "f05f4d082cc5787bcae492b3e7a4a86ef2b62422",
+   "title": "Apps with Objective-C: CloudKit, vImage and optional selectors",
+   "body": "Fixes for apps with Objective-C, found with Blear, an open source photo app, and with CloudKit.\n\n- CloudKit compiles again with the compiler that knows Objective-C. Its sort by place used an initializer that only stock Swift's Foundation has, so apps with Objective-C and CloudKit didn't build.\n- `@import Accelerate;` in Objective-C gives vImage's functions. The module was empty for Objective-C.\n- `perform(_:)` takes an optional selector, and `NSError` has `underlyingErrors`.\n- The recovery method of `NSObject` has Apple's label `didRecoverSelector`.\n\nTested together with the coming Swift 6.4.4 branch: all framework modules build with the compiler that knows Objective-C, CloudKit included. Blear builds from its unedited project and opens, and its blur follows the slider. Not tested: saving a picture, choosing one from the library, and a CloudKit app with Objective-C.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
+   "since": 1798857780.8220053
   }
  ],
  "refused": {
@@ -110,8 +118,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798857763.3693967,
-  "beat": 1798857763.3693967
+  "since": 1798857784.287516,
+  "beat": 1798857784.2875164
  },
  "limit": 8,
  "runs": [
@@ -381,7 +389,7 @@
   1000252,
   1000253
  ],
- "last": 1000269,
+ "last": 1000270,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
