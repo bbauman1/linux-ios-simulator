@@ -11,6 +11,7 @@
 }
 @end
 @implementation UIListContentImageProperties
+- (UIColor *)resolvedTintColorForTintColor:(UIColor *)t { return _tintColor ?: t; }
 - (id)copyWithZone:(NSZone *)z {
   UIListContentImageProperties *p = [UIListContentImageProperties new];
   p.preferredSymbolConfiguration = _preferredSymbolConfiguration; p.tintColor = _tintColor; p.cornerRadius = _cornerRadius; p.maximumSize = _maximumSize; p.reservedLayoutSize = _reservedLayoutSize;

@@ -37,6 +37,7 @@ typedef NS_ENUM(NSInteger, UIListContentTextTransform) { UIListContentTextTransf
 @interface UIListContentImageProperties : NSObject <NSCopying>
 @property(nullable, nonatomic, strong) UIImageSymbolConfiguration *preferredSymbolConfiguration;
 @property(nullable, nonatomic, strong) UIColor *tintColor;
+- (UIColor *)resolvedTintColorForTintColor:(UIColor *)tintColor NS_SWIFT_NAME(resolvedTintColor(for:));
 @property(nonatomic) CGFloat cornerRadius;
 @property(nonatomic) CGSize maximumSize;
 /// The room kept for the image, so that texts below each other line up. Only the width counts; 0 for the image's own.

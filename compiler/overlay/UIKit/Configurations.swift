@@ -420,3 +420,11 @@ extension UIContentUnavailableConfigurationState: UIConfigurationState {}
 extension UIContentUnavailableConfiguration {
   public func updated(for state: any UIConfigurationState) -> Self { (state as? UIContentUnavailableConfigurationState).map { updatedConfiguration(for: $0) } ?? self }
 }
+
+// A key path reaches properties only, so the methods of the parts are written out.
+extension UIListContentConfiguration.Part where Object == _UIListContentTextProperties {
+  public func resolvedColor() -> UIColor { object.resolvedColor() }
+}
+extension UIListContentConfiguration.Part where Object == _UIListContentImageProperties {
+  public func resolvedTintColor(for tintColor: UIColor) -> UIColor { object.resolvedTintColor(for: tintColor) }
+}
