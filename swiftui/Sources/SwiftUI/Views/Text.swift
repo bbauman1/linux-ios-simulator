@@ -7,6 +7,7 @@ public struct Text: Equatable, Sendable {
     public struct LineStyle: Hashable, Sendable {
         public enum Pattern: Hashable, Sendable { case solid, dot, dash, dashDot, dashDotDot }
         var pattern: Pattern, color: Color?
+        public var _pattern: Pattern { pattern }  // for NSUnderlineStyle
         public static let single = LineStyle()
         public init(pattern: Pattern = .solid, color: Color? = nil) { (self.pattern, self.color) = (pattern, color) }
     }

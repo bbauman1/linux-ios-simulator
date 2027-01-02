@@ -70,6 +70,9 @@ else
 fi
 S=$to/sim-swift
 
+# Swift for Linux has a module of its own named Runtime, for backtraces. Apple's has none, and packages name theirs so (CombineCocoa).
+rm -rf "$S"/usr/lib/swift/linux/Runtime.swiftmodule
+
 if ! "$S/setup.sh" > "$logs/objc-setup.log" 2>&1; then
   say "Installing Ubuntu packages"
   "$root/scripts/install-packages.sh" clang lld libicu74 libxml2 \
@@ -91,7 +94,7 @@ mkdir -p "$to/uikit"; ln -sfn "$uikit/$core" "$to/uikit/$core"; [ $core = libUIK
 
 # Foundation comes with the compiler, but the repo's version of it can be newer. UIKit, SwiftUI and the other modules have to be compiled by the compiler that uses them, and match the libraries in .sim.
 if [ -e "$root/compiler/overlay/build-uikit.sh" ]; then
-  now=$( (cd "$root" && find uikit/include uikit/src uikit-bridge swiftui/Sources frameworks compiler/overlay objc-frameworks xcode-build/runtime/os \( -name .build -o -name Tests \) -prune -o -type f -printf '%p %s %T@\n' | sort
+  now=$( (cd "$root" && find uikit/include uikit/src uikit-bridge swiftui/Sources frameworks compiler/overlay objc-frameworks xcode-build/runtime/os \( -name .build -o -name Tests -o -name __pycache__ \) -prune -o -type f -printf '%p %s %T@\n' | sort
     cat "$S/.archive") | sha256sum)
   if [ "$(cat "$to/modules.stamp" 2> /dev/null)" != "$now" ]; then
     # modules.parts holds the sources' stamp and the parts that are done, so a run that was stopped goes on from there

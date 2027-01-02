@@ -3,7 +3,7 @@
 Open icons for the SF Symbols names that apps already use. `Image(systemName: "star.fill")` finds a solid star, drawn by
 someone other than Apple.
 
-- 2,211 names are listed in [`data/icons.tsv`](data/icons.tsv), each with its artwork and licence.
+- 2,275 names are listed in [`data/icons.tsv`](data/icons.tsv), each with its artwork and licence.
 - `<name>.circle`, `.square`, `.rectangle`, `.rectangle.portrait`, `.app` and their `.fill` are made on demand for every
   listed name, and for `a` to `z` and `0` to `50`.
 - One name, `bonjour`, is a stand-in: a related picture, because the real one is a company mark. Lookup reports stand-ins as `SIM_SYMBOL_STAND_IN`.

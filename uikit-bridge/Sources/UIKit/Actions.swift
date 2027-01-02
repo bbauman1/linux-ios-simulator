@@ -114,6 +114,11 @@ extension NSObjectProtocol {
     /// `view.conforms(to: UITextInput.self)`, where Apple's takes a Protocol
     public func conforms<P>(to type: P.Type) -> Bool { self is P }
 }
+/// `x.perform(a)?.takeUnretainedValue().perform(b)`: simrewrite takes these there, as AnyObject has no methods without Objective-C.
+extension Unmanaged {
+    public func _simTakeUnretainedValue() -> NSObject { takeUnretainedValue() as! NSObject }
+    public func _simTakeRetainedValue() -> NSObject { takeRetainedValue() as! NSObject }
+}
 extension NSSortDescriptor {
     /// `compare:`, by which every descriptor sorts here
     public var selector: Selector? { "compare:" }
@@ -255,13 +260,13 @@ private final class _Delayed {
 }
 extension Timer {
     public convenience init(timeInterval: TimeInterval, target: Any, selector: Selector, userInfo: Any?, repeats: Bool) {
-        let target = target as AnyObject
-        // Linux's Timer(timeInterval:repeats:block:) goes off at once the first time
-        self.init(fire: Date(timeIntervalSinceNow: timeInterval), interval: timeInterval, repeats: repeats) { t in _perform(target, selector, [t]) }
+        // Linux's `init(timeInterval:repeats:block:)` is due at once.
+        self.init(fireAt: Date(timeIntervalSinceNow: timeInterval), interval: timeInterval, target: target, selector: selector, userInfo: userInfo, repeats: repeats)
     }
     public convenience init(fireAt date: Date, interval: TimeInterval, target: Any, selector: Selector, userInfo: Any?, repeats: Bool) {
         let target = target as AnyObject
         self.init(fire: date, interval: interval, repeats: repeats) { t in _perform(target, selector, [t]) }
+        _keep(userInfo: userInfo)
     }
     @discardableResult
     public class func scheduledTimer(timeInterval: TimeInterval, target: Any, selector: Selector, userInfo: Any?, repeats: Bool) -> Timer {
