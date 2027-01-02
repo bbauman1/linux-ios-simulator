@@ -19,6 +19,14 @@
    "body": "Some apps put their own binding, made with `Binding(get:set:)`, into the environment's `editMode`. A sheet opened above such a view never appeared: every copy of that binding looked like a new value, so the view tree never settled.\n\nA binding made from two functions, or with `.constant`, now has an identity of its own that its copies share. Found with the open source app Milestones, whose Add sheet stayed invisible.\n\nTests: two new ones in `AppGapTests` (a sheet under an app's own edit mode, copies of a binding match), and all 737 SwiftUI tests pass.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
    "since": 1798871389.5287101,
    "hurry": false
+  },
+  {
+   "pr": 1000328,
+   "branch": "viewer/check-frameworks",
+   "sha": "7732ef3d6996548337ccd96b695aa93d864d4527",
+   "title": "The check before a merge also builds AVFoundation for apps with Objective-C",
+   "body": "On 2 January AVFoundation, and the 35 frameworks that need it, stopped compiling with the compiler for Objective-C. Setup only warned, and no check before a merge looked at them.\n\n`scripts/check-objc-compiler.sh` now builds AVFoundation and everything it needs, after SwiftUI and Charts. This adds less than a minute, because it is built without optimization. Building all 255 modules would take several minutes, so the others are still only checked before a release.\n\n`build-frameworks.py` takes `+AVFoundation` for a module with everything it needs.\n\nTried on main 958877fb7: the check passes, and with a type error put into AVFoundation it fails and names the file and line.",
+   "since": 1798872216.7946343
   }
  ],
  "refused": {
@@ -45,8 +53,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798872180.5317845,
-  "beat": 1798872180.5317848
+  "since": 1798872218.4409757,
+  "beat": 1798872218.4409757
  },
  "limit": 8,
  "runs": [
@@ -286,7 +294,7 @@
   1000325,
   1000326
  ],
- "last": 1000327,
+ "last": 1000328,
  "pulls": {
   "1000007": 514,
   "1000010": 515,
