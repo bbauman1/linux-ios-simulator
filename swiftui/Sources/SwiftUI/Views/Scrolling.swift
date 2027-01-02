@@ -29,6 +29,7 @@ final class ScrollNode<Content: View>: EvaluatingNode {
     private var contentEnv: (source: Int, env: EnvironmentValues)?
     private var page: Int?
     private var refreshing: Task<Void, Never>?
+    private let pull = StateLocation(RefreshPull())
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
@@ -58,22 +59,27 @@ final class ScrollNode<Content: View>: EvaluatingNode {
             // Only the outermost scroll view refreshes.
             var inner = env
             inner.refresh = nil
-            return (RefreshableContent(content: view.content, isRefreshing: refreshing != nil), inner)
+            return (RefreshableContent(content: view.content, isRefreshing: refreshing != nil, pull: pull), inner)
         }
         return (view.content, env)
     }
-    private func refresh() {
-        guard refreshing == nil, let action = env.refresh else { return }
+    private func refresh() -> Bool {
+        guard refreshing == nil, let action = env.refresh else { return false }
         refreshing = Task { @MainActor [weak self] in
             await action()
             guard let self, isMounted else { return }
             endRefreshing()
         }
-        withAnimation { invalidate() }
+        changeRoom(RefreshPull.room)
+        return true
+    }
+    /// Under a finger the content stays where it is. Otherwise it moves.
+    private func changeRoom(_ room: CGFloat) {
+        if host.keepPlace(of: host.itemID(id, 0), room: room) { invalidate() } else { withAnimation(.spring(response: 0.4, dampingFraction: 1)) { invalidate() } }
     }
     private func endRefreshing() {
         refreshing = nil
-        withAnimation { invalidate() }
+        changeRoom(-RefreshPull.room)
     }
     override func willUnmount() {
         super.willUnmount()
@@ -119,7 +125,7 @@ final class ScrollNode<Content: View>: EvaluatingNode {
             guard stretch != $0 else { return }
             stretch = $0
             host.layoutAgain()
-        }, paging: paging, page: page.map { ($0, { view.page?.wrappedValue = $0 }) }, refresh: env.refresh == nil || view.axes != .vertical ? nil : { [unowned self] in refresh() }, container: container, memory: memory)]
+        }, paging: paging, page: page.map { ($0, { view.page?.wrappedValue = $0 }) }, refresh: env.refresh == nil || view.axes != .vertical || view.page != nil ? nil : { [unowned self] in refresh() }, pull: pull, room: refreshing == nil ? 0 : RefreshPull.room, container: container, memory: memory)]
     }
 }
 final class ScrollItem: UnaryItem {
@@ -128,10 +134,12 @@ final class ScrollItem: UnaryItem {
     var stretch: CGSize { currentStretch() }
     let currentStretch: () -> CGSize, setStretch: (CGSize) -> Void
     let container: ContainerSize, memory: ScrollMemory
-    let paging: PageState, page: (index: Int, set: (Int) -> Void)?, refresh: (() -> Void)?
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, behavior: _ScrollTargetBehaviorKind?, targets: ScrollTargets?, margins: EdgeInsets, axes: Axis.Set, offset: @escaping () -> CGPoint, setOffset: @escaping (CGPoint) -> Void, stretch: @escaping () -> CGSize, setStretch: @escaping (CGSize) -> Void, paging: PageState, page: (Int, (Int) -> Void)?, refresh: (() -> Void)?, container: ContainerSize, memory: ScrollMemory) {
+    let paging: PageState, page: (index: Int, set: (Int) -> Void)?, refresh: (() -> Bool)?
+    /// Where it tells the spinner how far it is pulled, and the room that is in the content for the spinner.
+    let pull: StateLocation<RefreshPull>, room: CGFloat
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, behavior: _ScrollTargetBehaviorKind?, targets: ScrollTargets?, margins: EdgeInsets, axes: Axis.Set, offset: @escaping () -> CGPoint, setOffset: @escaping (CGPoint) -> Void, stretch: @escaping () -> CGSize, setStretch: @escaping (CGSize) -> Void, paging: PageState, page: (Int, (Int) -> Void)?, refresh: (() -> Bool)?, pull: StateLocation<RefreshPull>, room: CGFloat, container: ContainerSize, memory: ScrollMemory) {
         (self.container, self.memory) = (container, memory)
-        (self.paging, self.page, self.refresh) = (paging, page, refresh)
+        (self.paging, self.page, self.refresh, self.pull, self.room) = (paging, page, refresh, pull, room)
         (currentStretch, self.setStretch) = (stretch, setStretch)
         (self.axes, self.offset, self.setOffset, self.env) = (axes, offset, setOffset, env)
         (self.behavior, self.targets, self.margins) = (behavior, targets, margins)
@@ -150,7 +158,7 @@ final class ScrollItem: UnaryItem {
         // The first scroll view under a large title moves the title away before its own content.
         let title = axes.contains(.vertical) ? env.titleCollapse : nil
         let isUnderTitle = title.map { abs(context.origin.y + rect.minY - $0.contentTop) < 1 } ?? false
-        let collapsed = isUnderTitle ? title!.collapsed : 0
+        let collapsed = isUnderTitle ? title!.collapsed : 0, room = room
         let limit = CGPoint(x: max(0, content.width - rect.width), y: max(0, content.height - (rect.height - collapsed)))
         var current = offset()
         if let page, page.index != paging.shown {
@@ -165,7 +173,15 @@ final class ScrollItem: UnaryItem {
         let bar = axes.contains(.vertical) ? env.tabBarEdge.flatMap { abs(context.origin.y + rect.maxY - $0.contentBottom) < 1 ? $0 : nil } : nil
         if let bar { bar.found = position.y < limit.y - 0.5 }
         if let edge = title?.bottom, abs(context.origin.y + rect.maxY - edge.contentBottom) < 1 { edge.found = position.y < limit.y - 0.5 }
-        if isUnderTitle, let title, title.offset.current != position.y { context.host.scheduleAfterLayout { title.offset.set(position.y, transaction: .current) } }
+        let scrolled = max(position.y - room, 0), pulled = room + stretch.height - position.y
+        if isUnderTitle, let title, title.offset.current != scrolled { context.host.scheduleAfterLayout { title.offset.set(scrolled, transaction: .current) } }
+        // A large title comes down with the content.
+        if isUnderTitle, let title, title.pull.current != max(pulled, 0) { context.host.scheduleAfterLayout { title.pull.set(max(pulled, 0), transaction: .current) } }
+        if refresh != nil {
+            // The spinner stays at the top, above a large title.
+            let new = RefreshPull(distance: max(pulled, 0), place: 30.3 - pulled + room - (isUnderTitle && !title!.isSearching.current ? title!.stops.last! : 0))
+            if pull.current != new { context.host.scheduleAfterLayout { [pull] in pull.set(new, transaction: .current) } }
+        }
         // Measured on iOS 27.2: the bar is tinted from the start over a scroll view that ignores the safe area.
         if let title, env.usesGlass {
             let top = context.origin.y + rect.minY, isCovered = !env.hiddenEdgeEffects.contains(.top) && top < title.contentTop - 1 && top <= context.container.minY + 1
@@ -190,6 +206,8 @@ final class ScrollItem: UnaryItem {
         memory.observer = observer
         if observer != nil { interaction.onScrollPhase = { memory.enter($0) } }
         if !isStill { interaction.onRefresh = refresh }
+        // The room for the spinner opens without resistance.
+        if refresh != nil, room == 0 { interaction.freePull = RefreshPull.room }
         interaction.dismissesKeyboard = env.scrollDismissesKeyboard != .never
         interaction.onScroll = { delta, isEnd in
             var x = position.x - (isRTL ? -delta.width : delta.width), y = position.y - delta.height
@@ -226,7 +244,7 @@ final class ScrollItem: UnaryItem {
                 }
             }
             // A large title and a search field end up fully open or fully closed.
-            if isEnd, isUnderTitle, let stops = title?.stops, y > 0, y < stops.last! { y = stops.min { abs($0 - y) < abs($1 - y) }! }
+            if isEnd, isUnderTitle, let stops = title?.stops.map({ $0 + room }), y > room, y < stops.last! { y = stops.min { abs($0 - y) < abs($1 - y) }! }
             bar?.scrolled(by: min(max(y, 0), limit.y) - position.y)
             setOffset(CGPoint(x: axes.contains(.horizontal) ? min(max(x, 0), limit.x) : 0, y: axes.contains(.vertical) ? min(max(y, 0), limit.y) : 0))
             if isEnd { memory.enter(.idle) } else { memory.moved() }

@@ -394,6 +394,8 @@ struct Spinner: View {
     /// for tests, it stands still.
     nonisolated static func opacity(of spoke: Int, at time: Double? = nil) -> Double {
         let turn = time.map { Int($0 * 32) & 31 } ?? 24
+        // From 8 on they are those of a scroll view that refreshes, which fade further.
+        if spoke >= 8 { return max(0.01, 0.66 - 0.0778 * (Double((turn / 4 - spoke + 16) % 8) + Double(turn % 4) / 4)) }
         return max(0.283, 0.876 - 0.1475 * (Double((turn / 4 - spoke + 8) % 8) + Double(turn % 4) / 4))
     }
 }
