@@ -27,18 +27,6 @@
    "hurry": false
   },
   {
-   "pr": 1000421,
-   "branch": "rendering/engine",
-   "sha": "0eec1ac4888ef626238dbe662402ed5702dfbd22",
-   "title": "Apps with swift-http-types build again",
-   "body": "Apps with swift-http-types stopped building: \"cannot use conformance of 'String' to 'RegexComponent' here; 'RegexBuilder' was not imported by this file\".\n\nThe Markdown reader in Foundation imported RegexBuilder. Apps load what Foundation imports, and with RegexBuilder loaded, `split(separator: \"; \")` takes its separator for a regex. A package that turns on MemberImportVisibility then fails, since it doesn't import RegexBuilder itself. The one place that used a builder is now one regex.\n\n`OwnNamesTests` is built with MemberImportVisibility and has the package's line in it, so this can't come back unnoticed. All 320 checks of FoundationAdditions pass.",
-   "since": 1798894412.3017197,
-   "hurry": false,
-   "ok": "0eec1ac4888ef626238dbe662402ed5702dfbd22",
-   "on": "7f8f5ca8395c8d81eeaa86afe916064977f2da08",
-   "pull": 808
-  },
-  {
    "pr": 1000417,
    "branch": "apps/more-gaps",
    "sha": "6900479d81b0d7b70ef9b3113eeef1d8283dc28e",
@@ -180,18 +168,6 @@
    "hurry": false,
    "ok": "bd063d252983b25ec74b0b3615de0288d67e04aa",
    "on": "642ca6adfc9419234a0f8b0dfd3084ca1c0bc867"
-  },
-  {
-   "pr": 1000426,
-   "branch": "viewer/field-lines",
-   "sha": "77bf96c785e4e51cdf2b08af271c02a416c51564",
-   "title": "Text fields keep their side, and separators start at the field",
-   "body": "SwiftUI's text fields of one line, found by looking at pictures of open source apps while something typed into them:\n\n- A text longer than its field ended in \"\u2026\" while someone typed, and the cursor stood below the line, somewhere in the middle. The line now moves along so that the cursor stays in view, and only as far as it has to. Without the keyboard it ends in dots, as before.\n- `multilineTextAlignment(.trailing)` and `.center` were ignored in fields of one line, for the text and the placeholder. They are common in forms, for amounts.\n- The line below a list's row starts at the field's edge, wherever its text stands.\n\nTested with new tests (`FieldLineTests`), all 856 tests of SwiftUI before the last point and the tests of lists, rows and fields after it, and a form with every case as a picture.",
-   "since": 1798895472.4990687,
-   "ok": "77bf96c785e4e51cdf2b08af271c02a416c51564",
-   "on": "642ca6adfc9419234a0f8b0dfd3084ca1c0bc867",
-   "hurry": false,
-   "pull": 809
   },
   {
    "pr": 1000429,
@@ -448,9 +424,6 @@
  ],
  "failed": [],
  "landed": [
-  1000228,
-  1000236,
-  1000231,
   1000239,
   1000237,
   1000231,
@@ -647,7 +620,10 @@
   1000418,
   1000416,
   1000419,
-  1000420
+  1000420,
+  1000420,
+  1000421,
+  1000426
  ],
  "last": 1000439,
  "pulls": {
