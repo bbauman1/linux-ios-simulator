@@ -21,7 +21,7 @@ build() { # module sources...
 fw=$root/frameworks; pdfium=$("$fw/scripts/pdfium.sh"); cp "$pdfium/lib/libpdfium.so" "$out/lib/"
 clang -O2 -fPIC -shared -I "$pdfium/include" -I "$fw/Sources/CPDF" "$fw"/Sources/CPDF/*.c -o "$out/lib/libCPDF.so" -Wl,-rpath,'$ORIGIN' -ldl -lpthread -lm
 rm -rf "$out/maps/shared"; mkdir -p "$out/maps/shared"; python3 -I "$here/coregraphics-shared.py" "$out/maps/shared"
-cg=("$here/CoreGraphics.swift" "$here"/CoreGraphics/*.swift "$fw"/Sources/CoreGraphics/{Font,GlyphNames,Encoding,PDF,PDFWriting}.swift "$out"/maps/shared/*.swift)
+cg=("$here/CoreGraphics.swift" "$here"/CoreGraphics/*.swift "$fw"/Sources/CoreGraphics/{DataProviders,Font,GlyphNames,Encoding,PDF,PDFWriting}.swift "$out"/maps/shared/*.swift)
 if [ -n "${C_CORE_FOUNDATION:-}" ]; then # see build.sh: CFData and the like aren't names for Foundation's classes then
   rm -rf "$out/maps/cg"; mkdir -p "$out/maps/cg"
   for f in "${cg[@]}"; do sed -E 's/\bCF(Array|Data|String|URL)\b/NS\1/g' "$f" > "$out/maps/cg/$(basename "$f")"; done
@@ -39,12 +39,13 @@ clang -fobjc-runtime=gnustep-2.0 -fblocks -fexceptions -fobjc-arc -fPIC -O2 -DGN
 [ -e "$inc/Combine.swiftmodule" ] || build Combine -wmo -swift-version 5 -suppress-warnings $(find "$root/swiftui/Sources/Combine" -name "*.swift" | sort)
 build _CombineNames "$root/swiftui/Sources/_CombineNames/Names.swift" # what apps see without importing Combine
 sed 's/_SIMObject/NSObject/; s/_tellObserver(observer, path, object, change, context)/observer.observeValue(forKeyPath: path, of: object, change: change, context: context)/' "$root/uikit-bridge/Sources/UIKit/Observing.swift" > "$out/maps/Observing.swift"
-build DeveloperToolsSupport "$root"/swiftui/Sources/DeveloperToolsSupport/*.swift # for #Preview
+build DeveloperToolsSupport -wmo -swift-version 5 -suppress-warnings "$root"/swiftui/Sources/DeveloperToolsSupport/*.swift
+sed '/ColorLiteral/d; /ImageLiteral/d; /UICornerRadius/d' "$root/uikit-bridge/Sources/UIKit/Resources.swift" > "$out/maps/Resources.swift"
 build Symbols -wmo -swift-version 5 -suppress-warnings "$fw"/Sources/Symbols/*.swift
 sed '/^import SimObjC$/d' "$root/uikit-bridge/Sources/UIKit/Traits.swift" > "$out/maps/Traits.swift"
 sed '/^import FoundationAdditions$/d' "$root/uikit-bridge/Sources/UIKit/Commands.swift" > "$out/maps/Commands.swift"
 # A notification reaches those who listen for a message of its name by itself here.
 sed '/^\/\/\/ Swift.s Foundation for Linux/,/^}$/d' "$root/uikit-bridge/Sources/UIKit/Messages.swift" > "$out/maps/Messages.swift"
-build UIKit "$here"/UIKit/*.swift "$root"/uikit-bridge/Sources/UIKit/{CoreText,DragDrop,ModelTracking,MoreNames,OldNames,Previews,SymbolEffects,TextItem}.swift "$out"/maps/{Observing,Traits,Commands,Messages}.swift "$out/maps/Flow.o"
+build UIKit "$here"/UIKit/*.swift "$root"/uikit-bridge/Sources/UIKit/{CoreText,DragDrop,ModelTracking,MoreNames,OldNames,Previews,SymbolEffects,TextItem}.swift "$out"/maps/{Observing,Traits,Commands,Resources,Messages}.swift "$out/maps/Flow.o"
 # The compiler leaves a module's file alone when only the C headers behind it changed. Its date tells simbuild to build apps again.
 touch "$inc/UIKit.swiftmodule"

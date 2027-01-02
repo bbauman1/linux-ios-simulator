@@ -147,8 +147,13 @@ public func vDSP_biquadm_DestroySetup(_ setup: vDSP_biquadm_Setup?) { Biquad<Flo
 public func vDSP_biquadm_ResetState(_ s: vDSP_biquadm_Setup) { let s = Biquad<Float>.of(s); for i in s.state.indices { s.state[i] = 0 } }
 public func vDSP_biquadm_CopyState(_ to: vDSP_biquadm_Setup, _ from: UnsafePointer<OpaquePointer>) { Biquad<Float>.of(to).state = Biquad<Float>.of(from.pointee).state }
 public func vDSP_biquadm(_ s: vDSP_biquadm_Setup, _ x: UnsafeMutablePointer<UnsafePointer<Float>>, _ ix: vDSP_Stride, _ y: UnsafeMutablePointer<UnsafeMutablePointer<Float>>, _ iy: vDSP_Stride, _ n: vDSP_Length) {
-  let s = Biquad<Float>.of(s), each = 2 * s.sections + 2; s.state.withUnsafeMutableBufferPointer { state in for i in 0..<s.channels { s.run(i, state.baseAddress! + i * each, x[i], ix, y[i], iy, Int(n)) } }
+  Biquad<Float>.of(s).run(x, ix, y, iy, Int(n))
 }
+public func vDSP_biquadm_SetCoefficientsDouble(_ s: vDSP_biquadm_Setup, _ new: UnsafePointer<Double>, _ section: vDSP_Length, _ channel: vDSP_Length, _ sections: vDSP_Length, _ channels: vDSP_Length) { Biquad<Float>.of(s).set(new, Int(section), Int(channel), Int(sections), Int(channels)) }
+public func vDSP_biquadm_SetTargetsDouble(_ s: vDSP_biquadm_Setup, _ new: UnsafePointer<Double>, _ rate: Float, _ limit: Float, _ section: vDSP_Length, _ channel: vDSP_Length, _ sections: vDSP_Length, _ channels: vDSP_Length) { Biquad<Float>.of(s).set(new, Int(section), Int(channel), Int(sections), Int(channels), rate: rate, limit: limit) }
+public func vDSP_biquadm_SetCoefficientsSingle(_ s: vDSP_biquadm_Setup, _ new: UnsafePointer<Float>, _ section: vDSP_Length, _ channel: vDSP_Length, _ sections: vDSP_Length, _ channels: vDSP_Length) { Biquad<Float>.of(s).set(new, Int(section), Int(channel), Int(sections), Int(channels)) }
+public func vDSP_biquadm_SetTargetsSingle(_ s: vDSP_biquadm_Setup, _ new: UnsafePointer<Float>, _ rate: Float, _ limit: Float, _ section: vDSP_Length, _ channel: vDSP_Length, _ sections: vDSP_Length, _ channels: vDSP_Length) { Biquad<Float>.of(s).set(new, Int(section), Int(channel), Int(sections), Int(channels), rate: rate, limit: limit) }
+public func vDSP_biquadm_SetActiveFilters(_ s: vDSP_biquadm_Setup, _ on: UnsafePointer<Bool>) { let s = Biquad<Float>.of(s); for i in 0..<s.sections { s.active[i] = on[i] } }
 
 // MARK: Double
 /// Five numbers for each section: b0, b1, b2, a1 and a2.
@@ -162,5 +167,10 @@ public func vDSP_biquadm_DestroySetupD(_ setup: vDSP_biquadm_SetupD?) { Biquad<D
 public func vDSP_biquadm_ResetStateD(_ s: vDSP_biquadm_SetupD) { let s = Biquad<Double>.of(s); for i in s.state.indices { s.state[i] = 0 } }
 public func vDSP_biquadm_CopyStateD(_ to: vDSP_biquadm_SetupD, _ from: UnsafePointer<OpaquePointer>) { Biquad<Double>.of(to).state = Biquad<Double>.of(from.pointee).state }
 public func vDSP_biquadmD(_ s: vDSP_biquadm_SetupD, _ x: UnsafeMutablePointer<UnsafePointer<Double>>, _ ix: vDSP_Stride, _ y: UnsafeMutablePointer<UnsafeMutablePointer<Double>>, _ iy: vDSP_Stride, _ n: vDSP_Length) {
-  let s = Biquad<Double>.of(s), each = 2 * s.sections + 2; s.state.withUnsafeMutableBufferPointer { state in for i in 0..<s.channels { s.run(i, state.baseAddress! + i * each, x[i], ix, y[i], iy, Int(n)) } }
+  Biquad<Double>.of(s).run(x, ix, y, iy, Int(n))
 }
+public func vDSP_biquadm_SetCoefficientsDoubleD(_ s: vDSP_biquadm_SetupD, _ new: UnsafePointer<Double>, _ section: vDSP_Length, _ channel: vDSP_Length, _ sections: vDSP_Length, _ channels: vDSP_Length) { Biquad<Double>.of(s).set(new, Int(section), Int(channel), Int(sections), Int(channels)) }
+public func vDSP_biquadm_SetTargetsDoubleD(_ s: vDSP_biquadm_SetupD, _ new: UnsafePointer<Double>, _ rate: Float, _ limit: Float, _ section: vDSP_Length, _ channel: vDSP_Length, _ sections: vDSP_Length, _ channels: vDSP_Length) { Biquad<Double>.of(s).set(new, Int(section), Int(channel), Int(sections), Int(channels), rate: rate, limit: limit) }
+public func vDSP_biquadm_SetCoefficientsSingleD(_ s: vDSP_biquadm_SetupD, _ new: UnsafePointer<Float>, _ section: vDSP_Length, _ channel: vDSP_Length, _ sections: vDSP_Length, _ channels: vDSP_Length) { Biquad<Double>.of(s).set(new, Int(section), Int(channel), Int(sections), Int(channels)) }
+public func vDSP_biquadm_SetTargetsSingleD(_ s: vDSP_biquadm_SetupD, _ new: UnsafePointer<Float>, _ rate: Float, _ limit: Float, _ section: vDSP_Length, _ channel: vDSP_Length, _ sections: vDSP_Length, _ channels: vDSP_Length) { Biquad<Double>.of(s).set(new, Int(section), Int(channel), Int(sections), Int(channels), rate: rate, limit: limit) }
+public func vDSP_biquadm_SetActiveFiltersD(_ s: vDSP_biquadm_SetupD, _ on: UnsafePointer<Bool>) { let s = Biquad<Double>.of(s); for i in 0..<s.sections { s.active[i] = on[i] } }

@@ -182,6 +182,8 @@ public struct ASError: CustomNSError, Hashable, Sendable {
   public static var unknown: ASError.Code { .unknown }
 }
 extension ASError { public enum Code: Int, Sendable {
+  /// `catch ASError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? ASError)?.code == code }
   case activationFailed
   case discoveryTimeout
   case invalidated

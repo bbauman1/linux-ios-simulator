@@ -153,6 +153,9 @@ extension URLError {
 
 /// The C constant of AppleNames.h, which Swift doesn't find by itself
 public let NSURLErrorBackgroundTaskCancelledReasonKey = "NSURLErrorBackgroundTaskCancelledReasonKey"
+
+/// `catch POSIXError.ENOENT`
+public func ~= (code: POSIXErrorCode, error: any Error) -> Bool { (error as? POSIXError)?.code == code }
 extension URLError {
   public enum NetworkUnavailableReason: Int, Sendable { case cellular, expensive, constrained }
   /// The simulator's network has no limits, so no request fails for this reason.

@@ -245,6 +245,48 @@ final class StandInTests: XCTestCase {
         XCTAssertFalse(library.hasSwift)
     }
 
+    /// WebRTC writes its headers like this.
+    func testNamesThroughMacros() {
+        let found = StandIn.objectiveC(in: "@interface KIT_TYPE (Server) : KIT_TYPE(Base) <KIT_TYPE(Shared)>\n@end\n@interface KIT (More)\n@end\nKIT_EXTERN NSString* const KitName;")
+        XCTAssertEqual(found.classes, ["Server"]); XCTAssertEqual(found.superclasses, ["Server": "Base"]); XCTAssertEqual(found.constants, ["KitName"])
+        let code = StandIn.definitions(in: """
+            #ifndef KIT_H
+            #define KIT_H
+            KIT_EXTERN BOOL KitStart(NSString* path);  // starts
+            KIT_EXTERN NSArray<KIT_TYPE(Server) *>*
+                KitServers(void);
+            extern void KitRun(void (^work)(int), ...) KIT_DEPRECATED;
+            extern const double KitRate;
+            extern NSInteger const KitCode;
+            extern double KitVersionNumber;
+            extern "C" void KitC(void);
+            static inline int KitInline(void) { return 1; }
+            #if KIT_NEW
+            extern void KitNew(void);
+            #endif
+            #endif
+            """)
+        XCTAssertEqual(code, ["KitStart": "BOOL KitStart(NSString* path) { return (BOOL){0}; }", "KitServers": "NSArray<Server *>* KitServers(void) { return (NSArray<Server *>*){0}; }",
+                              "KitRun": "void KitRun(void (^work)(int), ...) {}", "KitRate": "const double KitRate = {0};", "KitCode": "NSInteger const KitCode = {0};"])
+    }
+
+    func testMethodsOfClassesNamedThroughMacros() {
+        var methods = HeaderMethods()
+        methods.read(StandIn.withoutNameMacros("""
+            KIT_EXPORT
+            @interface KIT_TYPE (Server) : NSObject
+            - (nullable KIT_TYPE(Server) *)next;
+            @end
+            @interface KIT_TYPE (Server)
+            (More)
+            - (CGSize)size;
+            @end
+            """))
+        XCTAssert(methods.body(of: "Server").contains("- (nullable Server *)next {"), methods.body(of: "Server"))
+        XCTAssert(methods.categories(of: ["Server"]).contains("- (CGSize)size {"), methods.categories(of: ["Server"]))
+        XCTAssertEqual(StandIn.withoutNameMacros("@interface Server (More)\nKIT_LATER(Old)"), "@interface Server (More)\nKIT_LATER(Old)")
+    }
+
     /// Ogg's headers ask for a file that Apple's copies don't have, and Linux has the library itself.
     func testOpenLibraryAsFramework() throws {
         let folder = NSTemporaryDirectory().appending(path: "stand-in-ogg-\(getpid())"), root = folder.appending(path: "ogg.xcframework/ios-arm64_x86_64-simulator/ogg.framework")
