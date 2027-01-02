@@ -179,7 +179,8 @@ kern_return_t vm_allocate(vm_map_t task, vm_address_t *address, vm_size_t size, 
   if (task != mach_task_self_ || !address) return KERN_INVALID_ARGUMENT;
   if (!size) { *address = 0; return KERN_SUCCESS; }
   bool anywhere = flags & VM_FLAGS_ANYWHERE;
-  void *at = mmap(anywhere ? NULL : (void *)*address, whole_pages(size), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | (anywhere ? 0 : MAP_FIXED_NOREPLACE), -1, 0);
+  // Shared, because only such memory can be mapped twice, which vm_remap does.
+  void *at = mmap(anywhere ? NULL : (void *)*address, whole_pages(size), PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS | (anywhere ? 0 : MAP_FIXED_NOREPLACE), -1, 0);
   if (at == MAP_FAILED) return 3;   // KERN_NO_SPACE
   *address = (vm_address_t)at;
   return KERN_SUCCESS;

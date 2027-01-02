@@ -582,8 +582,9 @@ final class PackageLoader {
             values["PRODUCT_MODULE_NAME"] = [library.module]
             if library.hasSwift, library.headers != nil { values["OTHER_SWIFT_FLAGS"] = ["-import-underlying-module"] }
             values["OTHER_LDFLAGS", default: []] += library.systemLibraries.map { "-l:" + $0 }
-            // In Xcode the headers of a package's frameworks find each other, as vorbis' do with ogg's.
-            let others = (package["targets"] as? [[String: Any]] ?? []).filter { $0["type"] as? String == "binary" }.compactMap { $0["name"] as? String }.filter { $0 != name }
+            // In Xcode the headers of a package's frameworks find each other, as vorbis' do with ogg's. Sentry and Sentry-Dynamic are the same one.
+            func base(_ name: String) -> Substring { name.prefix { $0 != "-" } }
+            let others = (package["targets"] as? [[String: Any]] ?? []).filter { $0["type"] as? String == "binary" }.compactMap { $0["name"] as? String }.filter { base($0) != base(name) }
             values["HEADER_SEARCH_PATHS", default: []] += others.map { options.locations.packages.appending(path: "stand-ins/\(identity)/\($0)/include") }
         }
         var layer = values.mapValues { $0.map(settingQuote).joined(separator: " ") }
