@@ -98,9 +98,6 @@ extension UndoManager {
 
 /// In a layer's actions, NSNull stands for "no animation".
 extension NSNull: @retroactive CAAction { public func run(forKey event: String, object anObject: Any, arguments dict: [AnyHashable: Any]?) {} }
-extension UIViewController {
-    public func setOverrideTraitCollection(_ collection: UITraitCollection?, forChild child: UIViewController) { setOverrideTraitCollection(collection, forChildViewController: child) }
-}
 extension UIPrintPageRenderer {
     /// For paperRect and printableRect, which every example that makes a PDF file sets this way.
     public func setValue(_ value: Any?, forKey key: String) {

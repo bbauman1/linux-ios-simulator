@@ -256,4 +256,42 @@ var six = Decimal(6), four = Decimal(4), answer = Decimal(), none = Decimal()
 check(NSDecimalDivide(&answer, &six, &four, .plain) == .noError && answer == Decimal(string: "1.5")! && NSDecimalDivide(&answer, &six, &none, .plain) == .divideByZero && NSDecimalIsNotANumber(&answer), "division")
 NSDecimalMultiplyByPowerOf10(&answer, &six, -2, .plain); check("\(answer)" == "0.06" && NSDecimalCompare(&answer, &four) == .orderedAscending && NSDecimalNumber(value: 2).raising(toThePower: 3) == 8, "tens, order and powers")
 let wait = Measurement(value: 1500, unit: UnitDuration.milliseconds); check(wait.converted(to: .seconds).value == 1.5 && wait.unit.symbol == "ms" && Measurement(value: 2, unit: UnitDuration.seconds).converted(to: .microseconds).value.rounded() == 2e6, "parts of a second")
+let allowed = NSMutableCharacterSet.alphanumeric(); allowed.addCharacters(in: "*-")
+check("a *".addingPercentEncoding(withAllowedCharacters: allowed as CharacterSet) == "a%20*" && !CharacterSet.alphanumerics.contains("*") && NSMutableCharacterSet.whitespaceAndNewline().characterIsMember(10), "sets of characters that change")
+UserDefaults.standard.set("kept", forKey: "saved-now"); _saveDefaults()
+check(UserDefaults.standard.string(forKey: "saved-now") == "kept", "defaults are written when widgets look"); UserDefaults.standard.removeObject(forKey: "saved-now")
+
+// Databases such as Realm take predicates apart.
+let both = NSPredicate(format: "a == 1 AND NOT (b < 2.5)") as! NSCompoundPredicate, one = both.subpredicates[0] as! NSComparisonPredicate
+check(both.isMember(of: NSCompoundPredicate.self) && (both.subpredicates[1] as AnyObject).isMember(of: NSCompoundPredicate.self), "combined predicates are of the class that is in the headers")
+check(String(cString: (one.rightExpression.constantValue as! NSNumber).objCType) != "d" && both.evaluate(with: ["a": 1, "b": 3]) && !both.evaluate(with: ["a": 1, "b": 2]), "numbers in predicates without a point are whole")
+check(NSPredicate(format: "TRUEPREDICATE") == NSPredicate(value: true) && NSPredicate(value: true) != NSPredicate(value: false) && NSPredicate(format: "a = 1") == NSPredicate(format: "a == 1"), "predicates that say the same are equal")
+let counted = NSPredicate(format: "SUBQUERY(stops, $stop, $stop.id == %@).@count > 0", "m1") as! NSComparisonPredicate, call = counted.leftExpression
+check(call.expressionType == .function && call.function == "valueForKeyPath:" && call.operand.expressionType == .subquery && (call.arguments?.first as? NSExpression)?.keyPath == "@count", "a subquery can be taken apart")
+let inner = call.operand.predicate.withSubstitutionVariables(["stop": NSExpression.expressionForEvaluatedObject()]) as! NSComparisonPredicate
+check(inner.leftExpression.operand.expressionType == .evaluatedObject && inner.evaluate(with: ["id": "m1"]) && !inner.evaluate(with: ["id": "m2"]), "a variable can stand for SELF")
+check(counted.evaluate(with: ["stops": [["id": "m0"], ["id": "m1"]]]) && !counted.evaluate(with: ["stops": [["id": "m0"]]]), "subqueries count")
+// Collections that Objective-C's loops can walk
+do {
+  var many = NSFastEnumerationIterator(NSArray(array: Array(0..<40)) as any NSFastEnumeration), all: [Int] = []
+  while let n = many.next() as? Int { all.append(n) }
+  check(all == Array(0..<40) && many.next() == nil, "walks an array in parts: \(all.count)")
+  var keys = NSFastEnumerationIterator(NSMapTable<NSString, NSString>.strongToStrongObjects() as any NSFastEnumeration), none = NSFastEnumerationIterator(NSArray())
+  check(keys.next() == nil && none.next() == nil, "walks nothing")
+  var left = NSFastEnumerationIterator(NSArray(array: ["a", "b"]).reverseObjectEnumerator())
+  check(left.next() as? String == "b" && left.next() as? String == "a" && left.next() == nil, "walks an enumerator")
+}
+// Searches without accents, which Realm and predicates ask for with [cd]
+do {
+  let s = "Un Café, deux cafés" as NSString
+  func at(_ text: NSString, _ what: String, _ o: NSString.CompareOptions) -> [Int] { let r = text.range(of: what, options: o); return r.location == NSNotFound ? [] : [r.location, r.length] }
+  check(at(s, "CAFE", [.caseInsensitive, .diacriticInsensitive]) == [3, 4] && at(s, "cafe", .diacriticInsensitive) == [14, 4], "finds without accents")
+  check(at(s, "CAFÉ", [.caseInsensitive, .diacriticInsensitive, .backwards]) == [14, 4] && at(s, "tea", .diacriticInsensitive) == [], "finds the last, or nothing")
+  check(at(s, "un", [.caseInsensitive, .diacriticInsensitive, .anchored]) == [0, 2] && at(s, "cafe", [.diacriticInsensitive, .anchored]) == [], "finds at the start only")
+  check(at(s.decomposedStringWithCanonicalMapping as NSString, "cafe,", [.caseInsensitive, .diacriticInsensitive]) == [3, 6], "finds separate accents")
+  check(at("ＡＢＣ", "abc", [.caseInsensitive, .widthInsensitive]) == [0, 3] && at(NSMutableString(string: s as String), "e", [.diacriticInsensitive, .backwards]) == [17, 1], "finds wide letters, and in text that changes")
+  check(s.range(of: "cafe", options: .diacriticInsensitive, range: NSRange(location: 15, length: 4)).location == NSNotFound, "finds only in the range")
+  check(at("👩🏽‍🚀 ok", "👩🏽‍🚀", .diacriticInsensitive) == [0, 7], "finds emoji")
+}
+
 print(failed == 0 ? "all good" : "\(failed) failed"); exit(failed == 0 ? 0 : 1)

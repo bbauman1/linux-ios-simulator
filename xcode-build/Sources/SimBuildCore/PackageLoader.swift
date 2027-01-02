@@ -857,6 +857,8 @@ final class PackageLoader {
             rules.append((standardize(path), copies || rule == "embedInCode"))
         }
 
+        let headers = absolute(publicHeaders, relativeTo: root)
+        if headers.hasPrefix(options.locations.packages + "/") { Self.mendLinks(in: headers) }
         var publicFiles: [String] = []
         for path in Files.walk(root, skip: { path in excluded.contains { inside(path, $0) } },
                                      // A package with a copy of another one in its folder can name single files of that as its own.
@@ -890,6 +892,25 @@ final class PackageLoader {
         }
         if target.sources.contains(where: { [.clang, .assembly].contains(fileRole($0.path)) }) || !publicFiles.isEmpty {
             target.package?.publicHeaders = absolute(publicHeaders, relativeTo: root)
+        }
+    }
+
+    /// Links to headers that are only found where capitals don't matter, as on most Macs: Realm has one to `../../realm/` where the folder
+    /// is `Realm`. They are made again in the downloaded copy.
+    static func mendLinks(in folder: String) {
+        let files = FileManager.default
+        for name in files.enumerator(atPath: folder)?.compactMap({ $0 as? String }) ?? [] {
+            let link = folder.appending(path: name)
+            guard let wanted = try? files.destinationOfSymbolicLink(atPath: link), !wanted.hasPrefix("/"), !files.fileExists(atPath: link) else { continue }
+            var place = link.deletingLastPathComponent, found: [String] = []
+            for part in wanted.split(separator: "/").map(String.init) {
+                let there = part == ".." || part == "." ? part
+                    : (try? files.contentsOfDirectory(atPath: place))?.first { $0.lowercased() == part.lowercased() }
+                guard let there else { break }
+                found.append(there); place = standardize(place.appending(path: there))
+            }
+            guard found.count == wanted.split(separator: "/").count, (try? files.removeItem(atPath: link)) != nil else { continue }
+            try? files.createSymbolicLink(atPath: link, withDestinationPath: found.joined(separator: "/"))
         }
     }
 
