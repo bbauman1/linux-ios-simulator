@@ -231,3 +231,15 @@ public protocol AppShortcutsProvider {
   static var shortcutTileColor: ShortcutTileColor { get }
 }
 extension AppShortcutsProvider { public static var shortcutTileColor: ShortcutTileColor { .blue }; public static func updateAppShortcutParameters() {} }
+
+// MARK: - For Siri's own model, from iOS 27
+
+extension AppSchemaIntent where Self == _AppSchemaIntent { public static var tool: _AppSchemaIntent { .init(_name: "tool") } }
+extension AppSchemaEntity where Self == _AppSchemaEntity { public static var generable: _AppSchemaEntity { .init(_name: "generable") } }
+/// The query of an entity that is never looked up
+public struct _NoQuery<Entity: AppEntity>: EntityQuery {
+  public init() {}
+  public func entities(for identifiers: [Entity.ID]) async throws -> [Entity] { [] }
+}
+/// An enum with `@UnionValue` needs no name of its own.
+extension AppUnionValue { public static var typeDisplayRepresentation: TypeDisplayRepresentation { TypeDisplayRepresentation(stringLiteral: "\(Self.self)") } }
