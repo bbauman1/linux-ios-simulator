@@ -16,7 +16,13 @@ open class EAGLContext: NSObject, @unchecked Sendable {
   @discardableResult open class func setCurrent(_ context: EAGLContext?) -> Bool { chosen = context; return true }
   open class func current() -> EAGLContext? { chosen }
 }
-public typealias GLbitfield = UInt32, GLenum = UInt32, GLclampf = Float, GLfloat = Float, GLint = Int32, GLuint = UInt32, GLsizei = Int32
+public typealias GLbitfield = UInt32
+public typealias GLenum = UInt32
+public typealias GLclampf = Float
+public typealias GLfloat = Float
+public typealias GLint = Int32
+public typealias GLuint = UInt32
+public typealias GLsizei = Int32
 public let GL_DEPTH_BUFFER_BIT: Int32 = 0x100, GL_STENCIL_BUFFER_BIT: Int32 = 0x400, GL_COLOR_BUFFER_BIT: Int32 = 0x4000
 public func glClearColor(_ red: GLclampf, _ green: GLclampf, _ blue: GLclampf, _ alpha: GLclampf) {}
 /// A view's pixels are clear already when it draws.
