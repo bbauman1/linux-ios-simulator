@@ -57,6 +57,7 @@ import Testing
         """
         #expect(ToolSteps.nameHiddenProperties(stone)?.contains("ks.map { $0 * self.table + other }") == true)
         #expect(ToolSteps.nameHiddenProperties(stone.replacingOccurrences(of: "size: Float, table", with: "size")) == nil)
+        #expect(ToolSteps.nameHiddenProperties("struct A {\n    var table = 1\n    func f() -> Int {\n        if let table = found { return table }\n        let table = 2\n    }\n}") == nil)
         #expect(ToolSteps.nameHiddenProperties("    guard lock.withLock({ page == nil }) else { return }\n}\n    let page = 1") == nil)
     }
 }

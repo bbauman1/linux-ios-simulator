@@ -758,6 +758,16 @@ public enum ToolSteps {
             guard depth == indent, rest.hasPrefix("let ") || rest.hasPrefix("var ") else { continue }
             let name = rest.dropFirst(4).prefix { $0.isLetter || $0.isNumber || $0 == "_" }
             guard !name.isEmpty, inside.contains(name), !inside.contains(try! Regex("(?:let|var|func) \(name)\\b|\\b\(name)\\b[^{}]*\\bin\\b")) else { continue }
+            // `if let table = found { use(table) }` means that one, and so does what an earlier line or a parameter names.
+            let own = try! Regex("(?:let|var|for|case) (?:[^=]*[ ,(])?\(name)\\b|[(,] *(?:\\w+ )?\(name) *:")
+            if line[..<open.lowerBound].contains(own) { continue }
+            var isLocal = false
+            for before in lines[..<index].suffix(60).reversed() {
+                let text = before.drop { $0 == " " || $0 == "\t" }, depth = before.count - text.count
+                if depth <= indent, !text.isEmpty, before.contains(own) { isLocal = depth == indent || text.contains("func ") || text.contains("init(") || text.hasSuffix("{") }
+                if isLocal || (depth < indent && (text.contains("func ") || text.hasPrefix("init") || text.hasPrefix("}"))) { break }
+            }
+            if isLocal { continue }
             // Only a property of the type around it, which stands further out, has a `self`.
             let isProperty = text.matches(of: try! Regex("(?m)^([ \\t]*)(?:\\w+(?:\\(set\\))? )*(?:let|var) (?:[^={\\n]*, )?\(name)\\s*[:=]", as: (Substring, Substring).self)).contains { $0.output.1.count < indent && !$0.output.1.isEmpty }
             guard isProperty else { continue }
