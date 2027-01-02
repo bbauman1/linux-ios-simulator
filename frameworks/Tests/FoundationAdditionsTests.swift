@@ -141,6 +141,15 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(try blocks("> a\nb\n>\n> - c\n\nd"), "a b<paragraph blockQuote|c<paragraph listItem 1 unorderedList blockQuote|d<paragraph", "a list in a quote")
     same(try blocks("|a|b|\n|:-:|--:|\n|1|`x|y`|\n\nz"), "a<tableCell 0 tableHeaderRow table 2|b<tableCell 1 tableHeaderRow table 2|1<tableCell 0 tableRow 1 table 2|x|y<tableCell 1 tableRow 1 table 2|z<paragraph", "a table")
     same(try blocks("- a\n\n  ```swift\n  x\n    y\n  ```\n- b\n\nT\n==\n\n    code"), "a<paragraph listItem 1 unorderedList|x\n  y\n<codeBlock 'swift' listItem 1 unorderedList|b<paragraph listItem 2 unorderedList|T<header 1|code\n<codeBlock ''", "code in a list and a heading by its line")
+    same(try blocks("- a\n- <p>b</p>\n- c"), "a<paragraph listItem 1 unorderedList|<p>b</p>\n<listItem 2 unorderedList|c<paragraph listItem 3 unorderedList", "HTML in a list")
+    same(try blocks("<div>\n*x*\n\ny <b>z</b>\n\n<!-- a\n\nb -->\n\n<my-tag a=\"1\">\nw"), "<div>\n*x*\n<|y <b>z</b><paragraph|<!-- a\n\nb -->\n<my-tag a=\"1\">\nw\n<", "HTML blocks")
+  }
+
+  static func markdownInOtherForms() throws {
+    let text = try AttributedString(markdown: "# A\n\nb **c** [d](https://a.co)"), old = try NSAttributedString(markdown: "# A\n\nb **c** [d](https://a.co)")
+    same(old.string, "Ab c d", "its text"); same(old.attribute(.inlinePresentationIntent, at: 3, effectiveRange: nil) as? Int, 2, "bold as a number")
+    same(AttributedString(old), text, "there and back")
+    same(try JSONDecoder().decode(AttributedString.self, from: JSONEncoder().encode(text)), text, "written and read")
   }
 
   static func detector() throws {
@@ -263,7 +272,7 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
   }
 
   @MainActor static func main() async throws {
-    formatters(); names(); try localization(); try markdown(); try detector(); undo(); collections(); threads(); try files(); try await sharing(); await process(); await serialQueues()
+    formatters(); names(); try localization(); try markdown(); try markdownInOtherForms(); try detector(); undo(); collections(); threads(); try files(); try await sharing(); await process(); await serialQueues()
     var size = 0; check(sysctlbyname("hw.machine", nil, &size, nil, 0) == 0 && size > 1, "sysctlbyname without Darwin")
     let plain = Data(String(repeating: "compress me ", count: 5000).utf8) as NSData
     check((try plain.compressed(using: .zlib)).length < 1000, "compressed"); check(try plain.compressed(using: .zlib).decompressed(using: .zlib) == plain, "decompressed"); check((try? plain.decompressed(using: .zlib)) == nil, "not compressed data")
