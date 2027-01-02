@@ -8,8 +8,8 @@
 NS_ASSUME_NONNULL_BEGIN
 @class UINib, UITableViewRowAction, UIVisualEffect, UIBackgroundConfiguration, UICellConfigurationState, UIViewConfigurationState;
 @interface NSIndexPath (UIKitAdditions)
-+ (instancetype)indexPathForRow:(NSInteger)row inSection:(NSInteger)section;
-+ (instancetype)indexPathForItem:(NSInteger)item inSection:(NSInteger)section;
++ (instancetype)indexPathForRow:(NSInteger)row inSection:(NSInteger)section NS_SWIFT_NAME(init(row:section:));
++ (instancetype)indexPathForItem:(NSInteger)item inSection:(NSInteger)section NS_SWIFT_NAME(init(item:section:));
 @property(nonatomic, readonly) NSInteger section, row, item;
 @end
 
@@ -103,8 +103,10 @@ typedef NS_ENUM(NSInteger, UITableViewCellDragState) { UITableViewCellDragStateN
 @end
 
 typedef NS_ENUM(NSInteger, UIContextualActionStyle) { UIContextualActionStyleNormal, UIContextualActionStyleDestructive };
+@class UIContextualAction;
+typedef void (^UIContextualActionHandler)(UIContextualAction *action, UIView *sourceView, void (^completion)(BOOL performed)) NS_SWIFT_NAME(UIContextualAction.Handler);
 @interface UIContextualAction : NSObject
-+ (instancetype)contextualActionWithStyle:(UIContextualActionStyle)style title:(nullable NSString *)title handler:(void (^)(UIContextualAction *action, UIView *sourceView, void (^completion)(BOOL performed)))handler;
++ (instancetype)contextualActionWithStyle:(UIContextualActionStyle)style title:(nullable NSString *)title handler:(UIContextualActionHandler)handler;
 @property(nonatomic, readonly) UIContextualActionStyle style;
 @property(nullable, nonatomic, copy) NSString *title;
 @property(null_resettable, nonatomic, copy) UIColor *backgroundColor;
