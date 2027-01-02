@@ -148,7 +148,9 @@
    "title": "SwiftUI parts of a UIKit page open their sheets over the whole window",
    "body": "A SwiftUI view that is only a part of a UIKit page, such as the header of a table, opened its sheets, covers and alerts inside its own small frame. They now go over the whole window, as a page that UIKit presents, and close again with the state they came from. If UIKit code takes them away, the state follows.\n\nFound with Feather, an open source app whose news cards open a cover from a table's header.\n\nTested: a new program, `uikit-bridge/Tests/sheets-of-parts.swift`, the 36 UIKit programs that use SwiftUI, and pictures of all four kinds in the looks of iOS 18 and iOS 27. On iOS 18, Apple also shrinks the page behind a full sheet. Here it only gets darker. Feather itself wasn't built again. Not compared with Apple's simulator.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
    "since": 1798894760.1834216,
-   "hurry": false
+   "hurry": false,
+   "ok": "a3373634206c3fa6db2c50bba8273cfc7d22916f",
+   "on": "642ca6adfc9419234a0f8b0dfd3084ca1c0bc867"
   },
   {
    "pr": 1000423,
@@ -239,23 +241,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798897097.9100733,
-  "beat": 1798897097.9100733
+  "since": 1798897100.7053301,
+  "beat": 1798897100.7053304
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "b7e14176",
-   "kind": "check",
-   "prs": [
-    1000422
-   ],
-   "shas": [
-    "a3373634206c3fa6db2c50bba8273cfc7d22916f"
-   ],
-   "since": 1798894765.8669064,
-   "beat": 1798897097.9100716
-  },
   {
    "by": "5997f826",
    "kind": "train",
