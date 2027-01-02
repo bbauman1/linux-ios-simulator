@@ -667,7 +667,9 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   UISceneSession *session = [UISceneSession new];
   session.role = UIWindowSceneSessionRoleApplication;
   // What Info.plist says is there already while the app is asked.
-  session.configuration = [UISceneConfiguration configurationWithName:[SceneEntries(session.role).firstObject objectForKey:@"UISceneConfigurationName"] sessionRole:session.role];
+  NSDictionary *first = SceneEntries(session.role).firstObject;
+  session.configuration = [UISceneConfiguration configurationWithName:first[@"UISceneConfigurationName"] sessionRole:session.role];
+  if (first && !session.configuration.name) [session.configuration simRead:first];  // An entry needs no name.
   if ([d respondsToSelector:@selector(application:configurationForConnectingSceneSession:options:)])
     session.configuration = [d application:self configurationForConnectingSceneSession:session options:o];
   UIScene *scene = [session.configuration.sceneClass ?: [UIWindowScene class] new];
@@ -1354,7 +1356,9 @@ NSDictionary *SIMHostFindElement(NSString *s) {
 }
 
 // Schemes and tests choose the language with AppleLanguages; Foundation reads NSLanguages.
+void SIMFindGNUstep(void);
 __attribute__((constructor)) static void CopyLanguages(void) {
+  SIMFindGNUstep();
   @autoreleasepool {
     NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
     id wanted = [[d volatileDomainForName:NSArgumentDomain] objectForKey:@"AppleLanguages"];
@@ -1382,6 +1386,7 @@ int UIApplicationMain(int argc, char **argv, NSString *principal, NSString *dele
 __attribute__((constructor)) void SIMReadTimeZone(void) {
   const char *tz = getenv("TZ");
   if (!tz || !*tz) return;
+  SIMFindGNUstep();
   @autoreleasepool {
     NSTimeZone *z = [NSTimeZone timeZoneWithName:@(tz + (*tz == ':'))];
     if (!z) return;
