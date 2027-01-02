@@ -178,7 +178,8 @@ def header(n, files):
     d = f'{inc}/{n}'
     if n not in OBJC | IN_C:
         # The header that Swift writes for an app says @import for each module that its classes use. Objective-C finds it, without names in it.
-        if not os.path.exists(d) and not os.path.exists(f'{here}/../../objc-frameworks/include/{n}'):
+        with open(f'{inc}/module.modulemap') as f: common = re.search(rf'^module {n}\b', f.read(), re.M)
+        if not common and not os.path.exists(d) and not os.path.exists(f'{here}/../../objc-frameworks/include/{n}'):
             os.makedirs(d)
             with open(f'{d}/module.modulemap', 'w') as f: f.write(f'module {n} [system] {{\n  link "swift{n}"\n}}\n')
         return [], lambda: None

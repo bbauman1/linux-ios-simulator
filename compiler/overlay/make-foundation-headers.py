@@ -347,7 +347,10 @@ FIXES = {
                            (r'^- \(NSDictionary\s*\*\)(?= volatileDomainForName:)', '- (NSDictionary<NSString *, id> *)'), (r'^@property \([^)]*\) NSDictionary\s*\*\s*dictionaryRepresentation;', '- (NSDictionary<NSString *, id> *) dictionaryRepresentation;'),
                            (r'(?<=Domain: \()NSDictionary\s*\*', 'NSDictionary<NSString *, id> *'), (r'(?<=registerDefaults: \()NSDictionary\s*\*', 'NSDictionary<NSString *, id> *')],
     'NSFileWrapper.h': [(r'^originalContentsURL:\(NSURL \*\)', 'originalContentsURL:(nullable NSURL *)')],
-    'NSSortDescriptor.h': [(r'(?<=sortedArrayUsingDescriptors: \()NSArray \*', 'NSArray<NSSortDescriptor *> *'), (r'(?<=sortUsingDescriptors: \()NSArray \*', 'NSArray<NSSortDescriptor *> *')],
+    'NSSortDescriptor.h': [(r'(?<=sortedArrayUsingDescriptors: \()NSArray \*', 'NSArray<NSSortDescriptor *> *'), (r'(?<=sortUsingDescriptors: \()NSArray \*', 'NSArray<NSSortDescriptor *> *'),
+                            # Without a selector, it is compare:
+                            (r'(?<=selector: \()(?=SEL\))', 'nullable '), (r'(?<=ithKey: \()(?=NSString ?\*)', 'nullable '),
+                            (r'nonatomic, nonnull\) NSString \* key;', 'nonatomic, nullable) NSString * key;'), (r'nonatomic\) SEL selector;', 'nonatomic, nullable) SEL selector;')],
     'NSBundle.h': [(r'(?<=\()(?=NSString ?\*\)\s*(?:name|extension|subpath|ext|bundlePath|localizationName|localization)\b)', 'nullable '), (r'^- \(id\)(?= initWithURL:)', '- (nullable instancetype)'), (r'NSDictionary\* (infoDictionary|localizedInfoDictionary);', r'NSDictionary<NSString *, id> *\1;')],
     'NSDictionary.h': [(r'^- \((GS_GENERIC_CLASS\(NSArray, ?KeyT\)\*)\) allKeys;', r'@property (readonly, nonatomic, copy) \1 allKeys;'),
                        (r'^- \((GS_GENERIC_CLASS\(NSArray, ?ValT\)\*)\) allValues;', r'@property (readonly, nonatomic, copy) \1 allValues;'),

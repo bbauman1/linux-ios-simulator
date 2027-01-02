@@ -180,7 +180,7 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         }
         graph.targets["HelloObjC/Holder"]?.addDependency("HelloObjC/Words", link: true)
         for name in ["Holder", "Words"] { app.addDependency("HelloObjC/" + name, link: true) }
-        app.systemFrameworks.append("libxml2.2")
+        app.systemFrameworks += ["libxml2.2", "libicucore"]
         let plan = try Planner(graph: graph, load: load, options: PlanOptions(tool: "simbuild")).plan(targets: [app.id])
         func list(_ target: String, _ name: String) throws -> String {
             let link = try #require(plan.tasks.first { $0.description == "Link " + target }).command
@@ -191,6 +191,8 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         let arguments = try list("HelloObjC", "link-arguments.rsp")
         // The Mac's name of a library has its version in it.
         #expect(arguments.contains("Holder.framework/Holder") && arguments.contains("\"-lxml2\""))
+        // Its ICU is one library, here it is two.
+        #expect(arguments.contains("\"-licui18n\"") && arguments.contains("\"-licuuc\"") && !arguments.contains("icucore"))
     }
 
     /// The header that Swift writes for a target names the modules its files import, so Objective-C must find those. Others are left out.

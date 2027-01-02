@@ -1330,6 +1330,8 @@ public final class Planner {
             }
         }
         for name in target.systemFrameworks where name.hasPrefix("lib") { result.append("-l" + name.dropFirst(3)) }
+        // Apple's library of Unicode tables is ICU in one file, which here are two.
+        result = result.flatMap { $0 == "-licucore" ? ["-licui18n", "-licuuc"] : [$0] }
         // glibc has most of these itself.
         let builtIn: Set<String> = ["-lc++", "-lobjc", "-lSystem", "-lc", "-lresolv", "-liconv", "-lstdc++"]
         // These are linked as dependencies.
