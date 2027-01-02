@@ -13,6 +13,15 @@ import Testing
         host.tap(host.control(label: "fruit"))
         #expect(!host.labels.contains("apple") && !host.labels.contains("cherry") && host.labels.contains("tea"))
     }
+    @Test func outlinesStartFromOneRoot() {
+        let root = Item(id: "fruit", parts: [Item(id: "apple"), Item(id: "berries", parts: [Item(id: "cherry")])])
+        let outline: OutlineGroup<[Item], String, Text, Text, DisclosureGroup<Text, OutlineSubgroupChildren>> = OutlineGroup(root, children: \.parts) { Text($0.id) }
+        let host = phone(List { outline })
+        #expect(host.labels.contains("fruit") && !host.labels.contains("apple"))
+        host.tap(host.control(label: "fruit"))
+        host.tap(host.control(label: "berries"))
+        #expect(host.labels.contains("cherry"))
+    }
     @Test func headersStayUntilTheirSectionEnds() {
         let host = host(200, 200, ScrollView {
             LazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {

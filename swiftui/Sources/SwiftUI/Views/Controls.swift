@@ -162,9 +162,9 @@ extension Toggle where Label == SwiftUI.Label<Text, Image> {
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S, systemImage: String, isOn: Binding<Bool>) { self.init(isOn: isOn) { SwiftUI.Label(title, systemImage: systemImage) } }
 }
 
-public struct Slider<Label: View>: View {
+public struct Slider<Label: View, ValueLabel: View>: View {
     let fraction: Binding<Double>, label: Label
-    private var ends: (low: AnyView, high: AnyView)?
+    private let ends: (low: ValueLabel, high: ValueLabel)?
     let editing: (Bool) -> Void
     /// Where the ticks are and where the filled part starts, as fractions.
     var ticks: [Double] = [], neutral = 0.0
@@ -178,8 +178,8 @@ public struct Slider<Label: View>: View {
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.sliderThumbVisibility) private var thumb
     @State private var isPressed = false
-    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, @ViewBuilder label: () -> Label, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
-        self.label = label()
+    init<V: BinaryFloatingPoint>(_ value: Binding<V>, _ bounds: ClosedRange<V>, step: Double?, label: Label, ends: (low: ValueLabel, high: ValueLabel)?, _ onEditingChanged: @escaping (Bool) -> Void) {
+        (self.label, self.ends) = (label, ends)
         let low = Double(bounds.lowerBound), span = max(Double(bounds.upperBound) - low, .leastNonzeroMagnitude)
         fraction = Binding(get: { (Double(value.wrappedValue) - low) / span }, set: { new in
             var raw = min(max(new, 0), 1) * span
@@ -188,14 +188,13 @@ public struct Slider<Label: View>: View {
         })
         editing = onEditingChanged
     }
-    public init<V: BinaryFloatingPoint, ValueLabel: View>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, @ViewBuilder label: () -> Label, @ViewBuilder minimumValueLabel: () -> ValueLabel,
-                                                          @ViewBuilder maximumValueLabel: () -> ValueLabel, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
-        self.init(value: value, in: bounds, step: step, label: label, onEditingChanged: onEditingChanged)
-        ends = (AnyView(minimumValueLabel()), AnyView(maximumValueLabel()))
+    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, @ViewBuilder label: () -> Label, @ViewBuilder minimumValueLabel: () -> ValueLabel,
+                                        @ViewBuilder maximumValueLabel: () -> ValueLabel, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
+        self.init(value, bounds, step: step.map { Double($0) }, label: label(), ends: (minimumValueLabel(), maximumValueLabel()), onEditingChanged)
     }
-    @available(*, deprecated) public init<V: BinaryFloatingPoint, ValueLabel: View>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, onEditingChanged: @escaping (Bool) -> Void = { _ in },
-                                                          minimumValueLabel: ValueLabel, maximumValueLabel: ValueLabel, @ViewBuilder label: () -> Label) where V.Stride: BinaryFloatingPoint {
-        self.init(value: value, in: bounds, step: step, label: label, minimumValueLabel: { minimumValueLabel }, maximumValueLabel: { maximumValueLabel }, onEditingChanged: onEditingChanged)
+    @available(*, deprecated) public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, onEditingChanged: @escaping (Bool) -> Void = { _ in },
+                                                                  minimumValueLabel: ValueLabel, maximumValueLabel: ValueLabel, @ViewBuilder label: () -> Label) where V.Stride: BinaryFloatingPoint {
+        self.init(value, bounds, step: step.map { Double($0) }, label: label(), ends: (minimumValueLabel, maximumValueLabel), onEditingChanged)
     }
     public var body: some View {
         if let ends { HStack(spacing: 8) { ends.low; track; ends.high } } else { track }
@@ -261,7 +260,12 @@ extension Slider {
 }
 /// Whether a finger holds the slider.
 private final class SliderEdit { var isOn = false }
-extension Slider where Label == EmptyView {
+extension Slider where ValueLabel == EmptyView {
+    public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, @ViewBuilder label: () -> Label, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
+        self.init(value, bounds, step: step.map { Double($0) }, label: label(), ends: nil, onEditingChanged)
+    }
+}
+extension Slider where Label == EmptyView, ValueLabel == EmptyView {
     public init<V: BinaryFloatingPoint>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
         self.init(value: value, in: bounds, step: step, label: { EmptyView() }, onEditingChanged: onEditingChanged)
     }

@@ -2731,6 +2731,10 @@ static void TestTextMembers(void) {
   else CHECK([f.text isEqual:@"abno"] && d.many == 0 && d.one == 2, "one range: %d %d", d.many, d.one);
   t.text = @"Hello world";
   [t becomeFirstResponder];
+  [t beginFloatingCursorAtPoint:[t caretRectForPosition:[t positionFromPosition:t.beginningOfDocument offset:3]].origin];
+  NSUInteger near = t.selectedRange.location;
+  [t updateFloatingCursorAtPoint:CGPointMake(290, 18)]; [t endFloatingCursor];
+  CHECK(near == 3 && t.selectedRange.location == 11 && !t.selectedRange.length, "a floating cursor takes the caret along: %lu %lu", (unsigned long)near, (unsigned long)t.selectedRange.location);
   t.selectedRange = NSMakeRange(6, 5);
   UITextRange *r = t.selectedTextRange;
   id state = t.interactionState;
@@ -4185,6 +4189,52 @@ static void TestSmallNames(void) {
   UIImage *snow = shot();
   CHECK(green(snow, CGRectMake(90, 400, 220, 180)) > 10 && !green(snow, CGRectMake(0, 0, 390, 290)) && !green(snow, CGRectMake(320, 290, 70, 300)));
   [e removeFromSuperlayer];
+}
+@interface WheelRows : NSObject <UIPickerViewDataSource, UIPickerViewDelegate>
+@property(nonatomic) NSInteger told;
+@end
+@implementation WheelRows
+- (NSInteger)numberOfComponentsInPickerView:(UIPickerView *)p { return 1; }
+- (NSInteger)pickerView:(UIPickerView *)p numberOfRowsInComponent:(NSInteger)c { return 20; }
+- (NSString *)pickerView:(UIPickerView *)p titleForRow:(NSInteger)r forComponent:(NSInteger)c { return @(r).stringValue; }
+- (void)pickerView:(UIPickerView *)p didSelectRow:(NSInteger)r inComponent:(NSInteger)c { _told = r; }
+@end
+// A wheel let go between two rows comes to rest quickly, and tells its value only then.
+// A view that becomes a mask stops drawing itself.
+static void TestFontMatrix(void) {
+  UIFontDescriptor *plain = [UIFontDescriptor fontDescriptorWithName:@"Helvetica-Bold" size:20];
+  CHECK(CGAffineTransformIsIdentity(plain.matrix));
+  CGAffineTransform lean = CGAffineTransformMake(1, 0, 0.25, 1, 0, 0);
+  UIFontDescriptor *leaning = [UIFontDescriptor fontDescriptorWithName:@"Helvetica-Bold" matrix:lean];
+  CHECK(CGAffineTransformEqualToTransform(leaning.matrix, lean));
+  CHECK([leaning.postscriptName isEqual:plain.postscriptName]);
+  CHECK(CGAffineTransformEqualToTransform([[plain fontDescriptorWithMatrix:lean] fontDescriptorWithSize:9].matrix, lean));
+}
+static void TestMaskLeavesTree(void) {
+  UIView *page = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)], *fade = [[UIView alloc] initWithFrame:page.bounds], *other = [UIView new];
+  [page addSubview:fade]; [page addSubview:other];
+  page.layer.mask = fade.layer;
+  CHECK(!fade.layer.superlayer && page.layer.sublayers.count == 1 && fade.superview == page, "%lu", (unsigned long)page.layer.sublayers.count);
+  page.layer.mask = fade.layer;
+  CHECK(page.layer.mask == fade.layer, "the mask stays");
+}
+static void TestWheelSettles(void) {
+  UIViewController *c = [UIViewController new];
+  gWindow.rootViewController = c;
+  WheelRows *rows = [WheelRows new];
+  UIPickerView *p = [[UIPickerView alloc] initWithFrame:CGRectMake(20, 100, 300, 216)];
+  p.dataSource = rows; p.delegate = rows;
+  [c.view addSubview:p];
+  SIMHostAdvance(0.1);
+  SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(170, 260));
+  for (int i = 1; i <= 25; i++) { SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(170, 260 - 2 * i)); SIMHostAdvance(1 / 60.0); }
+  for (int i = 0; i < 20; i++) SIMHostAdvance(1 / 60.0);  // the finger rests before it lifts
+  SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(170, 210));
+  CHECK(rows.told == 0, "%ld", (long)rows.told);
+  double t = 0;
+  while (!rows.told && t < 2) { SIMHostAdvance(1 / 60.0); t += 1 / 60.0; }
+  CHECK(rows.told == 1, "%ld", (long)rows.told);
+  CHECK(t > 0.1 && t < 0.4, "%g", t);
 }
 static void TestScrollDistance(void) {
   UIViewController *c = [UIViewController new];
@@ -5718,6 +5768,65 @@ static void TestLabelSecondPass(void) {
 @implementation MarginTeller
 - (void)layoutMarginsDidChange { [super layoutMarginsDidChange]; self.told++; }
 @end
+// A view that measures its content in the middle of a layout, as the panels of FloatingPanel do.
+@interface MeasuringPanel : UIView @property(nonatomic) UIView *content; @property(nonatomic) int laidOut; @end
+@implementation MeasuringPanel
+- (CGSize)intrinsicContentSize { return [_content systemLayoutSizeFittingSize:UILayoutFittingCompressedSize]; }
+- (void)layoutSubviews { [super layoutSubviews]; _laidOut++; }
+@end
+static void TestMeasuringDuringLayout(void) {
+  UIView *root = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 300, 600)];
+  MeasuringPanel *panel = [MeasuringPanel new];
+  UILabel *text = [UILabel new];
+  text.numberOfLines = 0;
+  text.text = @"A long text that needs more than one line at a width of two hundred points";
+  UIView *content = panel.content = [UIView new];
+  NSArray<UIView *> *all = @[ panel, content, text ];
+  for (UIView *v in all) v.translatesAutoresizingMaskIntoConstraints = NO;
+  [root addSubview:panel]; [panel addSubview:content]; [content addSubview:text];
+  [NSLayoutConstraint activateConstraints:@[
+    [panel.topAnchor constraintEqualToAnchor:root.topAnchor], [panel.leadingAnchor constraintEqualToAnchor:root.leadingAnchor], [panel.widthAnchor constraintEqualToConstant:200],
+    [content.topAnchor constraintEqualToAnchor:panel.topAnchor], [content.leadingAnchor constraintEqualToAnchor:panel.leadingAnchor], [content.trailingAnchor constraintEqualToAnchor:panel.trailingAnchor],
+    [text.topAnchor constraintEqualToAnchor:content.topAnchor], [text.bottomAnchor constraintEqualToAnchor:content.bottomAnchor],
+    [text.leadingAnchor constraintEqualToAnchor:content.leadingAnchor], [text.trailingAnchor constraintEqualToAnchor:content.trailingAnchor],
+  ]];
+  [root layoutIfNeeded];
+  CHECK(panel.laidOut < 5 && !root.layer.needsLayout);
+  CGFloat high = text.frame.size.height;
+  CHECK(high > 30 && text.frame.size.width == 200);
+  // Measuring changes nothing that is laid out.
+  CGSize one = [content systemLayoutSizeFittingSize:UILayoutFittingCompressedSize];
+  CHECK(one.width > 200 && one.height < high && !root.layer.needsLayout);
+  [root setNeedsLayout];
+  [root layoutIfNeeded];
+  CHECK(text.frame.size.height == high);
+}
+// A scroll view that adds its constraints in its first layout, calls super and then reads frames to choose its offset.
+@interface LateConstraintsScroll : UIScrollView { @public UIView *_page; CGRect _seen; CGSize _size; }
+@end
+@implementation LateConstraintsScroll
+- (void)layoutSubviews {
+  if (!_page) {
+    _page = [UIView new];
+    _page.translatesAutoresizingMaskIntoConstraints = NO;
+    [self addSubview:_page];
+    [NSLayoutConstraint activateConstraints:@[
+      [_page.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:30], [_page.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-20],
+      [_page.topAnchor constraintEqualToAnchor:self.topAnchor], [_page.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
+      [_page.widthAnchor constraintEqualToConstant:300], [_page.heightAnchor constraintEqualToConstant:80] ]];
+    [super layoutSubviews];
+    _seen = _page.frame; _size = self.contentSize;
+  } else [super layoutSubviews];
+}
+@end
+static void TestConstraintsInLayout(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  LateConstraintsScroll *s = [[LateConstraintsScroll alloc] initWithFrame:CGRectMake(0, 0, 200, 80)];
+  [w addSubview:s];
+  [w layoutIfNeeded];
+  CHECK(CGRectEqualToRect(s->_seen, CGRectMake(30, 0, 300, 80)));
+  CHECK(CGSizeEqualToSize(s->_size, CGSizeMake(350, 80)));
+}
 static void TestMarginsWithSafeArea(void) {
   UIWindow *before = nil, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   for (UIWindow *x in UIApplication.sharedApplication.windows) if (x.isKeyWindow) before = x;
@@ -6319,6 +6428,44 @@ static void TestTextInput(void) {
   CHECK(line.alpha == 0);
   CHECK([bar backgroundImageForToolbarPosition:UIBarPositionAny barMetrics:UIBarMetricsDefault] && [bar shadowImageForToolbarPosition:UIBarPositionAny]);
 }
+@interface FilesPicked : NSObject <UIDocumentPickerDelegate>
+@property(nonatomic, copy) NSArray<NSURL *> *URLs;
+@end
+@implementation FilesPicked
+- (void)documentPicker:(UIDocumentPickerViewController *)c didPickDocumentsAtURLs:(NSArray<NSURL *> *)u { _URLs = u; }
+@end
+static void TestFilePicker(UIViewController *top) {
+  NSFileManager *files = NSFileManager.defaultManager;
+  NSString *folder = [NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString], *inside = [folder stringByAppendingPathComponent:@"Songs"];
+  [files createDirectoryAtPath:inside withIntermediateDirectories:YES attributes:nil error:NULL];
+  [@"one" writeToFile:[folder stringByAppendingPathComponent:@"Notes.txt"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+  [@"two" writeToFile:[inside stringByAppendingPathComponent:@"Wave.mp3"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+  setenv("SIM_FILES", folder.fileSystemRepresentation, 1);
+  FilesPicked *d = [FilesPicked new];
+  // One file is picked by a tap, here a copy of one in a folder.
+  UIDocumentPickerViewController *p = [[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[ @"public.data" ] inMode:UIDocumentPickerModeImport];
+  p.delegate = d;
+  [top presentViewController:p animated:YES completion:nil]; SIMHostAdvance(0.7);
+  SIMHostTap(Center(@"Songs")); SIMHostAdvance(0.7);
+  SIMHostTap(Center(@"Wave.mp3")); SIMHostAdvance(0.7);
+  CHECK(!top.presentedViewController && d.URLs.count == 1 && [d.URLs[0].lastPathComponent isEqual:@"Wave.mp3"] && ![d.URLs[0].path hasPrefix:folder]);
+  CHECK([[NSString stringWithContentsOfURL:d.URLs[0] encoding:NSUTF8StringEncoding error:NULL] isEqual:@"two"]);
+  // With more than one, a tap only marks a file.
+  p = [[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[ @"public.data" ] inMode:UIDocumentPickerModeOpen];
+  p.delegate = d; p.allowsMultipleSelection = YES; d.URLs = nil;
+  [top presentViewController:p animated:YES completion:nil]; SIMHostAdvance(0.7);
+  SIMHostTap(Center(@"Notes.txt")); SIMHostAdvance(0.3);
+  CHECK(top.presentedViewController && !d.URLs);
+  SIMHostTap(Center(@"Open")); SIMHostAdvance(0.7);
+  CHECK(!top.presentedViewController && d.URLs.count == 1 && [d.URLs[0].path isEqual:[folder stringByAppendingPathComponent:@"Notes.txt"]]);
+  // What the app hands out goes into the folder, under a name of its own.
+  p = [[UIDocumentPickerViewController alloc] initForExportingURLs:d.URLs asCopy:YES];
+  p.delegate = d; d.URLs = nil;
+  [top presentViewController:p animated:YES completion:nil]; SIMHostAdvance(0.7);
+  SIMHostTap(Center(@"Save")); SIMHostAdvance(0.7);
+  CHECK(d.URLs.count == 1 && [d.URLs[0].lastPathComponent isEqual:@"Notes 2.txt"] && [files fileExistsAtPath:d.URLs[0].path]);
+  unsetenv("SIM_FILES"); [files removeItemAtPath:folder error:NULL];
+}
 static CGFloat PixelAt(UIImage *i, int x, int y, int channel);
 static void TestMoreNames(NSString *root) {
   UIView *r = FreshRoot();
@@ -6369,9 +6516,10 @@ static void TestMoreNames(NSString *root) {
   SIMHostTap(Center(@"Cancel")); SIMHostAdvance(0.6);
   CHECK(!top.presentedViewController);
   [top presentViewController:[[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[ @"public.data" ] inMode:UIDocumentPickerModeImport] animated:YES completion:nil]; SIMHostAdvance(0.7);
-  CHECK(SIMHostFindElement(@"No Files"));
+  CHECK(SIMHostFindElement(@"Folder is Empty"));
   SIMHostTap(Center(@"Cancel")); SIMHostAdvance(0.6);
   CHECK(!top.presentedViewController);
+  TestFilePicker(top);
   // A half height sheet goes up by the keyboard's height, and back.
   c = [UIViewController new];
   c.sheetPresentationController.detents = @[ [UISheetPresentationControllerDetent mediumDetent] ];
@@ -9028,6 +9176,19 @@ static void TestDrawingExtras(void) {
   CGDataProviderRef p = CGDataProviderCreateWithNSData([NSData dataWithBytes:red length:16]), q = CGDataProviderCreateWithNSData([NSData dataWithBytes:half length:4]);
   CGImageRef picture = CGImageCreate(2, 2, 8, 32, 8, rgb, kCGImageAlphaPremultipliedLast, p, NULL, false, kCGRenderingIntentDefault);
   CGImageRef shade = CGImageCreate(2, 2, 8, 8, 2, gray, kCGImageAlphaNone, q, NULL, false, kCGRenderingIntentDefault);
+  // 16 and 32 bits for each component are shown with 8. More than white is white.
+  float light[8] = {4, 0.5f, 0, 1, 0.25f, 0, 0, 0.5f};
+  uint16_t halves[4] = {0x3c00, 0x3800, 0, 0}, word = __builtin_bswap16(0x8080);
+  CGDataProviderRef lp = CGDataProviderCreateWithNSData([NSData dataWithBytes:light length:32]), hp = CGDataProviderCreateWithNSData([NSData dataWithBytes:halves length:8]), wp = CGDataProviderCreateWithNSData([NSData dataWithBytes:&word length:2]);
+  CGImageRef li = CGImageCreate(2, 1, 32, 128, 32, rgb, kCGBitmapFloatComponents | kCGBitmapByteOrder32Little | kCGImageAlphaPremultipliedLast, lp, NULL, false, kCGRenderingIntentDefault);
+  CGImageRef hi = CGImageCreate(1, 1, 16, 64, 8, rgb, kCGBitmapFloatComponents | kCGBitmapByteOrder16Little | kCGImageAlphaNoneSkipLast, hp, NULL, false, kCGRenderingIntentDefault);
+  CGImageRef wi = CGImageCreate(1, 1, 16, 16, 2, gray, kCGImageAlphaNone, wp, NULL, false, kCGRenderingIntentDefault);
+  CHECK(PixelOf(li, 0, 0) == 0xFFFF8000, "%08x", PixelOf(li, 0, 0));
+  CHECK(PixelOf(li, 1, 0) >> 24 == 0x80, "%08x", PixelOf(li, 1, 0));
+  CHECK(PixelOf(hi, 0, 0) == 0xFFFF8000, "%08x", PixelOf(hi, 0, 0));
+  CHECK(PixelOf(wi, 0, 0) == 0xFF808080, "%08x", PixelOf(wi, 0, 0));
+  CHECK(CGImageCreate(2, 1, 32, 128, 16, rgb, kCGBitmapFloatComponents | kCGImageAlphaPremultipliedLast, lp, NULL, false, kCGRenderingIntentDefault) == NULL);
+  CGImageRelease(li); CGImageRelease(hi); CGImageRelease(wi); CGDataProviderRelease(lp); CGDataProviderRelease(hp); CGDataProviderRelease(wp);
   CGImageRef mask = CGImageMaskCreate(2, 2, 8, 8, 2, q, NULL, false);
   CHECK(CGImageIsMask(mask));
   CHECK(!CGImageIsMask(picture));
@@ -11567,7 +11728,7 @@ int main(int argc, char **argv) {
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
-    TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
+    TestMaskLeavesTree(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestLiveContents(dir); TestTransitions(); TestLabelSecondPass(); TestSideMenu(); TestSideMenuGivenUp(); TestAppearanceOrder(); TestPresentationMotion(); TestPushMotion(getenv("PUSH_PICTURES")); TestDelayedAfterRunning(); TestEmptyFieldKeepsSide(); TestMarginsWithSafeArea(); if (!SIMIsPad()) TestNarrowSplit(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
       TestKeyboardOfKeyWindow(); TestOldLinks(); TestCovered();
     TestCollectionMembers(dir);

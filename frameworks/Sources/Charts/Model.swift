@@ -1,10 +1,13 @@
 import Foundation
-import SwiftUI
+@_spi(Host) import SwiftUI
 
 /// The marks of a chart with their stacks added up, and the scales they are drawn with.
 struct ChartModel {
   struct Placed {
-    var mark: _ChartMark
+    /// Marks are large, and places are copied a lot, so they share them.
+    private final class Shared { let mark: _ChartMark; init(_ mark: _ChartMark) { self.mark = mark } }
+    private let shared: Shared
+    var mark: _ChartMark { _read { yield shared.mark } }
     /// The two ends along each axis. Without an end, the mark goes over the whole plot.
     var x: (_ChartValue, _ChartValue)?, y: (_ChartValue, _ChartValue)?
     /// Whether it is the length of a bar that lies.
@@ -13,8 +16,13 @@ struct ChartModel {
     var turn = (0.0, 0.0)
     /// Whether nothing is stacked on its end, which is then round.
     var isLast = true
+    init(mark: _ChartMark) { shared = Shared(mark) }
   }
-  var marks: [Placed] = [], x: Scale, y: Scale, hasPlane: Bool
+  var marks: [Placed] = [] { didSet { gaps = Gaps() } }
+  var x: Scale, y: Scale, hasPlane: Bool
+  /// Gaps that were already looked for, because every bar asks for them.
+  private final class Gaps { var known: [[CGFloat]: CGFloat?] = [:] }
+  private var gaps = Gaps()
   /// Whether any mark has a value along the axis.
   let hasX: Bool, hasY: Bool
   let styleNames: [_ChartValue], symbolNames: [_ChartValue], strokeNames: [_ChartValue], placeNames: [_ChartValue], sizeNames: [_ChartValue], options: ChartOptions
@@ -133,6 +141,12 @@ struct ChartModel {
     return AnyShapeStyle(Self.palette[index % Self.palette.count])
   }
   func style(of mark: _ChartMark) -> AnyShapeStyle { mark.style ?? mark.styleBy.map { style(for: $0.value) } ?? AnyShapeStyle(Color.blue) }
+  /// The color of a mark that has only one, also where it goes by a number.
+  func color(of mark: _ChartMark, _ environment: EnvironmentValues) -> Color? {
+    if let color = style(of: mark)._color { return color }
+    guard mark.style == nil, let by = mark.styleBy, options.style.styles[by.value] == nil, options.style.make == nil, options.style.gradient == nil, options.style.names.isEmpty, let range = styleRange, let n = by.value.number else { return nil }
+    return RampStyle(part: range.upperBound > range.lowerBound ? (n - range.lowerBound) / (range.upperBound - range.lowerBound) : 1).resolve(in: environment)
+  }
   func symbol(for value: _ChartValue) -> AnyShape {
     let index = symbolNames.firstIndex(of: value) ?? 0, range = options.symbols.range
     return options.symbols.shapes[value] ?? options.symbols.make?(value) ?? (range.isEmpty ? AnyShape(BasicChartSymbolShape.all[index % 8]) : range[index % range.count])
@@ -163,8 +177,15 @@ struct ChartModel {
 
   /// The smallest distance between two different values that are no units, for the width of their bars.
   private func gap(_ scale: Scale, _ ends: (Placed) -> (_ChartValue, _ChartValue)?, in length: CGFloat) -> CGFloat? {
-    let places = Set(marks.filter { $0.mark.kind == .bar || $0.mark.kind == .rectangle }.compactMap { ends($0).flatMap { scale.position($0.0, in: length) } }).sorted()
-    return zip(places, places.dropFirst()).map { $1 - $0 }.min()
+    let key = [scale.isVertical ? 1 : 0, length]
+    if let known = gaps.known[key] { return known }
+    var places = Set<CGFloat>()
+    for index in marks.indices where marks[index].mark.kind == .bar || marks[index].mark.kind == .rectangle {
+      if let ends = ends(marks[index]), let place = scale.position(ends.0, in: length) { places.insert(place) }
+    }
+    let sorted = places.sorted(), gap = zip(sorted, sorted.dropFirst()).map { $1 - $0 }.min()
+    gaps.known[key] = gap
+    return gap
   }
   /// Where a mark with a thickness lies along the axis across its length.
   private func across(_ placed: Placed, _ scale: Scale, _ ends: (Placed) -> (_ChartValue, _ChartValue)?, _ size: MarkDimension, hasEnd: Bool, in length: CGFloat) -> (CGFloat, CGFloat)? {

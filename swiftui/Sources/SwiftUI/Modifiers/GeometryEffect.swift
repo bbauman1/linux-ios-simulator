@@ -63,7 +63,7 @@ public struct _GeometryEffectBody<Effect: GeometryEffect>: View {
     let content: _ViewModifier_Content<Effect>, effect: Effect
     public var body: some View { content.effect { [effect] in $0.transforms.append(.matrix(effect.effectValue(size: $0.frame.size).values)) } }
 }
-public protocol AnimatableModifier: Animatable, ViewModifier {}
+@MainActor @preconcurrency public protocol AnimatableModifier: Animatable, ViewModifier {}
 extension View {
     nonisolated public func projectionEffect(_ transform: ProjectionTransform) -> some View { effect { $0.transforms.append(.matrix(transform.values)) } }
 }
