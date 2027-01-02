@@ -49,6 +49,8 @@ enum FieldAccess {
         var castsToItself: Bool, castsToEquatable: Bool
         /// The value has a type of its own, as an object or the value of a protocol.
         var hasOwnType: Bool
+        /// A type of the system without parameters, whose `==` leaves nothing out.
+        var isSystemValue = false
     }
     /// How values of a type are compared.
     static func comparing(_ type: Any.Type) -> Comparing {
@@ -58,9 +60,13 @@ enum FieldAccess {
         let hasOwnType = ![0x200, 0x201, 0x202, 0x301, 0x302].contains(runtimeMetadataKind(type))
         let asItself = hasOwnType ? nil : Conformances.type(type, as: (any ViewValueComparable).self) { $0 as? any ViewValueComparable.Type }
         let asEquatable = hasOwnType || asItself != nil ? nil : Conformances.type(type, as: (any Equatable).self) { $0 as? any Equatable.Type }
-        let found = Comparing(asItself: asItself, asEquatable: asEquatable,
+        var found = Comparing(asItself: asItself, asEquatable: asEquatable,
                               castsToItself: !Conformances.rulesOut(valueOf: type, (any ViewValueComparable).self),
                               castsToEquatable: !Conformances.rulesOut(valueOf: type, (any Equatable).self), hasOwnType: hasOwnType)
+        if asEquatable != nil {
+            let name = _typeName(type)
+            found.isSystemValue = ["Swift.", "SwiftUI.", "Foundation.", "FoundationEssentials."].contains(where: name.hasPrefix) && !name.contains("<")
+        }
         cache.comparing[ObjectIdentifier(type)] = found
         return found
     }
@@ -88,14 +94,22 @@ enum FieldAccess {
 /// Types that know how to compare themselves when deciding whether a view changed.
 protocol ViewValueComparable {
     func isSameViewValue(as other: Any) -> Bool
+    /// The same for a value that a closure holds: what the closure reads has to be the same too. See Runtime/Closures.swift.
+    func isSameHeldValue(as other: Any) -> Bool
+    /// A property that is filled in later and says yes before. In a closure its parts are compared.
+    static var isFilledIn: Bool { get }
+}
+extension ViewValueComparable {
+    func isSameHeldValue(as other: Any) -> Bool { isSameViewValue(as: other) }
+    static var isFilledIn: Bool { false }
 }
 
 /// Whether two values are interchangeable as view inputs. May report `false` for equal values
 /// (the cost is one extra body call), but never `true` for different ones.
-func valuesMatch<T>(_ a: T, _ b: T) -> Bool {
+func valuesMatch<T>(_ a: T, _ b: T, held: Bool = false) -> Bool {
     withUnsafePointer(to: a) { pa in
         withUnsafePointer(to: b) { pb in
-            memoryMatches(T.self, UnsafeRawPointer(pa), UnsafeRawPointer(pb))
+            held ? heldMatches(T.self, UnsafeRawPointer(pa), UnsafeRawPointer(pb)) : memoryMatches(T.self, UnsafeRawPointer(pa), UnsafeRawPointer(pb))
         }
     }
 }
@@ -114,8 +128,8 @@ func look<V, R>(_ view: any View, as type: V.Type, _ work: (UnsafePointer<V>) ->
 }
 func look<V, R>(_ view: (any View)?, as type: V.Type, _ work: (UnsafePointer<V>) -> R) -> R { look(view!, as: type, work) }
 /// The same as `valuesMatch` for two views of a type.
-func viewsMatch<V>(_ a: any View, _ b: any View, as type: V.Type) -> Bool {
-    look(a, as: type) { a in look(b, as: type) { b in a == b || memoryMatches(type, UnsafeRawPointer(a), UnsafeRawPointer(b)) } }
+func viewsMatch<V>(_ a: any View, _ b: any View, as type: V.Type, held: Bool = false) -> Bool {
+    look(a, as: type) { a in look(b, as: type) { b in a == b || (held ? heldMatches : memoryMatches)(type, UnsafeRawPointer(a), UnsafeRawPointer(b)) } }
 }
 
 private func memoryMatches(_ type: Any.Type, _ a: UnsafeRawPointer, _ b: UnsafeRawPointer) -> Bool {
@@ -137,7 +151,7 @@ private func memoryMatches(_ type: Any.Type, _ a: UnsafeRawPointer, _ b: UnsafeR
         }
         if knows.castsToEquatable, let equatable = left.pointee as? any Equatable { return equatable.matches(right.pointee) }
         let fields = FieldAccess.fields(of: T.self)
-        guard !fields.isEmpty else { return false }
+        guard !fields.isEmpty else { return Closures.match(T.self, a, b) }
         return fields.allSatisfy { memoryMatches($0.type, a + $0.offset, b + $0.offset) }
     }
     return _openExistential(type, do: compare)
@@ -149,20 +163,38 @@ extension Equatable {
 
 /// Enums have no fields to compare one by one, and the unused bytes of a copy can differ.
 extension Optional: ViewValueComparable {
-    func isSameViewValue(as other: Any) -> Bool {
+    func isSameViewValue(as other: Any) -> Bool { matches(other, held: false) }
+    func isSameHeldValue(as other: Any) -> Bool { matches(other, held: true) }
+    private func matches(_ other: Any, held: Bool) -> Bool {
         switch (self, other as? Self) {
         case (.none, .some(.none)): true
-        case (.some(let a), .some(.some(let b))): valuesMatch(a, b)
+        case (.some(let a), .some(.some(let b))): valuesMatch(a, b, held: held)
         default: false
         }
     }
 }
 extension _ConditionalContent: ViewValueComparable {
-    func isSameViewValue(as other: Any) -> Bool {
+    func isSameViewValue(as other: Any) -> Bool { matches(other, held: false) }
+    func isSameHeldValue(as other: Any) -> Bool { matches(other, held: true) }
+    private func matches(_ other: Any, held: Bool) -> Bool {
         switch (storage, (other as? Self)?.storage) {
-        case (.first(let a), .first(let b)): valuesMatch(a, b)
-        case (.second(let a), .second(let b)): valuesMatch(a, b)
+        case (.first(let a), .first(let b)): valuesMatch(a, b, held: held)
+        case (.second(let a), .second(let b)): valuesMatch(a, b, held: held)
         default: false
         }
+    }
+}
+/// Its list of views repeats the value.
+extension TupleView: ViewValueComparable {
+    func isSameViewValue(as other: Any) -> Bool { (other as? Self).map { valuesMatch(value, $0.value) } ?? false }
+    func isSameHeldValue(as other: Any) -> Bool { (other as? Self).map { valuesMatch(value, $0.value, held: true) } ?? false }
+}
+extension AnyView: ViewValueComparable {
+    func isSameViewValue(as other: Any) -> Bool { matches(other, held: false) }
+    func isSameHeldValue(as other: Any) -> Bool { matches(other, held: true) }
+    private func matches(_ other: Any, held: Bool) -> Bool {
+        guard let other = (other as? Self)?.view, type(of: other) == type(of: view) else { return false }
+        func compare<V: View>(_ mine: V) -> Bool { viewsMatch(mine, other, as: V.self, held: held) }
+        return compare(view)
     }
 }

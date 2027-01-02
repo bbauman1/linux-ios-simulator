@@ -88,6 +88,7 @@ extension Environment: StoredProperty {
     }
 }
 extension Environment: ViewValueComparable {
+    static var isFilledIn: Bool { true }
     func isSameViewValue(as other: Any) -> Bool { (other as? Environment<Value>)?.source == source }
 }
 
