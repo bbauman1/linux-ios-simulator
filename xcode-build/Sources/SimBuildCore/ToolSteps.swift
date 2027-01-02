@@ -357,7 +357,7 @@ public enum ToolSteps {
             // The compiler answers most questions like one for iOS.
             let timers = holdTimers(text)
             if keepConditions {
-                let adapted = adaptForInterop(timers ?? text, hasDarwin: hasDarwin, hasOwnBundle: hasOwnBundle) ?? timers
+                let adapted = adaptForInterop(timers ?? text, hasDarwin: hasDarwin, hasOwnBundle: hasOwnBundle, namesBindable: namesBindable) ?? timers
                 let imports = rewriteSubmoduleImports(adapted ?? text) ?? adapted
                 let named = (hasUIKit ? importUIKit(imports ?? text, checksMembers: checksMembers) : nil) ?? imports
                 return (writeKeyPaths(named ?? text) ?? named).map(keep) ?? ()
@@ -576,7 +576,7 @@ public enum ToolSteps {
 
     /// Files that the compiler with interop would misread. There a module has both Darwin and Glibc once one of its files, or of its
     /// dependencies, needs Darwin, while code expects only one of them. Foundation brings Darwin along.
-    static func adaptForInterop(_ original: String, hasDarwin: Bool = true, hasOwnBundle: Bool = false) -> String? {
+    static func adaptForInterop(_ original: String, hasDarwin: Bool = true, hasOwnBundle: Bool = false, namesBindable: Bool = false) -> String? {
         // `Darwin.close(file)` says it by name, also in a file that only imports Foundation.
         let text = hasDarwin && original.contains("Darwin.") && !original.contains("canImport(Darwin)") ? showDarwin(original) ?? original : original
         let linux = hasDarwin && (text.contains("canImport(Darwin)") || text.contains(#/(?m)^\s*(?:@\w+ )?(?:public )?import (?:Foundation|UIKit|SwiftUI)\b/#)) ? text.replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) } : text
@@ -591,7 +591,11 @@ public enum ToolSteps {
         let spans = bundles.replacing(#/\bDate\.ComponentsFormatStyle\b/#, with: "Date._ComponentsFormatStyle")
         let versions = rewriteVersionChecks(spans, keepOpaque: true) ?? spans
         // Only for files with UIKit's names, so that all others stay as they are.
-        let result = (text.contains(#/\bUI[A-Z]\w/#.wordBoundaryKind(.simple)) ? importUIKit(versions) : nil) ?? versions
+        let pages = (text.contains(#/\bUI[A-Z]\w/#.wordBoundaryKind(.simple)) ? importUIKit(versions) : nil) ?? versions
+        let bindable = (namesBindable ? nameBindable(pages) : nil) ?? pages
+        // Most of Core Foundation's names are in Foundation here. A file may import only a few types of that by name.
+        let result = bindable.contains(#/\b(?:kCF|CF)[A-Z]/#) && !bindable.contains(#/import Foundation\b(?!\.)/#) && bindable.contains(#/import \w+ Foundation\./#)
+            ? bindable.replacing("import CoreFoundation", with: "import CoreFoundation; import Foundation", maxReplacements: 1) : bindable
         return result == original ? nil : result
     }
 

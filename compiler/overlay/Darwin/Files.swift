@@ -3,6 +3,7 @@
 import Glibc
 import SimDarwin
 
+public typealias OSStatus = Int32  // MacTypes.h, which packages name through Darwin
 public typealias off_t = Int64
 public typealias mode_t = UInt16
 public let S_IFMT: mode_t = 0o170000, S_IFIFO: mode_t = 0o10000, S_IFCHR: mode_t = 0o20000, S_IFDIR: mode_t = 0o40000, S_IFBLK: mode_t = 0o60000, S_IFREG: mode_t = 0o100000
