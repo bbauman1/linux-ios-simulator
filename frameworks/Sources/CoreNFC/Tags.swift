@@ -215,7 +215,7 @@ open class NFCReaderSession: NSObject, @unchecked Sendable {
   fileprivate func began() {
     if let to = delegate as? any NFCNDEFReaderSessionDelegate, let me = self as? NFCNDEFReaderSession { to.readerSessionDidBecomeActive(me) }
     else if let to = delegate as? any NFCTagReaderSessionDelegate, let me = self as? NFCTagReaderSession { to.tagReaderSessionDidBecomeActive(me) }
-    else if let to = delegate as? any NFCVASReaderSessionDelegate, let me = self as? NFCVASReaderSession { to.readerSessionDidBecomeActive(me) }
+    else if let delegate = delegate as? any NFCVASReaderSessionDelegate, let me = self as? NFCVASReaderSession { delegate.readerSessionDidBecomeActive(me) }
   }
   fileprivate func found(_ tag: StickerTag) {}
   open func invalidate() { end(.readerSessionInvalidationErrorUserCanceled) }
@@ -229,7 +229,7 @@ open class NFCReaderSession: NSObject, @unchecked Sendable {
       let error = NFCReaderError(code)
       if let to = delegate as? any NFCNDEFReaderSessionDelegate, let me = self as? NFCNDEFReaderSession { to.readerSession(me, didInvalidateWithError: error) }
       else if let to = delegate as? any NFCTagReaderSessionDelegate, let me = self as? NFCTagReaderSession { to.tagReaderSession(me, didInvalidateWithError: error) }
-      else if let to = delegate as? any NFCVASReaderSessionDelegate, let me = self as? NFCVASReaderSession { to.readerSession(me, didInvalidateWithError: error) }
+      else if let delegate = delegate as? any NFCVASReaderSessionDelegate, let me = self as? NFCVASReaderSession { delegate.readerSession(me, didInvalidateWithError: error) }
     }
   }
   fileprivate func join(_ tag: AnyObject, _ done: @escaping ((any Error)?) -> Void) {

@@ -1,0 +1,54 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+CHHapticAdvancedPatternPlayer
+ pause(atTime:) pauseAtTime:error:
+ resume(atTime:) resumeAtTime:error:
+ seek(toOffset:) seekToOffset:error:
+CHHapticDeviceCapability
+ attributes(forDynamicParameter:) attributesForDynamicParameter:error:
+ attributes(forEventParameter:eventType:) attributesForEventParameter:eventType:error:
+CHHapticDynamicParameter
+ init(parameterID:value:relativeTime:) initWithParameterID:value:relativeTime:
+CHHapticDynamicParameterID = CHHapticDynamicParameter.ID
+CHHapticEngine
+ init() initAndReturnError:
+ init(audioSession:) initWithAudioSession:error:
+ isAutoShutdownEnabled autoShutdownEnabled
+ makeAdvancedPlayer(with:) createAdvancedPlayerWithPattern:error:
+ makePlayer(with:) createPlayerWithPattern:error:
+ notifyWhenPlayersFinished(finishedHandler:) notifyWhenPlayersFinished:
+ playPattern(from:)#Data playPatternFromData:error:
+ playPattern(from:)#URL playPatternFromURL:error:
+ registerAudioResource(_:options:) registerAudioResource:options:error:
+ start() startAndReturnError:
+ start(completionHandler:) startWithCompletionHandler:
+ stop(completionHandler:) stopWithCompletionHandler:
+ unregisterAudioResource(_:) unregisterAudioResource:error:
+CHHapticEngineFinishedAction = CHHapticEngine.FinishedAction
+CHHapticEngineStoppedReason = CHHapticEngine.StoppedReason
+CHHapticErrorCode = CHHapticError.Code
+CHHapticEvent
+ init(audioResourceID:parameters:relativeTime:) initWithAudioResourceID:parameters:relativeTime:
+ init(audioResourceID:parameters:relativeTime:duration:) initWithAudioResourceID:parameters:relativeTime:duration:
+ init(eventType:parameters:relativeTime:) initWithEventType:parameters:relativeTime:
+ init(eventType:parameters:relativeTime:duration:) initWithEventType:parameters:relativeTime:duration:
+CHHapticEventType = CHHapticEvent.EventType
+CHHapticEventParameterID = CHHapticEvent.ParameterID
+CHHapticEventParameter
+ init(parameterID:value:) initWithParameterID:value:
+CHHapticParameterCurve
+ init(parameterID:controlPoints:relativeTime:) initWithParameterID:controlPoints:relativeTime:
+CHHapticParameterCurveControlPoint = CHHapticParameterCurve.ControlPoint
+ init(relativeTime:value:) initWithRelativeTime:value:
+CHHapticPattern
+ exportDictionary() exportDictionaryAndReturnError:
+ init(contentsOf:) initWithContentsOfURL:error:
+ init(dictionary:) initWithDictionary:error:
+ init(events:parameterCurves:) initWithEvents:parameterCurves:error:
+ init(events:parameters:) initWithEvents:parameters:error:
+CHHapticPatternKey = CHHapticPattern.Key
+CHHapticPatternPlayer
+ cancel() cancelAndReturnError:
+ scheduleParameterCurve(_:atTime:) scheduleParameterCurve:atTime:error:
+ sendParameters(_:atTime:) sendParameters:atTime:error:
+ start(atTime:) startAtTime:error:
+ stop(atTime:) stopAtTime:error:

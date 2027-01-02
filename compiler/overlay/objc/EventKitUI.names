@@ -1,0 +1,16 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+EKCalendarChooser
+ init(selectionStyle:displayStyle:entityType:eventStore:) initWithSelectionStyle:displayStyle:entityType:eventStore:
+ init(selectionStyle:displayStyle:eventStore:) initWithSelectionStyle:displayStyle:eventStore:
+EKCalendarChooserDelegate
+ calendarChooserDidCancel(_:) calendarChooserDidCancel:
+ calendarChooserDidFinish(_:) calendarChooserDidFinish:
+ calendarChooserSelectionDidChange(_:) calendarChooserSelectionDidChange:
+EKCalendarChooserDisplayStyle
+ allCalendars EKCalendarChooserDisplayAllCalendars
+ writableCalendarsOnly EKCalendarChooserDisplayWritableCalendarsOnly
+EKEventEditViewDelegate
+ eventEditViewController(_:didCompleteWith:) eventEditViewController:didCompleteWithAction:
+ eventEditViewControllerDefaultCalendar(forNewEvents:) eventEditViewControllerDefaultCalendarForNewEvents:
+EKEventViewDelegate
+ eventViewController(_:didCompleteWith:) eventViewController:didCompleteWithAction:

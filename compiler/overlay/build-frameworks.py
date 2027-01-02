@@ -119,14 +119,16 @@ def audiotoolbox():   # C's functions, and a header for them under each of the n
 # compiler/overlay/objc/NAME.h has what such a header can't: structures, sets of choices and delegates, for Swift too. NAME.swift is compiled along.
 OBJC = {'AuthenticationServices', 'Contacts', 'DeviceCheck', 'LocalAuthentication', 'MapKit', 'SafariServices', 'StoreKit', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit'}
 # Of these, Objective-C gets everything that it can express, under the names in objc/NAME.names. share.py says how. objc/NAME.more.h has what comes after the classes.
-SHARED = {'_StoreKit_UIKit': [], 'EventKit': [], 'CallKit': [], 'PushKit': [], 'CoreBluetooth': [], 'GameKit': [], 'CoreMotion': [], 'SceneKit': ['SpriteKit', 'CoreImage', 'CoreVideo', 'ModelIO', 'Metal', 'IOSurface'], 'SpriteKit': ['Metal', 'IOSurface'], 'IOSurface': [], 'Metal': ['IOSurface'], 'CoreVideo': ['Metal', 'IOSurface'], 'CoreImage': ['CoreVideo', 'Metal', 'IOSurface'], 'ModelIO': [], 'MetalPerformanceShaders': ['Metal'], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
+SHARED = {'_StoreKit_UIKit': [], 'EventKit': [], 'CallKit': [], 'PushKit': [], 'CoreBluetooth': [], 'ClassKit': [], 'ExternalAccessory': [], 'AppTrackingTransparency': [], 'AdSupport': [], 'BackgroundTasks': [], 'AVRouting': [], 'WatchConnectivity': [], 'QuickLookThumbnailing': [], 'SoundAnalysis': [], 'MediaAccessibility': [], 'ShazamKit': [], 'NotificationCenter': [], '_MultipeerConnectivityCore': [], 'MultipeerConnectivity': ['_MultipeerConnectivityCore'], 'CoreHaptics': [], 'Speech': [], 'NaturalLanguage': [], 'CoreNFC': [], 'ContactsUI': [], 'EventKitUI': ['EventKit'], 'MetricKit': [], 'PDFKit': [], 'PassKit': [], 'HealthKit': [], 'VisionKit': [], 'UserNotificationsUI': [], 'CoreML': [], 'PencilKit': [], 'GameController': [], 'HomeKit': [], 'NetworkExtension': [], 'FileProvider': [], 'GameKit': [], 'CoreMotion': [], 'SceneKit': ['SpriteKit', 'CoreImage', 'CoreVideo', 'ModelIO', 'Metal', 'IOSurface'], 'SpriteKit': ['Metal', 'IOSurface'], 'IOSurface': [], 'Metal': ['IOSurface'], 'CoreVideo': ['Metal', 'IOSurface'], 'CoreImage': ['CoreVideo', 'Metal', 'IOSurface'], 'ModelIO': [], 'MetalPerformanceShaders': ['Metal'], '_Metal_UIKit': ['Metal'], 'MetalKit': ['_Metal_UIKit', 'Metal', 'ModelIO']}   # with the ones that each builds on
 # The same for whole families: these classes with all of their children. share.py's opened() prepares them.
-FAMILIES = {'SpriteKit': ['SKNode', 'SKView'], 'SceneKit': ['SCNNode', 'SCNView', 'SCNScene']}
+FAMILIES = {'PDFKit': ['PDFView', 'PDFPage', 'PDFAnnotation'], 'ContactsUI': ['CNContactPickerViewController', 'CNContactViewController'], 'EventKitUI': ['EKEventEditViewController', 'EKEventViewController'], 'PencilKit': ['PKCanvasView'], 'SpriteKit': ['SKNode', 'SKView'], 'SceneKit': ['SCNNode', 'SCNView', 'SCNScene']}
 def shared(n, files=None):
     read = lambda p: open(p).read() if os.path.exists(p) else ''
     s = share.Shared({f: refs.prepare(n, re.sub(r'^/\*@objc\*/ (?=public enum )|^#if !canImport\(\w+\)\n(?:(?!#(?:else|if|endif)).*\n)*#endif\n', '', open(f).read(), flags=re.M)) for f in files or swift_files(folder(n))}, read(f'{here}/objc/{n}.names'), read(own(n)), [shared(o) for o in SHARED[n]], n == 'Metal')
     s.roots = FAMILIES.get(n, []); return s
 OBJC |= set(SHARED)
+# Graphics count with NSUInteger nearly everywhere. The others keep NSInteger, which can also be below zero.
+UNSIGNED = {'GameKit', 'CoreMotion', 'SceneKit', 'SpriteKit', 'IOSurface', 'Metal', 'CoreVideo', 'CoreImage', 'ModelIO', 'MetalPerformanceShaders', '_Metal_UIKit', 'MetalKit', '_StoreKit_UIKit'}
 # Headers that code also imports by themselves. Each brings the whole framework.
 PARTS = {
     'IOSurface': 'IOSurfaceRef IOSurfaceObjC IOSurfaceAPI',
@@ -225,7 +227,8 @@ def header(n, files):
         if has:  # C functions that the types' header declares with their real types
             real = set(re.findall(r'\b(\w+)\(', '\n'.join([open(f'{d}/{n}Types.h').read(), *head])))
             t = re.sub(r'^SWIFT_EXTERN [^;\n]*?\b(\w+)\([^;\n]*;\n', lambda m: '' if m[1] in real else m[0], t, flags=re.M)
-        if n in SHARED: t = re.sub(r'(?<!baseVertex:\()\bNSInteger\b', 'NSUInteger', t)   # Swift has one kind of whole number for both.
+        if n in UNSIGNED: t = re.sub(r'(?<!baseVertex:\()\bNSInteger\b', 'NSUInteger', t)   # Swift has one kind of whole number for both.
+        if n in SHARED: t = re.sub(r'(?<!NS)\bProgressReporting\b', 'NSProgressReporting', re.sub(r'^@import SwiftGlibc;$', '#import <netinet/in.h>', t, flags=re.M))
         for m in (*SHARED.get(n, []), n):   # Objective-C code has these objects as Core Foundation's.
             for c in refs.CLASSES.get(m, {}) if n in SHARED and n != 'IOSurface' else []: t = re.sub(rf'^@class {c};\n', '', t, flags=re.M); t = re.sub(rf'\b{c} \*', f'{refs.CLASSES[m][c]} ', t)
         t = re.sub(r'^(@property \([^)]*), strong\) (\w+Ref )', r'\1) \2', t, flags=re.M)   # Only objects can be strong.

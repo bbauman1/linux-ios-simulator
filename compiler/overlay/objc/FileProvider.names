@@ -1,0 +1,199 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+NSFileProviderChangeObserver
+ didDeleteItems(withIdentifiers:) didDeleteItemsWithIdentifiers:
+ didUpdate(_:) didUpdateItems:
+ finishEnumeratingChanges(upTo:moreComing:) finishEnumeratingChangesUpToSyncAnchor:moreComing:
+ finishEnumeratingWithError(_:) finishEnumeratingWithError:
+NSFileProviderCreateItemOptions
+ deletionConflicted NSFileProviderCreateItemDeletionConflicted
+ mayAlreadyExist NSFileProviderCreateItemMayAlreadyExist
+NSFileProviderCustomAction
+ performAction(identifier:onItemsWithIdentifiers:completionHandler:) performActionWithIdentifier:onItemsWithIdentifiers:completionHandler:
+NSFileProviderDeleteItemOptions
+ recursive NSFileProviderDeleteItemRecursive
+NSFileProviderDomain
+ init(displayName:userInfo:volumeURL:) initWithDisplayName:userInfo:volumeURL:
+ init(identifier:displayName:) initWithIdentifier:displayName:
+ init(identifier:displayName:pathRelativeToDocumentStorage:) initWithIdentifier:displayName:pathRelativeToDocumentStorage:
+ isDisconnected disconnected
+ isHidden hidden
+ isReplicated replicated
+NSFileProviderDomainTestingModes = NSFileProviderDomain.TestingModes
+ alwaysEnabled NSFileProviderDomainTestingModeAlwaysEnabled
+ interactive NSFileProviderDomainTestingModeInteractive
+NSFileProviderEnumerating
+ enumerator(for:request:) enumeratorForContainerItemIdentifier:request:error:
+NSFileProviderEnumerationObserver
+ didEnumerate(_:) didEnumerateItems:
+ finishEnumerating(upTo:) finishEnumeratingUpToPage:
+ finishEnumeratingWithError(_:) finishEnumeratingWithError:
+NSFileProviderEnumerator
+ currentSyncAnchor(completionHandler:) currentSyncAnchorWithCompletionHandler:
+ enumerateChanges(for:from:) enumerateChangesForObserver:fromSyncAnchor:
+ enumerateItems(for:startingAt:) enumerateItemsForObserver:startingAtPage:
+NSFileProviderErrorCode = NSFileProviderError.Code
+ applicationExtensionNotFound NSFileProviderErrorApplicationExtensionNotFound
+ cannotSynchronize NSFileProviderErrorCannotSynchronize
+ deletionRejected NSFileProviderErrorDeletionRejected
+ directoryNotEmpty NSFileProviderErrorDirectoryNotEmpty
+ domainDisabled NSFileProviderErrorDomainDisabled
+ excludedFromSync NSFileProviderErrorExcludedFromSync
+ filenameCollision NSFileProviderErrorFilenameCollision
+ insufficientQuota NSFileProviderErrorInsufficientQuota
+ localVersionConflictingWithServer NSFileProviderErrorLocalVersionConflictingWithServer
+ newerExtensionVersionFound NSFileProviderErrorNewerExtensionVersionFound
+ noSuchItem NSFileProviderErrorNoSuchItem
+ nonEvictable NSFileProviderErrorNonEvictable
+ nonEvictableChildren NSFileProviderErrorNonEvictableChildren
+ notAuthenticated NSFileProviderErrorNotAuthenticated
+ olderExtensionVersionRunning NSFileProviderErrorOlderExtensionVersionRunning
+ providerDomainNotFound NSFileProviderErrorProviderDomainNotFound
+ providerDomainTemporarilyUnavailable NSFileProviderErrorProviderDomainTemporarilyUnavailable
+ providerNotFound NSFileProviderErrorProviderNotFound
+ providerTranslocated NSFileProviderErrorProviderTranslocated
+ serverUnreachable NSFileProviderErrorServerUnreachable
+ syncAnchorExpired NSFileProviderErrorSyncAnchorExpired
+ unsyncedEdits NSFileProviderErrorUnsyncedEdits
+ versionNoLongerAvailable NSFileProviderErrorVersionNoLongerAvailable
+NSFileProviderExtension
+ createDirectory(withName:inParentItemIdentifier:completionHandler:) createDirectoryWithName:inParentItemIdentifier:completionHandler:
+ deleteItem(withIdentifier:completionHandler:) deleteItemWithIdentifier:completionHandler:
+ enumerator(for:) enumeratorForContainerItemIdentifier:error:
+ fetchThumbnails(for:requestedSize:perThumbnailCompletionHandler:completionHandler:) fetchThumbnailsForItemIdentifiers:requestedSize:perThumbnailCompletionHandler:completionHandler:
+ importDocument(at:toParentItemIdentifier:completionHandler:) importDocumentAtURL:toParentItemIdentifier:completionHandler:
+ item(for:) itemForIdentifier:error:
+ itemChanged(at:) itemChangedAtURL:
+ persistentIdentifierForItem(at:) persistentIdentifierForItemAtURL:
+ placeholderURL(for:) placeholderURLForURL:
+ providePlaceholder(at:completionHandler:) providePlaceholderAtURL:completionHandler:
+ renameItem(withIdentifier:toName:completionHandler:) renameItemWithIdentifier:toName:completionHandler:
+ reparentItem(withIdentifier:toParentItemWithIdentifier:newName:completionHandler:) reparentItemWithIdentifier:toParentItemWithIdentifier:newName:completionHandler:
+ setFavoriteRank(_:forItemIdentifier:completionHandler:) setFavoriteRank:forItemIdentifier:completionHandler:
+ setLastUsedDate(_:forItemIdentifier:completionHandler:) setLastUsedDate:forItemIdentifier:completionHandler:
+ setTagData(_:forItemIdentifier:completionHandler:) setTagData:forItemIdentifier:completionHandler:
+ startProvidingItem(at:completionHandler:) startProvidingItemAtURL:completionHandler:
+ stopProvidingItem(at:) stopProvidingItemAtURL:
+ supportedServiceSources(for:) supportedServiceSourcesForItemIdentifier:error:
+ trashItem(withIdentifier:completionHandler:) trashItemWithIdentifier:completionHandler:
+ untrashItem(withIdentifier:toParentItemIdentifier:completionHandler:) untrashItemWithIdentifier:toParentItemIdentifier:completionHandler:
+ urlForItem(withPersistentIdentifier:) URLForItemWithPersistentIdentifier:
+ writePlaceholder(at:withMetadata:) writePlaceholderAtURL:withMetadata:error:
+NSFileProviderExternalVolumeHandling
+ shouldConnectExternalDomain(completionHandler:) shouldConnectExternalDomainWithCompletionHandler:
+NSFileProviderFileSystemFlags
+ hidden NSFileProviderFileSystemHidden
+ pathExtensionHidden NSFileProviderFileSystemPathExtensionHidden
+ userExecutable NSFileProviderFileSystemUserExecutable
+ userReadable NSFileProviderFileSystemUserReadable
+ userWritable NSFileProviderFileSystemUserWritable
+NSFileProviderIncrementalContentFetching
+ fetchContents(for:version:usingExistingContentsAt:existingVersion:request:completionHandler:) fetchContentsForItemWithIdentifier:version:usingExistingContentsAtURL:existingVersion:request:completionHandler:
+NSFileProviderItemFields
+ contentModificationDate NSFileProviderItemContentModificationDate
+ contents NSFileProviderItemContents
+ creationDate NSFileProviderItemCreationDate
+ extendedAttributes NSFileProviderItemExtendedAttributes
+ favoriteRank NSFileProviderItemFavoriteRank
+ fileSystemFlags NSFileProviderItemFileSystemFlags
+ filename NSFileProviderItemFilename
+ lastUsedDate NSFileProviderItemLastUsedDate
+ parentItemIdentifier NSFileProviderItemParentItemIdentifier
+ tagData NSFileProviderItemTagData
+ typeAndCreator NSFileProviderItemTypeAndCreator
+NSFileProviderItemIdentifier
+ rootContainer NSFileProviderRootContainerItemIdentifier
+ trashContainer NSFileProviderTrashContainerItemIdentifier
+ workingSet NSFileProviderWorkingSetContainerItemIdentifier
+NSFileProviderItem = NSFileProviderItemProtocol
+ isDownloaded downloaded
+ isDownloading downloading
+ isMostRecentVersionDownloaded mostRecentVersionDownloaded
+ isShared shared
+ isSharedByCurrentUser sharedByCurrentUser
+ isTrashed trashed
+ isUploaded uploaded
+ isUploading uploading
+NSFileProviderItemVersion
+ init(contentVersion:metadataVersion:) initWithContentVersion:metadataVersion:
+NSFileProviderKnownFolderLocation = NSFileProviderKnownFolderLocations.Location
+ init(existingItemIdentifier:) initWithExistingItemIdentifier:
+ init(parentItemIdentifier:filename:) initWithParentItemIdentifier:filename:
+NSFileProviderKnownFolders
+ desktop NSFileProviderDesktop
+ documents NSFileProviderDocuments
+NSFileProviderKnownFolderSupporting
+ getKnownFolderLocations(_:completionHandler:) getKnownFolderLocations:completionHandler:
+NSFileProviderManager
+ `import`(_:fromDirectoryAt:completionHandler:) importDomain:fromDirectoryAtURL:completionHandler:
+ add(_:completionHandler:) addDomain:completionHandler:
+ claimKnownFolders(_:localizedReason:completionHandler:) claimKnownFolders:localizedReason:completionHandler:
+ disconnect(reason:options:completionHandler:) disconnectWithReason:options:completionHandler:
+ evictItem(identifier:completionHandler:) evictItemWithIdentifier:completionHandler:
+ getDomainsWithCompletionHandler(_:) getDomainsWithCompletionHandler:
+ getIdentifierForUserVisibleFile(at:completionHandler:) getIdentifierForUserVisibleFileAtURL:completionHandler:
+ getService(named:for:completionHandler:) getServiceWithName:itemIdentifier:completionHandler:
+ getUserVisibleURL(for:completionHandler:) getUserVisibleURLForItemIdentifier:completionHandler:
+ globalProgress(for:) globalProgressForKind:
+ init(for:) managerForDomain:
+ listAvailableTestingOperations() listAvailableTestingOperationsWithError:
+ placeholderURL(for:) placeholderURLForURL:
+ reconnect(completionHandler:) reconnectWithCompletionHandler:
+ register(_:forItemWithIdentifier:completionHandler:) registerURLSessionTask:forItemWithIdentifier:completionHandler:
+ reimportItems(below:completionHandler:) reimportItemsBelowItemWithIdentifier:completionHandler:
+ releaseKnownFolders(_:localizedReason:completionHandler:) releaseKnownFolders:localizedReason:completionHandler:
+ remove(_:completionHandler:) removeDomain:completionHandler:
+ remove(_:mode:completionHandler:) removeDomain:mode:completionHandler:
+ removeAllDomains(completionHandler:) removeAllDomainsWithCompletionHandler:
+ requestDiagnosticCollection(for:errorReason:completionHandler:) requestDiagnosticCollectionForItemWithIdentifier:errorReason:completionHandler:
+ requestModification(of:forItemWithIdentifier:options:completionHandler:) requestModificationOfFields:forItemWithIdentifier:options:completionHandler:
+ run(_:) runTestingOperations:error:
+ signalEnumerator(for:completionHandler:) signalEnumeratorForContainerItemIdentifier:completionHandler:
+ signalErrorResolved(_:completionHandler:) signalErrorResolved:completionHandler:
+ stateDirectoryURL() stateDirectoryURLWithError:
+ temporaryDirectoryURL() temporaryDirectoryURLWithError:
+ waitForChanges(below:completionHandler:) waitForChangesOnItemsBelowItemWithIdentifier:completionHandler:
+ waitForStabilization(completionHandler:) waitForStabilizationWithCompletionHandler:
+ writePlaceholder(at:withMetadata:) writePlaceholderAtURL:withMetadata:error:
+NSFileProviderManagerDisconnectionOptions = NSFileProviderManager.DisconnectionOptions
+NSFileProviderDomainRemovalMode = NSFileProviderManager.DomainRemovalMode
+NSFileProviderModifyItemOptions
+ failOnConflict NSFileProviderModifyItemFailOnConflict
+ isImmediateUploadRequestByPresentingApplication NSFileProviderModifyItemIsImmediateUploadRequestByPresentingApplication
+ mayAlreadyExist NSFileProviderModifyItemMayAlreadyExist
+NSFileProviderPage
+ initialPageSortedByDate NSFileProviderInitialPageSortedByDate
+ initialPageSortedByName NSFileProviderInitialPageSortedByName
+NSFileProviderPartialContentFetching
+ fetchPartialContents(for:version:request:minimalRange:aligningTo:options:completionHandler:) fetchPartialContentsForItemWithIdentifier:version:request:minimalRange:aligningTo:options:completionHandler:
+NSFileProviderPendingSetEnumerator
+ isMaximumSizeReached maximumSizeReached
+NSFileProviderReplicatedExtension
+ createItem(basedOn:fields:contents:options:request:completionHandler:) createItemBasedOnTemplate:fields:contents:options:request:completionHandler:
+ deleteItem(identifier:baseVersion:options:request:completionHandler:) deleteItemWithIdentifier:baseVersion:options:request:completionHandler:
+ fetchContents(for:version:request:completionHandler:) fetchContentsForItemWithIdentifier:version:request:completionHandler:
+ importDidFinish(completionHandler:) importDidFinishWithCompletionHandler:
+ init(domain:) initWithDomain:
+ item(for:request:completionHandler:) itemForIdentifier:request:completionHandler:
+ materializedItemsDidChange(completionHandler:) materializedItemsDidChangeWithCompletionHandler:
+ modifyItem(_:baseVersion:changedFields:contents:options:request:completionHandler:) modifyItem:baseVersion:changedFields:contents:options:request:completionHandler:
+ pendingItemsDidChange(completionHandler:) pendingItemsDidChangeWithCompletionHandler:
+NSFileProviderSearchEnumerationObserver
+ didEnumerate(_:) didEnumerateSearchResults:
+ finishEnumerating(upTo:) finishEnumeratingUpToPage:
+ finishEnumeratingWithError(_:) finishEnumeratingWithError:
+NSFileProviderSearchEnumerator
+ enumerateSearchResults(for:startingAt:) enumerateSearchResultsForObserver:startingAtPage:
+NSFileProviderSearching
+ searchEnumerator(for:) searchEnumeratorForStringSearchRequest:
+NSFileProviderServiceSource
+ isRestricted restricted
+ makeListenerEndpoint() makeListenerEndpointAndReturnError:
+NSFileProviderServicing
+ supportedServiceSources(for:completionHandler:) supportedServiceSourcesForItemIdentifier:completionHandler:
+NSFileProviderThumbnailing
+ fetchThumbnails(for:requestedSize:perThumbnailCompletionHandler:completionHandler:) fetchThumbnailsForItemIdentifiers:requestedSize:perThumbnailCompletionHandler:completionHandler:
+NSFileProviderUserInfoKey
+ experimentID NSFileProviderUserInfoExperimentIDKey
+NSFileProviderUserInteractionSuppressing
+ isInteractionSuppressed(forIdentifier:) isInteractionSuppressedForIdentifier:
+ setInteractionSuppressed(_:forIdentifier:) setInteractionSuppressed:forIdentifier:

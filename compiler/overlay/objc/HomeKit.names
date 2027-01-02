@@ -1,0 +1,212 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+HMAccessory
+ identify(completionHandler:) identifyWithCompletionHandler:
+ isBlocked blocked
+ isBridged bridged
+ isReachable reachable
+ isVendorAccessory vendorAccessory
+ updateName(_:completionHandler:) updateName:completionHandler:
+HMAccessoryBrowserDelegate
+ accessoryBrowser(_:didFindNewAccessory:) accessoryBrowser:didFindNewAccessory:
+ accessoryBrowser(_:didRemoveNewAccessory:) accessoryBrowser:didRemoveNewAccessory:
+HMAccessoryDelegate
+ accessory(_:didAdd:) accessory:didAddProfile:
+ accessory(_:didRemove:) accessory:didRemoveProfile:
+ accessory(_:didUpdateAssociatedServiceTypeFor:) accessory:didUpdateAssociatedServiceTypeForService:
+ accessory(_:didUpdateFirmwareVersion:) accessory:didUpdateFirmwareVersion:
+ accessory(_:didUpdateNameFor:) accessory:didUpdateNameForService:
+ accessory(_:service:didUpdateValueFor:) accessory:service:didUpdateValueForCharacteristic:
+ accessoryDidUpdateName(_:) accessoryDidUpdateName:
+ accessoryDidUpdateReachability(_:) accessoryDidUpdateReachability:
+ accessoryDidUpdateServices(_:) accessoryDidUpdateServices:
+HMAccessoryOwnershipToken
+ init(data:) initWithData:
+HMAccessorySetupManager
+ isSupported supported
+ performAccessorySetup(using:completionHandler:) performAccessorySetupUsingRequest:completionHandler:
+HMAccessorySetupPayload
+ init(url:) initWithURL:
+ init(url:ownershipToken:) initWithURL:ownershipToken:
+HMActionSet
+ addAction(_:completionHandler:) addAction:completionHandler:
+ isExecuting executing
+ removeAction(_:completionHandler:) removeAction:completionHandler:
+ updateName(_:completionHandler:) updateName:completionHandler:
+HMAddAccessoryRequest
+ makePayload(ownershipToken:) payloadWithOwnershipToken:
+ makePayload(url:ownershipToken:) payloadWithURL:ownershipToken:
+HMCalendarEvent
+ init(fire:) initWithFireDateComponents:
+HMCameraSnapshotControlDelegate
+ cameraSnapshotControl(_:didTake:error:) cameraSnapshotControl:didTakeSnapshot:error:
+ cameraSnapshotControlDidUpdateMostRecentSnapshot(_:) cameraSnapshotControlDidUpdateMostRecentSnapshot:
+HMCameraStream
+ setAudioStreamSetting(_:) setAudioStreamSetting:
+ updateAudioStreamSetting(_:completionHandler:) updateAudioStreamSetting:completionHandler:
+HMCameraStreamControlDelegate
+ cameraStreamControl(_:didStopStreamWithError:) cameraStreamControl:didStopStreamWithError:
+ cameraStreamControlDidStartStream(_:) cameraStreamControlDidStartStream:
+HMCharacteristic
+ enableNotification(_:completionHandler:) enableNotification:completionHandler:
+ isNotificationEnabled notificationEnabled
+ readValue(completionHandler:) readValueWithCompletionHandler:
+ updateAuthorizationData(_:completionHandler:) updateAuthorizationData:completionHandler:
+ writeValue(_:completionHandler:) writeValue:completionHandler:
+HMCharacteristicEvent
+ init(characteristic:triggerValue:) initWithCharacteristic:triggerValue:
+ updateTriggerValue(_:completionHandler:) updateTriggerValue:completionHandler:
+HMCharacteristicThresholdRangeEvent
+ init(characteristic:thresholdRange:) initWithCharacteristic:thresholdRange:
+HMCharacteristicValueAirParticulateSize
+ size10 HMCharacteristicValueAirParticulateSize10
+ size2_5 HMCharacteristicValueAirParticulateSize2_5
+HMCharacteristicValueInputDeviceType
+ tv HMCharacteristicValueInputDeviceTypeTV
+HMCharacteristicValueInputSourceType
+ dvi HMCharacteristicValueInputSourceTypeDVI
+ hdmi HMCharacteristicValueInputSourceTypeHDMI
+ usb HMCharacteristicValueInputSourceTypeUSB
+HMCharacteristicWriteAction
+ init(characteristic:targetValue:) initWithCharacteristic:targetValue:
+ updateTargetValue(_:completionHandler:) updateTargetValue:completionHandler:
+HMDurationEvent
+ init(duration:) initWithDuration:
+HMErrorCode = HMError.Code
+HMEvent
+ isSupported(for:) isSupportedForHome:
+HMEventTrigger
+ addEvent(_:completionHandler:) addEvent:completionHandler:
+ init(name:events:end:recurrences:predicate:) initWithName:events:endEvents:recurrences:predicate:
+ init(name:events:predicate:) initWithName:events:predicate:
+ predicate(forEvaluatingTriggerOccurringBetweenSignificantEvent:secondSignificantEvent:) predicateForEvaluatingTriggerOccurringBetweenSignificantEvent:secondSignificantEvent:
+ predicateForEvaluatingTrigger(_:relatedBy:toValue:) predicateForEvaluatingTriggerWithCharacteristic:relatedBy:toValue:
+ predicateForEvaluatingTrigger(occurringAfter:) predicateForEvaluatingTriggerOccurringAfterDateWithComponents:
+ predicateForEvaluatingTrigger(occurringAfter:applyingOffset:) predicateForEvaluatingTriggerOccurringAfterSignificantEvent:applyingOffset:
+ predicateForEvaluatingTrigger(occurringBefore:) predicateForEvaluatingTriggerOccurringBeforeDateWithComponents:
+ predicateForEvaluatingTrigger(occurringBefore:applyingOffset:) predicateForEvaluatingTriggerOccurringBeforeSignificantEvent:applyingOffset:
+ predicateForEvaluatingTrigger(occurringOn:) predicateForEvaluatingTriggerOccurringOnDateWithComponents:
+ predicateForEvaluatingTrigger(withPresence:) predicateForEvaluatingTriggerWithPresence:
+ predicateForEvaluatingTriggerOccurring(afterSignificantEvent:) predicateForEvaluatingTriggerOccurringAfterSignificantEvent:
+ predicateForEvaluatingTriggerOccurring(beforeSignificantEvent:) predicateForEvaluatingTriggerOccurringBeforeSignificantEvent:
+ predicateForEvaluatingTriggerOccurringBetweenDate(with:secondDateWith:) predicateForEvaluatingTriggerOccurringBetweenDateWithComponents:secondDateWithComponents:
+ removeEvent(_:completionHandler:) removeEvent:completionHandler:
+ updateEndEvents(_:completionHandler:) updateEndEvents:completionHandler:
+ updateEvents(_:completionHandler:) updateEvents:completionHandler:
+ updateExecuteOnce(_:completionHandler:) updateExecuteOnce:completionHandler:
+ updatePredicate(_:completionHandler:) updatePredicate:completionHandler:
+ updateRecurrences(_:completionHandler:) updateRecurrences:completionHandler:
+HMHome
+ addAccessory(_:completionHandler:) addAccessory:completionHandler:
+ addActionSet(withName:completionHandler:) addActionSetWithName:completionHandler:
+ addAndSetupAccessories(completionHandler:) addAndSetupAccessoriesWithCompletionHandler:
+ addAndSetupAccessories(with:completionHandler:) addAndSetupAccessoriesWithPayload:completionHandler:
+ addRoom(withName:completionHandler:) addRoomWithName:completionHandler:
+ addServiceGroup(withName:completionHandler:) addServiceGroupWithName:completionHandler:
+ addTrigger(_:completionHandler:) addTrigger:completionHandler:
+ addUser(completionHandler:) addUserWithCompletionHandler:
+ addZone(withName:completionHandler:) addZoneWithName:completionHandler:
+ assignAccessory(_:to:completionHandler:) assignAccessory:toRoom:completionHandler:
+ builtinActionSet(ofType:) builtinActionSetOfType:
+ executeActionSet(_:completionHandler:) executeActionSet:completionHandler:
+ homeAccessControl(for:) homeAccessControlForUser:
+ isPrimary primary
+ manageUsers(completionHandler:) manageUsersWithCompletionHandler:
+ removeAccessory(_:completionHandler:) removeAccessory:completionHandler:
+ removeActionSet(_:completionHandler:) removeActionSet:completionHandler:
+ removeRoom(_:completionHandler:) removeRoom:completionHandler:
+ removeServiceGroup(_:completionHandler:) removeServiceGroup:completionHandler:
+ removeTrigger(_:completionHandler:) removeTrigger:completionHandler:
+ removeUser(_:completionHandler:) removeUser:completionHandler:
+ removeZone(_:completionHandler:) removeZone:completionHandler:
+ servicesWithTypes(_:) servicesWithTypes:
+ unblockAccessory(_:completionHandler:) unblockAccessory:completionHandler:
+ updateName(_:completionHandler:) updateName:completionHandler:
+HMHomeAccessControl
+ isAdministrator administrator
+HMHomeDelegate
+ home(_:didAdd:)#HMAccessory home:didAddAccessory:
+ home(_:didAdd:)#HMActionSet home:didAddActionSet:
+ home(_:didAdd:)#HMRoom home:didAddRoom:
+ home(_:didAdd:)#HMServiceGroup home:didAddServiceGroup:
+ home(_:didAdd:)#HMTrigger home:didAddTrigger:
+ home(_:didAdd:)#HMUser home:didAddUser:
+ home(_:didAdd:)#HMZone home:didAddZone:
+ home(_:didAdd:to:)#HMRoom home:didAddRoom:toZone:
+ home(_:didAdd:to:)#HMService home:didAddService:toServiceGroup:
+ home(_:didEncounterError:for:) home:didEncounterError:forAccessory:
+ home(_:didRemove:)#HMAccessory home:didRemoveAccessory:
+ home(_:didRemove:)#HMActionSet home:didRemoveActionSet:
+ home(_:didRemove:)#HMRoom home:didRemoveRoom:
+ home(_:didRemove:)#HMServiceGroup home:didRemoveServiceGroup:
+ home(_:didRemove:)#HMTrigger home:didRemoveTrigger:
+ home(_:didRemove:)#HMUser home:didRemoveUser:
+ home(_:didRemove:)#HMZone home:didRemoveZone:
+ home(_:didRemove:from:)#HMRoom home:didRemoveRoom:fromZone:
+ home(_:didRemove:from:)#HMService home:didRemoveService:fromServiceGroup:
+ home(_:didUnblockAccessory:) home:didUnblockAccessory:
+ home(_:didUpdate:)#HMHomeHubState home:didUpdateHomeHubState:
+ home(_:didUpdate:)#HMTrigger home:didUpdateTrigger:
+ home(_:didUpdate:for:) home:didUpdateRoom:forAccessory:
+ home(_:didUpdateActionsFor:) home:didUpdateActionsForActionSet:
+ home(_:didUpdateNameFor:)#HMActionSet home:didUpdateNameForActionSet:
+ home(_:didUpdateNameFor:)#HMRoom home:didUpdateNameForRoom:
+ home(_:didUpdateNameFor:)#HMServiceGroup home:didUpdateNameForServiceGroup:
+ home(_:didUpdateNameFor:)#HMTrigger home:didUpdateNameForTrigger:
+ home(_:didUpdateNameFor:)#HMZone home:didUpdateNameForZone:
+ homeDidUpdateAccessControl(forCurrentUser:) homeDidUpdateAccessControlForCurrentUser:
+ homeDidUpdateName(_:) homeDidUpdateName:
+ homeDidUpdateSupportedFeatures(_:) homeDidUpdateSupportedFeatures:
+HMHomeManager
+ addHome(withName:completionHandler:) addHomeWithName:completionHandler:
+ findVendorAccessory(hapPublicKey:completionHandler:) findVendorAccessoryWithHAPPublicKey:completionHandler:
+ removeHome(_:completionHandler:) removeHome:completionHandler:
+ updatePrimaryHome(_:completionHandler:) updatePrimaryHome:completionHandler:
+HMHomeManagerDelegate
+ homeManager(_:didAdd:) homeManager:didAddHome:
+ homeManager(_:didReceiveAddAccessoryRequest:) homeManager:didReceiveAddAccessoryRequest:
+ homeManager(_:didRemove:) homeManager:didRemoveHome:
+ homeManager(_:didUpdate:) homeManager:didUpdateAuthorizationStatus:
+ homeManagerDidUpdateHomes(_:) homeManagerDidUpdateHomes:
+ homeManagerDidUpdatePrimaryHome(_:) homeManagerDidUpdatePrimaryHome:
+HMLocationEvent
+ init(region:) initWithRegion:
+ updateRegion(_:completionHandler:) updateRegion:completionHandler:
+HMNetworkConfigurationProfile
+ isNetworkAccessRestricted networkAccessRestricted
+HMNetworkConfigurationProfileDelegate
+ profileDidUpdateNetworkAccessMode(_:) profileDidUpdateNetworkAccessMode:
+HMNumberRange
+ init(maxValue:) numberRangeWithMaxValue:
+ init(minValue:) numberRangeWithMinValue:
+ init(minValue:maxValue:) numberRangeWithMinValue:maxValue:
+HMPresenceEvent
+ init(presenceEventType:presenceUserType:) initWithPresenceEventType:presenceUserType:
+HMRoom
+ updateName(_:completionHandler:) updateName:completionHandler:
+HMService
+ isPrimaryService primaryService
+ isUserInteractive userInteractive
+ updateAssociatedServiceType(_:completionHandler:) updateAssociatedServiceType:completionHandler:
+ updateName(_:completionHandler:) updateName:completionHandler:
+HMServiceGroup
+ addService(_:completionHandler:) addService:completionHandler:
+ removeService(_:completionHandler:) removeService:completionHandler:
+ updateName(_:completionHandler:) updateName:completionHandler:
+HMSignificantTimeEvent
+ init(significantEvent:offset:) initWithSignificantEvent:offset:
+HMTimerTrigger
+ init(name:fireDate:recurrence:) initWithName:fireDate:recurrence:
+ init(name:fireDate:timeZone:recurrence:recurrenceCalendar:) initWithName:fireDate:timeZone:recurrence:recurrenceCalendar:
+ updateFireDate(_:completionHandler:) updateFireDate:completionHandler:
+ updateRecurrence(_:completionHandler:) updateRecurrence:completionHandler:
+ updateTimeZone(_:completionHandler:) updateTimeZone:completionHandler:
+HMTrigger
+ addActionSet(_:completionHandler:) addActionSet:completionHandler:
+ enable(_:completionHandler:) enable:completionHandler:
+ isEnabled enabled
+ removeActionSet(_:completionHandler:) removeActionSet:completionHandler:
+ updateName(_:completionHandler:) updateName:completionHandler:
+HMZone
+ addRoom(_:completionHandler:) addRoom:completionHandler:
+ removeRoom(_:completionHandler:) removeRoom:completionHandler:
+ updateName(_:completionHandler:) updateName:completionHandler:

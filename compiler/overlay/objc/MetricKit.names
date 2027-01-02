@@ -1,0 +1,34 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+MXCallStackTree
+ jsonRepresentation() JSONRepresentation
+MXCrashDiagnosticObjectiveCExceptionReason
+ jsonRepresentation() JSONRepresentation
+MXDiagnostic
+ jsonRepresentation() JSONRepresentation
+MXDiagnosticPayload
+ jsonRepresentation() JSONRepresentation
+MXErrorCode = MXError.Code
+ launchTaskDuplicated MXErrorLaunchTaskDuplicated
+ launchTaskInternalFailure MXErrorLaunchTaskInternalFailure
+ launchTaskInvalidID MXErrorLaunchTaskInvalidID
+ launchTaskMaxCount MXErrorLaunchTaskMaxCount
+ launchTaskPastDeadline MXErrorLaunchTaskPastDeadline
+ launchTaskUnknown MXErrorLaunchTaskUnknown
+MXMetaData
+ jsonRepresentation() JSONRepresentation
+MXMetric
+ jsonRepresentation() JSONRepresentation
+MXMetricManager
+ add(_:) addSubscriber:
+ extendLaunchMeasurement(forTaskID:) extendLaunchMeasurementForTaskID:error:
+ finishExtendedLaunchMeasurement(forTaskID:) finishExtendedLaunchMeasurementForTaskID:error:
+ makeLogHandle(category:) makeLogHandleWithCategory:
+ remove(_:) removeSubscriber:
+ shared sharedManager
+MXMetricManagerSubscriber
+ didReceive(_:)#[MXDiagnosticPayload] didReceiveDiagnosticPayloads:
+ didReceive(_:)#[MXMetricPayload] didReceiveMetricPayloads:
+MXMetricPayload
+ jsonRepresentation() JSONRepresentation
+MXSignpostRecord
+ jsonRepresentation() JSONRepresentation

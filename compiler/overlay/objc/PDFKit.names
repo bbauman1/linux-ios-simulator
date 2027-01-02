@@ -1,0 +1,333 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+PDFAccessPermissions
+ allowsCommenting PDFAllowsCommenting
+ allowsContentAccessibility PDFAllowsContentAccessibility
+ allowsContentCopying PDFAllowsContentCopying
+ allowsDocumentAssembly PDFAllowsDocumentAssembly
+ allowsDocumentChanges PDFAllowsDocumentChanges
+ allowsFormFieldEntry PDFAllowsFormFieldEntry
+ allowsHighQualityPrinting PDFAllowsHighQualityPrinting
+ allowsLowQualityPrinting PDFAllowsLowQualityPrinting
+PDFActionGoTo
+ init(destination:) initWithDestination:
+PDFActionNamed
+ init(name:) initWithName:
+PDFActionNamedName
+ find kPDFActionNamedFind
+ firstPage kPDFActionNamedFirstPage
+ goBack kPDFActionNamedGoBack
+ goForward kPDFActionNamedGoForward
+ goToPage kPDFActionNamedGoToPage
+ lastPage kPDFActionNamedLastPage
+ nextPage kPDFActionNamedNextPage
+ none kPDFActionNamedNone
+ previousPage kPDFActionNamedPreviousPage
+ print kPDFActionNamedPrint
+ zoomIn kPDFActionNamedZoomIn
+ zoomOut kPDFActionNamedZoomOut
+PDFActionRemoteGoTo
+ init(pageIndex:at:fileURL:) initWithPageIndex:atPoint:fileURL:
+ url URL
+PDFActionURL
+ init(url:) initWithURL:
+ url URL
+PDFAnnotation
+ add(_:) addBezierPath:
+ draw(with:) drawWithBox:
+ draw(with:in:) drawWithBox:inContext:
+ hasComb comb
+ init(bounds:) initWithBounds:
+ init(bounds:forType:withProperties:) initWithBounds:forType:withProperties:
+ init(dictionary:for:) initWithDictionary:forPage:
+ isActivatableTextField activatableTextField
+ isHighlighted highlighted
+ isListChoice listChoice
+ isMultiline multiline
+ isOpen open
+ isReadOnly readOnly
+ lineStyle(fromName:) lineStyleFromName:
+ name(for:) nameForLineStyle:
+ remove(_:) removeBezierPath:
+ removeValue(forAnnotationKey:) removeValueForAnnotationKey:
+ setBoolean(_:forAnnotationKey:) setBoolean:forAnnotationKey:
+ setRect(_:forAnnotationKey:) setRect:forAnnotationKey:
+ setValue(_:forAnnotationKey:) setValue:forAnnotationKey:
+ url URL
+ value(forAnnotationKey:) valueForAnnotationKey:
+PDFAnnotationButtonWidget
+ setAllowsToggleToOff(_:) setAllowsToggleToOff:
+ setBackgroundColor(_:) setBackgroundColor:
+ setCaption(_:) setCaption:
+ setControlType(_:) setControlType:
+ setFieldName(_:) setFieldName:
+ setFont(_:) setFont:
+ setFontColor(_:) setFontColor:
+ setOnStateValue(_:) setOnStateValue:
+ setState(_:) setState:
+PDFAnnotationChoiceWidget
+ setBackgroundColor(_:) setBackgroundColor:
+ setChoices(_:) setChoices:
+ setFieldName(_:) setFieldName:
+ setFont(_:) setFont:
+ setFontColor(_:) setFontColor:
+ setIsListChoice(_:) setIsListChoice:
+ setStringValue(_:) setStringValue:
+PDFAnnotationCircle
+ setInteriorColor(_:) setInteriorColor:
+PDFAnnotationFreeText
+ setAlignment(_:) setAlignment:
+ setFont(_:) setFont:
+ setFontColor(_:) setFontColor:
+PDFAnnotationInk
+ add(_:) addBezierPath:
+ remove(_:) removeBezierPath:
+PDFAnnotationLine
+ setEnd(_:)#NSPoint setEndPoint:
+ setEnd(_:)#PDFLineStyle setEndLineStyle:
+ setInteriorColor(_:) setInteriorColor:
+ setStart(_:)#NSPoint setStartPoint:
+ setStart(_:)#PDFLineStyle setStartLineStyle:
+PDFAnnotationLink
+ setDestination(_:) setDestination:
+ setURL(_:) setURL:
+ url() URL
+PDFAnnotationMarkup
+ setMarkupType(_:) setMarkupType:
+ setQuadrilateralPoints(_:) setQuadrilateralPoints:
+PDFAnnotationPopup
+ setIsOpen(_:) setIsOpen:
+PDFAnnotationSquare
+ setInteriorColor(_:) setInteriorColor:
+PDFAnnotationStamp
+ setName(_:) setName:
+PDFAnnotationText
+ setIconType(_:) setIconType:
+PDFAnnotationTextWidget
+ setAlignment(_:) setAlignment:
+ setAttributedStringValue(_:) setAttributedStringValue:
+ setBackgroundColor(_:) setBackgroundColor:
+ setFieldName(_:) setFieldName:
+ setFont(_:) setFont:
+ setFontColor(_:) setFontColor:
+ setIsMultiline(_:) setIsMultiline:
+ setMaximumLength(_:) setMaximumLength:
+ setRotation(_:) setRotation:
+ setStringValue(_:) setStringValue:
+PDFAreaOfInterest
+ annotationArea kPDFAnnotationArea
+ anyArea kPDFAnyArea
+ controlArea kPDFControlArea
+ iconArea kPDFIconArea
+ imageArea kPDFImageArea
+ linkArea kPDFLinkArea
+ pageArea kPDFPageArea
+ popupArea kPDFPopupArea
+ textArea kPDFTextArea
+ textFieldArea kPDFTextFieldArea
+PDFBorder
+ draw(in:) drawInRect:
+PDFBorderStyle
+ beveled kPDFBorderStyleBeveled
+ dashed kPDFBorderStyleDashed
+ inset kPDFBorderStyleInset
+ solid kPDFBorderStyleSolid
+ underline kPDFBorderStyleUnderline
+PDFDestination
+ compare(_:) compare:
+ init(page:at:) initWithPage:atPoint:
+PDFDisplayBox
+ artBox kPDFDisplayBoxArtBox
+ bleedBox kPDFDisplayBoxBleedBox
+ cropBox kPDFDisplayBoxCropBox
+ mediaBox kPDFDisplayBoxMediaBox
+ trimBox kPDFDisplayBoxTrimBox
+PDFDisplayDirection
+ horizontal kPDFDisplayDirectionHorizontal
+ vertical kPDFDisplayDirectionVertical
+PDFDisplayMode
+ singlePage kPDFDisplaySinglePage
+ singlePageContinuous kPDFDisplaySinglePageContinuous
+ twoUp kPDFDisplayTwoUp
+ twoUpContinuous kPDFDisplayTwoUpContinuous
+PDFDocument
+ beginFindString(_:withOptions:) beginFindString:withOptions:
+ beginFindStrings(_:withOptions:) beginFindStrings:withOptions:
+ dataRepresentation(options:) dataRepresentationWithOptions:
+ exchangePage(at:withPageAt:) exchangePageAtIndex:withPageAtIndex:
+ findString(_:fromSelection:withOptions:) findString:fromSelection:withOptions:
+ findString(_:withOptions:) findString:withOptions:
+ index(for:) indexForPage:
+ init(data:) initWithData:
+ init(url:) initWithURL:
+ insert(_:at:) insertPage:atIndex:
+ outlineItem(for:) outlineItemForSelection:
+ page(at:) pageAtIndex:
+ printOperation(for:scalingMode:autoRotate:) printOperationForPrintInfo:scalingMode:autoRotate:
+ removePage(at:) removePageAtIndex:
+ selection(from:at:to:at:) selectionFromPage:atPoint:toPage:atPoint:
+ selection(from:at:to:at:with:) selectionFromPage:atPoint:toPage:atPoint:withGranularity:
+ selection(from:atCharacterIndex:to:atCharacterIndex:) selectionFromPage:atCharacterIndex:toPage:atCharacterIndex:
+ unlock(withPassword:) unlockWithPassword:
+ write(to:) writeToURL:
+ write(to:withOptions:) writeToURL:withOptions:
+ write(toFile:) writeToFile:
+ write(toFile:withOptions:) writeToFile:withOptions:
+PDFDocumentAttribute
+ authorAttribute PDFDocumentAuthorAttribute
+ creationDateAttribute PDFDocumentCreationDateAttribute
+ creatorAttribute PDFDocumentCreatorAttribute
+ keywordsAttribute PDFDocumentKeywordsAttribute
+ modificationDateAttribute PDFDocumentModificationDateAttribute
+ producerAttribute PDFDocumentProducerAttribute
+ subjectAttribute PDFDocumentSubjectAttribute
+ titleAttribute PDFDocumentTitleAttribute
+PDFDocumentDelegate
+ `class`(forAnnotationClass:) classForAnnotationClass:
+ `class`(forAnnotationType:) classForAnnotationType:
+ didMatchString(_:) didMatchString:
+ documentDidBeginDocumentFind(_:) documentDidBeginDocumentFind:
+ documentDidBeginPageFind(_:) documentDidBeginPageFind:
+ documentDidEndDocumentFind(_:) documentDidEndDocumentFind:
+ documentDidEndPageFind(_:) documentDidEndPageFind:
+ documentDidFindMatch(_:) documentDidFindMatch:
+ documentDidUnlock(_:) documentDidUnlock:
+PDFDocumentPermissions
+ none kPDFDocumentPermissionsNone
+ owner kPDFDocumentPermissionsOwner
+ user kPDFDocumentPermissionsUser
+PDFDocumentWriteOption
+ accessPermissionsOption PDFDocumentAccessPermissionsOption
+ burnInAnnotationsOption PDFDocumentBurnInAnnotationsOption
+ optimizeImagesForScreenOption PDFDocumentOptimizeImagesForScreenOption
+ ownerPasswordOption PDFDocumentOwnerPasswordOption
+ saveImagesAsJPEGOption PDFDocumentSaveImagesAsJPEGOption
+ saveTextFromOCROption PDFDocumentSaveTextFromOCROption
+ userPasswordOption PDFDocumentUserPasswordOption
+PDFInterpolationQuality
+ high kPDFInterpolationQualityHigh
+ low kPDFInterpolationQualityLow
+ none kPDFInterpolationQualityNone
+PDFLineStyle
+ circle kPDFLineStyleCircle
+ closedArrow kPDFLineStyleClosedArrow
+ diamond kPDFLineStyleDiamond
+ none kPDFLineStyleNone
+ openArrow kPDFLineStyleOpenArrow
+ square kPDFLineStyleSquare
+PDFMarkupType
+ highlight kPDFMarkupTypeHighlight
+ redact kPDFMarkupTypeRedact
+ strikeOut kPDFMarkupTypeStrikeOut
+ underline kPDFMarkupTypeUnderline
+PDFOutline
+ child(at:) childAtIndex:
+ insertChild(_:at:) insertChild:atIndex:
+PDFPage
+ addAnnotation(_:) addAnnotation:
+ annotation(at:) annotationAtPoint:
+ bounds(for:) boundsForBox:
+ characterBounds(at:) characterBoundsAtIndex:
+ characterIndex(at:) characterIndexAtPoint:
+ draw(with:) drawWithBox:
+ draw(with:to:) drawWithBox:toContext:
+ init(image:) initWithImage:
+ init(image:options:) initWithImage:options:
+ removeAnnotation(_:) removeAnnotation:
+ selection(for:)#CGRect selectionForRect:
+ selection(for:)#NSRange selectionForRange:
+ selection(from:to:) selectionFromPoint:toPoint:
+ selectionForLine(at:) selectionForLineAtPoint:
+ selectionForWord(at:) selectionForWordAtPoint:
+ setBounds(_:for:) setBounds:forBox:
+ thumbnail(of:for:) thumbnailOfSize:forBox:
+ transform(_:for:) transformContext:forBox:
+ transform(for:) transformForBox:
+ transformContext(for:) transformContextForBox:
+PDFPageImageInitializationOption = PDFPage.ImageInitializationOption
+PDFPageOverlayViewProvider
+ pdfView(_:overlayViewFor:) pdfView:overlayViewForPage:
+ pdfView(_:willDisplayOverlayView:for:) pdfView:willDisplayOverlayView:forPage:
+ pdfView(_:willEndDisplayingOverlayView:for:) pdfView:willEndDisplayingOverlayView:forPage:
+PDFPrintScalingMode
+ pageScaleDownToFit kPDFPrintPageScaleDownToFit
+ pageScaleNone kPDFPrintPageScaleNone
+ pageScaleToFit kPDFPrintPageScaleToFit
+PDFSelection
+ add(_:)#PDFSelection addSelection:
+ add(_:)#[PDFSelection] addSelections:
+ bounds(for:) boundsForPage:
+ draw(for:active:) drawForPage:active:
+ draw(for:with:active:) drawForPage:withBox:active:
+ extend(atEnd:) extendSelectionAtEnd:
+ extend(atStart:) extendSelectionAtStart:
+ extendForLineBoundaries() extendSelectionForLineBoundaries
+ init(document:) initWithDocument:
+ numberOfTextRanges(on:) numberOfTextRangesOnPage:
+ range(at:on:) rangeAtIndex:onPage:
+PDFTextAnnotationIconType
+ comment kPDFTextAnnotationIconComment
+ help kPDFTextAnnotationIconHelp
+ insert kPDFTextAnnotationIconInsert
+ key kPDFTextAnnotationIconKey
+ newParagraph kPDFTextAnnotationIconNewParagraph
+ note kPDFTextAnnotationIconNote
+ paragraph kPDFTextAnnotationIconParagraph
+PDFThumbnailView
+ pdfView PDFView
+PDFView
+ annotationsChanged(on:) annotationsChangedOnPage:
+ areaOfInterest(for:) areaOfInterestForPoint:
+ areaOfInterest(forMouse:) areaOfInterestForMouse:
+ convert(_:from:)#CGPoint convertPoint:fromPage:
+ convert(_:from:)#CGRect convertRect:fromPage:
+ convert(_:to:)#CGPoint convertPoint:toPage:
+ convert(_:to:)#CGRect convertRect:toPage:
+ copy(_:) copy:
+ draw(_:) drawPage:
+ draw(_:to:) drawPage:toContext:
+ drawPagePost(_:) drawPagePost:
+ drawPagePost(_:to:) drawPagePost:toContext:
+ go(to:)#PDFDestination goToDestination:
+ go(to:)#PDFPage goToPage:
+ go(to:)#PDFSelection goToSelection:
+ go(to:on:) goToRect:onPage:
+ goBack(_:) goBack:
+ goForward(_:) goForward:
+ goToFirstPage(_:) goToFirstPage:
+ goToLastPage(_:) goToLastPage:
+ goToNextPage(_:) goToNextPage:
+ goToPreviousPage(_:) goToPreviousPage:
+ isFindInteractionEnabled findInteractionEnabled
+ isInMarkupMode inMarkupMode
+ page(for:nearest:) pageForPoint:nearest:
+ perform(_:) performAction:
+ print(with:autoRotate:) printWithInfo:autoRotate:
+ print(with:autoRotate:pageScaling:) printWithInfo:autoRotate:pageScaling:
+ rowSize(for:) rowSizeForPage:
+ scrollSelectionToVisible(_:) scrollSelectionToVisible:
+ selectAll(_:) selectAll:
+ setCurrentSelection(_:animate:) setCurrentSelection:animate:
+ setCursorFor(_:) setCursorForAreaOfInterest:
+ takeBackgroundColorFrom(_:) takeBackgroundColorFrom:
+ takePasswordFrom(_:) takePasswordFrom:
+ usePageViewController(_:withViewOptions:) usePageViewController:withViewOptions:
+ zoomIn(_:) zoomIn:
+ zoomOut(_:) zoomOut:
+PDFViewDelegate
+ pdfViewOpenPDF(_:forRemoteGoToAction:) PDFViewOpenPDF:forRemoteGoToAction:
+ pdfViewParentViewController() PDFViewParentViewController
+ pdfViewPerformFind(_:) PDFViewPerformFind:
+ pdfViewPerformGo(toPage:) PDFViewPerformGoToPage:
+ pdfViewPerformPrint(_:) PDFViewPerformPrint:
+ pdfViewPrintJobTitle(_:) PDFViewPrintJobTitle:
+ pdfViewWillChangeScaleFactor(_:toScale:) PDFViewWillChangeScaleFactor:toScale:
+ pdfViewWillClick(onLink:with:) PDFViewWillClickOnLink:withURL:
+PDFWidgetCellState
+ mixedState kPDFWidgetMixedState
+ offState kPDFWidgetOffState
+ onState kPDFWidgetOnState
+PDFWidgetControlType
+ checkBoxControl kPDFWidgetCheckBoxControl
+ pushButtonControl kPDFWidgetPushButtonControl
+ radioButtonControl kPDFWidgetRadioButtonControl
+ unknownControl kPDFWidgetUnknownControl

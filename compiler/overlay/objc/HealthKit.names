@@ -1,0 +1,452 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+HKActivitySummary
+ dateComponents(for:) dateComponentsForCalendar:
+ isPaused paused
+HKActivitySummaryQuery
+ init(predicate:resultsHandler:) initWithPredicate:resultsHandler:
+HKAnchoredObjectQuery
+ init(queryDescriptors:anchor:limit:resultsHandler:) initWithQueryDescriptors:anchor:limit:resultsHandler:
+ init(type:predicate:anchor:limit:completionHandler:) initWithType:predicate:anchor:limit:completionHandler:
+ init(type:predicate:anchor:limit:resultsHandler:) initWithType:predicate:anchor:limit:resultsHandler:
+HKAppleECGAlgorithmVersion
+ version1 HKAppleECGAlgorithmVersion1
+ version2 HKAppleECGAlgorithmVersion2
+HKAppleSleepingBreathingDisturbancesClassification
+ minimum HKAppleSleepingBreathingDisturbancesMinimumQuantityForClassification
+HKAppleWalkingSteadinessClassification
+ ok HKAppleWalkingSteadinessClassificationOK
+HKAttachmentStore
+ getAttachments(for:completion:) getAttachmentsForObject:completion:
+ getData(for:completion:) getDataForAttachment:completion:
+ init(healthStore:) initWithHealthStore:
+ removeAttachment(_:from:completion:) removeAttachment:fromObject:completion:
+ streamData(for:dataHandler:) streamDataForAttachment:dataHandler:
+HKAudiogramSample
+ init(sensitivityPoints:start:end:device:metadata:) audiogramSampleWithSensitivityPoints:startDate:endDate:device:metadata:
+ init(sensitivityPoints:start:end:metadata:) audiogramSampleWithSensitivityPoints:startDate:endDate:metadata:
+HKAudiogramSensitivityPoint
+ init(frequency:leftEarSensitivity:rightEarSensitivity:) sensitivityPointWithFrequency:leftEarSensitivity:rightEarSensitivity:error:
+ init(frequency:tests:) sensitivityPointWithFrequency:tests:error:
+HKAudiogramSensitivityPointClampingRange
+ init(lowerBound:upperBound:) clampingRangeWithLowerBound:upperBound:error:
+HKAudiogramSensitivityTest
+ init(sensitivity:type:masked:side:clampingRange:) initWithSensitivity:type:masked:side:clampingRange:error:
+HKBloodType
+ abNegative HKBloodTypeABNegative
+ abPositive HKBloodTypeABPositive
+HKCategorySample
+ init(type:value:start:end:) categorySampleWithType:value:startDate:endDate:
+ init(type:value:start:end:device:metadata:) categorySampleWithType:value:startDate:endDate:device:metadata:
+ init(type:value:start:end:metadata:) categorySampleWithType:value:startDate:endDate:metadata:
+HKCDADocumentSample
+ init(data:start:end:metadata:) CDADocumentSampleWithData:startDate:endDate:metadata:validationError:
+HKClinicalCoding
+ init(system:version:code:) initWithSystem:version:code:
+HKClinicalRecord
+ fhirResource FHIRResource
+HKContactsLensSpecification
+ init(sphere:cylinder:axis:addPower:baseCurve:diameter:) initWithSphere:cylinder:axis:addPower:baseCurve:diameter:
+HKContactsPrescription
+ init(rightEyeSpecification:leftEyeSpecification:brand:dateIssued:expirationDate:device:metadata:) prescriptionWithRightEyeSpecification:leftEyeSpecification:brand:dateIssued:expirationDate:device:metadata:
+HKCorrelation
+ init(type:start:end:objects:) correlationWithType:startDate:endDate:objects:
+ init(type:start:end:objects:device:metadata:) correlationWithType:startDate:endDate:objects:device:metadata:
+ init(type:start:end:objects:metadata:) correlationWithType:startDate:endDate:objects:metadata:
+ objects(for:) objectsForType:
+HKCorrelationQuery
+ init(type:predicate:samplePredicates:completion:) initWithType:predicate:samplePredicates:completion:
+HKDeletedObject
+ uuid UUID
+HKDevice
+ init(name:manufacturer:model:hardwareVersion:firmwareVersion:softwareVersion:localIdentifier:udiDeviceIdentifier:) initWithName:manufacturer:model:hardwareVersion:firmwareVersion:softwareVersion:localIdentifier:UDIDeviceIdentifier:
+ local() localDevice
+ udiDeviceIdentifier UDIDeviceIdentifier
+HKDocumentQuery
+ init(documentType:predicate:limit:sortDescriptors:includeDocumentData:resultsHandler:) initWithDocumentType:predicate:limit:sortDescriptors:includeDocumentData:resultsHandler:
+HKElectrocardiogramClassification = HKElectrocardiogram.Classification
+HKElectrocardiogramLead = HKElectrocardiogram.Lead
+HKElectrocardiogramSymptomsStatus = HKElectrocardiogram.SymptomsStatus
+HKElectrocardiogramVoltageMeasurement = HKElectrocardiogram.VoltageMeasurement
+ quantity(for:) quantityForLead:
+HKElectrocardiogramQuery
+ init(electrocardiogram:dataHandler:) initWithElectrocardiogram:dataHandler:
+HKErrorCode = HKError.Code
+ errorAnotherWorkoutSessionStarted HKErrorAnotherWorkoutSessionStarted
+ errorAuthorizationDenied HKErrorAuthorizationDenied
+ errorAuthorizationNotDetermined HKErrorAuthorizationNotDetermined
+ errorBackgroundWorkoutSessionNotAllowed HKErrorBackgroundWorkoutSessionNotAllowed
+ errorDataSizeExceeded HKErrorDataSizeExceeded
+ errorDatabaseInaccessible HKErrorDatabaseInaccessible
+ errorHealthDataRestricted HKErrorHealthDataRestricted
+ errorHealthDataUnavailable HKErrorHealthDataUnavailable
+ errorInvalidArgument HKErrorInvalidArgument
+ errorNoData HKErrorNoData
+ errorNotPermissibleForGuestUserMode HKErrorNotPermissibleForGuestUserMode
+ errorRequiredAuthorizationDenied HKErrorRequiredAuthorizationDenied
+ errorUserCanceled HKErrorUserCanceled
+ errorUserExitedWorkoutSession HKErrorUserExitedWorkoutSession
+ errorWorkoutActivityNotAllowed HKErrorWorkoutActivityNotAllowed
+ unknownError HKUnknownError
+HKFHIRRelease
+ dstu2 HKFHIRReleaseDSTU2
+HKFHIRResource
+ fhirVersion FHIRVersion
+HKFHIRVersion
+ fhirRelease FHIRRelease
+ init(fromVersionString:) versionFromVersionString:error:
+ primaryDSTU2() primaryDSTU2Version
+ primaryR4() primaryR4Version
+HKGAD7AssessmentAnswer = HKGAD7Assessment.Answer
+HKGAD7AssessmentRisk = HKGAD7Assessment.Risk
+HKGlassesLensSpecification
+ init(sphere:cylinder:axis:addPower:vertexDistance:prism:farPupillaryDistance:nearPupillaryDistance:) initWithSphere:cylinder:axis:addPower:vertexDistance:prism:farPupillaryDistance:nearPupillaryDistance:
+HKGlassesPrescription
+ init(rightEyeSpecification:leftEyeSpecification:dateIssued:expirationDate:device:metadata:) prescriptionWithRightEyeSpecification:leftEyeSpecification:dateIssued:expirationDate:device:metadata:
+HKHealthStore
+ activityMoveMode() activityMoveModeWithError:
+ add(_:to:completion:) addSamples:toWorkout:completion:
+ authorizationStatus(for:) authorizationStatusForType:
+ biologicalSex() biologicalSexWithError:
+ bloodType() bloodTypeWithError:
+ dateOfBirth() dateOfBirthWithError:
+ dateOfBirthComponents() dateOfBirthComponentsWithError:
+ delete(_:withCompletion:)#HKObject deleteObject:withCompletion:
+ delete(_:withCompletion:)#[HKObject] deleteObjects:withCompletion:
+ deleteObjects(of:predicate:withCompletion:) deleteObjectsOfType:predicate:withCompletion:
+ disableAllBackgroundDelivery(completion:) disableAllBackgroundDeliveryWithCompletion:
+ disableBackgroundDelivery(for:withCompletion:) disableBackgroundDeliveryForType:withCompletion:
+ enableBackgroundDelivery(for:frequency:withCompletion:) enableBackgroundDeliveryForType:frequency:withCompletion:
+ end(_:) endWorkoutSession:
+ execute(_:) executeQuery:
+ fitzpatrickSkinType() fitzpatrickSkinTypeWithError:
+ getEarliestAuthorizedSampleDate(for:completion:) getEarliestAuthorizedSampleDateForTypes:completion:
+ getRequestStatusForAuthorization(toShare:read:completion:) getRequestStatusForAuthorizationToShareTypes:readTypes:completion:
+ handleAuthorizationForExtension(completion:) handleAuthorizationForExtensionWithCompletion:
+ pause(_:) pauseWorkoutSession:
+ preferredUnits(for:completion:) preferredUnitsForQuantityTypes:completion:
+ recalibrateEstimates(sampleType:date:completion:) recalibrateEstimatesForSampleType:atDate:completion:
+ recoverActiveWorkoutSession(completion:) recoverActiveWorkoutSessionWithCompletion:
+ relateWorkoutEffortSample(_:with:activity:completion:) relateWorkoutEffortSample:withWorkout:activity:completion:
+ requestAuthorization(toShare:read:completion:) requestAuthorizationToShareTypes:readTypes:completion:
+ requestPerObjectReadAuthorization(for:predicate:completion:) requestPerObjectReadAuthorizationForType:predicate:completion:
+ resumeWorkoutSession(_:) resumeWorkoutSession:
+ save(_:withCompletion:)#HKObject saveObject:withCompletion:
+ save(_:withCompletion:)#[HKObject] saveObjects:withCompletion:
+ splitTotalEnergy(_:start:end:resultsHandler:) splitTotalEnergy:startDate:endDate:resultsHandler:
+ start(_:) startWorkoutSession:
+ startWatchApp(with:completion:) startWatchAppWithWorkoutConfiguration:completion:
+ stop(_:) stopQuery:
+ unrelateWorkoutEffortSample(_:from:activity:completion:) unrelateWorkoutEffortSample:fromWorkout:activity:completion:
+ wheelchairUse() wheelchairUseWithError:
+HKHeartbeatSeriesBuilder
+ addHeartbeatWithTimeInterval(sinceSeriesStartDate:precededByGap:completion:) addHeartbeatWithTimeIntervalSinceSeriesStartDate:precededByGap:completion:
+ addMetadata(_:completion:) addMetadata:completion:
+ finishSeries(completion:) finishSeriesWithCompletion:
+ init(healthStore:device:start:) initWithHealthStore:device:startDate:
+HKHeartbeatSeriesQuery
+ init(heartbeatSeries:dataHandler:) initWithHeartbeatSeries:dataHandler:
+HKLiveWorkoutBuilderDelegate
+ workoutBuilder(_:didBegin:) workoutBuilder:didBeginActivity:
+ workoutBuilder(_:didCollectDataOf:) workoutBuilder:didCollectDataOfTypes:
+ workoutBuilder(_:didEnd:) workoutBuilder:didEndActivity:
+ workoutBuilderDidCollectEvent(_:) workoutBuilderDidCollectEvent:
+HKLiveWorkoutDataSource
+ disableCollection(for:) disableCollectionForType:
+ enableCollection(for:predicate:) enableCollectionForType:predicate:
+ init(healthStore:workoutConfiguration:) initWithHealthStore:workoutConfiguration:
+HKMedicationDoseEventLogStatus = HKMedicationDoseEvent.LogStatus
+HKMedicationDoseEventScheduleType = HKMedicationDoseEvent.ScheduleType
+HKObject
+ uuid UUID
+HKObjectType
+ categoryType(forIdentifier:) categoryTypeForIdentifier:
+ characteristicType(forIdentifier:) characteristicTypeForIdentifier:
+ clinicalType(forIdentifier:) clinicalTypeForIdentifier:
+ correlationType(forIdentifier:) correlationTypeForIdentifier:
+ documentType(forIdentifier:) documentTypeForIdentifier:
+ quantityType(forIdentifier:) quantityTypeForIdentifier:
+ seriesType(forIdentifier:) seriesTypeForIdentifier:
+HKObserverQuery
+ init(queryDescriptors:updateHandler:) initWithQueryDescriptors:updateHandler:
+ init(sampleType:predicate:updateHandler:) initWithSampleType:predicate:updateHandler:
+HKPHQ9AssessmentAnswer = HKPHQ9Assessment.Answer
+HKPHQ9AssessmentRisk = HKPHQ9Assessment.Risk
+HKQuantity
+ `is`(compatibleWith:) isCompatibleWithUnit:
+ compare(_:) compare:
+ doubleValue(for:) doubleValueForUnit:
+ init(unit:doubleValue:) quantityWithUnit:doubleValue:
+HKQuantitySample
+ init(type:quantity:start:end:) quantitySampleWithType:quantity:startDate:endDate:
+ init(type:quantity:start:end:device:metadata:) quantitySampleWithType:quantity:startDate:endDate:device:metadata:
+ init(type:quantity:start:end:metadata:) quantitySampleWithType:quantity:startDate:endDate:metadata:
+HKQuantitySeriesSampleBuilder
+ finishSeries(metadata:completion:) finishSeriesWithMetadata:completion:
+ finishSeries(metadata:endDate:completion:) finishSeriesWithMetadata:endDate:completion:
+ init(healthStore:quantityType:startDate:device:) initWithHealthStore:quantityType:startDate:device:
+ insert(_:at:) insertQuantity:date:error:
+ insert(_:for:) insertQuantity:dateInterval:error:
+HKQuantitySeriesSampleQuery
+ init(quantityType:predicate:quantityHandler:) initWithQuantityType:predicate:quantityHandler:
+ init(sample:quantityHandler:) initWithSample:quantityHandler:
+HKQuantityType
+ `is`(compatibleWith:) isCompatibleWithUnit:
+HKQuantityTypeIdentifier
+ uvExposure HKQuantityTypeIdentifierUVExposure
+ vo2Max HKQuantityTypeIdentifierVO2Max
+HKQuery
+ predicate(forActivitySummariesBetweenStart:end:) predicateForActivitySummariesBetweenStartDateComponents:endDateComponents:
+ predicateForActivitySummary(with:) predicateForActivitySummaryWithDateComponents:
+ predicateForCategorySamples(with:value:) predicateForCategorySamplesWithOperatorType:value:
+ predicateForClinicalRecords(from:fhirResourceType:identifier:) predicateForClinicalRecordsFromSource:FHIRResourceType:identifier:
+ predicateForClinicalRecords(withFHIRResourceType:) predicateForClinicalRecordsWithFHIRResourceType:
+ predicateForElectrocardiograms(classification:) predicateForElectrocardiogramsWithClassification:
+ predicateForElectrocardiograms(symptomsStatus:) predicateForElectrocardiogramsWithSymptomsStatus:
+ predicateForMedicationDoseEvent(medicationConceptIdentifier:) predicateForMedicationDoseEventWithMedicationConceptIdentifier:
+ predicateForMedicationDoseEvent(medicationConceptIdentifiers:) predicateForMedicationDoseEventWithMedicationConceptIdentifiers:
+ predicateForMedicationDoseEvent(scheduledDate:) predicateForMedicationDoseEventWithScheduledDate:
+ predicateForMedicationDoseEvent(scheduledDates:) predicateForMedicationDoseEventWithScheduledDates:
+ predicateForMedicationDoseEvent(scheduledStart:end:) predicateForMedicationDoseEventWithScheduledStartDate:endDate:
+ predicateForMedicationDoseEvent(status:) predicateForMedicationDoseEventWithStatus:
+ predicateForMedicationDoseEvent(statuses:) predicateForMedicationDoseEventWithStatuses:
+ predicateForObject(with:) predicateForObjectWithUUID:
+ predicateForObjects(from:)#HKSource predicateForObjectsFromSource:
+ predicateForObjects(from:)#HKWorkout predicateForObjectsFromWorkout:
+ predicateForObjects(from:)#Set<HKDevice> predicateForObjectsFromDevices:
+ predicateForObjects(from:)#Set<HKSource> predicateForObjectsFromSources:
+ predicateForObjects(from:)#Set<HKSourceRevision> predicateForObjectsFromSourceRevisions:
+ predicateForObjects(with:) predicateForObjectsWithUUIDs:
+ predicateForObjects(withDeviceProperty:allowedValues:) predicateForObjectsWithDeviceProperty:allowedValues:
+ predicateForObjects(withMetadataKey:) predicateForObjectsWithMetadataKey:
+ predicateForObjects(withMetadataKey:allowedValues:) predicateForObjectsWithMetadataKey:allowedValues:
+ predicateForObjects(withMetadataKey:operatorType:value:) predicateForObjectsWithMetadataKey:operatorType:value:
+ predicateForObjectsAssociated(electrocardiogram:) predicateForObjectsAssociatedWithElectrocardiogram:
+ predicateForQuantitySamples(with:quantity:) predicateForQuantitySamplesWithOperatorType:quantity:
+ predicateForSamples(withStart:end:options:) predicateForSamplesWithStartDate:endDate:options:
+ predicateForStatesOfMind(with:)#HKStateOfMind.Association predicateForStatesOfMindWithAssociation:
+ predicateForStatesOfMind(with:)#HKStateOfMind.Kind predicateForStatesOfMindWithKind:
+ predicateForStatesOfMind(with:)#HKStateOfMind.Label predicateForStatesOfMindWithLabel:
+ predicateForStatesOfMind(withValence:operatorType:) predicateForStatesOfMindWithValence:operatorType:
+ predicateForUserAnnotatedMedications(hasSchedule:) predicateForUserAnnotatedMedicationsWithHasSchedule:
+ predicateForUserAnnotatedMedications(isArchived:) predicateForUserAnnotatedMedicationsWithIsArchived:
+ predicateForVerifiableClinicalRecords(withRelevantDateWithin:) predicateForVerifiableClinicalRecordsWithRelevantDateWithinDateInterval:
+ predicateForWorkoutActivities(operatorType:duration:) predicateForWorkoutActivitiesWithOperatorType:duration:
+ predicateForWorkoutActivities(operatorType:quantityType:averageQuantity:) predicateForWorkoutActivitiesWithOperatorType:quantityType:averageQuantity:
+ predicateForWorkoutActivities(operatorType:quantityType:maximumQuantity:) predicateForWorkoutActivitiesWithOperatorType:quantityType:maximumQuantity:
+ predicateForWorkoutActivities(operatorType:quantityType:minimumQuantity:) predicateForWorkoutActivitiesWithOperatorType:quantityType:minimumQuantity:
+ predicateForWorkoutActivities(operatorType:quantityType:sumQuantity:) predicateForWorkoutActivitiesWithOperatorType:quantityType:sumQuantity:
+ predicateForWorkoutActivities(start:end:options:) predicateForWorkoutActivitiesWithStartDate:endDate:options:
+ predicateForWorkoutActivities(workoutActivityType:) predicateForWorkoutActivitiesWithWorkoutActivityType:
+ predicateForWorkoutEffortSamplesRelated(workout:activity:) predicateForWorkoutEffortSamplesRelatedToWorkout:activity:
+ predicateForWorkouts(activityPredicate:) predicateForWorkoutsWithActivityPredicate:
+ predicateForWorkouts(operatorType:quantityType:averageQuantity:) predicateForWorkoutsWithOperatorType:quantityType:averageQuantity:
+ predicateForWorkouts(operatorType:quantityType:maximumQuantity:) predicateForWorkoutsWithOperatorType:quantityType:maximumQuantity:
+ predicateForWorkouts(operatorType:quantityType:minimumQuantity:) predicateForWorkoutsWithOperatorType:quantityType:minimumQuantity:
+ predicateForWorkouts(operatorType:quantityType:sumQuantity:) predicateForWorkoutsWithOperatorType:quantityType:sumQuantity:
+ predicateForWorkouts(with:) predicateForWorkoutsWithWorkoutActivityType:
+ predicateForWorkouts(with:duration:) predicateForWorkoutsWithOperatorType:duration:
+ predicateForWorkouts(with:totalDistance:) predicateForWorkoutsWithOperatorType:totalDistance:
+ predicateForWorkouts(with:totalEnergyBurned:) predicateForWorkoutsWithOperatorType:totalEnergyBurned:
+ predicateForWorkouts(with:totalFlightsClimbed:) predicateForWorkoutsWithOperatorType:totalFlightsClimbed:
+ predicateForWorkouts(with:totalSwimmingStrokeCount:) predicateForWorkoutsWithOperatorType:totalSwimmingStrokeCount:
+HKQueryAnchor
+ init(fromValue:) anchorFromValue:
+HKQueryDescriptor
+ init(sampleType:predicate:) initWithSampleType:predicate:
+HKQueryOptions
+ strictEndDate HKQueryOptionStrictEndDate
+ strictStartDate HKQueryOptionStrictStartDate
+HKSampleQuery
+ init(queryDescriptors:limit:resultsHandler:) initWithQueryDescriptors:limit:resultsHandler:
+ init(queryDescriptors:limit:sortDescriptors:resultsHandler:) initWithQueryDescriptors:limit:sortDescriptors:resultsHandler:
+ init(sampleType:predicate:limit:sortDescriptors:resultsHandler:) initWithSampleType:predicate:limit:sortDescriptors:resultsHandler:
+HKSeriesType
+ heartbeat() heartbeatSeriesType
+ workoutRoute() workoutRouteType
+HKSource
+ `default`() defaultSource
+HKSourceQuery
+ init(sampleType:samplePredicate:completionHandler:) initWithSampleType:samplePredicate:completionHandler:
+HKSourceRevision
+ init(source:version:) initWithSource:version:
+ init(source:version:productType:operatingSystemVersion:) initWithSource:version:productType:operatingSystemVersion:
+HKStateOfMindAssociation = HKStateOfMind.Association
+HKStateOfMindKind = HKStateOfMind.Kind
+HKStateOfMindLabel = HKStateOfMind.Label
+HKStateOfMindValenceClassification = HKStateOfMind.ValenceClassification
+HKStatistics
+ averageQuantity(for:) averageQuantityForSource:
+ duration(for:) durationForSource:
+ maximumQuantity(for:) maximumQuantityForSource:
+ minimumQuantity(for:) minimumQuantityForSource:
+ mostRecentQuantity(for:) mostRecentQuantityForSource:
+ mostRecentQuantityDateInterval(for:) mostRecentQuantityDateIntervalForSource:
+ sumQuantity(for:) sumQuantityForSource:
+HKStatisticsCollection
+ enumerateStatistics(from:to:with:) enumerateStatisticsFromDate:toDate:withBlock:
+ statistics(for:) statisticsForDate:
+HKStatisticsCollectionQuery
+ init(quantityType:quantitySamplePredicate:options:anchorDate:intervalComponents:) initWithQuantityType:quantitySamplePredicate:options:anchorDate:intervalComponents:
+HKStatisticsOptions
+ cumulativeSum HKStatisticsOptionCumulativeSum
+ discreteAverage HKStatisticsOptionDiscreteAverage
+ discreteMax HKStatisticsOptionDiscreteMax
+ discreteMin HKStatisticsOptionDiscreteMin
+ discreteMostRecent HKStatisticsOptionDiscreteMostRecent
+ duration HKStatisticsOptionDuration
+ mostRecent HKStatisticsOptionMostRecent
+ separateBySource HKStatisticsOptionSeparateBySource
+HKStatisticsQuery
+ init(quantityType:quantitySamplePredicate:options:completionHandler:) initWithQuantityType:quantitySamplePredicate:options:completionHandler:
+HKUnit
+ appleEffortScore() appleEffortScoreUnit
+ atmosphere() atmosphereUnit
+ calorie() calorieUnit
+ centimeterOfWater() centimeterOfWaterUnit
+ count() countUnit
+ cupImperial() cupImperialUnit
+ cupUS() cupUSUnit
+ day() dayUnit
+ decibelAWeightedSoundPressureLevel() decibelAWeightedSoundPressureLevelUnit
+ decibelHearingLevel() decibelHearingLevelUnit
+ degreeAngle() degreeAngleUnit
+ degreeCelsius() degreeCelsiusUnit
+ degreeFahrenheit() degreeFahrenheitUnit
+ diopter() diopterUnit
+ energyFormatterUnit(from:) energyFormatterUnitFromUnit:
+ fluidOunceImperial() fluidOunceImperialUnit
+ fluidOunceUS() fluidOunceUSUnit
+ foot() footUnit
+ gram() gramUnit
+ gramUnit(with:) gramUnitWithMetricPrefix:
+ hertz() hertzUnit
+ hertzUnit(with:) hertzUnitWithMetricPrefix:
+ hour() hourUnit
+ inch() inchUnit
+ inchesOfMercury() inchesOfMercuryUnit
+ init(from:)#EnergyFormatter.Unit unitFromEnergyFormatterUnit:
+ init(from:)#LengthFormatter.Unit unitFromLengthFormatterUnit:
+ init(from:)#MassFormatter.Unit unitFromMassFormatterUnit:
+ init(from:)#String unitFromString:
+ joule() jouleUnit
+ jouleUnit(with:) jouleUnitWithMetricPrefix:
+ kelvin() kelvinUnit
+ kilocalorie() kilocalorieUnit
+ largeCalorie() largeCalorieUnit
+ lengthFormatterUnit(from:) lengthFormatterUnitFromUnit:
+ liter() literUnit
+ literUnit(with:) literUnitWithMetricPrefix:
+ lux() luxUnit
+ luxUnit(with:) luxUnitWithMetricPrefix:
+ massFormatterUnit(from:) massFormatterUnitFromUnit:
+ meter() meterUnit
+ meterUnit(with:) meterUnitWithMetricPrefix:
+ mile() mileUnit
+ millimeterOfMercury() millimeterOfMercuryUnit
+ minute() minuteUnit
+ moleUnit(with:molarMass:) moleUnitWithMetricPrefix:molarMass:
+ moleUnit(withMolarMass:) moleUnitWithMolarMass:
+ ounce() ounceUnit
+ pascal() pascalUnit
+ pascalUnit(with:) pascalUnitWithMetricPrefix:
+ percent() percentUnit
+ pintImperial() pintImperialUnit
+ pintUS() pintUSUnit
+ pound() poundUnit
+ prismDiopter() prismDiopterUnit
+ radianAngle() radianAngleUnit
+ radianAngleUnit(with:) radianAngleUnitWithMetricPrefix:
+ reciprocal() reciprocalUnit
+ second() secondUnit
+ secondUnit(with:) secondUnitWithMetricPrefix:
+ siemen() siemenUnit
+ siemenUnit(with:) siemenUnitWithMetricPrefix:
+ smallCalorie() smallCalorieUnit
+ stone() stoneUnit
+ unitDivided(by:) unitDividedByUnit:
+ unitMultiplied(by:) unitMultipliedByUnit:
+ unitRaised(toPower:) unitRaisedToPower:
+ volt() voltUnit
+ voltUnit(with:) voltUnitWithMetricPrefix:
+ watt() wattUnit
+ wattUnit(with:) wattUnitWithMetricPrefix:
+ yard() yardUnit
+HKUserAnnotatedMedicationQuery
+ init(predicate:limit:resultsHandler:) initWithPredicate:limit:resultsHandler:
+HKVerifiableClinicalRecord
+ jwsRepresentation JWSRepresentation
+HKVerifiableClinicalRecordCredentialType
+ covid19 HKVerifiableClinicalRecordCredentialTypeCOVID19
+HKVerifiableClinicalRecordQuery
+ init(recordTypes:predicate:resultsHandler:) initWithRecordTypes:predicate:resultsHandler:
+ init(recordTypes:sourceTypes:predicate:resultsHandler:) initWithRecordTypes:sourceTypes:predicate:resultsHandler:
+HKVerifiableClinicalRecordSourceType
+ euDigitalCOVIDCertificate HKVerifiableClinicalRecordSourceTypeEUDigitalCOVIDCertificate
+ smartHealthCard HKVerifiableClinicalRecordSourceTypeSMARTHealthCard
+HKVisionPrescription
+ init(type:dateIssued:expirationDate:device:metadata:) prescriptionWithType:dateIssued:expirationDate:device:metadata:
+HKVisionPrism
+ init(amount:angle:eye:) initWithAmount:angle:eye:
+ init(verticalAmount:verticalBase:horizontalAmount:horizontalBase:eye:) initWithVerticalAmount:verticalBase:horizontalAmount:horizontalBase:eye:
+HKWorkout
+ init(activityType:start:end:) workoutWithActivityType:startDate:endDate:
+ init(activityType:start:end:duration:totalEnergyBurned:totalDistance:device:metadata:) workoutWithActivityType:startDate:endDate:duration:totalEnergyBurned:totalDistance:device:metadata:
+ init(activityType:start:end:duration:totalEnergyBurned:totalDistance:metadata:) workoutWithActivityType:startDate:endDate:duration:totalEnergyBurned:totalDistance:metadata:
+ init(activityType:start:end:workoutEvents:totalEnergyBurned:totalDistance:device:metadata:) workoutWithActivityType:startDate:endDate:workoutEvents:totalEnergyBurned:totalDistance:device:metadata:
+ init(activityType:start:end:workoutEvents:totalEnergyBurned:totalDistance:metadata:) workoutWithActivityType:startDate:endDate:workoutEvents:totalEnergyBurned:totalDistance:metadata:
+ init(activityType:start:end:workoutEvents:totalEnergyBurned:totalDistance:totalFlightsClimbed:device:metadata:) workoutWithActivityType:startDate:endDate:workoutEvents:totalEnergyBurned:totalDistance:totalFlightsClimbed:device:metadata:
+ init(activityType:start:end:workoutEvents:totalEnergyBurned:totalDistance:totalSwimmingStrokeCount:device:metadata:) workoutWithActivityType:startDate:endDate:workoutEvents:totalEnergyBurned:totalDistance:totalSwimmingStrokeCount:device:metadata:
+ statistics(for:) statisticsForType:
+HKWorkoutActivity
+ init(workoutConfiguration:start:end:metadata:) initWithWorkoutConfiguration:startDate:endDate:metadata:
+ statistics(for:) statisticsForType:
+ uuid UUID
+HKWorkoutBuilder
+ add(_:completion:) addSamples:completion:
+ addMetadata(_:completion:) addMetadata:completion:
+ addWorkoutActivity(_:completion:) addWorkoutActivity:completion:
+ addWorkoutEvents(_:completion:) addWorkoutEvents:completion:
+ beginCollection(withStart:completion:) beginCollectionWithStartDate:completion:
+ elapsedTime(at:) elapsedTimeAtDate:
+ endCollection(withEnd:completion:) endCollectionWithEndDate:completion:
+ finishWorkout(completion:) finishWorkoutWithCompletion:
+ init(healthStore:configuration:device:) initWithHealthStore:configuration:device:
+ seriesBuilder(for:) seriesBuilderForType:
+ statistics(for:) statisticsForType:
+ updateActivity(uuid:adding:completion:) updateActivityWithUUID:addMedatata:completion:
+ updateActivity(uuid:end:completion:) updateActivityWithUUID:endDate:completion:
+HKWorkoutEffortRelationshipQuery
+ init(predicate:anchor:options:resultsHandler:) initWithPredicate:anchor:options:resultsHandler:
+HKWorkoutEvent
+ init(type:date:) workoutEventWithType:date:
+ init(type:date:metadata:) workoutEventWithType:date:metadata:
+ init(type:dateInterval:metadata:) workoutEventWithType:dateInterval:metadata:
+HKWorkoutRouteBuilder
+ addMetadata(_:completion:) addMetadata:completion:
+ finishRoute(with:metadata:completion:) finishRouteWithWorkout:metadata:completion:
+ init(healthStore:device:) initWithHealthStore:device:
+ insertRouteData(_:completion:) insertRouteData:completion:
+HKWorkoutRouteQuery
+ init(route:dataHandler:) initWithRoute:dataHandler:
+ init(route:dateInterval:dataHandler:) initWithRoute:dateInterval:dataHandler:
+HKWorkoutSession
+ beginNewActivity(configuration:date:metadata:) beginNewActivityWithConfiguration:date:metadata:
+ endCurrentActivity(on:) endCurrentActivityOnDate:
+ init(activityType:locationType:) initWithActivityType:locationType:
+ init(configuration:) initWithConfiguration:error:
+ init(healthStore:configuration:) initWithHealthStore:configuration:error:
+ sendToRemoteWorkoutSession(data:completion:) sendDataToRemoteWorkoutSession:completion:
+ startActivity(with:) startActivityWithDate:
+ startMirroringToCompanionDevice(completion:) startMirroringToCompanionDeviceWithCompletion:
+ stopActivity(with:) stopActivityWithDate:
+ stopMirroringToCompanionDevice(completion:) stopMirroringToCompanionDeviceWithCompletion:
+HKWorkoutSessionDelegate
+ workoutSession(_:didBeginActivityWith:date:) workoutSession:didBeginActivityWithConfiguration:date:
+ workoutSession(_:didChangeTo:from:date:) workoutSession:didChangeToState:fromState:date:
+ workoutSession(_:didDisconnectFromRemoteDeviceWithError:) workoutSession:didDisconnectFromRemoteDeviceWithError:
+ workoutSession(_:didEndActivityWith:date:) workoutSession:didEndActivityWithConfiguration:date:
+ workoutSession(_:didFailWithError:) workoutSession:didFailWithError:
+ workoutSession(_:didGenerate:) workoutSession:didGenerateEvent:
+ workoutSession(_:didReceiveDataFromRemoteWorkoutSession:) workoutSession:didReceiveDataFromRemoteWorkoutSession:
+HKActivityRingView
+ setActivitySummary(_:animated:) setActivitySummary:animated:

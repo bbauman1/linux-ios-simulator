@@ -1,0 +1,14 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+AVCustomRoutingController
+ authorizedRoutesDidChange AVCustomRoutingControllerAuthorizedRoutesDidChangeNotification
+ invalidateAuthorization(for:) invalidateAuthorizationForRoute:
+ isRouteActive(_:) isRouteActive:
+ setActive(_:for:) setActive:forRoute:
+AVCustomRoutingControllerDelegate
+ customRoutingController(_:didSelect:) customRoutingController:didSelectItem:
+ customRoutingController(_:eventDidTimeOut:) customRoutingController:eventDidTimeOut:
+ customRoutingController(_:handle:completionHandler:) customRoutingController:handleEvent:completionHandler:
+AVCustomRoutingPartialIP
+ init(address:mask:) initWithAddress:mask:
+AVRoutingPlaybackArbiter
+ shared() sharedRoutingPlaybackArbiter

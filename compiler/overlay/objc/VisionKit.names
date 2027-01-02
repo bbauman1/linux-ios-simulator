@@ -1,0 +1,9 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+VNDocumentCameraScan
+ imageOfPage(at:) imageOfPageAtIndex:
+VNDocumentCameraViewController
+ isSupported supported
+VNDocumentCameraViewControllerDelegate
+ documentCameraViewController(_:didFailWithError:) documentCameraViewController:didFailWithError:
+ documentCameraViewController(_:didFinishWith:) documentCameraViewController:didFinishWithScan:
+ documentCameraViewControllerDidCancel(_:) documentCameraViewControllerDidCancel:

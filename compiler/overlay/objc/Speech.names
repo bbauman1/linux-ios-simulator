@@ -1,0 +1,38 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+SFSpeechAudioBufferRecognitionRequest
+ append(_:) appendAudioPCMBuffer:
+ appendAudioSampleBuffer(_:) appendAudioSampleBuffer:
+SFSpeechErrorCode = SFSpeechError.Code
+SFSpeechLanguageModel
+ prepareCustomLanguageModel(for:clientIdentifier:configuration:completion:) prepareCustomLanguageModelForUrl:clientIdentifier:configuration:completion:
+ prepareCustomLanguageModel(for:clientIdentifier:configuration:ignoresCache:completion:) prepareCustomLanguageModelForUrl:clientIdentifier:configuration:ignoresCache:completion:
+ prepareCustomLanguageModel(for:configuration:completion:) prepareCustomLanguageModelForUrl:configuration:completion:
+ prepareCustomLanguageModel(for:configuration:ignoresCache:completion:) prepareCustomLanguageModelForUrl:configuration:ignoresCache:completion:
+SFSpeechLanguageModelConfiguration = SFSpeechLanguageModel.Configuration
+ init(languageModel:) initWithLanguageModel:
+ init(languageModel:vocabulary:) initWithLanguageModel:vocabulary:
+ init(languageModel:vocabulary:weight:) initWithLanguageModel:vocabulary:weight:
+SFSpeechRecognitionResult
+ isFinal final
+SFSpeechRecognitionTask
+ isCancelled cancelled
+ isFinishing finishing
+SFSpeechRecognitionTaskDelegate
+ speechRecognitionDidDetectSpeech(_:) speechRecognitionDidDetectSpeech:
+ speechRecognitionTask(_:didFinishRecognition:) speechRecognitionTask:didFinishRecognition:
+ speechRecognitionTask(_:didFinishSuccessfully:) speechRecognitionTask:didFinishSuccessfully:
+ speechRecognitionTask(_:didHypothesizeTranscription:) speechRecognitionTask:didHypothesizeTranscription:
+ speechRecognitionTask(_:didProcessAudioDuration:) speechRecognitionTask:didProcessAudioDuration:
+ speechRecognitionTaskFinishedReadingAudio(_:) speechRecognitionTaskFinishedReadingAudio:
+ speechRecognitionTaskWasCancelled(_:) speechRecognitionTaskWasCancelled:
+SFSpeechRecognizer
+ init(locale:) initWithLocale:
+ isAvailable available
+ recognitionTask(with:delegate:) recognitionTaskWithRequest:delegate:
+ recognitionTask(with:resultHandler:) recognitionTaskWithRequest:resultHandler:
+ requestAuthorization(_:) requestAuthorization:
+SFSpeechRecognizerDelegate
+ speechRecognizer(_:availabilityDidChange:) speechRecognizer:availabilityDidChange:
+SFSpeechURLRecognitionRequest
+ init(url:) initWithURL:
+ url URL

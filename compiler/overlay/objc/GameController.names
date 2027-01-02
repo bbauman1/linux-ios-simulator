@@ -1,0 +1,139 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+GCAxis2DInput
+ isAnalog analog
+GCAxisInput
+ isAnalog analog
+GCColor
+ init(red:green:blue:) initWithRed:green:blue:
+GCController
+ isAttachedToDevice attachedToDevice
+ isSnapshot snapshot
+ startWirelessControllerDiscovery(completionHandler:) startWirelessControllerDiscoveryWithCompletionHandler:
+ supportsHIDDevice(_:) supportsHIDDevice:
+ withExtendedGamepad() controllerWithExtendedGamepad
+ withMicroGamepad() controllerWithMicroGamepad
+GCControllerAxisInput
+ setValue(_:) setValue:
+GCControllerButtonInput
+ isPressed pressed
+ isTouched touched
+ setValue(_:) setValue:
+GCControllerDirectionPad
+ setValueForXAxis(_:yAxis:) setValueForXAxis:yAxis:
+GCControllerElement
+ isAnalog analog
+ isBoundToSystemGesture boundToSystemGesture
+GCSystemGestureState = GCControllerElement.SystemGestureState
+GCControllerHomeButtonSettingCustomizationStatus
+ systemDefault GCControllerHomeButtonSettingCustomizationDefault
+ user GCControllerHomeButtonSettingCustomizationUser
+GCControllerHomeButtonSettingInAppAction
+ systemDefault GCControllerHomeButtonSettingInAppActionDefault
+GCControllerHomeButtonSettingsCustomizationActivity
+ customizeInAppAction GCControllerHomeButtonSettingsCustomizeInAppActionActivity
+ customizeSystemAction GCControllerHomeButtonSettingsCustomizeSystemActionActivity
+GCControllerLiveInput
+ unmapped unmappedInput
+GCControllerPlayerIndex
+ index1 GCControllerPlayerIndex1
+ index2 GCControllerPlayerIndex2
+ index3 GCControllerPlayerIndex3
+ index4 GCControllerPlayerIndex4
+ indexUnset GCControllerPlayerIndexUnset
+GCControllerTouchpad
+ setValueForXAxis(_:yAxis:touchDown:buttonValue:) setValueForXAxis:yAxis:touchDown:buttonValue:
+GCTouchState = GCControllerTouchpad.TouchState
+GCDeviceBatteryState = GCDeviceBattery.State
+GCDeviceHaptics
+ createEngine(withLocality:) createEngineWithLocality:
+GCDevicePhysicalInput
+ inputState(forSpatialAccessoryAnchorTimestamp:) inputStateForSpatialAccessoryAnchorTimestamp:
+GCDevicePhysicalInputElementChange
+ changed GCDevicePhysicalInputElementChanged
+ noChange GCDevicePhysicalInputElementNoChange
+ unknownChange GCDevicePhysicalInputElementUnknownChange
+GCDevicePhysicalInputState
+ subscript(_:) objectForKeyedSubscript:
+GCDevicePhysicalInputStateDiff
+ change(for:) changeForElement:
+GCDeviceType
+ init(identifier:) deviceTypeWithIdentifier:
+ spatialAccessory spatialAccessoryType
+GCDualSenseAdaptiveTrigger
+ discretePositionCount GCDualSenseAdaptiveTriggerDiscretePositionCount
+ setModeFeedback(resistiveStrengths:) setModeFeedbackWithResistiveStrengths:
+ setModeFeedbackWithStartPosition(_:resistiveStrength:) setModeFeedbackWithStartPosition:resistiveStrength:
+ setModeSlopeFeedback(startPosition:endPosition:startStrength:endStrength:) setModeSlopeFeedbackWithStartPosition:endPosition:startStrength:endStrength:
+ setModeVibration(amplitudes:frequency:) setModeVibrationWithAmplitudes:frequency:
+ setModeVibrationWithStartPosition(_:amplitude:frequency:) setModeVibrationWithStartPosition:amplitude:frequency:
+ setModeWeaponWithStartPosition(_:endPosition:resistiveStrength:) setModeWeaponWithStartPosition:endPosition:resistiveStrength:
+GCDualSenseAdaptiveTriggerMode = GCDualSenseAdaptiveTrigger.Mode
+GCDualSenseAdaptiveTriggerPositionalAmplitudes = GCDualSenseAdaptiveTrigger.PositionalAmplitudes
+GCDualSenseAdaptiveTriggerPositionalResistiveStrengths = GCDualSenseAdaptiveTrigger.PositionalResistiveStrengths
+GCDualSenseAdaptiveTriggerStatus = GCDualSenseAdaptiveTrigger.Status
+GCExtendedGamepad
+ setStateFrom(_:) setStateFromExtendedGamepad:
+GCExtendedGamepadSnapshot
+ init(controller:snapshotData:) initWithController:snapshotData:
+ init(snapshotData:) initWithSnapshotData:
+GCExtendedGamepadSnapshotDataVersion
+ version1 GCExtendedGamepadSnapshotDataVersion1
+ version2 GCExtendedGamepadSnapshotDataVersion2
+GCGameControllerSceneDelegate
+ scene(_:didActivateGameControllerWith:) scene:didActivateGameControllerWithContext:
+GCGamepadSnapshot
+ init(controller:snapshotData:) initWithController:snapshotData:
+ init(snapshotData:) initWithSnapshotData:
+GCKeyboard
+ coalesced coalescedKeyboard
+GCKeyboardInput
+ button(forKeyCode:) buttonForKeyCode:
+ isAnyKeyPressed anyKeyPressed
+GCLinearInput
+ isAnalog analog
+GCMicroGamepad
+ setStateFrom(_:) setStateFromMicroGamepad:
+GCMicroGamepadSnapshot
+ init(controller:snapshotData:) initWithController:snapshotData:
+ init(snapshotData:) initWithSnapshotData:
+GCMicroGamepadSnapshotDataVersion
+ version1 GCMicroGamepadSnapshotDataVersion1
+GCMotion
+ setAcceleration(_:) setAcceleration:
+ setAttitude(_:) setAttitude:
+ setGravity(_:) setGravity:
+ setRotationRate(_:) setRotationRate:
+ setStateFrom(_:) setStateFromMotion:
+ setUserAcceleration(_:) setUserAcceleration:
+GCPhysicalInputProfile
+ mappedElementAlias(forPhysicalInputName:) mappedElementAliasForPhysicalInputName:
+ mappedPhysicalInputNames(forElementAlias:) mappedPhysicalInputNamesForElementAlias:
+ setStateFromPhysicalInput(_:) setStateFromPhysicalInput:
+ subscript(_:) objectForKeyedSubscript:
+GCPressedStateInput
+ isPressed pressed
+GCRacingWheel
+ acquireDevice() acquireDeviceWithError:
+ isAcquired acquired
+ isSnapshot snapshot
+GCRelativeInput
+ isAnalog analog
+GCSpatialAccessory
+ conforms(to:) conformsToDeviceType:
+GCSwitchPositionInput
+ isSequential sequential
+GCTouchedStateInput
+ isTouched touched
+GCUIEventTypes
+ gamepad GCUIEventTypeGamepad
+ stylus GCUIEventTypeStylus
+GCVirtualController
+ connect(replyHandler:) connectWithReplyHandler:
+ init(configuration:) initWithConfiguration:
+ setPosition(_:forDirectionPadElement:) setPosition:forDirectionPadElement:
+ setValue(_:forButtonElement:) setValue:forButtonElement:
+ updateConfiguration(forElement:configuration:) updateConfigurationForElement:configuration:
+GCVirtualControllerConfiguration = GCVirtualController.Configuration
+ isHidden hidden
+GCVirtualControllerElementConfiguration = GCVirtualController.ElementConfiguration
+ isHidden hidden

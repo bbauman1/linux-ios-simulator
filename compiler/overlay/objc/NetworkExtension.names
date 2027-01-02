@@ -1,0 +1,346 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+NEAppProxyFlow
+ closeReadWithError(_:) closeReadWithError:
+ closeWriteWithError(_:) closeWriteWithError:
+ open(withLocalEndpoint:completionHandler:) openWithLocalEndpoint:completionHandler:
+ setMetadata(_:) setMetadata:
+NEAppProxyFlowError = NEAppProxyFlowError.Code
+NEAppProxyProvider
+ cancelProxyWithError(_:) cancelProxyWithError:
+ handleNewFlow(_:) handleNewFlow:
+ handleNewUDPFlow(_:initialRemoteEndpoint:) handleNewUDPFlow:initialRemoteEndpoint:
+ startProxy(options:completionHandler:) startProxyWithOptions:completionHandler:
+ stopProxy(with:completionHandler:) stopProxyWithReason:completionHandler:
+NEAppProxyProviderManager
+ loadAllFromPreferences(completionHandler:) loadAllFromPreferencesWithCompletionHandler:
+NEAppProxyTCPFlow
+ readData(completionHandler:) readDataWithCompletionHandler:
+ write(_:withCompletionHandler:) writeData:withCompletionHandler:
+NEAppProxyUDPFlow
+ readDatagrams(completionHandler:) readDatagramsWithCompletionHandler:
+ writeDatagrams(_:sentBy:completionHandler:) writeDatagrams:sentByEndpoints:completionHandler:
+NEAppPushDelegate
+ appPushManager(_:didReceiveIncomingCallWithUserInfo:) appPushManager:didReceiveIncomingCallWithUserInfo:
+NEAppPushManager
+ isActive active
+ isEnabled enabled
+ loadAllFromPreferences(completionHandler:) loadAllFromPreferencesWithCompletionHandler:
+ loadFromPreferences(completionHandler:) loadFromPreferencesWithCompletionHandler:
+ removeFromPreferences(completionHandler:) removeFromPreferencesWithCompletionHandler:
+ saveToPreferences(completionHandler:) saveToPreferencesWithCompletionHandler:
+NEAppPushManagerError = NEAppPushManagerError.Code
+NEAppPushProvider
+ reportIncomingCall(userInfo:) reportIncomingCallWithUserInfo:
+ reportPushToTalkMessage(userInfo:) reportPushToTalkMessageWithUserInfo:
+ start(completionHandler:) startWithCompletionHandler:
+ stop(with:completionHandler:) stopWithReason:completionHandler:
+NEAppRule
+ init(signingIdentifier:) initWithSigningIdentifier:
+ init(signingIdentifier:designatedRequirement:) initWithSigningIdentifier:designatedRequirement:
+NEDNSProxyManager
+ isEnabled enabled
+ loadFromPreferences(completionHandler:) loadFromPreferencesWithCompletionHandler:
+ removeFromPreferences(completionHandler:) removeFromPreferencesWithCompletionHandler:
+ saveToPreferences(completionHandler:) saveToPreferencesWithCompletionHandler:
+ shared() sharedManager
+NEDNSProxyProvider
+ cancelProxyWithError(_:) cancelProxyWithError:
+ handleNewFlow(_:) handleNewFlow:
+ handleNewUDPFlow(_:initialRemoteEndpoint:) handleNewUDPFlow:initialRemoteEndpoint:
+ startProxy(options:completionHandler:) startProxyWithOptions:completionHandler:
+ stopProxy(with:completionHandler:) stopProxyWithReason:completionHandler:
+NEDNSSettings
+ init(servers:) initWithServers:
+NEDNSSettingsManager
+ isEnabled enabled
+ loadFromPreferences(completionHandler:) loadFromPreferencesWithCompletionHandler:
+ removeFromPreferences(completionHandler:) removeFromPreferencesWithCompletionHandler:
+ saveToPreferences(completionHandler:) saveToPreferencesWithCompletionHandler:
+ shared() sharedManager
+NEEthernetTunnelNetworkSettings
+ init(tunnelRemoteAddress:ethernetAddress:mtu:) initWithTunnelRemoteAddress:ethernetAddress:mtu:
+NEEvaluateConnectionRule
+ init(matchDomains:andAction:) initWithMatchDomains:andAction:
+NEFilterControlProvider
+ handleNewFlow(_:completionHandler:) handleNewFlow:completionHandler:
+ handleRemediation(for:completionHandler:) handleRemediationForFlow:completionHandler:
+ urlAppendStringMap URLAppendStringMap
+NEFilterControlVerdict
+ allow(withUpdateRules:) allowVerdictWithUpdateRules:
+ drop(withUpdateRules:) dropVerdictWithUpdateRules:
+NEFilterDataProvider
+ apply(_:completionHandler:) applySettings:completionHandler:
+ handleInboundData(from:readBytesStartOffset:readBytes:) handleInboundDataFromFlow:readBytesStartOffset:readBytes:
+ handleInboundDataComplete(for:) handleInboundDataCompleteForFlow:
+ handleNewFlow(_:) handleNewFlow:
+ handleOutboundData(from:readBytesStartOffset:readBytes:) handleOutboundDataFromFlow:readBytesStartOffset:readBytes:
+ handleOutboundDataComplete(for:) handleOutboundDataCompleteForFlow:
+ handleRemediation(for:) handleRemediationForFlow:
+ resumeFlow(_:with:) resumeFlow:withVerdict:
+ update(_:using:for:) updateFlow:usingVerdict:forDirection:
+NEFilterDataVerdict
+ allow() allowVerdict
+ drop() dropVerdict
+ init(passBytes:peekBytes:) dataVerdictWithPassBytes:peekBytes:
+ needRules() needRulesVerdict
+ pause() pauseVerdict
+ remediateVerdict(withRemediationURLMapKey:remediationButtonTextMapKey:) remediateVerdictWithRemediationURLMapKey:remediationButtonTextMapKey:
+NEFilterFlow
+ url URL
+NEFilterManager
+ isEnabled enabled
+ loadFromPreferences(completionHandler:) loadFromPreferencesWithCompletionHandler:
+ removeFromPreferences(completionHandler:) removeFromPreferencesWithCompletionHandler:
+ saveToPreferences(completionHandler:) saveToPreferencesWithCompletionHandler:
+ shared() sharedManager
+NEFilterManagerGrade = NEFilterManager.Grade
+NEFilterNewFlowVerdict
+ allow() allowVerdict
+ drop() dropVerdict
+ filterDataVerdict(withFilterInbound:peekInboundBytes:filterOutbound:peekOutboundBytes:) filterDataVerdictWithFilterInbound:peekInboundBytes:filterOutbound:peekOutboundBytes:
+ needRules() needRulesVerdict
+ pause() pauseVerdict
+ remediateVerdict(withRemediationURLMapKey:remediationButtonTextMapKey:) remediateVerdictWithRemediationURLMapKey:remediationButtonTextMapKey:
+ urlAppendStringVerdict(withMapKey:) URLAppendStringVerdictWithMapKey:
+NEFilterPacketProvider
+ allow(_:) allowPacket:
+ delayCurrentPacket(_:) delayCurrentPacket:
+NEFilterPacketProviderVerdict = NEFilterPacketProvider.Verdict
+NEFilterProvider
+ handle(_:) handleReport:
+ startFilter(completionHandler:) startFilterWithCompletionHandler:
+ stopFilter(with:completionHandler:) stopFilterWithReason:completionHandler:
+NEFilterRemediationVerdict
+ allow() allowVerdict
+ drop() dropVerdict
+ needRules() needRulesVerdict
+NEFilterReportEvent = NEFilterReport.Event
+NEFilterReportFrequency = NEFilterReport.Frequency
+NEFilterRule
+ init(networkRule:action:) initWithNetworkRule:action:
+NEFilterSettings
+ init(rules:defaultAction:) initWithRules:defaultAction:
+NEHotspotConfiguration
+ init(hs20Settings:eapSettings:) initWithHS20Settings:eapSettings:
+ init(ssid:) initWithSSID:
+ init(ssid:eapSettings:) initWithSSID:eapSettings:
+ init(ssid:passphrase:isWEP:) initWithSSID:passphrase:isWEP:
+ init(ssidPrefix:) initWithSSIDPrefix:
+ init(ssidPrefix:passphrase:isWEP:) initWithSSIDPrefix:passphrase:isWEP:
+ ssid SSID
+ ssidPrefix SSIDPrefix
+NEHotspotConfigurationManager
+ apply(_:completionHandler:) applyConfiguration:completionHandler:
+ getConfiguredSSIDs(completionHandler:) getConfiguredSSIDsWithCompletionHandler:
+ joinAccessoryHotspot(_:passphrase:completionHandler:) joinAccessoryHotspot:passphrase:completionHandler:
+ joinAccessoryHotspotWithoutSecurity(_:completionHandler:) joinAccessoryHotspotWithoutSecurity:completionHandler:
+ removeConfiguration(forHS20DomainName:) removeConfigurationForHS20DomainName:
+ removeConfiguration(forSSID:) removeConfigurationForSSID:
+ shared sharedManager
+NEHotspotEAPSettings
+ isTLSClientCertificateRequired tlsClientCertificateRequired
+ setIdentity(_:) setIdentity:
+ setTrustedServerCertificates(_:) setTrustedServerCertificates:
+NEHotspotConfigurationEAPType = NEHotspotEAPSettings.EAPType
+NEHotspotConfigurationEAPTLSVersion = NEHotspotEAPSettings.TLSVersion
+NEHotspotConfigurationTTLSInnerAuthenticationType = NEHotspotEAPSettings.TTLSInnerAuthenticationType
+ eapttlsInnerAuthenticationCHAP NEHotspotConfigurationEAPTTLSInnerAuthenticationCHAP
+ eapttlsInnerAuthenticationEAP NEHotspotConfigurationEAPTTLSInnerAuthenticationEAP
+ eapttlsInnerAuthenticationMSCHAP NEHotspotConfigurationEAPTTLSInnerAuthenticationMSCHAP
+ eapttlsInnerAuthenticationMSCHAPv2 NEHotspotConfigurationEAPTTLSInnerAuthenticationMSCHAPv2
+ eapttlsInnerAuthenticationPAP NEHotspotConfigurationEAPTTLSInnerAuthenticationPAP
+NEHotspotHelper
+ logoff(_:) logoff:
+ register(options:queue:handler:) registerWithOptions:queue:handler:
+NEHotspotHelperCommand
+ createResponse(_:) createResponse:
+ createTCPConnection(_:) createTCPConnection:
+ createUDPSession(_:) createUDPSession:
+NEHotspotHelperCommandType
+ authenticate kNEHotspotHelperCommandTypeAuthenticate
+ evaluate kNEHotspotHelperCommandTypeEvaluate
+ filterScanList kNEHotspotHelperCommandTypeFilterScanList
+ logoff kNEHotspotHelperCommandTypeLogoff
+ maintain kNEHotspotHelperCommandTypeMaintain
+ none kNEHotspotHelperCommandTypeNone
+ presentUI kNEHotspotHelperCommandTypePresentUI
+NEHotspotHelperConfidence
+ high kNEHotspotHelperConfidenceHigh
+ low kNEHotspotHelperConfidenceLow
+ none kNEHotspotHelperConfidenceNone
+NEHotspotHelperResponse
+ setNetwork(_:) setNetwork:
+ setNetworkList(_:) setNetworkList:
+NEHotspotHelperResult
+ authenticationRequired kNEHotspotHelperResultAuthenticationRequired
+ commandNotRecognized kNEHotspotHelperResultCommandNotRecognized
+ failure kNEHotspotHelperResultFailure
+ success kNEHotspotHelperResultSuccess
+ temporaryFailure kNEHotspotHelperResultTemporaryFailure
+ uiRequired kNEHotspotHelperResultUIRequired
+ unsupportedNetwork kNEHotspotHelperResultUnsupportedNetwork
+NEHotspotHS20Settings
+ init(domainName:roamingEnabled:) initWithDomainName:roamingEnabled:
+ isRoamingEnabled roamingEnabled
+ mccAndMNCs MCCAndMNCs
+NEHotspotNetwork
+ bssid BSSID
+ didAutoJoin autoJoined
+ didJustJoin justJoined
+ fetchCurrent(completionHandler:) fetchCurrentWithCompletionHandler:
+ isChosenHelper chosenHelper
+ isSecure secure
+ setConfidence(_:) setConfidence:
+ setPassword(_:) setPassword:
+ ssid SSID
+NEIPv4Route
+ `default`() defaultRoute
+ init(destinationAddress:subnetMask:) initWithDestinationAddress:subnetMask:
+NEIPv4Settings
+ init(addresses:subnetMasks:) initWithAddresses:subnetMasks:
+NEIPv6Route
+ `default`() defaultRoute
+ init(destinationAddress:networkPrefixLength:) initWithDestinationAddress:networkPrefixLength:
+NEIPv6Settings
+ init(addresses:networkPrefixLengths:) initWithAddresses:networkPrefixLengths:
+NENetworkRule
+ init(destinationHost:protocol:) initWithDestinationHost:protocol:
+ init(destinationNetwork:prefix:protocol:) initWithDestinationNetwork:prefix:protocol:
+ init(remoteNetwork:remotePrefix:localNetwork:localPrefix:protocol:direction:) initWithRemoteNetwork:remotePrefix:localNetwork:localPrefix:protocol:direction:
+NENetworkRuleProtocol = NENetworkRule.Protocol
+NEOnDemandRule
+ dnsSearchDomainMatch DNSSearchDomainMatch
+ dnsServerAddressMatch DNSServerAddressMatch
+ ssidMatch SSIDMatch
+NEPacket
+ init(data:protocolFamily:) initWithData:protocolFamily:
+NEPacketTunnelFlow
+ readPacketObjects(completionHandler:) readPacketObjectsWithCompletionHandler:
+ readPackets(completionHandler:) readPacketsWithCompletionHandler:
+ writePacketObjects(_:) writePacketObjects:
+ writePackets(_:withProtocols:) writePackets:withProtocols:
+NEPacketTunnelNetworkSettings
+ ipv4Settings IPv4Settings
+ ipv6Settings IPv6Settings
+ mtu MTU
+NEPacketTunnelProvider
+ cancelTunnelWithError(_:) cancelTunnelWithError:
+ createTCPConnectionThroughTunnel(to:enableTLS:tlsParameters:delegate:) createTCPConnectionThroughTunnelToEndpoint:enableTLS:TLSParameters:delegate:
+ createUDPSessionThroughTunnel(to:from:) createUDPSessionThroughTunnelToEndpoint:fromEndpoint:
+ startTunnel(options:completionHandler:) startTunnelWithOptions:completionHandler:
+ stopTunnel(with:completionHandler:) stopTunnelWithReason:completionHandler:
+NEProvider
+ createTCPConnection(to:enableTLS:tlsParameters:delegate:) createTCPConnectionToEndpoint:enableTLS:TLSParameters:delegate:
+ createUDPSession(to:from:) createUDPSessionToEndpoint:fromEndpoint:
+ displayMessage(_:completionHandler:) displayMessage:completionHandler:
+ sleep(completionHandler:) sleepWithCompletionHandler:
+NEProxyServer
+ init(address:port:) initWithAddress:port:
+NEProxySettings
+ httpEnabled HTTPEnabled
+ httpServer HTTPServer
+ httpsEnabled HTTPSEnabled
+ httpsServer HTTPSServer
+NERelay
+ http2RelayURL HTTP2RelayURL
+ http3RelayURL HTTP3RelayURL
+NERelayManager
+ getLastClientErrors(_:completionHandler:) getLastClientErrors:completionHandler:
+ isDNSFailoverAllowed allowDNSFailover
+ isEnabled enabled
+ isUIToggleEnabled UIToggleEnabled
+ loadAllManagersFromPreferences(completionHandler:) loadAllManagersFromPreferencesWithCompletionHandler:
+ loadFromPreferences(completionHandler:) loadFromPreferencesWithCompletionHandler:
+ removeFromPreferences(completionHandler:) removeFromPreferencesWithCompletionHandler:
+ saveToPreferences(completionHandler:) saveToPreferencesWithCompletionHandler:
+ shared() sharedManager
+NERelayManagerClientError
+ dnsFailed NERelayManagerClientErrorDNSFailed
+NETransparentProxyManager
+ loadAllFromPreferences(completionHandler:) loadAllFromPreferencesWithCompletionHandler:
+NETunnelNetworkSettings
+ dnsSettings DNSSettings
+ init(tunnelRemoteAddress:) initWithTunnelRemoteAddress:
+NETunnelProvider
+ handleAppMessage(_:completionHandler:) handleAppMessage:completionHandler:
+ setTunnelNetworkSettings(_:completionHandler:) setTunnelNetworkSettings:completionHandler:
+NETunnelProviderError = NETunnelProviderError.Code
+NETunnelProviderManager
+ loadAllFromPreferences(completionHandler:) loadAllFromPreferencesWithCompletionHandler:
+NETunnelProviderSession
+ sendProviderMessage(_:responseHandler:) sendProviderMessage:returnError:responseHandler:
+ startTunnel(options:) startTunnelWithOptions:andReturnError:
+NEURLFilterVerdict = NEURLFilter.Verdict
+NEVPNConnection
+ fetchLastDisconnectError(completionHandler:) fetchLastDisconnectErrorWithCompletionHandler:
+ startVPNTunnel() startVPNTunnelAndReturnError:
+ startVPNTunnel(options:) startVPNTunnelWithOptions:andReturnError:
+NEVPNError = NEVPNError.Code
+NEVPNIKEv2DiffieHellmanGroup
+ group14 NEVPNIKEv2DiffieHellmanGroup14
+ group15 NEVPNIKEv2DiffieHellmanGroup15
+ group16 NEVPNIKEv2DiffieHellmanGroup16
+ group17 NEVPNIKEv2DiffieHellmanGroup17
+ group18 NEVPNIKEv2DiffieHellmanGroup18
+ group19 NEVPNIKEv2DiffieHellmanGroup19
+ group20 NEVPNIKEv2DiffieHellmanGroup20
+ group21 NEVPNIKEv2DiffieHellmanGroup21
+ group31 NEVPNIKEv2DiffieHellmanGroup31
+ group32 NEVPNIKEv2DiffieHellmanGroup32
+ groupInvalid NEVPNIKEv2DiffieHellmanGroupInvalid
+NEVPNIKEv2EncryptionAlgorithm
+ algorithmAES128 NEVPNIKEv2EncryptionAlgorithmAES128
+ algorithmAES128GCM NEVPNIKEv2EncryptionAlgorithmAES128GCM
+ algorithmAES256 NEVPNIKEv2EncryptionAlgorithmAES256
+ algorithmAES256GCM NEVPNIKEv2EncryptionAlgorithmAES256GCM
+ algorithmChaCha20Poly1305 NEVPNIKEv2EncryptionAlgorithmChaCha20Poly1305
+NEVPNIKEv2PostQuantumKeyExchangeMethod
+ method36 NEVPNIKEv2PostQuantumKeyExchangeMethod36
+ method37 NEVPNIKEv2PostQuantumKeyExchangeMethod37
+ methodNone NEVPNIKEv2PostQuantumKeyExchangeMethodNone
+NEVPNIKEv2PPKConfiguration
+ init(identifier:keychainReference:) initWithIdentifier:keychainReference:
+NEVPNIKEv2TLSVersion
+ version1_0 NEVPNIKEv2TLSVersion1_0
+ version1_1 NEVPNIKEv2TLSVersion1_1
+ version1_2 NEVPNIKEv2TLSVersion1_2
+ version1_3 NEVPNIKEv2TLSVersion1_3
+ versionDefault NEVPNIKEv2TLSVersionDefault
+NEVPNManager
+ isEnabled enabled
+ isOnDemandEnabled onDemandEnabled
+ loadFromPreferences(completionHandler:) loadFromPreferencesWithCompletionHandler:
+ removeFromPreferences(completionHandler:) removeFromPreferencesWithCompletionHandler:
+ saveToPreferences(completionHandler:) saveToPreferencesWithCompletionHandler:
+ setAuthorization(_:) setAuthorization:
+ shared() sharedManager
+NEVPNProtocolIKEv2
+ ikeSecurityAssociationParameters IKESecurityAssociationParameters
+NWBonjourServiceEndpoint
+ init(name:type:domain:) endpointWithName:type:domain:
+NWHostEndpoint
+ init(hostname:port:) endpointWithHostname:port:
+NWPath
+ isConstrained constrained
+ isEqual(to:) isEqualToPath:
+ isExpensive expensive
+NWTCPConnection
+ init(upgradeFor:) initWithUpgradeForConnection:
+ isViable viable
+ readLength(_:completionHandler:) readLength:completionHandler:
+ readMinimumLength(_:maximumLength:completionHandler:) readMinimumLength:maximumLength:completionHandler:
+ write(_:completionHandler:) write:completionHandler:
+NWTCPConnectionAuthenticationDelegate
+ evaluateTrust(for:peerCertificateChain:completionHandler:) evaluateTrustForConnection:peerCertificateChain:completionHandler:
+ provideIdentity(for:completionHandler:) provideIdentityForConnection:completionHandler:
+ shouldEvaluateTrust(for:) shouldEvaluateTrustForConnection:
+ shouldProvideIdentity(for:) shouldProvideIdentityForConnection:
+NWTLSParameters
+ sslCipherSuites SSLCipherSuites
+ tlsSessionID TLSSessionID
+NWUDPSession
+ init(upgradeFor:) initWithUpgradeForSession:
+ isViable viable
+ setReadHandler(_:maxDatagrams:) setReadHandler:maxDatagrams:
+ writeDatagram(_:completionHandler:) writeDatagram:completionHandler:
+ writeMultipleDatagrams(_:completionHandler:) writeMultipleDatagrams:completionHandler:

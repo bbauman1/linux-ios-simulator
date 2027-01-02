@@ -1,0 +1,4 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+UNNotificationContentExtension
+ didReceive(_:) didReceiveNotification:
+ didReceive(_:completionHandler:) didReceiveNotificationResponse:completionHandler:

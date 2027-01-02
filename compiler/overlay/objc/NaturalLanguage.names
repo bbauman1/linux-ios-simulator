@@ -1,0 +1,62 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+NLContextualEmbedding
+ contextualEmbeddings(forValues:) contextualEmbeddingsForValues:
+ embeddingResult(for:language:) embeddingResultForString:language:error:
+ init(language:) contextualEmbeddingWithLanguage:
+ init(modelIdentifier:) contextualEmbeddingWithModelIdentifier:
+ init(script:) contextualEmbeddingWithScript:
+ load() loadWithError:
+ requestAssets(completionHandler:) requestEmbeddingAssetsWithCompletionHandler:
+NLContextualEmbeddingAssetsResult = NLContextualEmbedding.AssetsResult
+NLEmbedding
+ contains(_:) containsString:
+ currentRevision(for:) currentRevisionForLanguage:
+ currentSentenceEmbeddingRevision(for:) currentSentenceEmbeddingRevisionForLanguage:
+ init(contentsOf:) embeddingWithContentsOfURL:error:
+ sentenceEmbedding(for:) sentenceEmbeddingForLanguage:
+ sentenceEmbedding(for:revision:) sentenceEmbeddingForLanguage:revision:
+ supportedRevisions(for:) supportedRevisionsForLanguage:
+ supportedSentenceEmbeddingRevisions(for:) supportedSentenceEmbeddingRevisionsForLanguage:
+ wordEmbedding(for:) wordEmbeddingForLanguage:
+ wordEmbedding(for:revision:) wordEmbeddingForLanguage:revision:
+NLGazetteer
+ init(contentsOf:) initWithContentsOfURL:error:
+ init(data:) initWithData:error:
+ init(dictionary:language:) initWithDictionary:language:error:
+ label(for:) labelForString:
+ write(_:language:to:) writeGazetteerForDictionary:language:toURL:error:
+NLLanguageRecognizer
+ dominantLanguage(for:) dominantLanguageForString:
+ processString(_:) processString:
+NLModel
+ init(contentsOf:) modelWithContentsOfURL:error:
+ init(mlModel:) modelWithMLModel:error:
+ predictedLabel(for:) predictedLabelForString:
+ predictedLabels(forTokens:) predictedLabelsForTokens:
+NLModelType = NLModel.ModelType
+NLModelConfiguration
+ currentRevision(for:) currentRevisionForType:
+ supportedRevisions(for:) supportedRevisionsForType:
+NLTagger
+ availableTagSchemes(for:language:) availableTagSchemesForUnit:language:
+ gazetteers(for:) gazetteersForTagScheme:
+ init(tagSchemes:) initWithTagSchemes:
+ models(forTagScheme:) modelsForTagScheme:
+ requestAssets(for:tagScheme:completionHandler:) requestAssetsForLanguage:tagScheme:completionHandler:
+ setGazetteers(_:for:) setGazetteers:forTagScheme:
+ setModels(_:forTagScheme:) setModels:forTagScheme:
+NLTaggerAssetsResult = NLTagger.AssetsResult
+NLTaggerOptions = NLTagger.Options
+ joinContractions NLTaggerJoinContractions
+ joinNames NLTaggerJoinNames
+ omitOther NLTaggerOmitOther
+ omitPunctuation NLTaggerOmitPunctuation
+ omitWhitespace NLTaggerOmitWhitespace
+ omitWords NLTaggerOmitWords
+NLTokenizer
+ init(unit:) initWithUnit:
+ setLanguage(_:) setLanguage:
+NLTokenizerAttributes = NLTokenizer.Attributes
+ emoji NLTokenizerAttributeEmoji
+ numeric NLTokenizerAttributeNumeric
+ symbolic NLTokenizerAttributeSymbolic

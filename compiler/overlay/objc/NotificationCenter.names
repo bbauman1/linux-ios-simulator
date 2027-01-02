@@ -1,0 +1,22 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+NCWidgetController
+ `default`() defaultWidgetController
+ setHasContent(_:forWidgetWithBundleIdentifier:) setHasContent:forWidgetWithBundleIdentifier:
+NCWidgetListViewController
+ row(for:) rowForViewController:
+ viewController(atRow:makeIfNecessary:) viewControllerAtRow:makeIfNecessary:
+NCWidgetListViewDelegate
+ widgetList(_:didRemoveRow:) widgetList:didRemoveRow:
+ widgetList(_:didReorderRow:toRow:) widgetList:didReorderRow:toRow:
+ widgetList(_:shouldRemoveRow:) widgetList:shouldRemoveRow:
+ widgetList(_:shouldReorderRow:) widgetList:shouldReorderRow:
+ widgetList(_:viewControllerForRow:) widgetList:viewControllerForRow:
+ widgetListPerformAddAction(_:) widgetListPerformAddAction:
+NCWidgetProviding
+ widgetActiveDisplayModeDidChange(_:withMaximumSize:) widgetActiveDisplayModeDidChange:withMaximumSize:
+ widgetMarginInsets(forProposedMarginInsets:) widgetMarginInsetsForProposedMarginInsets:
+ widgetPerformUpdate(completionHandler:) widgetPerformUpdateWithCompletionHandler:
+NCWidgetSearchViewDelegate
+ widgetSearch(_:resultSelected:) widgetSearch:resultSelected:
+ widgetSearch(_:searchForTerm:maxResults:) widgetSearch:searchForTerm:maxResults:
+ widgetSearchTermCleared(_:) widgetSearchTermCleared:

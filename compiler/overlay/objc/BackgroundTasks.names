@@ -1,0 +1,23 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+BGAppRefreshTaskRequest
+ init(identifier:) initWithIdentifier:
+BGContinuedProcessingTask
+ updateTitle(_:subtitle:) updateTitle:subtitle:
+BGContinuedProcessingTaskRequest
+ init(identifier:title:subtitle:) initWithIdentifier:title:subtitle:
+BGContinuedProcessingTaskRequestResources = BGContinuedProcessingTaskRequest.Resources
+ gpu BGContinuedProcessingTaskRequestResourcesGPU
+BGContinuedProcessingTaskRequestSubmissionStrategy = BGContinuedProcessingTaskRequest.SubmissionStrategy
+BGProcessingTaskRequest
+ init(identifier:) initWithIdentifier:
+BGTask
+ setTaskCompleted(success:) setTaskCompletedWithSuccess:
+BGTaskScheduler
+ cancel(taskRequestWithIdentifier:) cancelTaskRequestWithIdentifier:
+ errorDomain BGTaskSchedulerErrorDomain
+ getPendingTaskRequests(completionHandler:) getPendingTaskRequestsWithCompletionHandler:
+ register(forTaskWithIdentifier:using:launchHandler:) registerForTaskWithIdentifier:usingQueue:launchHandler:
+ shared sharedScheduler
+ submit(_:) submitTaskRequest:error:
+ submitTaskRequest(_:completionHandler:) submitTaskRequest:completionHandler:
+BGTaskSchedulerErrorCode = BGTaskScheduler.Error.Code

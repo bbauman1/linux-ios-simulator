@@ -1,0 +1,28 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+EAAccessory
+ isConnected connected
+EAAccessoryDelegate
+ accessoryDidDisconnect(_:) accessoryDidDisconnect:
+EAAccessoryManager
+ shared() sharedAccessoryManager
+ showBluetoothAccessoryPicker(withNameFilter:completion:) showBluetoothAccessoryPickerWithNameFilter:completion:
+EABluetoothAccessoryPickerErrorCode = EABluetoothAccessoryPickerError.Code
+ alreadyConnected EABluetoothAccessoryPickerAlreadyConnected
+ resultCancelled EABluetoothAccessoryPickerResultCancelled
+ resultFailed EABluetoothAccessoryPickerResultFailed
+ resultNotFound EABluetoothAccessoryPickerResultNotFound
+EASession
+ init(accessory:forProtocol:) initWithAccessory:forProtocol:
+EAWiFiUnconfiguredAccessoryBrowser
+ configureAccessory(_:withConfigurationUIOn:) configureAccessory:withConfigurationUIOnViewController:
+ init(delegate:queue:) initWithDelegate:queue:
+ startSearchingForUnconfiguredAccessories(matching:) startSearchingForUnconfiguredAccessoriesMatchingPredicate:
+EAWiFiUnconfiguredAccessoryBrowserDelegate
+ accessoryBrowser(_:didFindUnconfiguredAccessories:) accessoryBrowser:didFindUnconfiguredAccessories:
+ accessoryBrowser(_:didFinishConfiguringAccessory:with:) accessoryBrowser:didFinishConfiguringAccessory:withStatus:
+ accessoryBrowser(_:didRemoveUnconfiguredAccessories:) accessoryBrowser:didRemoveUnconfiguredAccessories:
+ accessoryBrowser(_:didUpdate:) accessoryBrowser:didUpdateState:
+EAWiFiUnconfiguredAccessoryProperties
+ propertySupportsAirPlay EAWiFiUnconfiguredAccessoryPropertySupportsAirPlay
+ propertySupportsAirPrint EAWiFiUnconfiguredAccessoryPropertySupportsAirPrint
+ propertySupportsHomeKit EAWiFiUnconfiguredAccessoryPropertySupportsHomeKit

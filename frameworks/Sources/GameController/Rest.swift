@@ -351,72 +351,64 @@ public struct GCPhysicalInputSourceDirection: OptionSet, @unchecked Sendable {
   public static let left = GCPhysicalInputSourceDirection(rawValue: 1 << 3)
 }
 public struct GCPhysicalInputElementName: RawRepresentable, Hashable, @unchecked Sendable {
-  public var rawValue: String { _which }
-  public init(rawValue: String) { _which = rawValue }
-  private var _which = ""
-  public static var shifter: GCPhysicalInputElementName { var it = GCPhysicalInputElementName(); it._which = "shifter"; return it }
-  init() {}
+  public let rawValue: String
+  public init(rawValue: String) { self.rawValue = rawValue }
+  public static let shifter = GCPhysicalInputElementName(rawValue: "GCInputShifter")
 }
 public protocol GCPhysicalInputElementTypedName: Hashable, RawRepresentable<String>, Sendable {
   associatedtype PhysicalInputElement
 }
 public struct GCButtonElementName: RawRepresentable, Hashable, @unchecked Sendable {
-  public var rawValue: String { _which }
-  public init(rawValue: String) { _which = rawValue }
-  private var _which = ""
-  public static var leftShoulder: GCButtonElementName { var it = GCButtonElementName(); it._which = "leftShoulder"; return it }
-  public static var rightShoulder: GCButtonElementName { var it = GCButtonElementName(); it._which = "rightShoulder"; return it }
-  public static var leftBumper: GCButtonElementName { var it = GCButtonElementName(); it._which = "leftBumper"; return it }
-  public static var rightBumper: GCButtonElementName { var it = GCButtonElementName(); it._which = "rightBumper"; return it }
-  public static var leftTrigger: GCButtonElementName { var it = GCButtonElementName(); it._which = "leftTrigger"; return it }
-  public static var rightTrigger: GCButtonElementName { var it = GCButtonElementName(); it._which = "rightTrigger"; return it }
-  public static var menu: GCButtonElementName { var it = GCButtonElementName(); it._which = "menu"; return it }
-  public static var options: GCButtonElementName { var it = GCButtonElementName(); it._which = "options"; return it }
-  public static var home: GCButtonElementName { var it = GCButtonElementName(); it._which = "home"; return it }
-  public static var a: GCButtonElementName { var it = GCButtonElementName(); it._which = "a"; return it }
-  public static var b: GCButtonElementName { var it = GCButtonElementName(); it._which = "b"; return it }
-  public static var x: GCButtonElementName { var it = GCButtonElementName(); it._which = "x"; return it }
-  public static var y: GCButtonElementName { var it = GCButtonElementName(); it._which = "y"; return it }
-  public static var leftThumbstickButton: GCButtonElementName { var it = GCButtonElementName(); it._which = "leftThumbstickButton"; return it }
-  public static var rightThumbstickButton: GCButtonElementName { var it = GCButtonElementName(); it._which = "rightThumbstickButton"; return it }
-  public static var pedalClutch: GCButtonElementName { var it = GCButtonElementName(); it._which = "pedalClutch"; return it }
-  public static var pedalBrake: GCButtonElementName { var it = GCButtonElementName(); it._which = "pedalBrake"; return it }
-  public static var pedalAccelerator: GCButtonElementName { var it = GCButtonElementName(); it._which = "pedalAccelerator"; return it }
-  public static var leftPaddle: GCButtonElementName { var it = GCButtonElementName(); it._which = "leftPaddle"; return it }
-  public static var rightPaddle: GCButtonElementName { var it = GCButtonElementName(); it._which = "rightPaddle"; return it }
-  public static var share: GCButtonElementName { var it = GCButtonElementName(); it._which = "share"; return it }
-  public static var grip: GCButtonElementName { var it = GCButtonElementName(); it._which = "grip"; return it }
-  public static var leftSideButton: GCButtonElementName { var it = GCButtonElementName(); it._which = "leftSideButton"; return it }
-  public static var rightSideButton: GCButtonElementName { var it = GCButtonElementName(); it._which = "rightSideButton"; return it }
-  public static var stylusPrimaryButton: GCButtonElementName { var it = GCButtonElementName(); it._which = "stylusPrimaryButton"; return it }
-  public static var stylusSecondaryButton: GCButtonElementName { var it = GCButtonElementName(); it._which = "stylusSecondaryButton"; return it }
-  public static var stylusTip: GCButtonElementName { var it = GCButtonElementName(); it._which = "stylusTip"; return it }
-  public static var thumbstickButton: GCButtonElementName { var it = GCButtonElementName(); it._which = "thumbstickButton"; return it }
-  public static var trigger: GCButtonElementName { var it = GCButtonElementName(); it._which = "trigger"; return it }
-  init() {}
-  public static func backLeftButton(position: Int) -> GCButtonElementName { _idle(); return GCButtonElementName() }
-  public static func backRightButton(position: Int) -> GCButtonElementName { _idle(); return GCButtonElementName() }
-  public static func arcadeButton(row: Int, column: Int) -> GCButtonElementName { _idle(); return GCButtonElementName() }
+  public let rawValue: String
+  public init(rawValue: String) { self.rawValue = rawValue }
+  public static let leftShoulder = GCButtonElementName(rawValue: "Left Shoulder")
+  public static let rightShoulder = GCButtonElementName(rawValue: "Right Shoulder")
+  public static let leftBumper = GCButtonElementName(rawValue: "leftBumper")
+  public static let rightBumper = GCButtonElementName(rawValue: "rightBumper")
+  public static let leftTrigger = GCButtonElementName(rawValue: "Left Trigger")
+  public static let rightTrigger = GCButtonElementName(rawValue: "Right Trigger")
+  public static let menu = GCButtonElementName(rawValue: "Button Menu")
+  public static let options = GCButtonElementName(rawValue: "Button Options")
+  public static let home = GCButtonElementName(rawValue: "Button Home")
+  public static let a = GCButtonElementName(rawValue: "Button A")
+  public static let b = GCButtonElementName(rawValue: "Button B")
+  public static let x = GCButtonElementName(rawValue: "Button X")
+  public static let y = GCButtonElementName(rawValue: "Button Y")
+  public static let leftThumbstickButton = GCButtonElementName(rawValue: "Left Thumbstick Button")
+  public static let rightThumbstickButton = GCButtonElementName(rawValue: "Right Thumbstick Button")
+  public static let pedalClutch = GCButtonElementName(rawValue: "GCInputPedalClutch")
+  public static let pedalBrake = GCButtonElementName(rawValue: "GCInputPedalBrake")
+  public static let pedalAccelerator = GCButtonElementName(rawValue: "GCInputPedalAccelerator")
+  public static let leftPaddle = GCButtonElementName(rawValue: "GCInputLeftPaddle")
+  public static let rightPaddle = GCButtonElementName(rawValue: "GCInputRightPaddle")
+  public static let share = GCButtonElementName(rawValue: "Button Share")
+  public static let grip = GCButtonElementName(rawValue: "grip")
+  public static let leftSideButton = GCButtonElementName(rawValue: "leftSideButton")
+  public static let rightSideButton = GCButtonElementName(rawValue: "rightSideButton")
+  public static let stylusPrimaryButton = GCButtonElementName(rawValue: "GCInputStylusPrimaryButton")
+  public static let stylusSecondaryButton = GCButtonElementName(rawValue: "GCInputStylusSecondaryButton")
+  public static let stylusTip = GCButtonElementName(rawValue: "GCInputStylusTip")
+  public static let thumbstickButton = GCButtonElementName(rawValue: "thumbstickButton")
+  public static let trigger = GCButtonElementName(rawValue: "trigger")
+  public static func backLeftButton(position: Int) -> GCButtonElementName { _idle(); return GCButtonElementName(rawValue: "backLeftButton") }
+  public static func backRightButton(position: Int) -> GCButtonElementName { _idle(); return GCButtonElementName(rawValue: "backRightButton") }
+  public static func arcadeButton(row: Int, column: Int) -> GCButtonElementName { _idle(); return GCButtonElementName(rawValue: "arcadeButton") }
 }
 public struct GCAxisElementName: RawRepresentable, Hashable, @unchecked Sendable {
-  public var rawValue: String { _which }
-  public init(rawValue: String) { _which = rawValue }
-  private var _which = ""
-  public static var steeringWheel: GCAxisElementName { var it = GCAxisElementName(); it._which = "steeringWheel"; return it }
-  init() {}
+  public let rawValue: String
+  public init(rawValue: String) { self.rawValue = rawValue }
+  public static let steeringWheel = GCAxisElementName(rawValue: "GCInputSteeringWheel")
 }
 public struct GCSwitchElementName: @unchecked Sendable {
   init() {}
 }
 public struct GCDirectionPadElementName: RawRepresentable, Hashable, @unchecked Sendable {
-  public var rawValue: String { _which }
-  public init(rawValue: String) { _which = rawValue }
-  private var _which = ""
-  public static var directionPad: GCDirectionPadElementName { var it = GCDirectionPadElementName(); it._which = "directionPad"; return it }
-  public static var leftThumbstick: GCDirectionPadElementName { var it = GCDirectionPadElementName(); it._which = "leftThumbstick"; return it }
-  public static var rightThumbstick: GCDirectionPadElementName { var it = GCDirectionPadElementName(); it._which = "rightThumbstick"; return it }
-  public static var thumbstick: GCDirectionPadElementName { var it = GCDirectionPadElementName(); it._which = "thumbstick"; return it }
-  init() {}
+  public let rawValue: String
+  public init(rawValue: String) { self.rawValue = rawValue }
+  public static let directionPad = GCDirectionPadElementName(rawValue: "Direction Pad")
+  public static let leftThumbstick = GCDirectionPadElementName(rawValue: "Left Thumbstick")
+  public static let rightThumbstick = GCDirectionPadElementName(rawValue: "Right Thumbstick")
+  public static let thumbstick = GCDirectionPadElementName(rawValue: "thumbstick")
 }
 public typealias GCMotionValueChangedHandler = (GCMotion) -> Void
 open class GCMotion: NSObject, @unchecked Sendable {

@@ -1,0 +1,92 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+MLArrayBatchProvider
+ init(array:) initWithFeatureProviderArray:
+ init(dictionary:) initWithDictionary:error:
+MLBatchProvider
+ features(at:) featuresAtIndex:
+MLComputeUnits
+ cpuAndGPU MLComputeUnitsCPUAndGPU
+ cpuAndNeuralEngine MLComputeUnitsCPUAndNeuralEngine
+ cpuOnly MLComputeUnitsCPUOnly
+MLCustomLayer
+ encode(commandBuffer:inputs:outputs:) encodeToCommandBuffer:inputs:outputs:error:
+ evaluate(inputs:outputs:) evaluateOnCPUWithInputs:outputs:error:
+ init(parameters:) initWithParameterDictionary:error:
+ outputShapes(forInputShapes:) outputShapesForInputShapes:error:
+ setWeightData(_:) setWeightData:error:
+MLCustomModel
+ init(modelDescription:parameters:) initWithModelDescription:parameterDictionary:error:
+ prediction(from:options:) predictionFromFeatures:options:error:
+ predictions(from:options:) predictionsFromBatch:options:error:
+MLDictionaryFeatureProvider
+ init(dictionary:) initWithDictionary:error:
+ subscript(_:) objectForKeyedSubscript:
+MLFeatureDescription
+ isAllowedValue(_:) isAllowedValue:
+ isOptional optional
+MLFeatureProvider
+ featureValue(for:) featureValueForName:
+MLFeatureValue
+ init(cgImage:constraint:options:) featureValueWithCGImage:constraint:options:error:
+ init(cgImage:orientation:constraint:options:) featureValueWithCGImage:orientation:constraint:options:error:
+ init(cgImage:orientation:pixelsWide:pixelsHigh:pixelFormatType:options:) featureValueWithCGImage:orientation:pixelsWide:pixelsHigh:pixelFormatType:options:error:
+ init(cgImage:pixelsWide:pixelsHigh:pixelFormatType:options:) featureValueWithCGImage:pixelsWide:pixelsHigh:pixelFormatType:options:error:
+ init(dictionary:) featureValueWithDictionary:error:
+ init(double:) featureValueWithDouble:
+ init(imageAt:constraint:options:) featureValueWithImageAtURL:constraint:options:error:
+ init(imageAt:orientation:constraint:options:) featureValueWithImageAtURL:orientation:constraint:options:error:
+ init(imageAt:orientation:pixelsWide:pixelsHigh:pixelFormatType:options:) featureValueWithImageAtURL:orientation:pixelsWide:pixelsHigh:pixelFormatType:options:error:
+ init(imageAt:pixelsWide:pixelsHigh:pixelFormatType:options:) featureValueWithImageAtURL:pixelsWide:pixelsHigh:pixelFormatType:options:error:
+ init(int64:) featureValueWithInt64:
+ init(multiArray:) featureValueWithMultiArray:
+ init(pixelBuffer:) featureValueWithPixelBuffer:
+ init(sequence:) featureValueWithSequence:
+ init(string:) featureValueWithString:
+ init(undefined:) undefinedFeatureValueWithType:
+ isEqual(to:) isEqualToFeatureValue:
+ isUndefined undefined
+MLFeatureValueImageOption = MLFeatureValue.ImageOption
+MLModel
+ parameterValue(for:) parameterValueForKey:error:
+MLModelAsset
+ functionNames(completionHandler:) functionNamesWithCompletionHandler:
+ init(specification:) modelAssetWithSpecificationData:error:
+ init(specification:blobMapping:) modelAssetWithSpecificationData:blobMapping:error:
+ init(url:) modelAssetWithURL:error:
+ modelDescription(completionHandler:) modelDescriptionWithCompletionHandler:
+ modelDescription(ofFunctionNamed:completionHandler:) modelDescriptionOfFunctionNamed:completionHandler:
+MLModelCollection
+ didChangeNotification MLModelCollectionDidChangeNotification
+ endAccessing(identifier:) endAccessingModelCollectionWithIdentifier:completionHandler:
+MLModelCollectionEntry = MLModelCollection.Entry
+ isEqual(to:) isEqualToModelCollectionEntry:
+MLModelError = MLModelError.Code
+ io MLModelErrorIO
+MLModelMetadataKey
+ author MLModelAuthorKey
+ creatorDefinedKey MLModelCreatorDefinedKey
+ description MLModelDescriptionKey
+ license MLModelLicenseKey
+ versionString MLModelVersionStringKey
+MLMultiArray
+ init(concatenating:axis:dataType:) multiArrayByConcatenatingMultiArrays:alongAxis:dataType:
+ init(dataPointer:shape:dataType:strides:deallocator:) initWithDataPointer:shape:dataType:strides:deallocator:error:
+ init(pixelBuffer:shape:) initWithPixelBuffer:shape:
+ init(shape:dataType:) initWithShape:dataType:error:
+ transfer(to:) transferToMultiArray:
+MLParameterKey
+ scoped(to:) scopedTo:
+MLSequence
+ init(empty:) emptySequenceWithType:
+ init(int64s:) sequenceWithInt64Array:
+ init(strings:) sequenceWithStringArray:
+MLUpdateProgressHandlers
+ init(forEvents:progressHandler:completionHandler:) initForEvents:progressHandler:completionHandler:
+MLUpdateTask
+ init(forModelAt:trainingData:completionHandler:) updateTaskForModelAtURL:trainingData:completionHandler:error:
+ init(forModelAt:trainingData:configuration:completionHandler:) updateTaskForModelAtURL:trainingData:configuration:completionHandler:error:
+ init(forModelAt:trainingData:configuration:progressHandlers:) updateTaskForModelAtURL:trainingData:configuration:progressHandlers:error:
+ init(forModelAt:trainingData:progressHandlers:) updateTaskForModelAtURL:trainingData:progressHandlers:error:
+ resume(withParameters:) resumeWithParameters:
+MLWritable
+ write(to:) writeToURL:error:

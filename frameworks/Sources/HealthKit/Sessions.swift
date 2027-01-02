@@ -95,20 +95,20 @@ open class HKWorkoutSession: NSObject, @unchecked Sendable {
   private func tell(_ body: @escaping (HKWorkoutSessionDelegate) -> Void) { queue.async { [weak self] in if let to = self?.delegate { body(to) } } }
   private func go(_ new: HKWorkoutSessionState, from allowed: Set<HKWorkoutSessionState>, _ date: Date) -> Bool {
     Self.lock.withLock {
-      guard allowed.contains(state) else { tell { $0.workoutSession(self, didFailWithError: HKError(.errorInvalidArgument)) }; return false }
-      let old = state; state = new; tell { $0.workoutSession(self, didChangeTo: new, from: old, date: date) }; return true
+      guard allowed.contains(state) else { tell { delegate in delegate.workoutSession(self, didFailWithError: HKError(.errorInvalidArgument)) }; return false }
+      let old = state; state = new; tell { delegate in delegate.workoutSession(self, didChangeTo: new, from: old, date: date) }; return true
     }
   }
   private func event(_ type: HKWorkoutEventType) {
     let one = HKWorkoutEvent(type: type, dateInterval: DateInterval(start: Date(), duration: 0), metadata: nil)
-    tell { $0.workoutSession(self, didGenerate: one) }; currentActivity.workoutEvents.append(one); builder?.collect(one)
+    tell { delegate in delegate.workoutSession(self, didGenerate: one) }; currentActivity.workoutEvents.append(one); builder?.collect(one)
   }
   open func prepare() { _ = go(.prepared, from: [.notStarted], Date()) }
   /// A second workout ends the first one, as on a watch.
   open func startActivity(with date: Date? = nil) {
     let date = date ?? Date(), other = Self.lock.withLock { () -> HKWorkoutSession? in let was = Self.current; Self.current = self; return was === self ? nil : was }
     guard go(.running, from: [.notStarted, .prepared], date) else { return }
-    if let other, other.state != .ended { other.tell { $0.workoutSession(other, didFailWithError: HKError(.errorAnotherWorkoutSessionStarted)) }; other.end() }
+    if let other, other.state != .ended { other.tell { delegate in delegate.workoutSession(other, didFailWithError: HKError(.errorAnotherWorkoutSessionStarted)) }; other.end() }
     startDate = date; currentActivity = HKWorkoutActivity(workoutConfiguration: workoutConfiguration, start: date); builder?.watch()
   }
   open func pause() { if go(.paused, from: [.running], Date()) { event(.pause) } }
@@ -123,11 +123,11 @@ open class HKWorkoutSession: NSObject, @unchecked Sendable {
     guard state == .running else { return }
     if currentActivity.endDate == nil { endCurrentActivity(on: date) }
     let new = HKWorkoutActivity(workoutConfiguration: configuration, start: date, metadata: metadata); currentActivity = new
-    tell { $0.workoutSession(self, didBeginActivityWith: configuration, date: date) }; builder?.began(new)
+    tell { delegate in delegate.workoutSession(self, didBeginActivityWith: configuration, date: date) }; builder?.began(new)
   }
   open func endCurrentActivity(on date: Date) {
     guard state == .running || state == .paused, currentActivity.endDate == nil else { return }
-    let old = currentActivity; old.endDate = date; tell { $0.workoutSession(self, didEndActivityWith: old.workoutConfiguration, date: date) }; builder?.ended(old)
+    let old = currentActivity; old.endDate = date; tell { delegate in delegate.workoutSession(self, didEndActivityWith: old.workoutConfiguration, date: date) }; builder?.ended(old)
   }
   open func startMirroringToCompanionDevice() async throws { throw HKError(.errorHealthDataUnavailable) }
   open func stopMirroringToCompanionDevice() async throws { throw HKError(.errorHealthDataUnavailable) }
@@ -162,9 +162,9 @@ open class HKLiveWorkoutBuilder: HKWorkoutBuilder, @unchecked Sendable {
   private func tell(_ body: @escaping (HKLiveWorkoutBuilderDelegate) -> Void) { queue.async { [weak self] in if let to = self?.delegate { body(to) } } }
   open override func beginCollection(at start: Date) async throws { try await super.beginCollection(at: start); watch() }
   open override func endCollection(at end: Date) async throws { timer?.cancel(); timer = nil; try await super.endCollection(at: end) }
-  func collect(_ event: HKWorkoutEvent) { if shouldCollectWorkoutEvents, startDate != nil, endDate == nil { workoutEvents.append(event); tell { $0.workoutBuilderDidCollectEvent(self) } } }
-  func began(_ activity: HKWorkoutActivity) { workoutActivities.append(activity); tell { $0.workoutBuilder(self, didBegin: activity) } }
-  func ended(_ activity: HKWorkoutActivity) { if !workoutActivities.contains(activity) { workoutActivities.append(activity) }; tell { $0.workoutBuilder(self, didEnd: activity) } }
+  func collect(_ event: HKWorkoutEvent) { if shouldCollectWorkoutEvents, startDate != nil, endDate == nil { workoutEvents.append(event); tell { delegate in delegate.workoutBuilderDidCollectEvent(self) } } }
+  func began(_ activity: HKWorkoutActivity) { workoutActivities.append(activity); tell { delegate in delegate.workoutBuilder(self, didBegin: activity) } }
+  func ended(_ activity: HKWorkoutActivity) { if !workoutActivities.contains(activity) { workoutActivities.append(activity) }; tell { delegate in delegate.workoutBuilder(self, didEnd: activity) } }
   func watch() {
     last = Date(); guard timer == nil, startDate != nil, endDate == nil else { return }
     let new = DispatchSource.makeTimerSource(queue: queue); new.schedule(deadline: .now() + 1, repeating: 1)

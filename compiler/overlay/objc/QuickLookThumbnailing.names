@@ -1,0 +1,27 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+QLThumbnailError = QLThumbnailError.Code
+QLThumbnailGenerator
+ cancel(_:) cancelRequest:
+ generateBestRepresentation(for:completion:) generateBestRepresentationForRequest:completionHandler:
+ generateRepresentations(for:update:) generateRepresentationsForRequest:updateHandler:
+ saveBestRepresentation(for:to:as:completion:) saveBestRepresentationForRequest:toFileAtURL:asContentType:completionHandler:
+ saveBestRepresentation(for:to:contentType:completion:) saveBestRepresentationForRequest:toFileAtURL:withContentType:completionHandler:
+ shared sharedGenerator
+QLThumbnailGenerationRequest = QLThumbnailGenerator.Request
+ init(fileAt:size:scale:representationTypes:) initWithFileAtURL:size:scale:representationTypes:
+QLThumbnailGenerationRequestRepresentationTypes = QLThumbnailGenerator.Request.RepresentationTypes
+ all QLThumbnailGenerationRequestRepresentationTypeAll
+ icon QLThumbnailGenerationRequestRepresentationTypeIcon
+ lowQualityThumbnail QLThumbnailGenerationRequestRepresentationTypeLowQualityThumbnail
+ thumbnail QLThumbnailGenerationRequestRepresentationTypeThumbnail
+QLThumbnailProvider
+ provideThumbnail(for:_:) provideThumbnailForFileRequest:completionHandler:
+QLThumbnailReply
+ init(contextSize:currentContextDrawing:) replyWithContextSize:currentContextDrawingBlock:
+ init(contextSize:drawing:) replyWithContextSize:drawingBlock:
+ init(imageFileURL:) replyWithImageFileURL:
+QLThumbnailRepresentation
+ cgImage CGImage
+ nsImage NSImage
+ uiImage UIImage
+QLThumbnailRepresentationType = QLThumbnailRepresentation.RepresentationType

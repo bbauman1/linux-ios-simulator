@@ -1,0 +1,21 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+SNAudioFileAnalyzer
+ add(_:withObserver:) addRequest:withObserver:error:
+ analyze(completionHandler:) analyzeWithCompletionHandler:
+ init(url:) initWithURL:error:
+ remove(_:) removeRequest:
+SNAudioStreamAnalyzer
+ add(_:withObserver:) addRequest:withObserver:error:
+ analyze(_:atAudioFramePosition:) analyzeAudioBuffer:atAudioFramePosition:
+ init(format:) initWithFormat:
+ remove(_:) removeRequest:
+SNClassificationResult
+ classification(forIdentifier:) classificationForIdentifier:
+SNClassifySoundRequest
+ init(classifierIdentifier:) initWithClassifierIdentifier:error:
+ init(mlModel:) initWithMLModel:error:
+SNErrorCode = SNError.Code
+SNResultsObserving
+ request(_:didFailWithError:) request:didFailWithError:
+ request(_:didProduce:) request:didProduceResult:
+ requestDidComplete(_:) requestDidComplete:

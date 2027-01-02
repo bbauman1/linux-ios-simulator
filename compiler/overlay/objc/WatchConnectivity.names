@@ -1,0 +1,36 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+WCErrorCode = WCError.Code
+WCSession
+ activate() activateSession
+ isCompanionAppInstalled companionAppInstalled
+ isComplicationEnabled complicationEnabled
+ isPaired paired
+ isReachable reachable
+ isWatchAppInstalled watchAppInstalled
+ sendMessage(_:replyHandler:errorHandler:) sendMessage:replyHandler:errorHandler:
+ sendMessageData(_:replyHandler:errorHandler:) sendMessageData:replyHandler:errorHandler:
+ transferCurrentComplicationUserInfo(_:) transferCurrentComplicationUserInfo:
+ transferFile(_:metadata:) transferFile:metadata:
+ transferUserInfo(_:) transferUserInfo:
+ updateApplicationContext(_:) updateApplicationContext:error:
+WCSessionDelegate
+ session(_:activationDidCompleteWith:error:) session:activationDidCompleteWithState:error:
+ session(_:didFinish:error:)#WCSessionFileTransfer session:didFinishFileTransfer:error:
+ session(_:didFinish:error:)#WCSessionUserInfoTransfer session:didFinishUserInfoTransfer:error:
+ session(_:didReceive:) session:didReceiveFile:
+ session(_:didReceiveApplicationContext:) session:didReceiveApplicationContext:
+ session(_:didReceiveMessage:) session:didReceiveMessage:
+ session(_:didReceiveMessage:replyHandler:) session:didReceiveMessage:replyHandler:
+ session(_:didReceiveMessageData:) session:didReceiveMessageData:
+ session(_:didReceiveMessageData:replyHandler:) session:didReceiveMessageData:replyHandler:
+ session(_:didReceiveUserInfo:) session:didReceiveUserInfo:
+ sessionCompanionAppInstalledDidChange(_:) sessionCompanionAppInstalledDidChange:
+ sessionDidBecomeInactive(_:) sessionDidBecomeInactive:
+ sessionDidDeactivate(_:) sessionDidDeactivate:
+ sessionReachabilityDidChange(_:) sessionReachabilityDidChange:
+ sessionWatchStateDidChange(_:) sessionWatchStateDidChange:
+WCSessionFileTransfer
+ isTransferring transferring
+WCSessionUserInfoTransfer
+ isCurrentComplicationInfo currentComplicationInfo
+ isTransferring transferring

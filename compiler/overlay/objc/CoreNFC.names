@@ -1,0 +1,137 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+-NFCTagReaderSessionDelegate
+NFCFeliCaEncryptionId
+ aes EncryptionIdAES
+ aes_des EncryptionIdAES_DES
+NFCFeliCaTag
+ polling(systemCode:requestCode:timeSlot:completionHandler:) pollingWithSystemCode:requestCode:timeSlot:completionHandler:
+ readWithoutEncryption(serviceCodeList:blockList:completionHandler:) readWithoutEncryptionWithServiceCodeList:blockList:completionHandler:
+ requestResponse(completionHandler:) requestResponseWithCompletionHandler:
+ requestService(nodeCodeList:completionHandler:) requestServiceWithNodeCodeList:completionHandler:
+ requestServiceV2(nodeCodeList:completionHandler:) requestServiceV2WithNodeCodeList:completionHandler:
+ requestSpecificationVersion(completionHandler:) requestSpecificationVersionWithCompletionHandler:
+ requestSystemCode(completionHandler:) requestSystemCodeWithCompletionHandler:
+ resetMode(completionHandler:) resetModeWithCompletionHandler:
+ sendFeliCaCommand(commandPacket:completionHandler:) sendFeliCaCommandPacket:completionHandler:
+ writeWithoutEncryption(serviceCodeList:blockList:blockData:completionHandler:) writeWithoutEncryptionWithServiceCodeList:blockList:blockData:completionHandler:
+NFCISO15693CustomCommandConfiguration
+ init(manufacturerCode:customCommandCode:requestParameters:) initWithManufacturerCode:customCommandCode:requestParameters:
+ init(manufacturerCode:customCommandCode:requestParameters:maximumRetries:retryInterval:) initWithManufacturerCode:customCommandCode:requestParameters:maximumRetries:retryInterval:
+NFCISO15693ReadMultipleBlocksConfiguration
+ init(range:chunkSize:) initWithRange:chunkSize:
+ init(range:chunkSize:maximumRetries:retryInterval:) initWithRange:chunkSize:maximumRetries:retryInterval:
+NFCISO15693Tag
+ customCommand(requestFlags:customCommandCode:customRequestParameters:completionHandler:) customCommandWithRequestFlag:customCommandCode:customRequestParameters:completionHandler:
+ extendedLockBlock(requestFlags:blockNumber:completionHandler:) extendedLockBlockWithRequestFlags:blockNumber:completionHandler:
+ extendedReadMultipleBlocks(requestFlags:blockRange:completionHandler:) extendedReadMultipleBlocksWithRequestFlags:blockRange:completionHandler:
+ extendedReadSingleBlock(requestFlags:blockNumber:completionHandler:) extendedReadSingleBlockWithRequestFlags:blockNumber:completionHandler:
+ extendedWriteSingleBlock(requestFlags:blockNumber:dataBlock:completionHandler:) extendedWriteSingleBlockWithRequestFlags:blockNumber:dataBlock:completionHandler:
+ getMultipleBlockSecurityStatus(requestFlags:blockRange:completionHandler:) getMultipleBlockSecurityStatusWithRequestFlag:blockRange:completionHandler:
+ getSystemInfo(requestFlags:completionHandler:) getSystemInfoWithRequestFlag:completionHandler:
+ lockAFI(requestFlags:completionHandler:) lockAFIWithRequestFlag:completionHandler:
+ lockBlock(requestFlags:blockNumber:completionHandler:) lockBlockWithRequestFlags:blockNumber:completionHandler:
+ lockDFSID(requestFlags:completionHandler:) lockDFSIDWithRequestFlag:completionHandler:
+ lockDSFID(requestFlags:completionHandler:) lockDSFIDWithRequestFlag:completionHandler:
+ readMultipleBlock(readConfiguration:completionHandler:) readMultipleBlocksWithConfiguration:completionHandler:
+ readMultipleBlocks(requestFlags:blockRange:completionHandler:) readMultipleBlocksWithRequestFlags:blockRange:completionHandler:
+ readSingleBlock(requestFlags:blockNumber:completionHandler:) readSingleBlockWithRequestFlags:blockNumber:completionHandler:
+ resetToReady(requestFlags:completionHandler:) resetToReadyWithRequestFlags:completionHandler:
+ select(requestFlags:completionHandler:) selectWithRequestFlags:completionHandler:
+ sendCustomCommand(commandConfiguration:completionHandler:) sendCustomCommandWithConfiguration:completionHandler:
+ stayQuiet(completionHandler:) stayQuietWithCompletionHandler:
+ writeAFI(requestFlags:afi:completionHandler:) writeAFIWithRequestFlag:afi:completionHandler:
+ writeDSFID(requestFlags:dsfid:completionHandler:) writeDSFIDWithRequestFlag:dsfid:completionHandler:
+ writeMultipleBlocks(requestFlags:blockRange:dataBlocks:completionHandler:) writeMultipleBlocksWithRequestFlags:blockRange:dataBlocks:completionHandler:
+ writeSingleBlock(requestFlags:blockNumber:dataBlock:completionHandler:) writeSingleBlockWithRequestFlags:blockNumber:dataBlock:completionHandler:
+NFCISO7816APDU
+ init(data:) initWithData:
+ init(instructionClass:instructionCode:p1Parameter:p2Parameter:data:expectedResponseLength:) initWithInstructionClass:instructionCode:p1Parameter:p2Parameter:data:expectedResponseLength:
+NFCISO7816Tag
+ sendCommand(apdu:completionHandler:) sendCommandAPDU:completionHandler:
+NFCMiFareFamily
+ desfire NFCMiFareDESFire
+ plus NFCMiFarePlus
+ ultralight NFCMiFareUltralight
+ unknown NFCMiFareUnknown
+NFCMiFareTag
+ sendMiFareCommand(commandPacket:completionHandler:) sendMiFareCommand:completionHandler:
+ sendMiFareISO7816Command(_:completionHandler:) sendMiFareISO7816Command:completionHandler:
+NFCNDEFMessage
+ init(data:) ndefMessageWithData:
+ init(records:) initWithNDEFRecords:
+NFCNDEFPayload
+ init(format:type:identifier:payload:) initWithFormat:type:identifier:payload:
+ init(format:type:identifier:payload:chunkSize:) initWithFormat:type:identifier:payload:chunkSize:
+ wellKnowTypeTextPayload(string:locale:) wellKnowTypeTextPayloadWithString:locale:
+ wellKnownTypeTextPayload(string:locale:) wellKnownTypeTextPayloadWithString:locale:
+ wellKnownTypeURIPayload(string:) wellKnownTypeURIPayloadWithString:
+ wellKnownTypeURIPayload(url:) wellKnownTypeURIPayloadWithURL:
+NFCNDEFReaderSession
+ connect(to:completionHandler:) connectToTag:completionHandler:
+ init(delegate:queue:invalidateAfterFirstRead:) initWithDelegate:queue:invalidateAfterFirstRead:
+NFCNDEFReaderSessionDelegate
+ readerSession(_:didDetect:) readerSession:didDetectTags:
+ readerSession(_:didDetectNDEFs:) readerSession:didDetectNDEFs:
+ readerSession(_:didInvalidateWithError:) readerSession:didInvalidateWithError:
+ readerSessionDidBecomeActive(_:) readerSessionDidBecomeActive:
+NFCNDEFTag
+ isAvailable available
+ queryNDEFStatus(completionHandler:) queryNDEFStatusWithCompletionHandler:
+ readNDEF(completionHandler:) readNDEFWithCompletionHandler:
+ writeLock(completionHandler:) writeLockWithCompletionHandler:
+ writeNDEF(_:completionHandler:) writeNDEF:completionHandler:
+NFCReaderError = NFCReaderError.Code
+ ndefReaderSessionErrorTagNotWritable NFCNdefReaderSessionErrorTagNotWritable
+ ndefReaderSessionErrorTagSizeTooSmall NFCNdefReaderSessionErrorTagSizeTooSmall
+ ndefReaderSessionErrorTagUpdateFailure NFCNdefReaderSessionErrorTagUpdateFailure
+ ndefReaderSessionErrorZeroLengthMessage NFCNdefReaderSessionErrorZeroLengthMessage
+ paymentTagReaderSessionErrorLocationAuthorizationDenied NFCPaymentTagReaderSessionErrorLocationAuthorizationDenied
+ paymentTagReaderSessionErrorLocationServiceRestricted NFCPaymentTagReaderSessionErrorLocationServiceRestricted
+ paymentTagReaderSessionErrorOnDeviceLocationUnavailable NFCPaymentTagReaderSessionErrorOnDeviceLocationUnavailable
+ readerErrorAccessNotAccepted NFCReaderErrorAccessNotAccepted
+ readerErrorIneligible NFCReaderErrorIneligible
+ readerErrorInvalidParameter NFCReaderErrorInvalidParameter
+ readerErrorInvalidParameterLength NFCReaderErrorInvalidParameterLength
+ readerErrorParameterOutOfBound NFCReaderErrorParameterOutOfBound
+ readerErrorRadioDisabled NFCReaderErrorRadioDisabled
+ readerErrorSecurityViolation NFCReaderErrorSecurityViolation
+ readerErrorUnsupportedFeature NFCReaderErrorUnsupportedFeature
+ readerSessionInvalidationErrorFirstNDEFTagRead NFCReaderSessionInvalidationErrorFirstNDEFTagRead
+ readerSessionInvalidationErrorSessionTerminatedUnexpectedly NFCReaderSessionInvalidationErrorSessionTerminatedUnexpectedly
+ readerSessionInvalidationErrorSessionTimeout NFCReaderSessionInvalidationErrorSessionTimeout
+ readerSessionInvalidationErrorSystemIsBusy NFCReaderSessionInvalidationErrorSystemIsBusy
+ readerSessionInvalidationErrorUserCanceled NFCReaderSessionInvalidationErrorUserCanceled
+ readerTransceiveErrorPacketTooLong NFCReaderTransceiveErrorPacketTooLong
+ readerTransceiveErrorRetryExceeded NFCReaderTransceiveErrorRetryExceeded
+ readerTransceiveErrorSessionInvalidated NFCReaderTransceiveErrorSessionInvalidated
+ readerTransceiveErrorTagConnectionLost NFCReaderTransceiveErrorTagConnectionLost
+ readerTransceiveErrorTagNotConnected NFCReaderTransceiveErrorTagNotConnected
+ readerTransceiveErrorTagResponseError NFCReaderTransceiveErrorTagResponseError
+ tagCommandConfigurationErrorInvalidParameters NFCTagCommandConfigurationErrorInvalidParameters
+NFCReaderSession = NFCReaderSessionProtocol
+ begin() beginSession
+ invalidate() invalidateSession
+ invalidate(errorMessage:) invalidateSessionWithErrorMessage:
+ isReady ready
+NFCTagReaderSession
+ init(configuration:delegate:queue:) initWithConfiguration:delegate:queue:
+ restartPolling(with:) restartPollingWithConfiguration:
+NFCPollingOption = NFCTagReaderSession.PollingOption
+ iso14443 NFCPollingISO14443
+ iso15693 NFCPollingISO15693
+ iso18092 NFCPollingISO18092
+ pace NFCPollingPACE
+NFCTypeNameFormat
+ nfcExternal NFCTypeNameFormatNFCExternal
+ nfcWellKnown NFCTypeNameFormatNFCWellKnown
+NFCVASCommandConfiguration
+ init(vasMode:passTypeIdentifier:url:) initWithVASMode:passTypeIdentifier:url:
+NFCVASMode = NFCVASCommandConfiguration.Mode
+ urlOnly NFCVASModeURLOnly
+NFCVASReaderSession
+ init(vasCommandConfigurations:delegate:queue:) initWithVASCommandConfigurations:delegate:queue:
+NFCVASReaderSessionDelegate
+ readerSession(_:didInvalidateWithError:) readerSession:didInvalidateWithError:
+ readerSession(_:didReceive:) readerSession:didReceiveVASResponses:
+ readerSessionDidBecomeActive(_:) readerSessionDidBecomeActive:
+NFCVASErrorCode = NFCVASResponse.ErrorCode

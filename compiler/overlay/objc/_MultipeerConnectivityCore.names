@@ -1,0 +1,58 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+MCAdvertiserAssistant
+ init(serviceType:discoveryInfo:session:) initWithServiceType:discoveryInfo:session:
+MCAdvertiserAssistantDelegate
+ advertiserAssistantDidDismissInvitation(_:) advertiserAssistantDidDismissInvitation:
+ advertiserAssistantWillPresentInvitation(_:) advertiserAssistantWillPresentInvitation:
+MCBrowserViewController
+ init(browser:session:) initWithBrowser:session:
+ init(serviceType:session:) initWithServiceType:session:
+MCBrowserViewControllerDelegate
+ browserViewController(_:shouldPresentNearbyPeer:withDiscoveryInfo:) browserViewController:shouldPresentNearbyPeer:withDiscoveryInfo:
+ browserViewControllerDidFinish(_:) browserViewControllerDidFinish:
+ browserViewControllerWasCancelled(_:) browserViewControllerWasCancelled:
+MCEncryptionPreference
+ none MCEncryptionNone
+ optional MCEncryptionOptional
+ required MCEncryptionRequired
+MCErrorCode = MCError.Code
+ cancelled MCErrorCancelled
+ invalidParameter MCErrorInvalidParameter
+ notConnected MCErrorNotConnected
+ timedOut MCErrorTimedOut
+ unavailable MCErrorUnavailable
+ unknown MCErrorUnknown
+ unsupported MCErrorUnsupported
+MCNearbyServiceAdvertiser
+ init(peer:discoveryInfo:serviceType:) initWithPeer:discoveryInfo:serviceType:
+MCNearbyServiceAdvertiserDelegate
+ advertiser(_:didNotStartAdvertisingPeer:) advertiser:didNotStartAdvertisingPeer:
+ advertiser(_:didReceiveInvitationFromPeer:withContext:invitationHandler:) advertiser:didReceiveInvitationFromPeer:withContext:invitationHandler:
+MCNearbyServiceBrowser
+ init(peer:serviceType:) initWithPeer:serviceType:
+ invitePeer(_:to:withContext:timeout:) invitePeer:toSession:withContext:timeout:
+MCNearbyServiceBrowserDelegate
+ browser(_:didNotStartBrowsingForPeers:) browser:didNotStartBrowsingForPeers:
+ browser(_:foundPeer:withDiscoveryInfo:) browser:foundPeer:withDiscoveryInfo:
+ browser(_:lostPeer:) browser:lostPeer:
+MCPeerID
+ init(displayName:) initWithDisplayName:
+MCSession
+ cancelConnectPeer(_:) cancelConnectPeer:
+ connectPeer(_:withNearbyConnectionData:) connectPeer:withNearbyConnectionData:
+ init(peer:) initWithPeer:
+ init(peer:securityIdentity:encryptionPreference:) initWithPeer:securityIdentity:encryptionPreference:
+ nearbyConnectionData(forPeer:withCompletionHandler:) nearbyConnectionDataForPeer:withCompletionHandler:
+ send(_:toPeers:with:) sendData:toPeers:withMode:error:
+ sendResource(at:withName:toPeer:withCompletionHandler:) sendResourceAtURL:withName:toPeer:withCompletionHandler:
+ startStream(withName:toPeer:) startStreamWithName:toPeer:error:
+MCSessionDelegate
+ session(_:didFinishReceivingResourceWithName:fromPeer:at:withError:) session:didFinishReceivingResourceWithName:fromPeer:atURL:withError:
+ session(_:didReceive:fromPeer:) session:didReceiveData:fromPeer:
+ session(_:didReceive:withName:fromPeer:) session:didReceiveStream:withName:fromPeer:
+ session(_:didReceiveCertificate:fromPeer:certificateHandler:) session:didReceiveCertificate:fromPeer:certificateHandler:
+ session(_:didStartReceivingResourceWithName:fromPeer:with:) session:didStartReceivingResourceWithName:fromPeer:withProgress:
+ session(_:peer:didChange:) session:peer:didChangeState:
+MCSessionSendDataMode
+ reliable MCSessionSendDataReliable
+ unreliable MCSessionSendDataUnreliable

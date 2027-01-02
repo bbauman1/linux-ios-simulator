@@ -1,0 +1,5 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+ATTrackingManager
+ requestTrackingAuthorization(completionHandler:) requestTrackingAuthorizationWithCompletionHandler:
+ requestTrackingAuthorization(preferExpandedInterface:additionalInformationAction:completionHandler:) requestTrackingAuthorizationPreferringExpandedInterface:additionalInformationAction:completionHandler:
+ATTrackingManagerAuthorizationStatus = ATTrackingManager.AuthorizationStatus

@@ -1,0 +1,19 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+CNContactPicker
+ showRelative(to:of:preferredEdge:) showRelativeToRect:ofView:preferredEdge:
+CNContactPickerDelegate
+ contactPicker(_:didSelect:)#CNContact contactPicker:didSelectContact:
+ contactPicker(_:didSelect:)#CNContactProperty contactPicker:didSelectContactProperty:
+ contactPicker(_:didSelect:)#[CNContact] contactPicker:didSelectContacts:
+ contactPicker(_:didSelectContactProperties:) contactPicker:didSelectContactProperties:
+ contactPickerDidCancel(_:) contactPickerDidCancel:
+ contactPickerDidClose(_:) contactPickerDidClose:
+ contactPickerWillClose(_:) contactPickerWillClose:
+CNContactViewController
+ highlightProperty(withKey:identifier:) highlightPropertyWithKey:identifier:
+ init(for:) viewControllerForContact:
+ init(forNewContact:) viewControllerForNewContact:
+ init(forUnknownContact:) viewControllerForUnknownContact:
+CNContactViewControllerDelegate
+ contactViewController(_:didCompleteWith:) contactViewController:didCompleteWithContact:
+ contactViewController(_:shouldPerformDefaultActionFor:) contactViewController:shouldPerformDefaultActionForContactProperty:

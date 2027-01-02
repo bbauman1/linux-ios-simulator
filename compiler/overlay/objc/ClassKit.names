@@ -1,0 +1,41 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+CLSActivity
+ addAdditionalActivityItem(_:) addAdditionalActivityItem:
+ addProgressRange(fromStart:toEnd:) addProgressRangeFromStart:toEnd:
+ isStarted started
+CLSBinaryItem
+ init(identifier:title:type:) initWithIdentifier:title:type:
+CLSContext
+ addChildContext(_:) addChildContext:
+ addNavigationChildContext(_:) addNavigationChildContext:
+ addProgressReportingCapabilities(_:) addProgressReportingCapabilities:
+ descendant(matchingIdentifierPath:completion:) descendantMatchingIdentifierPath:completion:
+ init(type:identifier:title:) initWithType:identifier:title:
+ isActive active
+ isAssignable assignable
+ removeNavigationChildContext(_:) removeNavigationChildContext:
+ setType(_:) setType:
+CLSContextProvider
+ updateDescendants(of:completion:) updateDescendantsOfContext:completion:
+CLSDataStore
+ checkIsAssignedDocument(_:completion:) checkIsAssignedDocument:completion:
+ completeAllAssignedActivities(matching:) completeAllAssignedActivitiesMatching:
+ contexts(matching:completion:) contextsMatchingPredicate:completion:
+ contexts(matchingIdentifierPath:completion:) contextsMatchingIdentifierPath:completion:
+ fetchActivity(for:completion:) fetchActivityForURL:completion:
+ remove(_:) removeContext:
+ save(completion:) saveWithCompletion:
+CLSDataStoreDelegate
+ createContext(forIdentifier:parentContext:parentIdentifierPath:) createContextForIdentifier:parentContext:parentIdentifierPath:
+CLSErrorCode = CLSError.Code
+CLSErrorUserInfoKey
+ objectKey CLSErrorObjectKey
+ successfulObjectsKey CLSErrorSuccessfulObjectsKey
+ underlyingErrorsKey CLSErrorUnderlyingErrorsKey
+CLSProgressReportingCapability
+ init(kind:details:) initWithKind:details:
+CLSProgressReportingCapabilityKind = CLSProgressReportingCapability.Kind
+CLSQuantityItem
+ init(identifier:title:) initWithIdentifier:title:
+CLSScoreItem
+ init(identifier:title:score:maxScore:) initWithIdentifier:title:score:maxScore:

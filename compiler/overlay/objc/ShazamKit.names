@@ -1,0 +1,41 @@
+# The names that Objective-C has for what Swift calls by another one, from Apple's public documentation (the two languages of each page).
+SHCustomCatalog
+ add(from:) addCustomCatalogFromURL:error:
+ addReferenceSignature(_:representing:) addReferenceSignature:representingMediaItems:error:
+ init(dataRepresentation:) initWithDataRepresentation:error:
+ write(to:) writeToURL:error:
+SHErrorCode = SHError.Code
+SHMediaItem
+ fetch(shazamID:completionHandler:) fetchMediaItemWithShazamID:completionHandler:
+ subscript(_:) objectForKeyedSubscript:
+SHMediaItemProperty
+ ISRC SHMediaItemISRC
+ appleMusicID SHMediaItemAppleMusicID
+ appleMusicURL SHMediaItemAppleMusicURL
+ artist SHMediaItemArtist
+ artworkURL SHMediaItemArtworkURL
+ confidence SHMediaItemConfidence
+ creationDate SHMediaItemCreationDate
+ explicitContent SHMediaItemExplicitContent
+ frequencySkew SHMediaItemFrequencySkew
+ genres SHMediaItemGenres
+ matchOffset SHMediaItemMatchOffset
+ shazamID SHMediaItemShazamID
+ subtitle SHMediaItemSubtitle
+ title SHMediaItemTitle
+ videoURL SHMediaItemVideoURL
+ webURL SHMediaItemWebURL
+SHMediaLibrary
+ add(_:completionHandler:) addMediaItems:completionHandler:
+SHSession
+ init(catalog:) initWithCatalog:
+ match(_:) matchSignature:
+ matchStreamingBuffer(_:at:) matchStreamingBuffer:atTime:
+SHSessionDelegate
+ session(_:didFind:) session:didFindMatch:
+ session(_:didNotFindMatchFor:error:) session:didNotFindMatchForSignature:error:
+SHSignature
+ init(dataRepresentation:) initWithDataRepresentation:error:
+SHSignatureGenerator
+ append(_:at:) appendBuffer:atTime:error:
+ generateSignature(from:completionHandler:) generateSignatureFromAsset:completionHandler:

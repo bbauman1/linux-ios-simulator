@@ -16,10 +16,15 @@ public enum EKCalendarChooserDisplayStyle: Int, Sendable { case allCalendars, wr
 extension EKEventEditViewDelegate {
   public func eventEditViewControllerDefaultCalendar(forNewEvents controller: EKEventEditViewController) -> EKCalendar { controller.eventStore?.defaultCalendarForNewEvents ?? EKCalendar(for: .event, eventStore: controller.eventStore ?? EKEventStore()) }
 }
-@preconcurrency @MainActor @objc public protocol EKCalendarChooserDelegate: NSObjectProtocol {
-  @objc optional func calendarChooserSelectionDidChange(_ calendarChooser: EKCalendarChooser)
-  @objc optional func calendarChooserDidFinish(_ calendarChooser: EKCalendarChooser)
-  @objc optional func calendarChooserDidCancel(_ calendarChooser: EKCalendarChooser)
+@preconcurrency @MainActor public protocol EKCalendarChooserDelegate: NSObjectProtocol {
+  func calendarChooserSelectionDidChange(_ calendarChooser: EKCalendarChooser)
+  func calendarChooserDidFinish(_ calendarChooser: EKCalendarChooser)
+  func calendarChooserDidCancel(_ calendarChooser: EKCalendarChooser)
+}
+extension EKCalendarChooserDelegate {
+  public func calendarChooserSelectionDidChange(_ calendarChooser: EKCalendarChooser) {}
+  public func calendarChooserDidFinish(_ calendarChooser: EKCalendarChooser) {}
+  public func calendarChooserDidCancel(_ calendarChooser: EKCalendarChooser) {}
 }
 
 // MARK: Words
@@ -254,8 +259,8 @@ private func dot(_ calendar: EKCalendar?) -> UIImage? {
   deinit { if let watching { NotificationCenter.default.removeObserver(watching) } }
   private func load() { all = store.calendars(for: type).filter { !writable || $0.allowsContentModifications } }
   private func buttons() {
-    navigationItem.rightBarButtonItem = showsDoneButton ? UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak self] _ in if let self { delegate?.calendarChooserDidFinish?(self) } }) : nil
-    navigationItem.leftBarButtonItem = showsCancelButton ? UIBarButtonItem(systemItem: .cancel, primaryAction: UIAction { [weak self] _ in if let self { delegate?.calendarChooserDidCancel?(self) } }) : nil
+    navigationItem.rightBarButtonItem = showsDoneButton ? UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak self] _ in if let self { delegate?.calendarChooserDidFinish(self) } }) : nil
+    navigationItem.leftBarButtonItem = showsCancelButton ? UIBarButtonItem(systemItem: .cancel, primaryAction: UIAction { [weak self] _ in if let self { delegate?.calendarChooserDidCancel(self) } }) : nil
   }
   open override func viewDidLoad() { super.viewDidLoad(); view.backgroundColor = .systemGroupedBackground; table.dataSource = self; table.delegate = self; view.addSubview(table) }
   open override func viewDidLayoutSubviews() { super.viewDidLayoutSubviews(); table.frame = view.bounds }
@@ -267,7 +272,7 @@ private func dot(_ calendar: EKCalendar?) -> UIImage? {
   open func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
     let id = all[indexPath.row].calendarIdentifier; tableView.deselectRow(at: indexPath, animated: true)
     if selectionStyle == .single { guard chosen != [id] else { return }; chosen = [id] } else if chosen.remove(id) == nil { chosen.insert(id) }
-    tableView.reloadData(); delegate?.calendarChooserSelectionDidChange?(self)
+    tableView.reloadData(); delegate?.calendarChooserSelectionDidChange(self)
   }
 }
 public func EventKitUIBundle() -> Bundle! { Bundle(for: EKEventEditViewController.self) }

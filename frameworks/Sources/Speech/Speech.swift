@@ -115,7 +115,7 @@ open class SFSpeechRecognizer: NSObject, @unchecked Sendable {
     made = SFSpeechRecognitionTask(request, queue) { [weak delegate] result, error in
       guard let delegate, let made else { return }
       if first, result != nil { first = false; delegate.speechRecognitionDidDetectSpeech(made) }
-      if let result, !result.isFinal { return delegate.speechRecognitionTask(made, didHypothesizeTranscription: result.bestTranscription) }
+      if let result, !result.isFinal { delegate.speechRecognitionTask(made, didHypothesizeTranscription: result.bestTranscription); return }
       if let result { delegate.speechRecognitionTaskFinishedReadingAudio(made); delegate.speechRecognitionTask(made, didFinishRecognition: result) }
       if (error as NSError?)?.code == 301 { delegate.speechRecognitionTaskWasCancelled(made) }
       delegate.speechRecognitionTask(made, didFinishSuccessfully: result != nil)
