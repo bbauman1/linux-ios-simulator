@@ -121,7 +121,9 @@
    "title": "SDWebImage builds again with the Objective-C compiler, and fixes from more map apps",
    "body": "Apps with Objective-C that use SDWebImage build again, and fixes from trying more map apps.\n\n**SDWebImage.** Since Core Image is shared between Swift and Objective-C, `CIColor` had no `initWithColor:`, and its `red`, `green` and `blue` were called `redColor` and so on. `UIImage+Transform.m`, which stopped the build, compiles again.\n\n**Maps**\n- Marks in a `ForEach` can be chosen by their id when it has the type of the map's selection, also in a `MapSelection`.\n- MapKit's names from Swift 4 (`add(_:)`, `MKLocalSearchRequest`, `MKMapRectWorld` and others).\n- `SIM_NETWORK=none` no longer switches off map files that are on the machine.\n\n**Other frameworks**\n- CryptoTokenKit reads and writes BER, simple and compact records. Core NFC's `sendCommand(apdu:)` returns data and status words.\n- CloudKit queries and cursors can be archived, and zone notifications name their database. Photos has all error names and `renderedContentURL(for:)`.\n- `UIWindowScene.ActivationRequestOptions.placement` with the standard and prominent placements.\n- `import class CoreData.NSManagedObject` and the like work next to SwiftUI.\n\n**Builds.** When an app's own build script uses a tool that isn't installed, the summary names the tool.\n\nChecked on a full build joined with main of 10:25 New York time: MapKitTests, MapKitAppsTests, MapCardTests, MapSearchKitTests, NFCTests, LivePhotosTests, CloudKitTests, the bridge's swift4 and one-name-imports tests, and the viewer's build tests. SDWebImage's file was compiled by itself, and a small Objective-C program read the color's parts. Velik, PackageDeliverySwiftUI, WhereIWas and LooLocator build unedited; the first was not opened. Not checked: the new window placements beyond compiling.",
    "since": 1798906204.7845273,
-   "hurry": false
+   "hurry": false,
+   "ok": "8785d370ea0f51cb53afa65822545d34b1808ee0",
+   "on": "59670a41eeb661e4980c01b0f20c1081681a6dcd"
   },
   {
    "pr": 1000469,
@@ -165,23 +167,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798907518.6572702,
-  "beat": 1798907518.6572704
+  "since": 1798907529.0102541,
+  "beat": 1798907529.0102541
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "4f06bcd8",
-   "kind": "check",
-   "prs": [
-    1000466
-   ],
-   "shas": [
-    "8785d370ea0f51cb53afa65822545d34b1808ee0"
-   ],
-   "since": 1798906211.6607356,
-   "beat": 1798907440.5684545
-  },
   {
    "by": "2448340f",
    "kind": "check",
