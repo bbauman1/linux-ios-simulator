@@ -1373,7 +1373,7 @@ extension ObjectCaptureSession { public enum Feedback: Sendable {
   case outOfFieldOfView
   case overCapturing
 } }
-extension ObjectCaptureSession { public enum Tracking: Sendable {
+extension ObjectCaptureSession { public enum Tracking: Hashable, Sendable {
   case limited(reason: ObjectCaptureSession.Tracking.Reason)
   case normal
   case notAvailable

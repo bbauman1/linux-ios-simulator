@@ -360,11 +360,12 @@ The look follows iOS 18's from memory, not from pictures of Apple's simulator.
 
 ## Frameworks for things that are not here
 
-Augmented reality, HomeKit, Screen Time and others need a sensor, a service of Apple or another device. `scripts/services.txt` lists them. Their files were made from the names in Apple's public documentation, and then changed by hand where an app waits for an answer. They follow these rules:
+Augmented reality, HomeKit and others need a sensor, a service of Apple or another device. `scripts/services.txt` lists them. Their files were made from the names in Apple's public documentation, and then changed by hand where an app waits for an answer. They follow these rules:
 
 - `isSupported`, `isAvailable` and the like are false, lists are empty, and permissions are not determined.
 - A function that throws, or that ends with an error, does so with `CocoaError(.featureUnsupported)`, or with the framework's own error where an app looks for it: an `ARSession` fails with `unsupportedConfiguration`, an NFC session without `SIM_NFC` with `readerErrorUnsupportedFeature`.
 - Homes and rooms in HomeKit are kept while the app runs.
+- Screen Time: after the user's permission, the picker offers Screen Time's categories, some apps that come with a phone, and websites. What an app shields or restricts, and the activities it monitors, are kept under their names. Nothing measures use or blocks anything: reports are empty and a monitor extension isn't called.
 - VPN settings in NetworkExtension are kept in the app's folder, after asking. A connection fails as if the server didn't answer; with `SIM_VPN=connect` it goes through the states of a real one, but no traffic passes through it.
 - A few functions have nothing to give back. They stop the app and say which one it was.
 
