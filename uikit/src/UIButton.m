@@ -583,6 +583,7 @@ UIColor *SIMOffOnGlass(UIColor *tint, UITraitCollection *t) {
 - (NSString *)accessibilityLabel {
   if (super.accessibilityLabel) return super.accessibilityLabel;
   NSString *t = _configuration ? self.simTitle : self.currentAttributedTitle.string ?: self.currentTitle;
+  if (!t.length && !_configuration.subtitle.length) return SIMSpokenSymbol(_configuration.image ?: self.currentImage) ?: t;
   return _configuration.subtitle.length ? [NSString stringWithFormat:@"%@, %@", t ?: @"", _configuration.subtitle] : t;
 }
 @end

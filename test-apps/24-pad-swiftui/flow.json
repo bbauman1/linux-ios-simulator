@@ -1,6 +1,7 @@
 {
   "devices": ["ipad18", "ipad27"],
   "scenarios": [
+    { "args": ["-page", "tabs-bars"], "steps": [{ "shot": "bars-small" }, { "tapLabel": "Middle" }, { "wait": 1.2 }, { "shot": "bars-middle" }, { "tapLabel": "Picker" }, { "wait": 1.2 }, { "shot": "bars-picker" }, { "tapLabel": "Many" }, { "wait": 1.2 }, { "shot": "bars-many" }, { "tapLabel": "Search" }, { "wait": 1.2 }, { "shot": "bars-search" }] },
     {"args": ["-page", "split"], "steps": [{"shot": "split"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "split-sidebar"}, {"tapLabel": "Sent"}, {"wait": 1.2}, {"shot": "split-picked"}]},
     {"args": ["-page", "split"], "steps": [{"tapLabel": "Only detail"}, {"wait": 1.2}, {"record": "split-toggle"}, {"tapAt": [32, 46]}, {"wait": 1.5}, {"tapAt": [700, 700], "tapAt27": []}, {"wait": 1.5}, {"stopRecord": true}, {"shot": "split-closed"}]},
     {"args": ["-page", "split-balanced"], "steps": [{"shot": "balanced"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "balanced-sidebar"}]},
@@ -43,13 +44,18 @@
     {"args": ["-page", "menus"], "steps": [{"tap": "right-6"}, {"wait": 1.2}, {"shot": "menus-right-6"}]},
     {"args": ["-page", "menus"], "steps": [{"tap": "right-3"}, {"wait": 1.2}, {"shot": "menus-right-3"}]},
     {"args": ["-page", "tabs-sections"], "steps": [{"shot": "sections"}, {"tapLabel": "Toggle sidebar"}, {"wait": 1.2}, {"shot": "sections-sidebar"}, {"tapLabel": "Archive"}, {"wait": 1.2}, {"shot": "sections-archive"}, {"tapLabel": "Toggle sidebar"}, {"wait": 1.2}, {"tapLabel": "Closed"}, {"wait": 1.2}, {"shot": "sections-opened"}, {"tapLabel": "Hidden Row"}, {"wait": 1.2}, {"shot": "sections-hidden-row"}]},
-    {"args": ["-page", "tabs-many"], "steps": [{"shot": "many"}, {"swipe": [600, 46, 250, 46]}, {"wait": 1.2}, {"shot": "many-scrolled"}, {"tapLabel": "Account"}, {"wait": 1.2}, {"shot": "many-picked"}]},
+    {"args": ["-page", "tabs-many"], "steps": [{"shot": "many"}, {"swipe": [600, 46, 250, 46]}, {"wait": 1.2}, {"shot": "many-scrolled"}, {"tapLabel": "Next Page"}, {"wait": 1.2}, {"tapLabel": "Account"}, {"wait": 1.2}, {"shot": "many-picked"}]},
     {"args": ["-page", "tabs-many"], "steps": [{"tapLabel": "Next Page"}, {"wait": 1.2}, {"shot": "many-next"}, {"tapLabel": "Previous Page"}, {"wait": 1.2}, {"shot": "many-previous"}]},
     {"args": ["-page", "tabs-only-sidebar"], "steps": [{"shot": "only-sidebar"}, {"tapLabel": "Toggle sidebar"}, {"wait": 1.2}, {"shot": "only-sidebar-open"}, {"tapLabel": "Settings"}, {"wait": 1.2}, {"shot": "only-sidebar-picked"}]},
     {"args": ["-page", "navigation-view"], "steps": [{"shot": "older-one"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "older-one-sidebar"}]},
     {"args": ["-page", "navigation-view-two"], "steps": [{"shot": "older-two"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "older-two-sidebar"}, {"tapLabel": "Folder 2"}, {"wait": 1.2}, {"shot": "older-two-picked"}]},
     {"args": ["-page", "navigation-view-three"], "steps": [{"shot": "older-three"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "older-three-sidebar"}]},
     {"args": ["-page", "navigation-view-stack"], "steps": [{"shot": "older-stack"}, {"tapLabel": "Folder 2"}, {"wait": 1.2}, {"shot": "older-stack-picked"}]},
-    {"args": ["-page", "canvas"], "steps": [{"shot": "canvas"}]}
+    {"args": ["-page", "canvas"], "steps": [{"shot": "canvas"}]},
+    { "args": ["-page", "tabs-split"], "steps": [{ "shot": "tabs-split" }, { "tapAt": [32, 46], "tapAt27": [288, 108] }, { "wait": 1.2 }, { "shot": "tabs-split-toggled" }, { "tapLabel": "Home" }, { "wait": 1.2 }, { "shot": "tabs-split-home" }] },
+    { "args": ["-page", "split-links"], "steps": [{ "tapAt": [32, 46], "tapAt27": [] }, { "wait": 1.2 }, { "shot": "split-links" }, { "tapLabel": "Sent" }, { "wait": 1.2 }, { "tapAt": [32, 46], "tapAt27": [] }, { "wait": 1.2 }, { "shot": "split-links-picked" }] },
+    { "args": ["-page", "share"], "steps": [{ "tapAt": [797, 54] }, { "wait": 2 }, { "shot": "share-bar" }] },
+    { "args": ["-page", "share"], "steps": [{ "tapLabel": "Share text" }, { "wait": 2 }, { "shot": "share-text" }] },
+    { "args": ["-page", "share"], "steps": [{ "tapAt": [32, 54] }, { "wait": 1.2 }, { "tapLabel": "Share from menu" }, { "wait": 2 }, { "shot": "share-menu" }] }
   ]
 }

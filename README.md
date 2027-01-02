@@ -107,7 +107,6 @@ The install gives you the latest release, and this page describes that one.
 | `tapsim restart language=ja date="2027-01-01 09:00"` | Starts the app again in another language, or on another day. `fresh=true` deletes what it saved |
 | `tapsim set_accessibility text_size=XXL` | Changes the text size and other accessibility settings |
 | `tapsim sounds` | Lists what the app played lately |
-| `tapsim now_playing` | What the app shows on the lock screen about its sound. `command=pause`, `next` or `position value=30` press its buttons there |
 | `tapsim stop` | Stops the app |
 | `tapsim help` | Lists everything else: typing, swiping, dark mode, links, logs. `tapsim help tap` explains one command |
 

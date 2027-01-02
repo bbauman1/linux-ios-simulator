@@ -47,20 +47,20 @@ public struct Transform: Component, Hashable, Sendable, Codable, CustomStringCon
 
 final class EntityNode: SCNNode { weak var entity: Entity? }
 
-public protocol HasHierarchy: Entity {}
+@preconcurrency @MainActor public protocol HasHierarchy: Entity {}
 public protocol HasTransform: Entity {}
-public protocol HasSynchronization: Entity {}
+@preconcurrency @MainActor public protocol HasSynchronization: Entity {}
 
-open class Entity: Identifiable, Hashable, CustomDebugStringConvertible, @unchecked Sendable {
+@preconcurrency @MainActor open class Entity: Identifiable, Hashable, CustomDebugStringConvertible, @unchecked Sendable {
   let node = EntityNode()
   public required init() { node.entity = self; node.name = nil }
   public convenience init(components: [any Component]) { self.init(); self.components.set(components) }
   @_disfavoredOverload public convenience init(components: any Component...) { self.init(); self.components.set(components) }
 
   open var name = ""
-  public var id: UInt64 { UInt64(UInt(bitPattern: ObjectIdentifier(self))) }
-  public static func == (a: Entity, b: Entity) -> Bool { a === b }
-  public func hash(into h: inout Hasher) { h.combine(ObjectIdentifier(self)) }
+  nonisolated public var id: UInt64 { UInt64(UInt(bitPattern: ObjectIdentifier(self))) }
+  nonisolated public static func == (a: Entity, b: Entity) -> Bool { a === b }
+  nonisolated public func hash(into h: inout Hasher) { h.combine(ObjectIdentifier(self)) }
   open var debugDescription: String { tree("") }
   private func tree(_ indent: String) -> String { "\(indent)▿ '\(name)' : \(type(of: self))\n" + kids.map { $0.tree(indent + "  ") }.joined() }
 
@@ -272,10 +272,10 @@ public struct BillboardComponent: Component, Visible, Sendable {
   func show(on entity: Entity) { let c = SCNBillboardConstraint(); c.influenceFactor = CGFloat(blendFactor); entity.node.constraints = [c] }
   static func hide(on entity: Entity) { entity.node.constraints = nil }
 }
-public protocol HasModel: HasTransform {}
+@preconcurrency @MainActor public protocol HasModel: HasTransform {}
 extension HasModel { public var model: ModelComponent? { get { components[ModelComponent.self] } set { components[ModelComponent.self] = newValue } } }
 
-open class ModelEntity: Entity, HasModel, HasPhysics {
+@preconcurrency @MainActor open class ModelEntity: Entity, HasModel, HasPhysics {
   public required init() { super.init() }
   public convenience init(mesh: MeshResource, materials: [any Material] = []) { self.init(); model = ModelComponent(mesh: mesh, materials: materials) }
   public convenience init(mesh: MeshResource, materials: [any Material] = [], collisionShape: ShapeResource, mass: Float) { self.init(mesh: mesh, materials: materials, collisionShapes: [collisionShape], mass: mass) }
@@ -302,14 +302,14 @@ public struct AnchoringComponent: Component, Equatable, @unchecked Sendable {
   public var trackingMode: TrackingMode, physicsSimulation: PhysicsSimulation
   public init(_ target: Target, trackingMode: TrackingMode = .continuous, physicsSimulation: PhysicsSimulation = .isolated) { self.target = target; self.trackingMode = trackingMode; self.physicsSimulation = physicsSimulation }
 }
-public protocol HasAnchoring: HasTransform {}
+@preconcurrency @MainActor public protocol HasAnchoring: HasTransform {}
 extension HasAnchoring {
   public var anchoring: AnchoringComponent { get { components[AnchoringComponent.self] ?? .init(.world(transform: matrix_identity_float4x4)) } set { components[AnchoringComponent.self] = newValue } }
   public var anchorIdentifier: UUID? { if case .anchor(let id) = anchoring.target { id } else { nil } }
   public func reanchor(_ target: AnchoringComponent.Target, preservingWorldTransform keep: Bool = true) { let world = transformMatrix(relativeTo: nil); anchoring = .init(target); if case .world(let m) = target, !keep { transform.matrix = m } else if keep { setTransformMatrix(world, relativeTo: nil) } }
 }
 /// There is no camera and no sensor, as in Apple's simulator, so what waits for a plane, an image or a face stands at the origin.
-open class AnchorEntity: Entity, HasAnchoring {
+@preconcurrency @MainActor open class AnchorEntity: Entity, HasAnchoring {
   public required init() { super.init(); anchoring = .init(.world(transform: matrix_identity_float4x4)) }
   public convenience init(_ target: AnchoringComponent.Target, trackingMode: AnchoringComponent.TrackingMode = .continuous, physicsSimulation: AnchoringComponent.PhysicsSimulation = .isolated) { self.init(); anchoring = .init(target, trackingMode: trackingMode, physicsSimulation: physicsSimulation); if case .world(let m) = target { transform.matrix = m } }
   public convenience init(world m: float4x4) { self.init(.world(transform: m)) }
@@ -333,9 +333,9 @@ public struct OrthographicCameraComponent: Component, Visible, Sendable {
   func show(on entity: Entity) { let c = SCNCamera(); c.usesOrthographicProjection = true; c.orthographicScale = Double(scale); c.zNear = Double(near); c.zFar = far.isFinite ? Double(far) : 1000; c.projectionDirection = scaleDirection == .vertical ? .vertical : .horizontal; entity.node.camera = c }
   static func hide(on entity: Entity) { entity.node.camera = nil }
 }
-public protocol HasPerspectiveCamera: HasTransform {}
+@preconcurrency @MainActor public protocol HasPerspectiveCamera: HasTransform {}
 extension HasPerspectiveCamera { public var camera: PerspectiveCameraComponent { get { components[PerspectiveCameraComponent.self] ?? .init() } set { components.set(newValue) } } }
-open class PerspectiveCamera: Entity, HasPerspectiveCamera { public required init() { super.init(); camera = .init() } }
+@preconcurrency @MainActor open class PerspectiveCamera: Entity, HasPerspectiveCamera { public required init() { super.init(); camera = .init() } }
 
 /// SceneKit's lights of 1,000 are as bright as RealityKit's 2,145.7 lux.
 private func lamp(_ kind: SCNLight.LightType, _ color: UIColor, _ lux: Float) -> SCNLight { let l = SCNLight(); l.type = kind; l.color = color; l.intensity = CGFloat(lux / 2145.7078 * 1000); return l }
@@ -373,18 +373,18 @@ public struct SpotLightComponent: Component, Visible, @unchecked Sendable {
     static func hide(on entity: Entity) { entity.node.light?.castsShadow = false }
   }
 }
-public protocol HasDirectionalLight: HasTransform {}
+@preconcurrency @MainActor public protocol HasDirectionalLight: HasTransform {}
 extension HasDirectionalLight {
   public var light: DirectionalLightComponent { get { components[DirectionalLightComponent.self] ?? .init() } set { components.set(newValue) } }
   public var shadow: DirectionalLightComponent.Shadow? { get { components[DirectionalLightComponent.Shadow.self] } set { components[DirectionalLightComponent.Shadow.self] = newValue } }
 }
-public protocol HasPointLight: HasTransform {}
+@preconcurrency @MainActor public protocol HasPointLight: HasTransform {}
 extension HasPointLight { public var light: PointLightComponent { get { components[PointLightComponent.self] ?? .init() } set { components.set(newValue) } } }
-public protocol HasSpotLight: HasTransform {}
+@preconcurrency @MainActor public protocol HasSpotLight: HasTransform {}
 extension HasSpotLight {
   public var light: SpotLightComponent { get { components[SpotLightComponent.self] ?? .init() } set { components.set(newValue) } }
   public var shadow: SpotLightComponent.Shadow? { get { components[SpotLightComponent.Shadow.self] } set { components[SpotLightComponent.Shadow.self] = newValue } }
 }
-open class DirectionalLight: Entity, HasDirectionalLight { public required init() { super.init(); light = .init() } }
+@preconcurrency @MainActor open class DirectionalLight: Entity, HasDirectionalLight { public required init() { super.init(); light = .init() } }
 open class PointLight: Entity, HasPointLight { public required init() { super.init(); light = .init() } }
-open class SpotLight: Entity, HasSpotLight { public required init() { super.init(); light = .init() } }
+@preconcurrency @MainActor open class SpotLight: Entity, HasSpotLight { public required init() { super.init(); light = .init() } }

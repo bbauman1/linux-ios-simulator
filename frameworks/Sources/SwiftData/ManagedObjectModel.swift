@@ -15,7 +15,7 @@ extension EntityInfo {
 }
 extension NSManagedObjectModel {
   /// The same models for Core Data, for instance to ask whether a store fits them.
-  public static func makeManagedObjectModel(for types: [any PersistentModel.Type], mergedWith other: NSManagedObjectModel? = nil) -> NSManagedObjectModel? {
+  public static func makeManagedObjectModel(for types: [any PersistentModel.Type], mergedWith other: NSManagedObjectModel?) -> NSManagedObjectModel? {
     let infos = Schema(types).models, result = NSManagedObjectModel()
     var entities: [String: ModelEntity] = [:]
     for info in infos {

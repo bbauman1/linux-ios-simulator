@@ -40,6 +40,9 @@ for libraries that the simulator's own libraries load, and `environment`. Variab
 A scheme gives the app its arguments, environment variables and `.storekit` file, as in Xcode. It is the one that `--scheme` names,
 or else the target's own, which has the same name. Variables that are already set win, and arguments after `--` come last.
 
+The entitlements file of a target goes into the app as `archived-expanded-entitlements.xcent`, with its settings filled in. Nothing is
+checked against it: CloudKit and SwiftData look up the app's iCloud containers and app groups there.
+
 Fonts that `UIAppFonts` in Info.plist lists are loaded before the app starts. Other fonts in the app are not, as on iOS.
 
 This is not a sandbox. The app can still read and write anything that you can.
@@ -51,6 +54,8 @@ This is not a sandbox. The app can still read and write anything that you can.
 
 `simbuild test` builds the unit test targets and runs them, both XCTest and Swift Testing. `-t` chooses a target and `--filter`
 takes part of a name, such as `CartTests/testTotal`. It fails if a test fails or if nothing matches.
+The program has the variables that Xcode sets, such as `XCTestConfigurationFilePath`, and its Swift names can be looked up with `dlsym`, as
+in Apple's test bundles.
 
 The app's code and the tests go into one program, so `@testable import` works. `Bundle.main` shows the app's files, plus the tests'
 own. Each run starts with an empty home folder.
