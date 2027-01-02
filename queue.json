@@ -109,7 +109,9 @@
    "sha": "3612489beaba379cc12954f604c167b7a37420ea",
    "title": "Libraries that exist only compiled, PDF contents and older names for apps with Objective-C packages",
    "body": "Gaps found by building open source apps that use Objective-C packages, unedited.\n\n- Libraries that exist only compiled: with the Objective-C compiler they were skipped, because its toolchain file didn't name the support code. Stand-ins find the other stand-ins they need, have both halves (headers and Swift) in one module, and accept an empty header. PLCrashReporter gets a stand-in like KSCrash.\n- Core Graphics: PDF dictionaries, arrays, strings, streams and outlines.\n- Foundation: collection differences, `cancelByProducingResumeData()`, error codes of numbered errors, CFURL parts, NSDecimalNumberBehaviors as Apple has it, lists of a class's methods and properties without optionals, HTTP messages through `import Foundation`.\n- UIKit: how strongly controls hug their content, as measured on iOS 18.0 and 27.2, so page controls and the like keep their height in SwiftUI; `CIImage(image:)`; remote notification types from before iOS 8.\n- Older names: `os/base.h`, `SecTrustEvaluate`, GameKit's player in Objective-C; `strdup` and others for packages in strict C; Core Bluetooth's states in `@objc` properties; `supportsOnDeviceRecognition` can be set.\n- Storyboards with pictures of more than 10 MB inside.\n\nTests: StandInTests, NibTests, interop_foundation, interop_subclasses, objc_frameworks_tests.",
-   "since": 1798873510.8692307
+   "since": 1798873510.8692307,
+   "ok": "3612489beaba379cc12954f604c167b7a37420ea",
+   "on": "f91ecc54eeb60bc7270c703653ca0c15d23bb431"
   },
   {
    "pr": 1000345,
@@ -160,8 +162,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798874664.5422204,
-  "beat": 1798874664.5422204
+  "since": 1798874682.9726424,
+  "beat": 1798874682.9726427
  },
  "limit": 8,
  "runs": [
@@ -176,18 +178,6 @@
    ],
    "since": 1798873375.8148482,
    "beat": 1798874603.1709557
-  },
-  {
-   "by": "02e13ce1",
-   "kind": "check",
-   "prs": [
-    1000343
-   ],
-   "shas": [
-    "3612489beaba379cc12954f604c167b7a37420ea"
-   ],
-   "since": 1798873517.2968092,
-   "beat": 1798874612.17409
   },
   {
    "by": "50b9daf6",
