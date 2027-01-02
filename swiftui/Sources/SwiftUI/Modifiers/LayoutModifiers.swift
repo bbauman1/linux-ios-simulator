@@ -48,6 +48,8 @@ final class FlexibleFrameItem: UnaryItem {
         (self.width, self.height, self.alignment) = (width, height, alignment)
         super.init(base, id: id, env: env)
         traits.isSpacer = false
+        // Measured on iOS 18.0 and 27.2: what is inside the frame doesn't decide when a stack asks the frame.
+        traits.layoutPriority = 0
         if height.minimum != nil || height.ideal != nil || height.maximum != nil { (traits.top, traits.bottom) = (nil, nil) }
     }
     override func childProposal(_ p: ProposedViewSize) -> ProposedViewSize {
@@ -216,17 +218,25 @@ final class DecorationNode<Content: View, Decoration: View>: Node {
     override var children: [Node] { [content, decoration].compactMap { $0 } }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        let views: (any View, any View) = apart { let view = view as! DecorationView<Content, Decoration>; return (view.content, view.decoration) }
+        let views: (any View, any View) = apart { look(view, as: DecorationView<Content, Decoration>.self) { ($0.pointee.content, $0.pointee.decoration) } }
         content = reconcile(content, views.0, env)
-        if decoration == nil, let content { (view as! DecorationView<Content, Decoration>).prepare?(content) }
+        if decoration == nil, let content { look(view, as: DecorationView<Content, Decoration>.self) { $0.pointee.prepare }?(content) }
         decoration = reconcile(decoration, views.1, env)
+    }
+    /// Joined in the order of drawing, so a background comes before the content. Measured on iOS 18.0 and 27.2.
+    override func preference<K: PreferenceKey>(_ key: K.Type) -> K.Value? {
+        guard (view as? DecorationView<Content, Decoration>)?.isBehind == true, let behind = decoration?.preference(key) else { return super.preference(key) }
+        guard let content = content?.preference(key) else { return behind }
+        var value = behind
+        K.reduce(value: &value) { content }
+        return value
     }
     override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
-        let view = view as! DecorationView<Content, Decoration>
-        let decoration = decoration?.singleItem(alignment: view.alignment)
+        let (alignment, isBehind, ignoredEdges, layouts) = look(view, as: DecorationView<Content, Decoration>.self) { ($0.pointee.alignment, $0.pointee.isBehind, $0.pointee.ignoredEdges, $0.pointee.layouts) }
+        let decoration = decoration?.singleItem(alignment: alignment)
         return (content?.items ?? []).wrapped { [host, id, env] in
-            DecorationItem($0, id: host.itemID(id, $0.id), env: env, decoration: decoration, alignment: view.alignment, isBehind: view.isBehind, ignoredEdges: view.ignoredEdges, layouts: view.layouts)
+            DecorationItem($0, id: host.itemID(id, $0.id), env: env, decoration: decoration, alignment: alignment, isBehind: isBehind, ignoredEdges: ignoredEdges, layouts: layouts)
         }
     }
 }

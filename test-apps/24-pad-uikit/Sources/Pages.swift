@@ -15,6 +15,10 @@ import UIKit
     case "tabs-many": return manyTabs()
     case "tabs-bars": return barsInTabs()
     case "tabs-split": return splitInTabs()
+    case "tabs-accessory": return accessoryTabs(hasSidebar: false)
+    case "tabs-accessory-sidebar": return accessoryTabs(hasSidebar: true)
+    case "split-inspector": return inspectorSplit(.doubleColumn)
+    case "split-inspector-three": return inspectorSplit(.tripleColumn)
     case "sheets": return UINavigationController(rootViewController: SheetsPage())
     case "margins": return UINavigationController(rootViewController: MarginsPage())
     case "lists": return UINavigationController(rootViewController: TablePage(style: .insetGrouped))
@@ -221,7 +225,54 @@ final class SplitPage: UISplitViewController {
     return split
 }
 
+/// The column on the right, which came with iOS 26.
+@MainActor func inspectorSplit(_ style: UISplitViewController.Style) -> UISplitViewController {
+    let split = SplitPage(style: style)
+    guard #available(iOS 26.0, *) else { return split }
+    let inspector = ContentPage("Info", name: "inspector")
+    split.setViewController(UINavigationController(rootViewController: inspector), for: .inspector)
+    split.show(.inspector)
+    let page = (split.viewController(for: .secondary) as? UINavigationController)?.topViewController ?? split.viewController(for: .secondary)
+    let toggle = UIBarButtonItem(image: UIImage(systemName: "sidebar.trailing"), primaryAction: UIAction { [weak split] _ in
+        guard let split else { return }
+        if split.isShowing(.inspector) { split.hide(.inspector) } else { split.show(.inspector) }
+    })
+    toggle.accessibilityLabel = "Toggle Info"
+    page?.navigationItem.rightBarButtonItem = toggle
+    return split
+}
+
 // MARK: - Tabs
+
+/// A view of the app's own at the bottom, as players have it. It fills the room that it gets.
+@MainActor func accessoryTabs(hasSidebar: Bool) -> UITabBarController {
+    let tabs = tabs(hasSidebar: hasSidebar)
+    guard #available(iOS 26.0, *) else { return tabs }
+    let player = AccessoryView()
+    player.accessibilityIdentifier = "player"
+    tabs.bottomAccessory = UITabAccessory(contentView: player)
+    tabs.tabBarMinimizeBehavior = .onScrollDown
+    return tabs
+}
+
+final class AccessoryView: UIView {
+    private let label = UILabel()
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        label.font = .systemFont(ofSize: 13)
+        label.numberOfLines = 0
+        addSubview(label)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        label.frame = bounds.insetBy(dx: 16, dy: 2)
+        let place = convert(bounds, to: nil)
+        var kind = ""
+        if #available(iOS 26.0, *) { kind = ["none", "regular", "inline"].indices.contains(traitCollection.tabAccessoryEnvironment.rawValue) ? "environment \(traitCollection.tabAccessoryEnvironment.rawValue)" : "other" }
+        label.text = "player: \(place.width) x \(place.height) at \(place.minX), \(place.minY), \(kind)"
+    }
+}
 
 @MainActor func tabs(hasSidebar: Bool) -> UITabBarController {
     func page(_ title: String) -> UIViewController {
