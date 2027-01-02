@@ -94,15 +94,6 @@
    "hurry": false
   },
   {
-   "pr": 1000289,
-   "branch": "compiler/interop",
-   "sha": "fc36bb90288fcf1caddd640754c6579f378b017b",
-   "title": "Dates, numbers, progress, undo and sockets for the Objective-C compiler, without its self-check",
-   "body": "For apps that contain Objective-C:\n\n- The compiler no longer checks its own intermediate code, as Apple's doesn't either. The check stopped at the Composable Architecture's macro for optional fields and at async functions with typed errors.\n- A date formatter keeps an app's own words for months, days, am and pm, also after its format changes and in copies. `veryShortWeekdaySymbols` are single letters.\n- A number formatter reads the number at the start of a text and tells its range, also as a decimal.\n- `Progress` describes how far it is, until the app sets a text.\n- Undo takes up changes that an observer still held back, as Core Data's undo needs.\n- Sockets have Apple's constants, `SO_NOSIGPIPE` and `SO_NREAD` included. Text with unknown bytes can be read with a stand-in.\n- `#keyPath(AVPlayerItem.status)` and its neighbors, and `@objc` methods that answer a play or pause button, compile.\n- CloudKit's sorting by distance keeps its place, and network services are the ones that stock Swift already uses.\n\nTwo lines in AVFoundation and MapKit now name their types, because Swift 6.4 reads them differently.\n\nThe repairs in GNUstep's Foundation reach apps with the next compiler release. The others work with the published compiler too.\n\nTested with the newest compiler build: 653 language checks, 44 test apps, all framework modules.",
-   "since": 1798861841.2284708,
-   "hurry": false
-  },
-  {
    "pr": 1000291,
    "branch": "sound/gaps",
    "sha": "7d0966d23ab6ad0057ddc3a699ad1f357236144b",
@@ -140,13 +131,14 @@
   "1000222": "it conflicts with main in compiler/overlay/UIKit/UIKit.swift, swiftui/Sources/SwiftUI/Style/Color.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/Planner.swift, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
   "1000223": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Controls.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
   "1000224": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h, compiler/overlay/build-frameworks.py, compiler/overlay/make-foundation-headers.py, compiler/overlay/objc/DeviceCheck.h, compiler/tests/objc_frameworks.m, compiler/tests/swift.sh, frameworks/Sources/DeviceCheck/DeviceCheck.swift, objc-frameworks/include/Security/Security.h. Merge origin/main into your branch, commit, and run this again",
-  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000289": "setup or the test apps fail on your branch together with main at 0dd0ead. If main alone fails too, tell the thread that owns the part. The end of the output:\n01-hello-uikit: works. 0.5% of pixels differ in the middle one of 3 shots, 0.5% in the worst (initial-light)\n26-saving-swiftui: runs. No Apple screenshots to compare with\n03-contacts-swiftui: stops. Scenario 3, {\"type\":\"an\"}: The app refused \"text\": no text field has focus\n26-saving-uikit: runs. No Apple screenshots to compare with"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798862417.3249125,
-  "beat": 1798862417.3249125
+  "since": 1798862420.1096547,
+  "beat": 1798862420.1096551
  },
  "limit": 8,
  "runs": [
@@ -173,18 +165,6 @@
    ],
    "since": 1798861437.813525,
    "beat": 1798862314.3058324
-  },
-  {
-   "by": "b399d1a5",
-   "kind": "check",
-   "prs": [
-    1000289
-   ],
-   "shas": [
-    "fc36bb90288fcf1caddd640754c6579f378b017b"
-   ],
-   "since": 1798861848.2591429,
-   "beat": 1798862389.2816567
   },
   {
    "by": "7ad3111d",
