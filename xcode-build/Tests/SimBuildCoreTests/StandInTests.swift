@@ -261,6 +261,23 @@ final class StandInTests: XCTestCase {
                               "KitRun": "void KitRun(void (^work)(int), ...) {}", "KitRate": "const double KitRate = {0};", "KitCode": "NSInteger const KitCode = {0};"])
     }
 
+    /// Facebook's headers give constants a second name for Swift, on the next line.
+    func testConstantsWithSwiftNames() {
+        let header = """
+            typedef NSString *KitEvent NS_TYPED_EXTENSIBLE_ENUM;
+            FOUNDATION_EXPORT NSNotificationName const KitDidChangeNotification
+            NS_SWIFT_NAME(KitDidChange);
+            FOUNDATION_EXPORT KitEvent const KitEventOpened NS_SWIFT_NAME(KitEvent.opened);
+            FOUNDATION_EXPORT NSString *const KitKey NS_SWIFT_NAME(key);
+            FOUNDATION_EXPORT NSInteger const KitLimit NS_SWIFT_NAME(limit);
+            FOUNDATION_EXPORT void KitLog(NSString *text) NS_SWIFT_NAME(log(_:));
+            """
+        XCTAssertEqual(StandIn.withTexts(StandIn.definitions(in: header), in: header), [
+            "KitDidChangeNotification": "NSNotificationName const KitDidChangeNotification = @\"KitDidChangeNotification\";",
+            "KitEventOpened": "KitEvent const KitEventOpened = @\"KitEventOpened\";", "KitKey": "NSString *const KitKey = @\"KitKey\";",
+            "KitLimit": "NSInteger const KitLimit = {0};", "KitLog": "void KitLog(NSString *text) {}"])
+    }
+
     func testMethodsOfClassesNamedThroughMacros() {
         var methods = HeaderMethods()
         methods.read(StandIn.withoutNameMacros("""
