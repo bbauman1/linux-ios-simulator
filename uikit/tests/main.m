@@ -1768,6 +1768,19 @@ static void TestBarBeforeLayout(void) {
   };
   CHECK(shade(UIBarStyleDefault) > 150 && shade(UIBarStyleBlack) < 100, "%g %g", shade(UIBarStyleDefault), shade(UIBarStyleBlack));
 }
+static void TestScrollViewInMovedCard(void) {
+  // A text view in a card that slides in from above the screen had room for the safe area at first, and loses it on the way.
+  UIViewController *c = [UIViewController new];
+  gWindow.rootViewController = c;
+  UIView *card = [[UIView alloc] initWithFrame:CGRectMake(0, -400, 300, 300)];
+  UITextView *t = [[UITextView alloc] initWithFrame:CGRectMake(0, 100, 300, 70)];
+  [card addSubview:t]; [c.view addSubview:card];
+  SIMHostAdvance(0.05);
+  CHECK(t.adjustedContentInset.top > 0, "%g", t.adjustedContentInset.top);
+  card.center = CGPointMake(196, 426);
+  SIMHostAdvance(0.05);
+  CHECK(t.adjustedContentInset.top == 0 && t.contentOffset.y == 0, "offset %g", t.contentOffset.y);
+}
 static void TestWrappedButtons(void) {
   // A configured button in a stack grows with a title that wraps, and its texts stay inside.
   for (NSNumber *wide in @[ @900, @220 ]) {
@@ -13605,7 +13618,7 @@ int main(int argc, char **argv) {
       if (argc > 3) {  // one test alone, while working on it
         gWindow = UIApplication.sharedApplication.keyWindow ?: gWindow;
         if (!strcmp(argv[3], "title")) TestTitleMenu(dir);
-        if (!strcmp(argv[3], "narrow")) { TestNarrowTables(); TestWrappedButtons(); TestContentUnderBars(); TestBarBeforeLayout(); }
+        if (!strcmp(argv[3], "narrow")) { TestNarrowTables(); TestWrappedButtons(); TestScrollViewInMovedCard(); TestContentUnderBars(); TestBarBeforeLayout(); }
         if (!strcmp(argv[3], "hole")) TestScaledHole(dir);
         if (!strcmp(argv[3], "centers")) TestCrowdedCenters();
         if (!strcmp(argv[3], "reload")) TestReloadKeepsViews();
@@ -13663,7 +13676,7 @@ int main(int argc, char **argv) {
       TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestLinks();
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestConstraintInWeakOutlet(); TestLabelSettingsByName(); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
-    TestNarrowTables(); TestWrappedButtons(); TestContentUnderBars(); TestBarBeforeLayout();
+    TestNarrowTables(); TestWrappedButtons(); TestScrollViewInMovedCard(); TestContentUnderBars(); TestBarBeforeLayout();
     TestCommonNames();
     TestGeometryText();
     TestOwnViewsBesideLabels(); TestAnchorsInReusedRows(); TestLateAlertActions(); TestOwnBars(); TestBarButtonWithoutTarget(); TestBarHiddenByApp(); TestInsetBeforeFirstLayout(); TestTurnedCells(); TestOwnDealloc(); TestBarRegions(); TestDynamicRangeNames(); TestRestlessLayout(); TestAskedForConstraints(); TestOwnViewsInBars(); TestLabelValuesByKey(); TestSegmentWidths(); TestLayoutOrder(); TestCrowdedCenters(); TestReloadKeepsViews(); TestReleasedWindows(); TestReleasedFields(); TestDeepPage(); TestConstraintsInLayout(); TestMeasuringDuringLayout(); TestMaskLeavesTree(); TestKeptPaths(); TestSizesWhilePreparing(); TestFontMatrix(); TestWheelSettles(); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);

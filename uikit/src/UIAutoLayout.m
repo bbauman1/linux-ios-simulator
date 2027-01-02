@@ -550,6 +550,7 @@ static void Read(NSMapTable<UIView *, NSValue *> *used, BOOL margins, NSMutableA
 }
 static void LookAtInsets(UIView *v) {
   if (!v.simReads) return;
+  if ([v isKindOfClass:[UIScrollView class]]) [(UIScrollView *)v simInsetsMayHaveChanged];
   SIMLayoutState *s = v.simLayoutIfLoaded;
   BOOL changed = NO;
   if (s) for (SIMReadInsets *r in s->_read) {
