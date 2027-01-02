@@ -39,6 +39,8 @@ open class UIHostingController<Content: View>: UIViewController {
     public var sizingOptions: UIHostingControllerSizingOptions = [] {
         didSet { content.sizesContent = sizingOptions.contains(.intrinsicContentSize); content.invalidateIntrinsicContentSize() }
     }
+    /// Not public on iOS, but Lottie and Epoxy call it to have what changed in place at once.
+    public func _render(seconds: Double) { content.setNeedsLayout(); content.layoutIfNeeded() }
     open func sizeThatFits(in size: CGSize) -> CGSize { content.sizeThatFits(size) }
 
     func whenGone(_ action: (@MainActor () -> Void)?) { page.onPop = action }

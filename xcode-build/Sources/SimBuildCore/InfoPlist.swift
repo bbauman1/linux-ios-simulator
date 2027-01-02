@@ -180,3 +180,8 @@ public struct InfoPlistSpec: Codable {
         return value
     }
 }
+
+extension BuildTarget {
+    /// Whether this brings an app's widgets, Live Activities or controls.
+    public var isForWidgets: Bool { kind == .appExtension && InfoPlistSpec(target: self).isForWidgets }
+}

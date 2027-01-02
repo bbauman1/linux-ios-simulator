@@ -88,6 +88,7 @@ else
     sed -n '/^\/\/ MARK: Tokenizer/,$p' "$A/CoreFoundation/Sources.swift"
     sed -n -e '/^public struct CFBinaryHeapCompareContext/,/^nonisolated/p' -e '/^public struct CFTreeContext/,/^}/p' "$A/CoreFoundation/Collections.swift" | grep -v '^nonisolated'
     sed -n '/^\/\/ MARK: Notifications/,/^public func CFNotificationCenterGetTypeID/p' "$A/CoreFoundation/Sources.swift"
+    sed '/^import /d' "$A/CoreFoundation/DarwinSignals.swift"
   } > "$out/tmp/types/CFOnlyTypes.swift"
 fi
 for f in AppleNames AppleTexts AppleFiles UserActivity Plurals; do

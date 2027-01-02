@@ -142,7 +142,7 @@ public func AudioConverterSetProperty(_ id: AudioConverterRef, _ property: Audio
   let converter = Converter.of(id)
   switch property {
   case kAudioConverterChannelMap: converter.map = Array(UnsafeRawBufferPointer(start: data, count: Int(size)).bindMemory(to: Int32.self))
-  case kAudioConverterSampleRateConverterComplexity, kAudioConverterSampleRateConverterQuality, kAudioConverterPrimeMethod, kAudioConverterPrimeInfo, kAudioConverterCodecQuality, kAudioConverterPropertyDithering, kAudioConverterPropertyDitherBitDepth, kAudioConverterInputChannelLayout, kAudioConverterOutputChannelLayout, kAudioConverterSampleRateConverterInitialPhase, kAudioConverterPropertyBitDepthHint:
+  case kAudioConverterDecompressionMagicCookie, kAudioConverterSampleRateConverterComplexity, kAudioConverterSampleRateConverterQuality, kAudioConverterPrimeMethod, kAudioConverterPrimeInfo, kAudioConverterCodecQuality, kAudioConverterPropertyDithering, kAudioConverterPropertyDitherBitDepth, kAudioConverterInputChannelLayout, kAudioConverterOutputChannelLayout, kAudioConverterSampleRateConverterInitialPhase, kAudioConverterPropertyBitDepthHint:
     converter.settings[property] = Data(bytes: data, count: Int(size))
   default: return kAudioConverterErr_PropertyNotSupported
   }

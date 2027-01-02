@@ -136,7 +136,7 @@ async function main(): Promise<void> {
     const topic = command === "help" ? rest[0] : command;
     if (topic && Object.hasOwn(actions, topic)) console.log(actionHelp(topic));
     else if (topic === "settings") console.log(settings);
-    else if (!topic || ["actions", "run", "stop", "build", "test", "mcp", "play", "uitest", "setup"].includes(topic)) console.log(topic === "actions" ? actionList : usage);
+    else if (!topic || ["actions", "run", "widgets", "stop", "build", "test", "mcp", "play", "uitest", "setup"].includes(topic)) console.log(topic === "actions" ? actionList : usage);
     else throw new Error(`There is no command ${topic}. "${me} help" lists them`);
     return;
   }

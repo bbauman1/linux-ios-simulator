@@ -4,7 +4,7 @@ import UIKit
 
 /// A page's picture above its title and site, in a rounded box. Apple's layouts for videos, music and the like are not here,
 /// and the look is from memory, not measured.
-open class LPLinkView: UIView {
+@preconcurrency @MainActor open class LPLinkView: UIView {
   open var metadata: LPLinkMetadata { didSet { show() } }
   private let picture = UIImageView(), title = UILabel(), site = UILabel()
   private var loads = 0
