@@ -65,6 +65,8 @@ public final class Planner {
     private var closures: [Key: [Key]] = [:]
     private var plan: BuildPlan
     private var claimedOutputs: Set<String> = []
+    /// What the step with this stamp copies into a product
+    private var copiedFiles: [String: Set<String>] = [:]
     private var pluginStamps: [String: [String]] = [:]
     private var headerImportsFound: [String: [String]] = [:]
     /// The modules that the headers in a folder of a package `@import`
@@ -1460,9 +1462,10 @@ public final class Planner {
             add("Compile \(path.lastPathComponent)", tool("mapping-model", ["--module", target.moduleName, "--output", output, path]), inputs: Files.allFiles(path), outputs: [output])
             stamps.append(output)
         }
+        let made = Set(target.scripts.filter { scriptRuns($0, settings) }.flatMap { $0.outputPaths(settings) })
         for resource in target.resources {
             let path = settings.expand(resource.path)
-            guard Files.exists(path) || claimedOutputs.contains(path) else {
+            guard Files.exists(path) || claimedOutputs.contains(path) || made.contains(path) else {
                 diagnostics.warn("\(target.id): resource is missing", path: path)
                 continue
             }
@@ -1525,6 +1528,7 @@ public final class Planner {
             let stamp = layout.intermediates.appending(path: "resources.stamp")
             add("Copy \(copies.count) resources for \(target.name)",
                 tool("copy-resources", ["--list", list, "--stamp", stamp]), inputs: inputs + [list], outputs: [stamp])
+            copiedFiles[stamp] = Set(inputs)
             stamps.append(stamp)
         }
         if infoPlist {
@@ -1627,6 +1631,14 @@ public final class Planner {
         }
     }
 
+    private func scriptRuns(_ phase: ScriptPhase, _ settings: SettingsScope) -> Bool {
+        switch options.scripts {
+        case .none: false
+        case .auto: MacTools.used(in: phase.script).isEmpty && !phase.outputPaths(settings).isEmpty
+        default: true
+        }
+    }
+
     private func planScripts(_ target: BuildTarget, _ layout: Layout, beforeSources: Bool, after: [String]) throws -> [String] {
         var stamps: [String] = []
         let settings = target.settings
@@ -1657,8 +1669,10 @@ public final class Planner {
             let spec = try write(jsonText(ScriptSpec(shell: phase.shell, script: script, directory: root,
                                                      environment: environment, outputs: outputs)) + "\n", base + ".json")
             let stamp = base + ".stamp"
+            // A script often comes last in a project though it makes one of the resources. Then the copying waits for it.
+            let makesResource = after.contains { !(copiedFiles[$0] ?? []).isDisjoint(with: outputs) }
             add("Run script '\(phase.name)' for \(target.name)", tool("run-script", ["--spec", spec, "--stamp", stamp]),
-                inputs: inputs.filter { Files.exists($0) || claimedOutputs.contains($0) } + [script, spec] + stamps + after,
+                inputs: inputs.filter { Files.exists($0) || claimedOutputs.contains($0) } + [script, spec] + (makesResource ? [] : stamps + after),
                 outputs: [stamp] + outputs, always: phase.alwaysOutOfDate)
             stamps.append(stamp)
         }
