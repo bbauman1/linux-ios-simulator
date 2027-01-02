@@ -201,7 +201,12 @@ extension Scanner {
   }
   // GNUstep names these after C's types.
   @available(*, deprecated) @discardableResult public func scanHexInt32(_ result: UnsafeMutablePointer<UInt32>?) -> Bool { if let result { return scanHexInt(result) }; var ignored: UInt32 = 0; return scanHexInt(&ignored) }
-  @discardableResult public func scanHexInt64(_ result: UnsafeMutablePointer<UInt64>?) -> Bool { if let result { return scanHexLongLong(result) }; var ignored: UInt64 = 0; return scanHexLongLong(&ignored) }
+  @available(*, deprecated, renamed: "scanUInt64(representation:)")
+  @discardableResult
+  public func scanHexInt64(_ result: UnsafeMutablePointer<UInt64>?) -> Bool {
+    guard let number = scanUInt64(representation: .hexadecimal) else { return false }
+    result?.pointee = number; return true
+  }
 }
 /// Stands for System's FilePath in `URL(filePath: "…")`, which can fail.
 public struct _FilePathText: ExpressibleByStringLiteral { let text: String; public init(stringLiteral text: String) { self.text = text } }

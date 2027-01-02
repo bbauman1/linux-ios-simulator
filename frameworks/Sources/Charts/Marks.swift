@@ -174,20 +174,20 @@ extension ForEach: ChartContent where Content: ChartContent {
   }
 }
 extension ForEach where Content: ChartContent {
-  public init(_ data: Data, id: KeyPath<Data.Element, ID>, @ChartContentBuilder content: @escaping (Data.Element) -> Content) { self.init(_data: data, id: { $0[keyPath: id] }, content: content) }
-  public init(_ data: Data, @ChartContentBuilder content: @escaping (Data.Element) -> Content) where Data.Element: Identifiable, ID == Data.Element.ID { self.init(_data: data, id: { $0.id }, content: content) }
-  public init(_ data: Range<Int>, @ChartContentBuilder content: @escaping (Int) -> Content) where Data == Range<Int>, ID == Int { self.init(_data: data, id: { $0 }, content: content) }
+  @_disfavoredOverload public init(_ data: Data, id: KeyPath<Data.Element, ID>, @ChartContentBuilder content: @escaping (Data.Element) -> Content) { self.init(_data: data, id: { $0[keyPath: id] }, content: content) }
+  @_disfavoredOverload public init(_ data: Data, @ChartContentBuilder content: @escaping (Data.Element) -> Content) where Data.Element: Identifiable, ID == Data.Element.ID { self.init(_data: data, id: { $0.id }, content: content) }
+  @_disfavoredOverload public init(_ data: Range<Int>, @ChartContentBuilder content: @escaping (Int) -> Content) where Data == Range<Int>, ID == Int { self.init(_data: data, id: { $0 }, content: content) }
 }
 extension Group: ChartContent where Content: ChartContent {
   public typealias ChartBody = Never
   public var body: Never { return fatalError() }
   public var _marks: [_ChartMark] { _content._marks }
 }
-extension Group where Content: ChartContent { public init(@ChartContentBuilder content: () -> Content) { self.init(_content: content()) } }
+extension Group where Content: ChartContent { @_disfavoredOverload public init(@ChartContentBuilder content: () -> Content) { self.init(_content: content()) } }
 /// Marks that are layered over each other as one, with their own modifiers.
 public struct Plot<Content: ChartContent>: ChartContent {
   let content: Content
-  public init(@ChartContentBuilder content: () -> Content) { self.content = content() }
+  @_disfavoredOverload public init(@ChartContentBuilder content: () -> Content) { self.content = content() }
   public var _marks: [_ChartMark] { content._marks }
   public var body: Never { return fatalError() }
 }

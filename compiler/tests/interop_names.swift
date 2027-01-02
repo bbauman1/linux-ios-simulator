@@ -196,6 +196,26 @@ var walked: [String] = []; for case let s as String in NSArray(array: ["a", "b"]
 check(walked == ["a", "b"] && Measurement(value: 1.5, unit: UnitDuration.seconds).converted(to: .milliseconds).value == 1500, "walking an enumerator, milliseconds")
 let eight = Date(timeIntervalSince1970: 0)..<Date(timeIntervalSince1970: 500), spanStyle = Date._ComponentsFormatStyle(style: .narrow, locale: Locale(identifier: "en_US"), fields: [.minute])
 check(spanStyle.format(eight) == "8m" && Date._ComponentsFormatStyle(style: .wide, locale: Locale(identifier: "en_US"), fields: [.minute, .second]).format(eight) == "8 minutes, 20 seconds", "a span: \(spanStyle.format(eight))")
+// Marks of a request, for protocols that load addresses
+let marked = NSMutableURLRequest(url: URL(string: "https://example.com")!)
+URLProtocol.setProperty(true, forKey: "seen", in: marked); URLProtocol.setProperty(2, forKey: "times", in: marked)
+check(URLProtocol.property(forKey: "seen", in: marked as URLRequest) as? Bool == true, "a mark on a request")
+URLProtocol.removeProperty(forKey: "seen", in: marked); URLProtocol.removeProperty(forKey: "never", in: marked)
+check(URLProtocol.property(forKey: "seen", in: marked as URLRequest) == nil && URLProtocol.property(forKey: "times", in: marked as URLRequest) as? Int == 2, "taken away again")
+URLProtocol.setProperty(false, forKey: "seen", in: marked); check(URLProtocol.property(forKey: "seen", in: marked as URLRequest) as? Bool == false, "and set again")
+let before = marked.copy() as! NSURLRequest; URLProtocol.setProperty(3, forKey: "times", in: marked)
+check(URLProtocol.property(forKey: "times", in: before as URLRequest) as? Int == 2 && URLProtocol.property(forKey: "times", in: marked as URLRequest) as? Int == 3, "a copy keeps its own marks")
+let pairs: NSDictionary = ["a": 1, "b": 2]
+check(Set(pairs.allKeys.compactMap { $0 as? String }) == ["a", "b"] && pairs.allValues.count == 2, "keys and values are properties")
+check(CFHash("text" as CFString) == CFHash("text" as CFString) && CFHash(3 as NSNumber) == CFHash(3 as NSNumber), "equal objects have the same hash")
+check(NSMultipleUnderlyingErrorsKey == "NSMultipleUnderlyingErrorsKey", "the key for several errors behind one")
+check(POSIXError(.ENOENT, userInfo: ["a": "b"]).code == .ENOENT, "an error of the system with more to say keeps its code")
+let undo = UndoManager(), closing = NotificationCenter.default.addObserver(forName: .NSUndoManagerDidCloseUndoGroup, object: undo, queue: nil) { _ in closed += 1 }; var closed = 0
+undo.groupsByEvent = false; undo.beginUndoGrouping(); undo.registerUndo(withTarget: undo) { _ in }; undo.endUndoGrouping()
+check(closed == 1, "a closed group of changes tells so: \(closed)"); undo.undo(); check(closed == 1, "undoing it doesn't: \(closed)"); _ = closing
+let words = DateFormatter(); words.locale = Locale(identifier: "en_US"); words.calendar = Calendar(identifier: .gregorian)
+check(words.monthSymbols?[0] == "January" && words.shortWeekdaySymbols.count == 7 && words.calendar.component(.year, from: Date(timeIntervalSince1970: 86400)) == 1970, "a date formatter's words may be unwrapped, and its calendar is used as it is")
+check(words.amSymbol?.isEmpty == false && words.locale.identifier.hasPrefix("en_US") && words.timeZone?.identifier != nil, "its other properties too")
 // Formatters, and the names of days that a calendar knows
 let mass = MassFormatter(); mass.numberFormatter.locale = Locale(identifier: "de_DE")
 check((mass as Formatter).string(for: 2) == "2 kg", "mass as a formatter: \((mass as Formatter).string(for: 2) ?? "nil")")

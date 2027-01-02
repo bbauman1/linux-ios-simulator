@@ -265,6 +265,39 @@ template <class G> TM_WIDE inline __attribute__((always_inline)) void PassSample
   }
 }
 
+}  // namespace
+struct TMRows {
+  enum { Chunk = 64 };
+  uint8_t colors[TMTargets][Chunk * 16], clears[TMTargets], clearsDepth, clearsStencil, stencil, *begun;
+  double depth;
+};
+namespace {
+template <class T> void Fill(uint8_t *to, T v, uint32_t n) { for (uint32_t x = 0; x < n; x++) ((T *)to)[x] = v; }
+// A row of one sample and layer. `l`: how many layers on
+void ClearRow(const TMDraw &d, uint32_t s, uint32_t l, uint32_t y, const double *depth, const uint8_t *stencil) {
+  if (depth && d.depth[s]) {
+    uint8_t *p = d.depth[s] + l * d.depthSlice + y * d.depthStride;
+    if (d.depthPixel == 2) Fill(p, (uint16_t)(*depth * 65535 + .5), d.width);
+    else if (d.depthPixel == 4) Fill(p, (float)*depth, d.width);
+    else for (uint32_t x = 0; x < d.width; x++, p += d.depthPixel) *(float *)p = (float)*depth;
+  }
+  if (stencil && d.stencil[s]) {
+    uint8_t *p = d.stencil[s] + l * d.stencilSlice + y * d.stencilStride + d.stencilAt;
+    for (uint32_t x = 0; x < d.width; x++, p += d.stencilPixel) *p = *stencil;
+  }
+}
+void Spread(const TMTexture &t, uint32_t y, const uint8_t *chunk) {
+  const int bytes = Bytes(t.format);
+  for (uint32_t x = 0; x < t.width[0]; x += TMRows::Chunk) __builtin_memcpy(t.bytes[0] + y * t.stride[0] + (size_t)x * bytes, chunk, Min(t.width[0] - x, (uint32_t)TMRows::Chunk) * bytes);
+}
+void ClearLate(const TMDraw &d, uint32_t y, uint32_t targets, bool depth) {
+  const TMRows &r = *d.rows;
+  for (uint32_t s = 0; s < d.samples; s++) {
+    for (uint32_t k = 0; k < TMTargets; k++) if (r.clears[k] && targets >> k & 1) Spread(d.targets[k].planes[s], y, r.colors[k]);
+    if (depth) ClearRow(d, s, 0, y, r.clearsDepth ? &r.depth : nullptr, r.clearsStencil ? &r.stencil : nullptr);
+  }
+}
+
 struct Raster {
   const TMDraw &d;
   int32_t left, top, right, bottom;
@@ -811,6 +844,8 @@ struct Raster {
       for (uint32_t i = 0; i < n; i++) {
         const int32_t from = Max(a, list[i].y0), to = Min(b, list[i].y1);
         int32_t skip = 0, end = 0;
+        // Only this band draws in its rows.
+        if (d.rows) for (int32_t y = from; y < to; y++) if (!d.rows->begun[y]) d.rows->begun[y] = 1, ClearLate(d, y, ~0u, true);
         if (smooth && from < to && !block(list[i], from, to, skip, end)) skip = end = 0;
         for (int32_t y = from; y < to; y++) {
           if (y == from || !(y & 1)) pair.now++;
@@ -1150,13 +1185,15 @@ void tm_mipmap(const TMTexture *t, uint32_t l) {
     });
   }
 }
-void tm_resolve(const TMTexture *planes, uint32_t samples, const TMTexture *out, uint32_t l) {
+// Rows that nothing was drawn in have one color, given as a chunk of pixels.
+static void Resolve(const TMTexture *planes, uint32_t samples, const TMTexture *out, uint32_t l, const uint8_t *begun, const uint8_t *chunk) {
   uint32_t w = Min(planes->width[0], out->width[l]), h = Min(planes->height[0], out->height[l]);
   Parallel((h + 15) / 16, [&](uint32_t band) {
     const uint32_t format = out->format;
     const bool rows = Rows(format) && planes->format == format;
     const int bytes = Bytes(format);
     for (uint32_t y = band * 16; y < Min(band * 16 + 16, h); y++) for (uint32_t x = 0, n; x < w; x += n) {
+      if (begun && !begun[y]) { n = Min(w - x, (uint32_t)TMRows::Chunk), __builtin_memcpy(out->bytes[l] + y * out->stride[l] + (size_t)x * bytes, chunk, (size_t)n * bytes); continue; }
       n = rows ? Min(w - x, 32u) : 1;
       if (rows) {
         const uint8_t *first = planes->bytes[0] + y * planes->stride[0] + x * bytes;
@@ -1177,23 +1214,61 @@ void tm_resolve(const TMTexture *planes, uint32_t samples, const TMTexture *out,
     }
   });
 }
-template <class T> static void Fill(uint8_t *to, T v, uint32_t n) { for (uint32_t x = 0; x < n; x++) ((T *)to)[x] = v; }
+void tm_resolve(const TMTexture *planes, uint32_t samples, const TMTexture *out, uint32_t l) { Resolve(planes, samples, out, l, nullptr, nullptr); }
+void tm_rows_begin(TMDraw *d) {
+  d->rows = nullptr;
+  if (d->layers > 1 || !d->height || !d->width) return;
+  auto *r = (TMRows *)calloc(1, sizeof(TMRows));
+  if (r && !(r->begun = (uint8_t *)calloc(1, d->height))) free(r), r = nullptr;
+  d->rows = r;
+}
+void tm_clear_target(const TMDraw *d, uint32_t k, const double c[4]) {
+  const TMTexture &p = d->targets[k].planes[0];
+  if (d->rows && p.levels && Rows(p.format) && p.width[0] == d->width && p.height[0] == d->height) {
+    uint8_t *some = d->rows->colors[k];
+    const int bytes = Bytes(p.format);
+    metal::tm_store(some, p.format, 0, float4{(float)c[0], (float)c[1], (float)c[2], (float)c[3]});
+    for (int i = bytes; i < TMRows::Chunk * bytes; i++) some[i] = some[i - bytes];
+    d->rows->clears[k] = 1;
+    return;
+  }
+  for (uint32_t s = 0; s < d->samples; s++) for (uint32_t l = 0; l < d->layers || !l; l++) {
+    TMTexture t = d->targets[k].planes[s];
+    t.bytes[0] += l * t.slice;
+    tm_clear(&t, 0, c);
+  }
+}
+void tm_resolve_target(const TMDraw *d, uint32_t k, const TMTexture *planes, const TMTexture *out) {
+  const TMRows *r = d->rows;
+  if (!r || !r->clears[k] || out->format != planes->format) {
+    if (r && r->clears[k]) Parallel((d->height + 63) / 64, [&](uint32_t band) { for (uint32_t y = band * 64; y < Min(band * 64 + 64, d->height); y++) if (!r->begun[y]) ClearLate(*d, y, 1u << k, false); });
+    tm_resolve(planes, d->samples, out, 0);
+    return;
+  }
+  Resolve(planes, d->samples, out, 0, r->begun, r->colors[k]);
+}
+void tm_rows_end(TMDraw *d, uint32_t targets, int depth) {
+  TMRows *r = d->rows;
+  if (!r) return;
+  uint32_t left = 0;
+  for (uint32_t k = 0; k < TMTargets; k++) if (!r->clears[k]) targets &= ~(1u << k);
+  if (targets || (depth && (r->clearsDepth || r->clearsStencil))) {
+    for (uint32_t y = 0; y < d->height; y++) left += !r->begun[y];
+    if (left) Parallel((d->height + 63) / 64, [&](uint32_t band) { for (uint32_t y = band * 64; y < Min(band * 64 + 64, d->height); y++) if (!r->begun[y]) ClearLate(*d, y, targets, depth != 0); });
+  }
+  free(r->begun), free(r);
+  d->rows = nullptr;
+}
 void tm_clear_depth(const TMDraw *d, const double *depth, const uint8_t *stencil) {
+  if (d->rows) {
+    if (depth) d->rows->depth = *depth, d->rows->clearsDepth = 1;
+    if (stencil) d->rows->stencil = *stencil, d->rows->clearsStencil = 1;
+    return;
+  }
   const uint32_t layers = Max(d->layers, 1u), bands = (d->height + 63) / 64;
   Parallel(d->samples * layers * bands, [&](uint32_t part) {
     const uint32_t s = part % d->samples, l = part / d->samples % layers, first = part / d->samples / layers * 64;
-    for (uint32_t y = first; y < Min(first + 64, d->height); y++) {
-      if (depth && d->depth[s]) {
-        uint8_t *p = d->depth[s] + l * d->depthSlice + y * d->depthStride;
-        if (d->depthPixel == 2) Fill(p, (uint16_t)(*depth * 65535 + .5), d->width);
-        else if (d->depthPixel == 4) Fill(p, (float)*depth, d->width);
-        else for (uint32_t x = 0; x < d->width; x++, p += d->depthPixel) *(float *)p = (float)*depth;
-      }
-      if (stencil && d->stencil[s]) {
-        uint8_t *p = d->stencil[s] + l * d->stencilSlice + y * d->stencilStride + d->stencilAt;
-        for (uint32_t x = 0; x < d->width; x++, p += d->stencilPixel) *p = *stencil;
-      }
-    }
+    for (uint32_t y = first; y < Min(first + 64, d->height); y++) ClearRow(*d, s, l, y, depth, stencil);
   });
 }
 void tm_clear(const TMTexture *t, uint32_t l, const double c[4]) {

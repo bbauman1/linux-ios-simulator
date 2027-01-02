@@ -29,7 +29,8 @@ final class Second: NSObject, UIGestureRecognizerDelegate {
     var asked = 0
     func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool { asked += 1; return false }
 }
-/// Hides a method from UIKit.
+/// Hides a method from UIKit. On the main actor, as many delegates are.
+@MainActor
 final class Shy: NSObject, UIGestureRecognizerDelegate {
     override func responds(to s: Selector!) -> Bool { s == #selector(UIGestureRecognizerDelegate.gestureRecognizerShouldBegin(_:)) ? false : super.responds(to: s) }
     func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool { false }

@@ -469,3 +469,7 @@ let _copyThunk: @convention(c) (_P, _P, _P?) -> _P? = { o, s, zone in
 }
 func _framework(_ p: _P, _ s: _P) -> _P { so_lookup(p, so_framework_class(p), s) }
 
+extension UNNotificationResponse {
+  /// The window that the tap belongs to. An app has one here.
+  @MainActor @preconcurrency public var targetScene: UIScene? { UIApplication.shared.connectedScenes.first }
+}

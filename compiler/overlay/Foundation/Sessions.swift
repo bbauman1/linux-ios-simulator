@@ -95,3 +95,7 @@ extension UserDefaults {
 /// Something that says how far along it is.
 @objc public protocol ProgressReporting: NSObjectProtocol { var progress: Progress { get } }
 extension JSONSerialization.ReadingOptions { public static var fragmentsAllowed: Self { .allowFragments } }
+
+extension URLSessionTask {
+  public static let defaultPriority: Float = 0.5, lowPriority: Float = 0.25, highPriority: Float = 0.75
+}
