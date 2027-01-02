@@ -17,10 +17,26 @@
 
 // `color` in 256ths of a step, `rest` in 256ths: what stays of the pixels.
 SR_CLONES static void blend_color(uint8_t *__restrict to, int pixels, const uint16_t color[4], uint16_t rest) {
-    uint16_t c[16];
-    for (int i = 0; i < 16; i++) c[i] = (uint16_t)(color[i % 4] + 128);
-    for (int x = 0; x + 4 <= pixels; x += 4) for (int i = 0; i < 16; i++) to[x * 4 + i] = (uint8_t)((uint16_t)(c[i] + to[x * 4 + i] * rest) >> 8);
-    for (int i = pixels / 4 * 16; i < pixels * 4; i++) to[i] = (uint8_t)((uint16_t)(c[i % 4] + to[i] * rest) >> 8);
+    if (rest == 256 && !(color[0] | color[1] | color[2] | color[3])) return;  // nothing to see
+    if (rest == 0) {  // nothing to see below it
+        const uint8_t one[4] = {(uint8_t)((color[0] + 128) >> 8), (uint8_t)((color[1] + 128) >> 8), (uint8_t)((color[2] + 128) >> 8), (uint8_t)((color[3] + 128) >> 8)};
+        uint32_t all;
+        std::memcpy(&all, one, 4);
+        std::fill_n((uint32_t *)(void *)to, pixels, all);
+        return;
+    }
+    // In whole vectors, because a compiler took a plain loop apart into single bytes, many times as slow.
+    typedef uint16_t Words __attribute__((vector_size(64)));
+    Words even, odd;
+    for (int i = 0; i < 32; i++) even[i] = (uint16_t)(color[i % 2 * 2] + 128), odd[i] = (uint16_t)(color[i % 2 * 2 + 1] + 128);
+    int x = 0;
+    for (; x + 16 <= pixels; x += 16) {
+        Words v;
+        std::memcpy(&v, to + x * 4, sizeof v);
+        v = ((v & 255) * rest + even) >> 8 | (((v >> 8) * rest + odd) & 0xff00);
+        std::memcpy(to + x * 4, &v, sizeof v);
+    }
+    for (int i = x * 4; i < pixels * 4; i++) to[i] = (uint8_t)((uint16_t)(color[i % 4] + 128 + to[i] * rest) >> 8);
 }
 
 bool is_row_gradient(const SkPaint &paint) {

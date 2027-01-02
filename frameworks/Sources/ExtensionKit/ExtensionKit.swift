@@ -24,7 +24,7 @@ public struct AppExtensionSceneConfiguration: @unchecked Sendable {
 }
 @preconcurrency @MainActor open class EXHostViewController: UIViewController {
   open var configuration: EXHostViewController.Configuration? = nil
-  private var _placeholderView: UIView?; open var placeholderView: UIView { get { _placeholderView ?? _missing() } set { _placeholderView = newValue } }
+  private var _placeholderView: UIView?; open var placeholderView: UIView { get { if let it = _placeholderView { return it }; let it = UIView(); _placeholderView = it; return it } set { _placeholderView = newValue } }
   open weak var delegate: (any EXHostViewControllerDelegate)? = nil
 }
 extension EXHostViewController { public struct Configuration: @unchecked Sendable {

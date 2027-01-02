@@ -15,7 +15,7 @@ import UIKit
     rise = way > 2 && !coasts ? log2(way) * 0.8 : 0
     self.seconds = speed.map { max(log($0 / 8) / Self.drag, 0.1) } ?? min(0.35 + 0.12 * log2(1 + way) + 0.05 * abs(log2(start.scale / end.scale)), 1.6)
     super.init()
-    let timer = Timer(timeInterval: 1 / 60, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.step() } }
+    let timer = Timer(fire: Date(timeIntervalSinceNow: 1 / 60), interval: 1 / 60, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.step() } }
     RunLoop.main.add(timer, forMode: .common)
     self.timer = timer
   }

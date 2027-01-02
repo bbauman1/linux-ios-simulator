@@ -154,7 +154,7 @@ public typealias MTLNewDynamicLibraryCompletionHandler = ((any MTLDynamicLibrary
 private let noStitching = MTLLibraryError(.unsupported, "This device can't stitch functions together."), noDynamic = MTLDynamicLibraryError(.unsupported, "This device has no dynamic libraries: supportsDynamicLibraries is false.")
 extension MTLDevice {
   public func makeLibrary(stitchedDescriptor descriptor: MTLStitchedLibraryDescriptor) throws -> any MTLLibrary { throw noStitching }
-  public func makeLibrary(stitchedDescriptor descriptor: MTLStitchedLibraryDescriptor, completionHandler: @escaping @Sendable ((any MTLLibrary)?, (any Error)?) -> Void) { DispatchQueue.global().async { completionHandler(nil, noStitching) } }
+  @preconcurrency public func makeLibrary(stitchedDescriptor descriptor: MTLStitchedLibraryDescriptor, completionHandler: @escaping @Sendable ((any MTLLibrary)?, (any Error)?) -> Void) { DispatchQueue.global().async { completionHandler(nil, noStitching) } }
   public func makeDynamicLibrary(library: any MTLLibrary) throws -> any MTLDynamicLibrary { throw noDynamic }
   public func makeDynamicLibrary(url: URL) throws -> any MTLDynamicLibrary { throw noDynamic }
 }
