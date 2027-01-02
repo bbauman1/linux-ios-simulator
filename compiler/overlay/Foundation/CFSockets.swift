@@ -473,3 +473,9 @@ extension CFStreamPropertyKey {
   public static var socketRemoteHostName: CFStreamPropertyKey { .init("kCFStreamPropertySocketRemoteHostName") }
   public static var socketRemotePortNumber: CFStreamPropertyKey { .init("kCFStreamPropertySocketRemotePortNumber") }
 }
+
+// With Apple's options too, in the place of Glibc's. FoundationShadow.swift does the same with stock Swift.
+@discardableResult public func setsockopt(_ socket: Int32, _ level: Int32, _ name: Int32, _ value: UnsafeRawPointer!, _ size: socklen_t) -> Int32 { simulatorSetSocketOption(socket, level, name, value, size) }
+@discardableResult public func getsockopt(_ socket: Int32, _ level: Int32, _ name: Int32, _ value: UnsafeMutableRawPointer!, _ size: UnsafeMutablePointer<socklen_t>!) -> Int32 { simulatorGetSocketOption(socket, level, name, value, size) }
+// SOCK_STREAM and the others are an Int32 here, as Apple's are. Code written for Linux takes them apart: Int32(SOCK_STREAM.rawValue).
+extension Int32 { @_disfavoredOverload public var rawValue: UInt32 { UInt32(bitPattern: self) } }

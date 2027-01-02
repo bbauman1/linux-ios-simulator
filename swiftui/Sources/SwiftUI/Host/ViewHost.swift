@@ -12,6 +12,9 @@ import Foundation
     public let symbolMetrics: (SymbolRequest) -> SymbolMetrics?
     public var hasSymbol: (String) -> Bool
     public var size: CGSize { didSet { if size != oldValue { needsLayout = true; requestUpdate() } } }
+    /// The host that is only asked for its content's size and has none itself yet. What views report about their geometry waits in the list.
+    public static weak var measured: ViewHost?
+    var afterFirstSize: [() -> Void] = []
     /// Parts of the window covered by the status bar, home indicator and similar.
     public var safeAreaInsets: EdgeInsets { didSet { if safeAreaInsets != oldValue { needsLayout = true; requestUpdate() } } }
     /// Values the platform provides, such as the color scheme.
@@ -33,6 +36,10 @@ import Foundation
     }
     /// Whether the app wants to see the status bar, and how. Up to date after `render()`.
     private var wantedStatusBar = StatusBarWish()
+    private var wantedBar = BarContent()
+    /// How often the views have asked something else of the navigation bar around them, and what they ask.
+    @_spi(Host) public private(set) var barChanges = 0
+    @_spi(Host) public var hostedBar: HostedBar { HostedBar(wantedBar, in: environment) }
     /// On iOS 27.2 the keyboard covers the bar for swiping home.
     public var statusBar: StatusBarWish {
         var bar = wantedStatusBar
@@ -168,7 +175,8 @@ import Foundation
     }
 
     public func setRootView(_ view: some View) {
-        root.show(PresentationRoot(content: RootContent(view), isWindow: true).observePreference(StatusBarKey.self) { [unowned self] in wantedStatusBar = $0 }, environment)
+        let content = RootContent(view).observePreference(BarKey.self) { [unowned self] in wantedBar = $0; barChanges += 1 }
+        root.show(PresentationRoot(content: content, isWindow: true).observePreference(StatusBarKey.self) { [unowned self] in wantedStatusBar = $0 }, environment)
         needsLayout = true
         requestUpdate()
     }
@@ -211,8 +219,14 @@ import Foundation
         requestUpdate()
     }
     /// For an app that has just drawn its first screen: the tasks of that screen begin before it is active, as on iOS.
-    /// They get there by way of another thread, so this waits for about two frames.
-    public func entersActiveNext() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { [weak self] in MainActor.assumeIsolated { self?.enter(.active) } } }
+    /// They get there by way of another thread, so this waits for about two frames, or until a finger comes down.
+    public func entersActiveNext() {
+        isStarting = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { [weak self] in MainActor.assumeIsolated { self?.finishStarting() } }
+    }
+    private var isStarting = false
+    /// Becoming active in the middle of a press would lose it.
+    func finishStarting() { if isStarting { isStarting = false; enter(.active) } }
     public func close() {
         root.unmount()
         runAfterLayout()
@@ -303,6 +317,10 @@ import Foundation
         guard !isRendering else { return tree }
         if OffscreenDrawing.host == nil { OffscreenDrawing.host = self }  // the one before may be gone
         update()
+        if !afterFirstSize.isEmpty, size.width > 0 {
+            let waiting = afterFirstSize; afterFirstSize = []
+            waiting.forEach { $0() }; update()
+        }
         if let time { for reference in playing { reference.node?.startAnimation(at: time) } }
         isUpdateRequested = false
         animation = pendingAnimation

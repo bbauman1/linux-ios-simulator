@@ -266,6 +266,30 @@ S(standaloneQuarterSymbols) S(shortStandaloneQuarterSymbols)
 - (void)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex delegate:(id)delegate didRecoverSelector:(SEL)didRecoverSelector contextInfo:(void *)contextInfo {}
 @end
 
+// GNUstep writes large and small numbers as 9.2E18, and takes whole numbers out of a double, which has too few digits.
+static NSString *WrittenOut(NSString *text) {
+  NSRange e = [text rangeOfString:@"E"];
+  if (e.location == NSNotFound) return text;
+  NSInteger power = [[text substringFromIndex:e.location + 1] integerValue];
+  NSString *number = [text substringToIndex:e.location], *sign = @"", *point = @".";
+  if ([number hasPrefix:@"-"]) { sign = @"-"; number = [number substringFromIndex:1]; }
+  NSRange mark = [number rangeOfCharacterFromSet:[[NSCharacterSet decimalDigitCharacterSet] invertedSet]];
+  NSInteger whole = number.length;
+  if (mark.location != NSNotFound) { whole = mark.location; point = [number substringWithRange:mark]; number = [number stringByReplacingCharactersInRange:mark withString:@""]; }
+  whole += power;
+  if (whole <= 0) return [NSString stringWithFormat:@"%@0%@%@%@", sign, point, [@"" stringByPaddingToLength:-whole withString:@"0" startingAtIndex:0], number];
+  if (whole >= (NSInteger)number.length) return [sign stringByAppendingString:[number stringByPaddingToLength:whole withString:@"0" startingAtIndex:0]];
+  return [NSString stringWithFormat:@"%@%@%@%@", sign, [number substringToIndex:whole], point, [number substringFromIndex:whole]];
+}
+@implementation NSDecimalNumber (AppleNames)
+- (NSString *)descriptionWithLocale:(id)locale { NSDecimal d = [self decimalValue]; return WrittenOut(NSDecimalString(&d, locale)); }
+- (NSString *)description { return [self descriptionWithLocale:nil]; }
+- (NSString *)stringValue { return [self descriptionWithLocale:nil]; }
+- (long long)longLongValue { return strtoll([self stringValue].UTF8String, NULL, 10); }
+- (unsigned long long)unsignedLongLongValue { return strtoull([self stringValue].UTF8String, NULL, 10); }
+- (NSInteger)integerValue { return [self longLongValue]; }
+- (NSUInteger)unsignedIntegerValue { return [self unsignedLongLongValue]; }
+@end
 @interface SIMConditionalExpression : NSExpression { NSPredicate *_test; NSExpression *_yes, *_no; }
 @end
 @implementation SIMConditionalExpression
@@ -394,6 +418,19 @@ NSString *const NSStringEncodingDetectionLikelyLanguageKey = @"NSStringEncodingD
     if (string) *string = made;
     if (lossy) *lossy = NO;
     return e.unsignedIntegerValue;
+  }
+  // Nothing fits as a whole. The first choice with a stand-in for what it can't read, if the caller takes that.
+  NSNumber *allowed = options[NSStringEncodingDetectionAllowLossyKey]; NSUInteger first = [tries.firstObject unsignedIntegerValue];
+  if (n && first == NSUTF8StringEncoding && ![not containsObject:tries.firstObject] && (!allowed || allowed.boolValue)) {
+    NSString *instead = options[NSStringEncodingDetectionLossySubstitutionKey] ?: @"\uFFFD"; NSMutableString *made = [NSMutableString string];
+    for (NSUInteger i = 0; i < n;) {
+      NSUInteger size = b[i] < 0x80 ? 1 : b[i] >= 0xf0 ? 4 : b[i] >= 0xe0 ? 3 : 2;
+      NSString *one = i + size <= n ? [[NSString alloc] initWithBytes:b + i length:size encoding:NSUTF8StringEncoding] : nil;
+      [made appendString:one ?: instead]; i += one ? size : 1;
+    }
+    if (string) *string = made;
+    if (lossy) *lossy = YES;
+    return first;
   }
   if (lossy) *lossy = NO;
   return 0;

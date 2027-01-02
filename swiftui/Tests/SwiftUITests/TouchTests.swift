@@ -14,6 +14,26 @@ import Testing
         return end
     }
 
+    /// The app is active at the latest when a finger comes down. In the middle of a press that would lose it.
+    @Test func pressRightAfterLaunchCounts() async throws {
+        struct V: View {
+            @Environment(\.scenePhase) var phase
+            let pressed: (ScenePhase) -> Void
+            var body: some View { Button("Go") { pressed(phase) }.frame(width: 100, height: 100) }
+        }
+        var phases: [ScenePhase] = [], environment = EnvironmentValues()
+        environment.scenePhase = .inactive
+        let host = ViewHost(size: CGSize(width: 100, height: 100), environment: environment, rootView: V { phases.append($0) })
+        _ = host.render()
+        host.entersActiveNext()
+        #expect(host.environment.scenePhase == .inactive)
+        host.touchBegan(at: CGPoint(x: 50, y: 50), time: 0)
+        #expect(host.environment.scenePhase == .active)
+        try await Task.sleep(for: .milliseconds(60))
+        host.touchEnded(at: CGPoint(x: 50, y: 50), time: 0.06)
+        host.update()
+        #expect(phases == [.active])
+    }
     @Test func tapPressesAndReleases() {
         struct Style: ButtonStyle { let log: Log; func makeBody(configuration: Configuration) -> some View { log.lines.append(configuration.isPressed ? "down" : "up"); return configuration.label } }
         let log = Log(), host = host(100, 100, Button("Go") { log.lines.append("go") }.buttonStyle(Style(log: log)))

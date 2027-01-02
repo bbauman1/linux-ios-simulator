@@ -70,6 +70,11 @@ extension AttributeScopes {
   /// Names that Foundation has too. If a module declares them again, code that uses them doesn't compile.
   static func names() {
     same([NSNotification.Name.NSCalendarDayChanged, .NSSystemClockDidChange].map(\.rawValue), ["NSCalendarDayChangedNotification", "NSSystemClockDidChangeNotification"], "names of notifications")
+    var number = Decimal(string: "-12.34")!
+    same([Int(number._exponent), Int(number._length), Int(number._isNegative), Int(number._mantissa.0)], [-2, 1, 1, 1234], "parts of a decimal number")
+    number._isNegative = 0; number._exponent = -1
+    same(number, Decimal(string: "123.4")!, "a decimal number with other parts")
+    same(Decimal(_exponent: 1, _length: 1, _isNegative: 1, _isCompact: 1, _reserved: 0, _mantissa: (7, 0, 0, 0, 0, 0, 0, 0)), -70, "a decimal number made of parts")
     same(NSExceptionName.decimalNumberExactnessException.rawValue, "NSDecimalNumberExactnessException", "name of an exception"); same(NSString.EnumerationOptions.localized.rawValue, 1 << 10, "an option")
   }
   static func localization() throws {

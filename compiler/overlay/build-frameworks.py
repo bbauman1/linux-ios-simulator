@@ -85,6 +85,9 @@ def mapdata(): return [*cmap('_MapData'), cobject('mapdata', '_MapData/data.S', 
 def sameas(n):
     def f(): modules(n); return ['-import-underlying-module', *(renderer() if n == 'ImageIO' else [])]
     return f
+def accelerate():   # Objective-C's Accelerate.h brings in the header with the functions.
+    modules('Accelerate'); subprocess.run([sys.executable, here + '/c-functions.py', 'Accelerate', root, inc + '/Accelerate/vDSP.h', tmp + '/Accelerate/ForC.swift'], check=True, stdout=subprocess.DEVNULL)
+    return ['-import-underlying-module']
 def gameplay():
     G = E.get('GNUSTEP_PREFIX', '/opt/openswift/gnustep'); d = here + '/GameplayKit'
     shutil.copytree(d + '/include', inc + '/GameplayKit', dirs_exist_ok=True); shutil.copy(d + '/StateMachine.swift', tmp + '/GameplayKit/StateMachine.swift')
@@ -93,6 +96,18 @@ def gameplay():
     return ['-import-underlying-module', tmp + '/GKState.o']
 def coremidi(): modules('CoreMIDITypes'); return []
 def coreaudiotypes(): modules('CoreAudioCTypes', 'CoreMIDITypes'); return []
+def audiotoolbox():   # C's functions, and a header for them under each of the names that C code imports
+    d = inc + '/AudioToolbox'; os.makedirs(d, exist_ok=True); swift = tmp + '/AudioToolbox/ForC.swift'
+    subprocess.run([sys.executable, here + '/c-functions.py', 'AudioToolbox', root, d + '/AudioToolboxC.h', swift], check=True, stdout=subprocess.DEVNULL)
+    with open(d + '/AudioToolbox.h', 'w') as f: f.write('#ifdef __swift__\n' + open(own('AudioToolbox')).read() + '#else\n#include <AudioToolbox/AudioToolboxC.h>\n#endif\n')
+    for n in [f'AudioToolbox/{h}.h' for h in ('AudioServices', 'AudioQueue', 'AudioFile', 'AudioFileStream', 'AudioFormat', 'AudioConverter', 'ExtendedAudioFile', 'AUGraph', 'MusicPlayer', 'MusicDevice',
+              'AudioComponent', 'AudioUnit', 'AudioUnitProperties', 'AudioUnitParameters', 'AudioOutputUnit', 'AUComponent')] + [f'AudioUnit/{h}.h' for h in ('AudioUnit', 'AudioUnitProperties', 'AudioUnitParameters', 'AudioComponent', 'AUComponent',
+              'AudioOutputUnit', 'MusicDevice')] + ['CoreAudio/CoreAudioTypes.h', 'CoreAudioTypes/CoreAudioTypes.h', 'CoreAudioTypes/CoreAudioBaseTypes.h']:
+        os.makedirs(os.path.dirname(f'{inc}/{n}'), exist_ok=True)
+        with open(f'{inc}/{n}', 'w') as f: f.write('#pragma once\n#include <AudioToolbox/AudioToolbox.h>\n')
+    for m in ('AudioToolbox', 'AudioUnit'):   # for @import
+        with open(f'{inc}/{m}/module.modulemap', 'w') as f: f.write(f'module {m} [system] {{\n  header "{m}.h"\n  export *\n  link "swiftAudioToolbox"\n}}\n')
+    return []
 # Modules that Objective-C code imports too. The compiler writes a header with their classes, whose Swift side says what
 # is in it: /*@objc(name:)*/ becomes the attribute here, which stock Swift on Linux doesn't take.
 # compiler/overlay/objc/NAME.h has what such a header can't: structures, sets of choices and delegates, for Swift too. NAME.swift is compiled along.
@@ -192,8 +207,8 @@ def subclassed(n, text):
     return text[:start] + '\n'.join(body) + text[end:]
 def linked(flags):  # The compiler would take objects and archives for Swift files.
     return [w for f in flags for w in (('-Xlinker', f) if f.endswith(('.o', '.a')) else (f,))]
-SPECIAL = {'CryptoKit': cryptokit, 'Security': security, 'Compression': compression, 'Network': network, 'JavaScriptCore': javascript, 'PDFKit': pdf, 'CoreMIDI': coremidi, 'CoreAudioTypes': coreaudiotypes, 'GameplayKit': gameplay, 'simd': simd, 'Metal': metal,
-           'SpriteKit': box2d, 'SceneKit': bullet, '_MapData': mapdata, 'System': system, 'CoreText': renderer, 'ImageIO': sameas('ImageIO'), 'CoreImage': coreimage, 'Accelerate': sameas('Accelerate'),
+SPECIAL = {'CryptoKit': cryptokit, 'Security': security, 'Compression': compression, 'Network': network, 'JavaScriptCore': javascript, 'PDFKit': pdf, 'CoreMIDI': coremidi, 'CoreAudioTypes': coreaudiotypes, 'AudioToolbox': audiotoolbox, 'GameplayKit': gameplay, 'simd': simd, 'Metal': metal,
+           'SpriteKit': box2d, 'SceneKit': bullet, '_MapData': mapdata, 'System': system, 'CoreText': renderer, 'ImageIO': sameas('ImageIO'), 'CoreImage': coreimage, 'Accelerate': accelerate,
            'SwiftData': lambda: swift_files(f'{fw}/Sources/SQLiteFile')}
 def swift_files(d): return sorted(os.path.join(p, f) for p, _, fs in os.walk(d) for f in fs if f.endswith('.swift'))
 
@@ -230,7 +245,7 @@ def build(n):
         t = t.replace('  public static func new() -> Self {', '  override public class func new() -> Self {')
         t = re.sub(r'@_specialize\(where T == \w+\) ?', '', t) # The compiler stops on some of these. The optimizer makes the versions that are called by itself.
         t = re.sub(r'\b(FoundationAdditions|FoundationNetworking|Glibc)\.(?=\w)', 'Foundation.', re.sub(r'^import Glibc$', 'import Foundation', t, flags=re.M))
-        t = re.sub(r'\b(?:Foundation\.)?(SOCK_(?:STREAM|DGRAM|RAW|SEQPACKET|RDM))\.rawValue\b', r'\1', t)  # numbers in this Foundation, as in Apple's
+        t = re.sub(r'\b(?:Foundation\.)?(SOCK_(?:STREAM|DGRAM|RAW|SEQPACKET|RDM))\.rawValue\b', r'UInt32(\1)', t)  # numbers in this Foundation, as in Apple's
         t = t if n in SHARED else subclassed(n, t)
         if n in OBJC and f.endswith('/Rest.swift'): t = re.sub(r'^extension (?=(\w+) )', lambda m: '@nonobjc extension ' if m[1] in classes else m[0], t, flags=re.M)  # names for Swift that do nothing
         if t != s: open(f, 'w').write(t)
@@ -245,7 +260,7 @@ def build(n):
         *linked(objc), *linked(extra), *files], stdout=log, stderr=log)
     if r.returncode == 0 and n == 'MapKit':   # Apps see it without the word required, which Apple's doesn't ask for.
         seen = subprocess.run([f'{fw}/scripts/mapkit-interface.sh', d + '-seen', *files], check=True, capture_output=True, text=True).stdout.split('\n')[:-1]
-        r = subprocess.run([*common, '-module-name', n, '-module-link-name', 'swift' + n, '-emit-module-path', f'{inc}/{n}.swiftmodule', '-Xfrontend', '-disable-cross-import-overlays', *linked(w for w in extra if not w.endswith(('.o', '.a'))), *seen], stdout=log, stderr=log)
+        r = subprocess.run([*common, '-module-name', n, '-module-link-name', 'swift' + n, '-emit-module-path', f'{inc}/{n}.swiftmodule', '-Xfrontend', '-disable-cross-import-overlays', *(w for w in objc if w == '-import-underlying-module' or w.endswith('.swift')), *linked(w for w in extra if not w.endswith(('.o', '.a'))), *seen], stdout=log, stderr=log)
     if r.returncode == 0: finish()
     cross = f'{fw}/modules/{n}.swiftcrossimport'
     if r.returncode == 0 and os.path.isdir(cross): shutil.copytree(cross, f'{inc}/{n}.swiftcrossimport', dirs_exist_ok=True)

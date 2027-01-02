@@ -26,12 +26,17 @@
   return self;
 }
 - (void)dealloc { [NSNotificationCenter.defaultCenter removeObserver:self]; }
-- (void)simCheck { _button.enabled = self.enabled && UIPasteboard.generalPasteboard.numberOfItems > 0; }
+// A target with a paste configuration is asked whether it takes what is there.
+- (void)simCheck {
+  UIResponder *t = _target;
+  _button.enabled = self.enabled && UIPasteboard.generalPasteboard.numberOfItems > 0 && (!t.pasteConfiguration || SIMPasteItems(t, NO));
+}
+- (void)setTarget:(UIResponder *)t { _target = t; [self simCheck]; }
 - (void)setEnabled:(BOOL)e { [super setEnabled:e]; [self simCheck]; }
 - (void)didMoveToWindow { [super didMoveToWindow]; [self simCheck]; }
 - (void)simPaste {
   UIResponder *t = _target;
-  if ([t respondsToSelector:@selector(paste:)]) [t paste:self];
+  if (!SIMPasteItems(t, YES) && [t respondsToSelector:@selector(paste:)]) [t paste:self];
 }
 - (void)layoutSubviews { [super layoutSubviews]; _button.frame = self.bounds; }
 - (CGSize)sizeThatFits:(CGSize)s { return [_button sizeThatFits:s]; }

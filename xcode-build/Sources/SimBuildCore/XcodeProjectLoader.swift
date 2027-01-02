@@ -384,6 +384,9 @@ final class XcodeProjectLoader {
         } else if let path = file.path(of: id), !["SDKROOT", "DEVELOPER_DIR"].contains(object.string("sourceTree") ?? "") {
             if path.contains("/System/Library/Frameworks/") || path.contains("/usr/lib/") {
                 target.systemFrameworks.append(name.deletingPathExtension)
+            } else if path.contains("/DerivedData/"), !Files.exists(path) {
+                // What another target made on its author's Mac. Xcode finds the library by its name among the products.
+                pendingProducts.append((target, name, true, nil))
             } else {
                 target.prebuiltLibraries.append(path)
             }
