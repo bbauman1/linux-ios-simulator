@@ -78,7 +78,9 @@
    "sha": "9551565fd648890015d9be829f8bb1eba226221e",
    "title": "SwiftUI: places inside moved views, text sizes, scroll transitions and taps on list rows as on iOS",
    "body": "SwiftUI does more as on iOS, after comparing with Apple's simulator (test-apps/30-core-swiftui and 08-motion-swiftui, iOS 18.0 and 27.2).\n\n- `frame(in:)`, `bounds(of:)` and anchors know about scaled, turned and projected views around them\n- `ScaledMetric` follows the line heights of its text style\n- A flexible frame doesn't pass on the layout priority of its content\n- Preferences of a background come before those of the content\n- A tap on a list row runs all its buttons without a style of their own, also a button inside a link's label\n- Scroll transitions with an uneven curve run it while a view comes in, on both sides\n- The keyboard keeps its suggestions with `autocorrectionDisabled()`, as in Apple's pictures of 12-text-swiftui. UIKit's own fields are unchanged.\n\nAll tests pass with and without the frameworks, and the pictures of the test apps match as before.",
-   "since": 1798875598.2402906
+   "since": 1798875598.2402906,
+   "ok": "9551565fd648890015d9be829f8bb1eba226221e",
+   "on": "8493900ccfcac0aaa01f46451fb83798bc3422b1"
   },
   {
    "pr": 1000353,
@@ -131,23 +133,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798876863.5250425,
-  "beat": 1798876863.5250425
+  "since": 1798876895.8656826,
+  "beat": 1798876895.8656828
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "15c798d0",
-   "kind": "check",
-   "prs": [
-    1000352
-   ],
-   "shas": [
-    "9551565fd648890015d9be829f8bb1eba226221e"
-   ],
-   "since": 1798875603.955575,
-   "beat": 1798876811.868945
-  },
   {
    "by": "928059be",
    "kind": "check",
