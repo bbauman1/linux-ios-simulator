@@ -1,6 +1,7 @@
 {
   "devices": ["ipad18", "ipad27"],
   "scenarios": [
+    { "args": ["-page", "tabs-bars"], "steps": [{ "shot": "bars-small" }, { "tapLabel": "Middle" }, { "wait": 1.2 }, { "shot": "bars-middle" }, { "tapLabel": "Picker" }, { "wait": 1.2 }, { "shot": "bars-picker" }, { "tapLabel": "Many" }, { "wait": 1.2 }, { "shot": "bars-many" }, { "tapLabel": "Search" }, { "wait": 1.2 }, { "shot": "bars-search" }] },
     {"args": ["-page", "split"], "steps": [{"shot": "split"}, {"tapAt": [32, 46], "tapAt27": [288, 54]}, {"wait": 1.2}, {"shot": "split-sidebar"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"tap": "Sent"}, {"wait": 1.2}, {"shot": "split-picked"}]},
     {"args": ["-page", "split-overlay"], "steps": [{"shot": "overlay"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "overlay-sidebar"}]},
     {"args": ["-page", "split-displace"], "steps": [{"shot": "displace"}, {"tapAt": [32, 46], "tapAt27": [288, 54]}, {"wait": 1.2}, {"shot": "displace-sidebar"}]},
@@ -32,6 +33,7 @@
     {"args": ["-page", "sheets"], "steps": [{"tap": "form"}, {"wait": 1.2}, {"tap": "name"}, {"wait": 1.2}, {"shot": "sheet-keyboard"}], "keyboard": true},
     {"args": ["-page", "keys"], "steps": [{"tap": "field"}, {"wait": 1.2}, {"shot": "keys-default"}, {"tapAt": [180, 765]}, {"wait": 0.6}, {"shot": "keys-default-numbers"}, {"tapAt": [50, 696]}, {"wait": 0.6}, {"shot": "keys-default-symbols"}], "keyboard": true},
     {"args": ["-page", "keys", "-keys", "email"], "steps": [{"tap": "field"}, {"wait": 1.2}, {"shot": "keys-email"}, {"tapAt": [180, 765]}, {"wait": 0.6}, {"shot": "keys-email-numbers"}, {"tapAt": [50, 696]}, {"wait": 0.6}, {"shot": "keys-email-symbols"}], "keyboard": true},
-    {"args": ["-page", "keys", "-keys", "url"], "steps": [{"tap": "field"}, {"wait": 1.2}, {"shot": "keys-url"}, {"tapAt": [180, 765]}, {"wait": 0.6}, {"shot": "keys-url-numbers"}, {"tapAt": [50, 696]}, {"wait": 0.6}, {"shot": "keys-url-symbols"}], "keyboard": true}
+    {"args": ["-page", "keys", "-keys", "url"], "steps": [{"tap": "field"}, {"wait": 1.2}, {"shot": "keys-url"}, {"tapAt": [180, 765]}, {"wait": 0.6}, {"shot": "keys-url-numbers"}, {"tapAt": [50, 696]}, {"wait": 0.6}, {"shot": "keys-url-symbols"}], "keyboard": true},
+    { "args": ["-page", "tabs-split"], "steps": [{ "shot": "tabs-split" }, { "tapLabel": "Hide Sidebar" }, { "wait": 1.2 }, { "shot": "tabs-split-toggled" }, { "tapLabel": "Home" }, { "wait": 1.2 }, { "shot": "tabs-split-home" }] }
   ]
 }

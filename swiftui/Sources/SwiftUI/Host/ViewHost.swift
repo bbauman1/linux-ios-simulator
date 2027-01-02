@@ -98,6 +98,11 @@ import Foundation
     public var showsTypingBar: Bool { get { editing.showsTypingBar } set { editing.showsTypingBar = newValue } }
     /// Whether a text field has focus.
     public var isEditingText: Bool { editing.input != nil }
+    /// Whether the field that shows this keyboard has a bar of its own there, which takes the place of the app's.
+    public var outsideKeyboardHasBar: Bool {
+        get { editing.outsideHasBar.current }
+        set { if newValue != outsideKeyboardHasBar { editing.outsideHasBar.set(newValue, transaction: .current); editing.update() } }
+    }
     /// How much of the window a keyboard outside this host covers, from the bottom. The content makes room, and what
     /// the app puts above the keyboard shows there.
     public var outsideKeyboardHeight: CGFloat {

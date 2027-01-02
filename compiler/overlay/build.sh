@@ -62,7 +62,7 @@ sed -e 's/header "Darwin.h"/header "empty.h"/' -e '/link "Darwin"/d' "$D/modules
 build CoreFoundation "$here"/CoreFoundation/*.swift
 # NSItemProvider needs UTType, so Foundation holds the uniform types too, and the module of that name passes them on.
 A=$here/../../frameworks/Sources; mkdir -p "$out/tmp/types"; rm -f "$out"/tmp/types/*.swift
-for f in "$A"/UniformTypeIdentifiers/*.swift "$A"/FoundationAdditions/{AddressFormat,LinguisticTagger,ExtraValues,MeasurementStyle,StringComparators,Questions,DiffableSnapshots,Sharing,AttributedRanges,TextBreaks,PredicateText,DateFormatters,OtherFormatters,ValueTransformer,Files,AppleFoundation,DataDetector,Threads,Atomics,Sendable,Networking,WebSocket,Locks,Streams,NotificationSequence,AttributedStrings,Bookmarks,CFunctions,Limits,Coding}.swift; do
+for f in "$A"/UniformTypeIdentifiers/*.swift "$A"/FoundationAdditions/{AddressFormat,Concurrency,ErrorTexts,LinguisticTagger,MetadataQuery,ExtraValues,MeasurementStyle,StringComparators,Questions,DiffableSnapshots,Sharing,AttributedRanges,TextBreaks,PredicateText,DateFormatters,OtherFormatters,ValueTransformer,Files,AppleFoundation,DataDetector,Threads,Atomics,Sendable,Networking,WebSocket,Locks,Streams,NotificationSequence,AttributedStrings,Bookmarks,CFunctions,Limits,Coding}.swift; do
   sed -E '/^(@_exported )?import (Foundation|CoreFoundation|UniformTypeIdentifiers|FoundationNetworking)$/d; s:/\*\?\*/:?:g; s:/\*(@objc\([A-Za-z\:]*\))\*/:\1:g; 1i import CoreFoundation' "$f" > "$out/tmp/types/Shared$(basename "$f")"
 done
 # On Apple's systems, Foundation brings Core Foundation's types and functions along. Its run
@@ -88,11 +88,11 @@ else
     sed -n '/^\/\/ MARK: Notifications/,/^public func CFNotificationCenterGetTypeID/p' "$A/CoreFoundation/Sources.swift"
   } > "$out/tmp/types/CFOnlyTypes.swift"
 fi
-for f in AppleNames AppleFiles UserActivity Plurals; do
+for f in AppleNames AppleTexts AppleFiles UserActivity Plurals; do
   clang -w -O2 -fPIC -fobjc-arc -fobjc-exceptions -include dispatch/dispatch.h -fconstant-string-class=NSConstantString "${C[@]}" -I "$out/include" -I "$out/essentials" -c "$here/Foundation/$f.m" -o "$out/$f.o"
 done
 build Foundation -D SIM_OBJC_RUNTIME -enable-bare-slash-regex "${own[@]}" "$out"/tmp/types/*.swift \
-  "$here/../../frameworks/Sources/FoundationAdditions"/{ComponentsStyle,Localization,Markdown,ICU,Inflection}.swift -Xcc "-fmodule-map-file=$L/module.modulemap" -l_FoundationICU "$out/AppleNames.o" "$out/AppleFiles.o" "$out/UserActivity.o" "$out/Plurals.o" "$out/localized.o" "$out/lock.o" "$out/main-loop.o" "$out/forwarding.o" "$out/transform.o" "$out/breaks.o" \
+  "$here/../../frameworks/Sources/FoundationAdditions"/{ComponentsStyle,Localization,Markdown,ICU,Inflection}.swift -Xcc "-fmodule-map-file=$L/module.modulemap" -l_FoundationICU "$out/AppleNames.o" "$out/AppleTexts.o" "$out/AppleFiles.o" "$out/UserActivity.o" "$out/Plurals.o" "$out/localized.o" "$out/lock.o" "$out/main-loop.o" "$out/forwarding.o" "$out/transform.o" "$out/breaks.o" \
   -Xlinker '--defsym=._OBJC_CLASS_NSSecureUnarchiveFromDataTransformer=OBJC_CLASS_$_NSSecureUnarchiveFromDataTransformer' # how clang calls it
 touch "$out/include/Foundation.swiftmodule"  # also when only its headers changed, so that simbuild builds apps again
 cp -r "$here/../../frameworks/modules/UniformTypeIdentifiers" "$out/include/"

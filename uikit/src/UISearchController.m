@@ -179,6 +179,7 @@
 - (void)setSimInBar:(BOOL)b { _simInBar = b; [self simUpdateGlass]; }
 - (void)setSimFoldsAway:(BOOL)f { if (f != _simFoldsAway) { _simFoldsAway = f; [self setNeedsLayout]; } }
 - (void)setSimFloats:(BOOL)f { if (f != _simFloats) { _simFloats = f; [self simUpdateGlass]; } }
+- (void)setSimNoClose:(BOOL)n { if (n != _simNoClose) { _simNoClose = n; [self setNeedsLayout]; } }
 - (void)setSimTight:(BOOL)t { if (t != _simTight) { _simTight = t; [self setNeedsLayout]; } }
 - (void)setSimButton:(CGRect)r { _simButton = r; [self setNeedsLayout]; }
 - (void)simUpdateGlass {
@@ -342,7 +343,7 @@
   if (i == UISearchBarIconSearch && s == UIControlStateNormal) ((UIImageView *)_searchTextField.leftView).image = m ?: [UIImage systemImageNamed:@"magnifyingglass"];
   if (i == UISearchBarIconBookmark) [self simUpdateBook];
 }
-- (void)simShowClose { _round.alpha = _close.alpha = self.simIsNew && _showsCancelButton && CGRectIsNull(_simButton) ? 1 : 0; }
+- (void)simShowClose { _round.alpha = _close.alpha = self.simIsNew && _showsCancelButton && !_simNoClose && CGRectIsNull(_simButton) ? 1 : 0; }
 - (NSString *)text { return _searchTextField.text; }
 - (void)setText:(NSString *)t { _searchTextField.text = t; [self simHideBook]; }
 - (NSString *)placeholder { return _searchTextField.placeholder; }
@@ -412,7 +413,8 @@
     // The bar is lower than its field while that folds away, and higher with a scope bar.
     CGFloat m = _simFloats ? 0 : 16, w = self.bounds.size.width, h = _simFloats ? 48 : 44, shown = MIN(h, self.bounds.size.height);
     BOOL gray = _simFoldsAway && !_simFloats && !_showsCancelButton;
-    CGRect f = CGRectMake(m, 0, w - 2 * m - (_showsCancelButton ? h + (_simTight ? 8 : _simFloats ? 12 : 11) : 0), h);
+    const BOOL close = _showsCancelButton && !_simNoClose;
+    CGRect f = CGRectMake(m, 0, w - 2 * m - (close ? h + (_simTight ? 8 : _simFloats ? 12 : 11) : 0), h);
     CGRect to = f;
     BOOL button = !CGRectIsNull(_simButton);
     if (button) f = _simButton;
@@ -433,7 +435,7 @@
     _searchTextField.alpha = gray ? MAX(0, 1 - (h - shown) / 9) : 1;
     // The close button comes out of the field's end.
     _round.frame = button ? CGRectMake(CGRectGetMaxX(f) - h, CGRectGetMidY(f) - h / 2, h, h) : CGRectMake(w - m - h, 0, h, h);
-    _round.alpha = _close.alpha = _showsCancelButton && !button ? 1 : 0;
+    _round.alpha = _close.alpha = close && !button ? 1 : 0;
     _scope.frame = CGRectMake(16, h + 8, MAX(0, w - 32), 32);
     _close.frame = CGRectInset(_round.frame, 5, 5);
     _cancel.alpha = 0;
@@ -457,7 +459,7 @@
     NSMutableArray *a = [NSMutableArray arrayWithObject:_searchTextField];
     if (self.simIsAlone && _line.text.length) [a insertObject:_line atIndex:0];
     if (self.simIsAlone && _book && !_book.hidden) [a addObject:_book];
-    if (_showsCancelButton) [a addObject:_close];
+    if (_showsCancelButton && !_simNoClose) [a addObject:_close];
     if (self.simScopeHeight) [a addObject:_scope];
     return a;
   }
@@ -474,7 +476,7 @@
 - (BOOL)textField:(UITextField *)t shouldChangeCharactersInRange:(NSRange)r replacementString:(NSString *)s { return !ASK(searchBar:shouldChangeTextInRange:replacementText:) || [_delegate searchBar:self shouldChangeTextInRange:r replacementText:s]; }
 - (void)textFieldDidBeginEditing:(UITextField *)t { [self simUpdateBook]; [self setNeedsLayout]; if (_simEvent) _simEvent(0); if (ASK(searchBarTextDidBeginEditing:)) [_delegate searchBarTextDidBeginEditing:self]; }
 - (BOOL)textFieldShouldEndEditing:(UITextField *)t { return !ASK(searchBarShouldEndEditing:) || [_delegate searchBarShouldEndEditing:self]; }
-- (void)textFieldDidEndEditing:(UITextField *)t { [self simUpdateBook]; [self setNeedsLayout]; if (ASK(searchBarTextDidEndEditing:)) [_delegate searchBarTextDidEndEditing:self]; }
+- (void)textFieldDidEndEditing:(UITextField *)t { [self simUpdateBook]; [self setNeedsLayout]; if (ASK(searchBarTextDidEndEditing:)) [_delegate searchBarTextDidEndEditing:self]; if (_simNoClose && !self.text.length) [self simCancel]; }
 - (BOOL)textFieldShouldReturn:(UITextField *)t {
   if (ASK(searchBarSearchButtonClicked:)) [_delegate searchBarSearchButtonClicked:self];
   if (_simEvent) [t resignFirstResponder];
