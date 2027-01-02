@@ -232,6 +232,14 @@ import Testing
         #expect(ToolSteps.holdTimers("weak var a: B?") == nil)
     }
 
+    @Test func findsPackagesNamedByAPath() {
+        #expect(PackageLoader.neighbours(in: """
+            .package(path: "../Radio"), .package(name: "Old", path: "../../Kits/Old"), .package(path: "/opt/Fixed"),
+            .package(url: "https://example.com/a.git", from: "1.0.0"), .target(name: "A", path: "Sources"), .package(
+                path: "Inner")
+            """) == ["../Radio", "../../Kits/Old", "Inner"])
+    }
+
     @Test func readsManifestsForNewerTools() {
         let manifest = "// Copyright\n\n// swift-tools-version: 6.4\nimport PackageDescription"
         #expect(PackageLoader.toolsVersion(manifest) == .init(major: 6, minor: 4))
