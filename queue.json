@@ -59,7 +59,9 @@
    "sha": "e3fc77060604971a42342a415db4d19d2f9789ff",
    "title": "Overriding what libraries add, unwinding, and endless layouts",
    "body": "What the example apps of Eureka, Lightbox, BonMot, IBAnimatable and TLPhotoPicker needed. They run unedited now.\n\n**Apps on stock Swift**\n- `open` members that a library adds to its own class in an extension can be overridden from other modules. They move into the class itself.\n- `perform` on `AnyObject` returns objects, `(x as AnyObject).boolValue` can be unwrapped, and classes with generic superclasses load from nibs.\n- New names: more font descriptor traits, `imageExportPreset`, `videoExportPreset`, `smartAlbumScreenRecordings`, resources of Live Photos.\n\n**Behaviour**\n- Unwind segues ask a page before its container, and prefer a page that closes something.\n- Navigation bars, toolbars and tab bars of an app's own class come out of storyboards.\n- Bar buttons without a target send their action up from where they stand.\n- A navigation bar that the app hides itself leaves no room. This and the unwind order for a page's own container are from memory of iOS, not measured.\n- Buttons that an alert gets after it is shown appear.\n- Reused rows and cells are laid out again.\n\n**Speed and crashes**\n- Text fields that set the same value again in each layout no longer ask for another one. A page with such fields took seconds to open.\n- A layout that never rests is stopped instead of repeating for ever.\n- Text fields without a side view no longer crash.\n\nTested with all Objective-C tests of `uikit/` on this merge. All 96 Swift tests passed before main was joined; the queue runs the checks on the result.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
-   "since": 1798872330.5924075
+   "since": 1798872330.5924075,
+   "ok": "e3fc77060604971a42342a415db4d19d2f9789ff",
+   "on": "7ac42b1b09784dd8a47cee071e62c553670100f3"
   },
   {
    "pr": 1000333,
@@ -134,8 +136,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798873146.1559303,
-  "beat": 1798873146.1559303
+  "since": 1798873148.90862,
+  "beat": 1798873148.90862
  },
  "limit": 8,
  "runs": [
@@ -150,18 +152,6 @@
    ],
    "since": 1798872329.4990196,
    "beat": 1798873082.3441043
-  },
-  {
-   "by": "df724dbc",
-   "kind": "check",
-   "prs": [
-    1000332
-   ],
-   "shas": [
-    "e3fc77060604971a42342a415db4d19d2f9789ff"
-   ],
-   "since": 1798872338.9715264,
-   "beat": 1798873094.1356442
   },
   {
    "by": "50b9daf6",
