@@ -1,5 +1,6 @@
 @_exported import CoreGraphics
 @_exported import Foundation
+@_exported import GLKit  // whose math Apple's SceneKit brings along
 @_exported import QuartzCore
 @_exported import UIKit
 @_exported import simd
@@ -124,7 +125,12 @@ extension simd_quatf {
 
 enum Changes {
   nonisolated(unsafe) private(set) static var count = 0
-  static func note() { count &+= 1 }
+  nonisolated(unsafe) private static var drawing: pthread_t?
+  static func note() { if let drawing, pthread_equal(drawing, pthread_self()) != 0 { return }; count &+= 1 }
+  /// For what goes on by itself while drawing, and needs another frame.
+  static func again() { count &+= 1 }
+  /// Lights, cameras and copies that are made only to draw with are no changes, or a scene at rest would be drawn forever.
+  static func apart<T>(_ body: () -> T) -> T { let outer = drawing; drawing = pthread_self(); defer { drawing = outer }; return body() }
 }
 
 // MARK: Transactions
@@ -184,4 +190,18 @@ func easing(_ f: CAMediaTimingFunction?) -> (Float) -> Float {
     for _ in 0..<20 { let m = (low + high) / 2; if at(m, 0) < x { low = m } else { high = m } }
     return at((low + high) / 2, 1)
   }
+}
+
+// MARK: GLKit's forms
+
+public func SCNVector3ToGLKVector3(_ vector: SCNVector3) -> GLKVector3 { GLKVector3Make(vector.x, vector.y, vector.z) }
+public func SCNVector3FromGLKVector3(_ vector: GLKVector3) -> SCNVector3 { SCNVector3(x: vector.x, y: vector.y, z: vector.z) }
+public func SCNVector4ToGLKVector4(_ vector: SCNVector4) -> GLKVector4 { GLKVector4Make(vector.x, vector.y, vector.z, vector.w) }
+public func SCNVector4FromGLKVector4(_ vector: GLKVector4) -> SCNVector4 { SCNVector4(x: vector.x, y: vector.y, z: vector.z, w: vector.w) }
+public func SCNMatrix4ToGLKMatrix4(_ mat: SCNMatrix4) -> GLKMatrix4 {
+  GLKMatrix4Make(mat.m11, mat.m12, mat.m13, mat.m14, mat.m21, mat.m22, mat.m23, mat.m24, mat.m31, mat.m32, mat.m33, mat.m34, mat.m41, mat.m42, mat.m43, mat.m44)
+}
+public func SCNMatrix4FromGLKMatrix4(_ mat: GLKMatrix4) -> SCNMatrix4 {
+  SCNMatrix4(m11: mat.m00, m12: mat.m01, m13: mat.m02, m14: mat.m03, m21: mat.m10, m22: mat.m11, m23: mat.m12, m24: mat.m13,
+             m31: mat.m20, m32: mat.m21, m33: mat.m22, m34: mat.m23, m41: mat.m30, m42: mat.m31, m43: mat.m32, m44: mat.m33)
 }

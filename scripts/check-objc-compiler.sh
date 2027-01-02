@@ -1,6 +1,7 @@
 #!/bin/bash
 # Checks that the shared Swift code still builds with the compiler for Objective-C apps. Setup and the test apps use stock Swift, so
-# they don't show it. Compiles Foundation, Core Graphics, UIKit and what goes into them, without optimizing, in a folder of its own.
+# they don't show it. Compiles Foundation, Core Graphics, UIKit, SwiftUI, Charts, Core Data and what goes into them, without optimizing, in a
+# folder of its own.
 #   scripts/check-objc-compiler.sh [.sim folder]
 # Passes with a note while there is no compiler to check with. TAPSIM_OBJC_COMPILER=<sim-swift-x86_64.tar.xz> uses a file.
 # Status: 0 fine or nothing to check with, 1 something doesn't compile, 2 the compiler couldn't be fetched.
@@ -20,8 +21,8 @@ ICU_INCLUDE=${ICU_INCLUDE:-$sim/swift/usr/lib/swift}  # its headers come with st
 
 # The files that overlay/build.sh reads
 inputs=(compiler/overlay xcode-build/runtime/os frameworks/modules frameworks/Sources/{CLocalized,CoreFoundation,Darwin,MachO,UniformTypeIdentifiers,FoundationAdditions}
-  uikit/include uikit-bridge/{include,scripts,Sources/UIKit,Sources/SimObjC} swiftui/Sources/{Combine,_CombineNames} rendering/include
-  frameworks/Sources/{CPDF,CoreGraphics,CoreImage,CoreLocation,CoreText,CoreVideo,Compression,IOSurface,ImageIO,Metal,Symbols,UserNotifications,_MapData,simd,CoreData,SQLiteFile})
+  uikit/include uikit-bridge/{include,scripts,Sources/UIKit,Sources/SimObjC} swiftui/Sources uikit-bridge/Sources/SwiftUIHosting rendering/include symbols/include
+  frameworks/Sources/{CPDF,CoreGraphics,CoreImage,CoreLocation,CoreText,CoreVideo,Compression,IOSurface,ImageIO,Metal,Symbols,UserNotifications,_MapData,simd,Spatial,Charts,CoreTransferable,_CoreData_Combine,_CoreData_SwiftUI,CoreData,SQLiteFile})
 now=$( (cd "$root" && find "${inputs[@]}" -type f -print0 | sort -z | xargs -0 sha256sum; cat "$S/.archive") | sha256sum)
 if [ "$(cat "$out/passed" 2> /dev/null)" = "$now" ]; then echo "Builds with the compiler for Objective-C (unchanged since the last check)"; exit 0; fi
 
@@ -35,7 +36,8 @@ uikit() {
   local lib; lib=$(ls "$sim"/build/uikit/lib/libUIKit{Core,}.so 2> /dev/null | head -1) || true
   [ -n "$lib" ] || { echo "UIKit isn't checked: run ./tapsim setup first, which builds its Objective-C half"; return 0; }
   mkdir -p "$out/uikit"; ln -sfn "$lib" "$out/uikit/libUIKit.so"; ln -sfn "$lib" "$out/uikit/libUIKitCore.so"
-  part=UIKit; "$root/compiler/overlay/build-uikit.sh" "$out/overlay" >> "$out/log" 2>&1
+  part=UIKit; "$root/compiler/overlay/build-uikit.sh" "$out/overlay" >> "$out/log" 2>&1 || return 1
+  part="SwiftUI or Charts"; OPT=-Onone "$root/compiler/overlay/build-swiftui.sh" "$out/overlay" >> "$out/log" 2>&1
 }
 # Core Data needs only Foundation, so it's built beside UIKit.
 both() {
@@ -60,7 +62,7 @@ errors=$({ cat "$out/log" $(sed -n 's/^FAILED .* see //p' "$out/log") | grep -aE
     "$out"/overlay/tmp/frameworks/*) file=frameworks/Sources/${file#"$out"/overlay/tmp/frameworks/};;
     "$out"/overlay/maps/shared/*) file="a file of frameworks/Sources/CoreGraphics (${name#Shared})";;
     "$out"/overlay/maps/*) file=uikit-bridge/Sources/UIKit/$name;;
-    /tmp/tmp.*/*.swift) file=$(cd "$root" && find frameworks/Sources/{CoreData,SQLiteFile} -name "$name" | head -1);;
+    /tmp/tmp.*/*.swift) file=$(cd "$root" && find frameworks/Sources/{CoreData,SQLiteFile} -name "$name" | head -1); [ -n "$file" ] || file=$(cd "$root" && find swiftui/Sources uikit-bridge/Sources/SwiftUIHosting compiler/overlay/SwiftUI frameworks/Sources/{CoreTransferable,_CoreData_Combine,_CoreData_SwiftUI} -name "$name" | head -1);;
     "$root"/*) file=$(realpath --relative-to="$root" "$file");;
   esac
   echo "  $file:${line#*:}"

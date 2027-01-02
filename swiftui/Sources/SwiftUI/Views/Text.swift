@@ -194,7 +194,7 @@ public struct Text: Equatable, Sendable {
         let largest = runs.map(\.font).max { $0.size < $1.size } ?? emptyFont
         var text = ResolvedText(runs: runs, emptyFont: emptyFont,
                      alignment: env.alignmentStrategy.alignment(env, runs), truncation: env.truncationMode, lineLimit: env.lineLimit,
-                     lineSpacing: env.lineHeight?.spacing(for: largest.size) ?? max(env.lineSpacing, largest.leading), minimumScaleFactor: env.minimumScaleFactor, isRightToLeft: env.layoutDirection == .rightToLeft, avoidsOrphans: env.avoidsOrphans)
+                     lineSpacing: env.lineHeight?.spacing(for: largest.size) ?? max(env.lineSpacing, largest.leading) + max(0, env._lineHeightMultiple - 1) * largest.size * 1.2, minimumScaleFactor: env.minimumScaleFactor, isRightToLeft: env.layoutDirection == .rightToLeft, avoidsOrphans: env.avoidsOrphans)
         text.minimumLines = env.minimumLines
         return text
     }

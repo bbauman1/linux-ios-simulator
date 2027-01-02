@@ -218,3 +218,6 @@ extension View { nonisolated public func previewContext(_ context: WidgetPreview
 extension ActivityAttributes {
   @available(*, deprecated) @MainActor public func previewContext(_ state: ContentState, isStale: Bool = false, viewKind: ActivityPreviewViewKind) -> some View { EmptyView() }
 }
+private struct ActivityFamiliesKey: EnvironmentKey { static var defaultValue: Set<ActivityFamily> { [.medium] } }
+/// The sizes that a Live Activity may be drawn in.
+extension EnvironmentValues { public var supportedActivityFamilies: Set<ActivityFamily> { get { self[ActivityFamiliesKey.self] } set { self[ActivityFamiliesKey.self] = newValue } } }

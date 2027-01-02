@@ -183,6 +183,17 @@ private struct Resizing: View {
         let half = panes(animator.frame(at: 1.5)), end = panes(animator.frame(at: 3)).flatMap(\.shapes).map(\.rect.midX).sorted()
         #expect(half.first?.shapes.count == 1 && end.count == 3 && abs(end[2] - end[0] - 160) < 0.5, "\(half) \(end)")
     }
+    /// What counts for a piece that comes is how near it was laid out, for one that goes how near it is seen.
+    @Test func glassMovedByAnOffsetComesOutOfItsNeighbour() {
+        let view = host(300, 200, OpeningRow(shift: 30)), animator = Animator()
+        animator.update(view.render(), animation: nil, at: 0)
+        view.tap(at: CGPoint(x: 150, y: 100))
+        animator.update(view.render(), animation: view.animation, at: 1)
+        #expect(panes(animator.frame(at: 1.5)).map(\.shapes.count) == [3])
+        view.tap(at: CGPoint(x: 88, y: 100))
+        animator.update(view.render(), animation: view.animation, at: 4)
+        #expect(panes(animator.frame(at: 4.5)).first?.shapes.count == 1)
+    }
     @Test func glassTurnsIntoAnotherViewWithItsID() {
         let view = host(300, 200, Turning()), animator = Animator()
         func shapes(_ time: Double) -> [CGRect] { panes(animator.frame(at: time)).flatMap { $0.shapes.map(\.rect) } }
@@ -245,6 +256,34 @@ private struct Resizing: View {
         let joined = host(300, 200, GlassEffectContainer { Color.red.frame(width: 100, height: 40).glassEffect() }).render()
         #expect(lights(joined.collectedEverywhere) == [.included])
     }
+    /// Measured on iOS 27.2 with test-apps/14-glass-swiftui, page sheet-colors.
+    @Test func secondaryTextIsALabelOfTheGlass() {
+        func labels(_ view: some View) -> [Bool] {
+            func all(_ node: RenderNode) -> [Bool] {
+                var own: [Bool] = []
+                if case .text(let text) = node.content { own = text.runs.map(\.paint.isGlassLabel) }
+                return own + node.children.flatMap(all)
+            }
+            return all(glassPhone(view).render())
+        }
+        #expect(labels(Text("A").foregroundStyle(.secondary)) == [true])
+        #expect(labels(Text("A").foregroundStyle(.secondary).foregroundStyle(.red)) == [true])
+        #expect(labels(Group { Text("A").foregroundStyle(.secondary) }.foregroundStyle(.red)) == [false] && labels(Text("A")) == [false])
+    }
+    @Test func prominentButtonsTurnGrayBehindAPopover() {
+        func fill(_ isOpen: Bool) -> Color.Resolved? {
+            let host = glassPhone(Button("Open") {}.buttonStyle(.borderedProminent).popover(isPresented: .constant(isOpen)) { Text("In it").presentationCompactAdaptation(.popover) })
+            for _ in 0..<3 { host.update() }
+            func all(_ node: RenderNode) -> [Color.Resolved] {
+                var own: [Color.Resolved] = []
+                if case .shape(_, .color(let c), _) = node.content, node.frame.height > 30, node.frame.height < 40, c.opacity > 0.5 { own = [c] }
+                return own + node.children.flatMap(all)
+            }
+            return all(host.render()).first
+        }
+        #expect(fill(false).map { $0.blue > 0.9 && $0.red < 0.1 } == true)
+        #expect(fill(true).map { $0.blue == $0.red && abs($0.opacity - 0.79) < 0.01 && abs($0.red * $0.opacity * 255 - 108) < 2 } == true)
+    }
     @Test func onlyTheSystemsColorsFollowTheGlass() {
         func follow(_ view: some View) -> Bool {
             func paints(_ node: RenderNode) -> [Bool] {
@@ -255,8 +294,8 @@ private struct Resizing: View {
             }
             return paints(glassPhone(view).render()).contains(true)
         }
-        #expect(follow(Color.red) && follow(Text("A").foregroundStyle(.blue)) && follow(Rectangle().fill(.gray)))
-        #expect(!follow(Color.red.opacity(0.95)) && !follow(Color(red: 1, green: 0, blue: 0)) && !follow(Color.white))
+        #expect(follow(Text("A").foregroundStyle(.blue)) && follow(Rectangle().fill(.gray)))
+        #expect(!follow(Color.red) && !follow(Color.red.opacity(0.95)) && !follow(Color(red: 1, green: 0, blue: 0)) && !follow(Color.white))
         #expect(!follow(Text("A").foregroundStyle(.tint)) && !follow(Rectangle().fill(.tint).tint(.red)) && !follow(Color.accentColor))
         func glassBelow(_ node: RenderNode) -> [Bool] { (node.glassBelow.map { [$0] } ?? []) + node.children.flatMap(glassBelow) }
         #expect(glassBelow(glassPhone(Color.red.glassEffect().environment(\.colorScheme, .dark)).render()) == [true])
@@ -654,7 +693,8 @@ private struct Resizing: View {
             let host = glassPhone(NavigationStack { ScrollView { Text("First") }.navigationTitle(Text(verbatim: title)) }); host.render()
             return host.element(label: "First")?.frame[1] ?? 0
         }
-        #expect(abs(top("Title") - top("") - 52) < 0.5, "\(top("Title")) \(top(""))")
+        // Not even for a bar: 54 for that and 52 for the large title.
+        #expect(abs(top("Title") - top("") - 106) < 0.5, "\(top("Title")) \(top(""))")
     }
     @Test func rowIconsDoNotMakeRowsTaller() {
         struct Rows: View {
@@ -821,14 +861,14 @@ private struct Resizing: View {
 }
 
 private struct OpeningRow: View {
-    var gap: CGFloat = 12
+    var gap: CGFloat = 12, shift: CGFloat = 0
     @State private var isOpen = false
     var body: some View {
         GlassEffectContainer(spacing: 20) {
             HStack(spacing: gap) {
                 Button { withAnimation(.linear(duration: 1)) { isOpen.toggle() } } label: { Color.clear.frame(width: 50, height: 50).glassEffect().clipShape(Circle()) }.buttonStyle(.plain)
                 if isOpen {
-                    HStack(spacing: gap) { ForEach(0..<2) { _ in Color.clear.frame(width: 50, height: 50).glassEffect(.regular.interactive()).clipShape(Circle()) } }
+                    HStack(spacing: gap) { ForEach(0..<2) { _ in Color.clear.frame(width: 50, height: 50).glassEffect(.regular.interactive()).clipShape(Circle()) } }.offset(x: shift)
                 }
             }
         }

@@ -22,46 +22,7 @@ public typealias AUMIDIEventListBlock = (AUEventSampleTime, UInt8, UnsafePointer
 public typealias AUHostMusicalContextBlock = (UnsafeMutablePointer<Double>?, UnsafeMutablePointer<Double>?, UnsafeMutablePointer<Int>?, UnsafeMutablePointer<Double>?, UnsafeMutablePointer<Int>?, UnsafeMutablePointer<Double>?) -> Bool
 public typealias AUHostTransportStateBlock = (UnsafeMutablePointer<AUHostTransportStateFlags>?, UnsafeMutablePointer<Double>?, UnsafeMutablePointer<Double>?, UnsafeMutablePointer<Double>?) -> Bool
 
-// MARK: What happens during a buffer. Laid out as in C, because apps go through the list with pointers.
-
-public struct AURenderEventHeader: @unchecked Sendable {
-  public var next: UnsafeMutablePointer<AURenderEvent>? = nil, eventSampleTime: AUEventSampleTime = 0, eventType = AURenderEventType.parameter, reserved: UInt8 = 0
-  public init() {}
-  public init(next: UnsafeMutablePointer<AURenderEvent>?, eventSampleTime: AUEventSampleTime, eventType: AURenderEventType, reserved: UInt8) { self.next = next; self.eventSampleTime = eventSampleTime; self.eventType = eventType; self.reserved = reserved }
-}
-public struct AUParameterEvent: @unchecked Sendable {
-  public var next: UnsafeMutablePointer<AURenderEvent>? = nil, eventSampleTime: AUEventSampleTime = 0, eventType = AURenderEventType.parameter, reserved: (UInt8, UInt8, UInt8) = (0, 0, 0)
-  public var rampDurationSampleFrames: AUAudioFrameCount = 0, parameterAddress: AUParameterAddress = 0, value: AUValue = 0
-  public init() {}
-  public init(next: UnsafeMutablePointer<AURenderEvent>?, eventSampleTime: AUEventSampleTime, eventType: AURenderEventType, reserved: (UInt8, UInt8, UInt8), rampDurationSampleFrames: AUAudioFrameCount, parameterAddress: AUParameterAddress, value: AUValue) { self.next = next; self.eventSampleTime = eventSampleTime; self.eventType = eventType; self.reserved = reserved; self.rampDurationSampleFrames = rampDurationSampleFrames; self.parameterAddress = parameterAddress; self.value = value }
-}
-public struct AUMIDIEvent: @unchecked Sendable {
-  public var next: UnsafeMutablePointer<AURenderEvent>? = nil, eventSampleTime: AUEventSampleTime = 0, eventType = AURenderEventType.MIDI, reserved: UInt8 = 0
-  public var length: UInt16 = 0, cable: UInt8 = 0, data: (UInt8, UInt8, UInt8) = (0, 0, 0)
-  public init() {}
-  public init(next: UnsafeMutablePointer<AURenderEvent>?, eventSampleTime: AUEventSampleTime, eventType: AURenderEventType, reserved: UInt8, length: UInt16, cable: UInt8, data: (UInt8, UInt8, UInt8)) { self.next = next; self.eventSampleTime = eventSampleTime; self.eventType = eventType; self.reserved = reserved; self.length = length; self.cable = cable; self.data = data }
-}
-public struct AUMIDIEventList: @unchecked Sendable {
-  public var next: UnsafeMutablePointer<AURenderEvent>? = nil, eventSampleTime: AUEventSampleTime = 0, eventType = AURenderEventType.midiEventList, reserved: UInt8 = 0
-  public var cable: UInt8 = 0, eventList = MIDIEventList()
-  public init() {}
-  public init(next: UnsafeMutablePointer<AURenderEvent>?, eventSampleTime: AUEventSampleTime, eventType: AURenderEventType, reserved: UInt8, cable: UInt8, eventList: MIDIEventList) { self.next = next; self.eventSampleTime = eventSampleTime; self.eventType = eventType; self.reserved = reserved; self.cable = cable; self.eventList = eventList }
-}
-/// A union in C: every part begins with the same header.
-public struct AURenderEvent: @unchecked Sendable {
-  private var largest = AUMIDIEventList()
-  private func read<T>(_ type: T.Type) -> T { withUnsafeBytes(of: largest) { $0.load(as: T.self) } }
-  private mutating func write<T>(_ value: T) { withUnsafeMutableBytes(of: &largest) { $0.storeBytes(of: value, as: T.self) } }
-  public var head: AURenderEventHeader { get { read(AURenderEventHeader.self) } set { write(newValue) } }
-  public var parameter: AUParameterEvent { get { read(AUParameterEvent.self) } set { write(newValue) } }
-  public var MIDI: AUMIDIEvent { get { read(AUMIDIEvent.self) } set { write(newValue) } }
-  public var MIDIEventsList: AUMIDIEventList { get { largest } set { largest = newValue } }
-  public init() {}
-  public init(head: AURenderEventHeader) { self.head = head }
-  public init(parameter: AUParameterEvent) { self.parameter = parameter }
-  public init(MIDI: AUMIDIEvent) { self.MIDI = MIDI }
-  public init(MIDIEventsList: AUMIDIEventList) { largest = MIDIEventsList }
-}
+// What happens during a buffer: AURenderEvent, a union of the kinds of events, is in modules/CoreAudioCTypes.
 
 // MARK: Buses and presets
 

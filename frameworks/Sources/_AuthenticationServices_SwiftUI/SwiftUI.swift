@@ -71,3 +71,8 @@ extension EnvironmentValues {
   public var webAuthenticationSession: WebAuthenticationSession { .init() }
   public var authorizationController: AuthorizationController { .init() }
 }
+extension EnvironmentValues {
+  /// For moving passwords between apps. Each of them answers that this isn't possible here.
+  public var credentialExportManager: ASCredentialExportManager { .init() }
+  public var credentialImportManager: ASCredentialImportManager { .init() }
+}

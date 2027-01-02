@@ -80,7 +80,8 @@ extension Foundation.Timer {
     self.init(fire: Foundation.Date(timeIntervalSinceNow: interval), interval: interval, repeats: repeats, block: block)
   }
 }
-#if !OVERRIDES_ADD_OPERATION  // set by simbuild for modules with a queue of their own that overrides this
+// simbuild sets these for modules that give OperationQueue a public protocol, or have a queue of their own that overrides this.
+#if !SIM_OWN_OPERATION_QUEUE && !OVERRIDES_ADD_OPERATION
 extension Foundation.OperationQueue {
   @preconcurrency
   public nonisolated func addOperation(_ block: @escaping @Sendable () -> Void) { addOperation(Foundation.BlockOperation(block: block)) }
@@ -102,3 +103,15 @@ extension NSNumber {
 @usableFromInline nonisolated var stdin: UnsafeMutablePointer<FILE> { simulatorStream(0) }
 @usableFromInline nonisolated var stdout: UnsafeMutablePointer<FILE> { simulatorStream(1) }
 @usableFromInline nonisolated var stderr: UnsafeMutablePointer<FILE> { simulatorStream(2) }
+extension Foundation.FileManager {
+  @discardableResult public nonisolated func replaceItemAt(_ originalItemURL: Foundation.URL, withItemAt newItemURL: Foundation.URL, backupItemName: String? = nil, options: Foundation.FileManager.ItemReplacementOptions = []) throws -> Foundation.URL? {
+    try simulatorReplaceItem(self, originalItemURL, newItemURL, backupItemName, options); return originalItemURL
+  }
+}
+@discardableResult @usableFromInline nonisolated func setsockopt(_ socket: Int32, _ level: Int32, _ name: Int32, _ value: UnsafeRawPointer!, _ size: socklen_t) -> Int32 { simulatorSetSocketOption(socket, level, name, value, size) }
+@discardableResult @usableFromInline nonisolated func getsockopt(_ socket: Int32, _ level: Int32, _ name: Int32, _ value: UnsafeMutableRawPointer!, _ size: UnsafeMutablePointer<socklen_t>!) -> Int32 { simulatorGetSocketOption(socket, level, name, value, size) }
+extension Foundation.Progress {
+  /// Swift's own can't be set, and are always empty.
+  public nonisolated var localizedDescription: String! { get { simulatorProgressText(self, more: false) } set { simulatorSetProgressText(self, newValue, more: false) } }
+  public nonisolated var localizedAdditionalDescription: String! { get { simulatorProgressText(self, more: true) } set { simulatorSetProgressText(self, newValue, more: true) } }
+}

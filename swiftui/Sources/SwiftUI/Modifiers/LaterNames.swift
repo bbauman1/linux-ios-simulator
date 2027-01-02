@@ -27,7 +27,7 @@ extension GroupBox where Label == GroupBoxStyleConfiguration.Label, Content == G
 }
 extension List {
     public init<Data: RandomAccessCollection, ID: Hashable, Row: View>(_ data: Data, id: KeyPath<Data.Element, ID>, children: KeyPath<Data.Element, Data?>, @ViewBuilder rowContent: @escaping (Data.Element) -> Row)
-        where SelectionValue == Never, Content == OutlineGroup<Data, ID, Row> { self.init { OutlineGroup(data, id: id, children: children, content: rowContent) } }
+        where SelectionValue == Never, Content == OutlineGroup<Data, ID, Row, Row, DisclosureGroup<Row, OutlineSubgroupChildren>> { self.init { OutlineGroup(data, id: id, children: children, content: rowContent) } }
 }
 extension LayoutSubview { public var containerValues: ContainerValues { MainActor.assumeIsolated { var values = item.traits.container; values.tag = item.traits.tag; return values } } }
 extension ControlGroup {
@@ -47,6 +47,8 @@ public struct WindowManagerRole: Hashable, Sendable { let name: String; public s
 public struct WindowToolbarFullScreenVisibility: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic") }
 public struct ContentToolbarPlacement: Hashable, Sendable { let name: String; public static var tabViewSidebar: Self { Self(name: "tabViewSidebar") } }
 extension View {
+    /// Shown nowhere: the sidebar of a tab view has no toolbar here.
+    nonisolated public func contentToolbar<Content: View>(for placement: ContentToolbarPlacement, @ViewBuilder content: () -> Content) -> some View { self }
     /// Only a watch hears hand gestures.
     nonisolated public func handGestureShortcut(_ shortcut: HandGestureShortcut, isEnabled: Bool = true) -> some View { self }
     /// Only Macs have the label and the test for single files.

@@ -29,6 +29,7 @@ private func redirect(_ old: String, _ new: String) {
                      ("26_forceBridgeFromObjectiveC_6resultyAD6NSDataC_ACSgztFZ", "force"), ("34_conditionallyBridgeFromObjectiveC_6resultSbAD6NSDataC_ACSgztFZ", "conditionally")] {
     redirect(start + old, "tapsim_data_" + new)
   }
+  redirect("$s10Foundation6CGRectV10intersectsySbACF", "tapsim_rect_intersects")  // Rects.swift
   // NSString can only walk by lines and paragraphs there, and stops the program for words (Substrings.swift).
   redirect("$s10Foundation8NSStringC19enumerateSubstrings2in7options5usingyAA8_NSRangeV_AC18EnumerationOptionsVySSSg_A2ISpyAA8ObjCBoolVGtXEtF", "tapsim_string_enumerate")
   // A cast such as `value as? Data` goes through the table of Swift's bridging protocol: a description, the type NSData, then to

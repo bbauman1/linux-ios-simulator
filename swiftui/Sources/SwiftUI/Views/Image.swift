@@ -108,11 +108,11 @@ extension Image: View, PrimitiveView {
             case .system(let plain):
                 // The variants that the environment asks for, where the symbol has them.
                 let name = env.symbolVariants.suffixes.reduce(plain) { let next = $0 + "." + $1; return !$0.hasSuffix("." + $1) && node.host.hasSymbol(next) ? next : $0 }
-                var font = env.isTabLabel ? .system(size: 18, weight: .medium) : env.font ?? .body
+                var font = env.isTabLabel ? .system(size: 18, weight: .medium) : env.segmentFont.map { $0 == env.font ? .body : env.font ?? .body } ?? env.font ?? .body
                 if let weight = env.fontWeight { font.weight = weight }
                 let resolved = font.resolve(in: env)
                 // Tab bars prefer the filled form of a symbol.
-                let filled = name + ".fill", usesFilled = env.isTabLabel && !name.hasSuffix(".fill") && node.host.hasSymbol(filled)
+                let filled = name + ".fill", usesFilled = (env.isTabLabel || env.fillsSymbols) && !name.hasSuffix(".fill") && node.host.hasSymbol(filled)
                 let request = SymbolRequest(name: env.directed(usesFilled ? filled : name), font: resolved, scale: env.isTabLabel ? 3 : env.imageScale == .small ? 1 : env.imageScale == .large ? 3 : 2, value: image.variableValue)
                 if let metrics = node.host.symbolMetrics(request) {
                     let ink = image.isResizable ? metrics.outline : nil

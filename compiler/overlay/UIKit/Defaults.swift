@@ -140,6 +140,7 @@ extension NSValue {
   public func getValue(_ value: UnsafeMutableRawPointer, size: Int) { getValue(value) }
 }
 extension CAFrameRateRange: @retroactive Equatable {
+  public init(minimum: Float, maximum: Float, __preferred: Float) { self = CAFrameRateRangeMake(minimum, maximum, __preferred) }
   public static func == (a: Self, b: Self) -> Bool { a.minimum == b.minimum && a.maximum == b.maximum && a.preferred == b.preferred }
 }
 // UTType is a Swift structure, so these can't come from the header.
@@ -151,10 +152,6 @@ extension UIViewControllerTransitionCoordinator {
     @discardableResult public func animate(alongsideTransition animation: ((any UIViewControllerTransitionCoordinatorContext) -> Void)?) -> Bool { animate(alongsideTransition: animation, completion: nil) }
 }
 
-extension UIApplication {
-  @available(iOS, introduced: 2.0, deprecated: 10.0, renamed: "open(_:options:completionHandler:)")
-  @discardableResult public func openURL(_ url: URL) -> Bool { guard canOpenURL(url) else { return false }; open(url); return true }
-}
 extension UICalendarView.Decoration {
   public class func image(_ image: UIImage?, color: UIColor? = nil) -> Self { self.image(image, color: color, size: .medium) }
   public class func image(_ image: UIImage?, size: UICalendarView.DecorationSize) -> Self { self.image(image, color: nil, size: size) }

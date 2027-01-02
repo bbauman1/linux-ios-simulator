@@ -37,6 +37,20 @@ import Testing
             if let below = h.element(label: "Below") { #expect(below.frame[1] == 192) }
         }
     }
+    /// The usual way to color the bar of a NavigationView: a color as high as the safe area, moved up under the bar. Bars often end
+    /// at a third of a point, and such heights don't add up exactly.
+    @Test func colorsBehindBars() throws {
+        for height in [44, 90, 90 + 1 / 3.0, 90 + 2 / 3.0, 96.1, 101.7] as [CGFloat] {
+            let color = GeometryReader { g in
+                Color.red.frame(height: g.safeAreaInsets.top).accessibilityElement().accessibilityLabel("Box").edgesIgnoringSafeArea(.top)
+            }
+            for page in [AnyView(color), AnyView(color.edgesIgnoringSafeArea(.bottom)), AnyView(ZStack { Color.green; VStack { color } })] {
+                let h = phone(page.safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: height) })
+                let frame = try #require(h.element(label: "Box")).frame
+                #expect(abs(frame[1]) < 0.01 && abs(frame[3] - 62 - height) < 0.01, "\(height): \(frame)")
+            }
+        }
+    }
     /// Measured on iOS 27.2: a page that starts under the bar gets the tint without scrolling. On 18.0 it doesn't.
     @Test func barsOverPagesThatStartUnderThem() {
         func isTinted(_ ignores: Bool, ios: Int) -> Bool {

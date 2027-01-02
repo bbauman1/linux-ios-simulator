@@ -39,6 +39,10 @@ struct SplitColumns: View {
     @State private var covers = false
     @Environment(\.tabRow) private var tabRow
 
+    @Environment(\.hasTabsInSidebar) private var hasTabsInSidebar
+    /// On iOS 27.2 the bars of the columns are a row of their own below the tabs. On iOS 18 they are level with them.
+    private var staysBelowTabs: Bool { usesGlass && !hasTabsInSidebar }
+
     private struct OpenedColumn { let id: Int, view: AnyView, onPop: (@MainActor () -> Void)? }
     private struct Shown: Equatable { var sidebar: Bool, content: Bool }
 
@@ -51,8 +55,8 @@ struct SplitColumns: View {
         case .all: Shown(sidebar: true, content: true)
         case .doubleColumn: Shown(sidebar: content == nil, content: true)
         case .detailOnly: Shown(sidebar: false, content: false)
-        // Measured on iOS 27.2: the list is open, and the first of three where there is room.
-        default: usesGlass && isOlder ? Shown(sidebar: content == nil || isSideways, content: true) : isSideways ? Shown(sidebar: content == nil, content: true) : Shown(sidebar: false, content: false)
+        // Measured on iOS 27.2: unless the app has a binding for it, the list is open, and the first of three where there is room.
+        default: usesGlass && (isOlder || visibility == nil) ? Shown(sidebar: content == nil || isSideways, content: true) : isSideways ? Shown(sidebar: content == nil, content: true) : Shown(sidebar: false, content: false)
         }
     }
     /// Whether the columns take their room from the last one, instead of covering it.
@@ -70,7 +74,8 @@ struct SplitColumns: View {
             columns(proxy.size.width, isSideways: proxy.size.width > proxy.size.height) }
             // The safe area is up to each column.
             .ignoresSafeArea(.keyboard)
-            .safeAreaPadding(.top, -tabRow).environment(\.tabRow, 0)
+            .safeAreaPadding(.top, staysBelowTabs ? 0 : -tabRow).environment(\.tabRow, 0)
+            .transformEnvironment(\.topTabsHeight) { $0 = staysBelowTabs ? 0 : min($0, 50) }
     }
     @ViewBuilder private func columns(_ width: CGFloat, isSideways: Bool) -> some View {
         if usesGlass, style != .prominentDetail || content == nil { glassColumns(width, isSideways: isSideways) } else { plainColumns(width, isSideways: isSideways) }
@@ -83,6 +88,7 @@ struct SplitColumns: View {
         let moves = tiles ? taken : content != nil && shown.sidebar && isSideways ? first : 0
         let resting = tiles ? taken : content != nil && shown.sidebar && isSideways ? second : 0
         let detailWidth = max(width - resting, 0), isCovered = !tiles && taken > 0
+        let _ = toggle.isOpen = shown.sidebar
         let _ = toggle.action = { [self] in
             if shown.sidebar || content != nil && shown.content && !tiles { set(content != nil && isSideways ? .doubleColumn : .detailOnly) }
             else if content != nil { set(shown.content ? .all : .doubleColumn) } else { set(.all) }
@@ -138,8 +144,8 @@ struct SplitColumns: View {
     private func column(_ view: AnyView, width: CGFloat, sizeClass: UserInterfaceSizeClass = .compact, toggle: SplitToggle?, kind: ColumnKind = .none, floats: Bool = false, panel: AnyShapeStyle? = nil, isFirstOfThree: Bool = false, isLone: Bool = false, report: (@MainActor (ColumnWidth?) -> Void)? = nil) -> some View {
         NavigationStack { view.environment(\.splitColumn, SplitColumn(back: nil, open: { _ in })) }
             .environment(\.openedInColumn, !isOlder ? nil : kind == .sidebar && content != nil ? openedContent?.id : kind == .none && !isLone ? nil : openedDetail?.id)
-            .environment(\.isLoneColumn, isLone).transformEnvironment(\.navigationLinkIndicatorVisibility) { if isOlder, usesGlass, kind != .none || isLone { $0 = .hidden } }
-            .environment(\.splitToggle, toggle).transformEnvironment(\.hasWindowButtons) { if toggle == nil { $0 = false } }.environment(\.isWideWindow, true).environment(\.columnKind, kind).environment(\.columnFloats, floats || panel != nil).environment(\.isFirstOfThree, isFirstOfThree)
+            .environment(\.isLoneColumn, isLone).transformEnvironment(\.navigationLinkIndicatorVisibility) { if usesGlass, kind != .none || isLone { $0 = .hidden } }
+            .environment(\.splitToggle, toggle).environment(\.isSidebarOpen, toggle?.isOpen == true).transformEnvironment(\.hasWindowButtons) { if toggle == nil { $0 = false } }.environment(\.isWideWindow, true).environment(\.columnKind, kind).environment(\.columnFloats, floats || panel != nil).environment(\.isFirstOfThree, isFirstOfThree)
             .environment(\.horizontalSizeClass, sizeClass)
             .observePreference(ColumnWidthKey.self) { report?($0) }
             .transformPreference(ColumnWidthKey.self) { $0 = nil }
@@ -200,7 +206,9 @@ struct ColumnShade: View {
 }
 /// Which rows of a sidebar are chosen. Their text has the tint, and is a little bolder.
 private struct SidebarChosenKey: EnvironmentKey { static var defaultValue: Set<AnyHashable>? { nil } }
+private struct OnChosenRowKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues {
+    var isOnChosenRow: Bool { get { self[OnChosenRowKey.self] } set { self[OnChosenRowKey.self] = newValue } }
     var sidebarChosen: Set<AnyHashable>? { get { self[SidebarChosenKey.self] } set { self[SidebarChosenKey.self] = newValue } }
     func choosing(_ tag: @autoclosure () -> AnyHashable) -> EnvironmentValues {
         guard let chosen = sidebarChosen, chosen.contains(tag()) else { return self }
@@ -211,6 +219,7 @@ extension EnvironmentValues {
         var env = self
         (env.sidebarChosen, env.foregroundStyle, env.fontWeight) = (nil, AnyShapeStyle(TintShapeStyle()), .medium)
         // On iOS 27.2 the box has the tint, and everything on it is white.
+        env.isOnChosenRow = true
         if usesGlass { (env.foregroundStyle, env.fontWeight, env.tint) = (AnyShapeStyle(Color.white), fontWeight, AnyShapeStyle(Color.white)) }
         return env
     }
@@ -264,7 +273,7 @@ final class ColumnItem: UnaryItem {
 
 @MainActor final class SplitToggle {
     fileprivate(set) var action: @MainActor () -> Void = {}
-    /// Whether the first column is open. On iOS 27.2 it has the button then.
+    /// Whether the first column is open. On iOS 27.2 it has the button then. The button itself reads it from the environment, to follow it.
     fileprivate(set) var isOpen = false
     /// How many views links have opened, for their identity.
     fileprivate var count = 0
@@ -274,13 +283,13 @@ final class ColumnItem: UnaryItem {
 }
 struct SplitToggleButton: View {
     let toggle: SplitToggle
-    @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.isSidebarOpen) private var isOpen
     var body: some View {
         if let bar = toggle.backBar {
             Button { [toggle] in toggle.action() } label: { HStack(spacing: 7.5) { Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityHidden(true); bar.get().title ?? Text("Back") } }
         } else { button }
     }
-    private var button: some View { Button { [toggle] in toggle.action() } label: { Image(systemName: "sidebar.leading").accessibilityLabel(!usesGlass ? "Toggle Sidebar" : toggle.isOpen ? "Hide Sidebar" : "Show Sidebar") }.accessibilityIdentifier("ToggleSidebar") }
+    private var button: some View { Button { [toggle] in toggle.action() } label: { Image(systemName: "sidebar.leading").accessibilityLabel(isOpen ? "Hide Sidebar" : "Show Sidebar") }.accessibilityIdentifier("ToggleSidebar") }
 }
 
 // MARK: - What the views in a column can ask for
@@ -292,6 +301,7 @@ struct ColumnWidthKey: PreferenceKey {
 }
 enum SplitStyle: Hashable, Sendable { case automatic, balanced, prominentDetail }
 private struct SplitStyleKey: EnvironmentKey { static var defaultValue: SplitStyle { .automatic } }
+private struct SidebarOpenKey: EnvironmentKey { static var defaultValue: Bool { false } }
 private struct SplitToggleKey: EnvironmentKey { static var defaultValue: SplitToggle? { nil } }
 private struct WindowButtonsKey: EnvironmentKey { static var defaultValue: Bool { false } }
 private struct WideWindowKey: EnvironmentKey { static var defaultValue: Bool? { nil } }
@@ -314,6 +324,7 @@ extension EnvironmentValues {
     var isOnPanel: Bool { get { self[OnPanelKey.self] } set { self[OnPanelKey.self] = newValue } }
     var splitStyle: SplitStyle { get { self[SplitStyleKey.self] } set { self[SplitStyleKey.self] = newValue } }
     /// For the bar that has the button. Only the first column that shows has one.
+    var isSidebarOpen: Bool { get { self[SidebarOpenKey.self] } set { self[SidebarOpenKey.self] = newValue } }
     var splitToggle: SplitToggle? { get { self[SplitToggleKey.self] } set { self[SplitToggleKey.self] = newValue } }
     var columnKind: ColumnKind { get { self[ColumnKindKey.self] } set { self[ColumnKindKey.self] = newValue } }
     /// Whether the column lies over the last one, on a material that its content leaves in sight.
@@ -333,6 +344,10 @@ struct InspectorView<Content: View, Panel: View>: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.usesGlass) private var usesGlass
     var body: some View {
+        // As on iOS 27.2, a panel closes when its window gets narrow. It would cover the page there, as a sheet.
+        views.onChange(of: sizeClass) { old, new in if old == .regular, new != .regular, isPresented.wrappedValue { isPresented.wrappedValue = false } }
+    }
+    @ViewBuilder private var views: some View {
         if sizeClass == .regular {
             let wide = width?.ideal ?? (usesGlass ? ColumnLook.glassInspectorWidth : ColumnLook.inspectorWidth), shows = isPresented.wrappedValue
             GeometryReader { proxy in

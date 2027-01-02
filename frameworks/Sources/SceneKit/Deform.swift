@@ -65,6 +65,11 @@ open class SCNSkinner: NSObject {
     weights = boneWeights.vectors(); places = boneIndices.vectors()
     back = bones.enumerated().map { i, bone in boneInverseBindTransforms.flatMap { i < $0.count ? simd_float4x4($0[i].scnMatrix4Value) : nil } ?? bone.simdWorldTransform.inverse }
   }
+  /// The same skin on other bones
+  init(_ other: SCNSkinner, bone: (SCNNode) -> SCNNode) {
+    (baseGeometry, baseGeometryBindTransform, boneInverseBindTransforms, boneWeights, boneIndices) = (other.baseGeometry, other.baseGeometryBindTransform, other.boneInverseBindTransforms, other.boneWeights, other.boneIndices)
+    (weights, places, back, bones, skeleton) = (other.weights, other.places, other.back, other.bones.map(bone), other.skeleton.map(bone))
+  }
   /// The shape in the world's coordinates
   func bend(_ base: Mesh, at time: Double) -> Mesh {
     let bind = simd_float4x4(baseGeometryBindTransform), turns = zip(bones, back).map { $0.drawnWorld(at: time) * $1 * bind }, tilts = turns.map { $0.determinant != 0 ? $0.inverse.transpose : $0 }

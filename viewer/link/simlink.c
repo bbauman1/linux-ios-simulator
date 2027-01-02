@@ -327,7 +327,7 @@ static void decode(simlink *l, const char *json, simlink_event *e) {
         { "busy", SIMLINK_BUSY, NULL },           { "push", SIMLINK_PUSH, "payload" },
         { "openURL", SIMLINK_OPEN_URL, "url" },   { "turn", SIMLINK_TURN, NULL },
         { "shortcuts", SIMLINK_SHORTCUTS, NULL }, { "shortcut", SIMLINK_SHORTCUT, "request" },
-        { "notifications", SIMLINK_NOTIFICATIONS, "request" },
+        { "notifications", SIMLINK_NOTIFICATIONS, "request" }, { "nowPlaying", SIMLINK_NOW_PLAYING, "request" },
         { "sound", SIMLINK_SOUND, "event" },
         { "accessibility", SIMLINK_ACCESSIBILITY, "settings" },
     };
@@ -1006,12 +1006,13 @@ int simlink_serve(simlink *l, const simlink_event *e) {
         free(problem);
         return 1;
     }
-    if (e->type == SIMLINK_NOTIFICATIONS) {
+    if (e->type == SIMLINK_NOTIFICATIONS || e->type == SIMLINK_NOW_PLAYING) {
+        int sound = e->type == SIMLINK_NOW_PLAYING;
         char *(*ask)(const char *);
-        *(void **)&ask = dlsym(RTLD_DEFAULT, "tapsim_notifications");
+        *(void **)&ask = dlsym(RTLD_DEFAULT, sound ? "tapsim_now_playing" : "tapsim_notifications");
         char *result = ask ? ask(e->text) : NULL;
         if (result) reply_result(l, e->request_id, result);
-        else simlink_reply_error(l, e->request_id, "the app does not use UserNotifications");
+        else simlink_reply_error(l, e->request_id, sound ? "the app does not use MediaPlayer, so the lock screen knows nothing about its sound" : "the app does not use UserNotifications");
         free(result);
         return 1;
     }
