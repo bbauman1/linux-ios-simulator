@@ -7353,6 +7353,15 @@ static void TestRefresh(NSString *root) {
     NEAR(t.contentOffset.y, rest, 0.5);
     CHECK(c.superview == nil);
   }
+  {  // A storyboard sets it before the table is there, which must not load the table.
+    UITableViewController *page = [UITableViewController new];
+    UIRefreshControl *c = [UIRefreshControl new];
+    page.refreshControl = c;
+    CHECK(!page.viewIfLoaded && page.refreshControl == c);
+    UITableView *own = [[UITableView alloc] initWithFrame:CGRectMake(0, 0, 300, 500) style:UITableViewStylePlain];
+    page.tableView = own;
+    CHECK(own.refreshControl == c && page.refreshControl == c);
+  }
   FreshRoot();
 }
 @interface NumberedPage : UIViewController
