@@ -177,14 +177,6 @@
    "title": "The merge queue can hold main still for a release",
    "body": "A release starts from main, and main moves while its commit is being tested. So what was released wasn't quite what was tested.\n\n`scripts/merge.sh --hold 20 \"a release starts\"` keeps main still for that long, at most 90 minutes. Checks and tests go on, and what has passed lands when the time is over or after `--hold 0 \"\"`. `--queue` shows the hold. Changes to documents and test apps alone still land.\n\n`scripts/test-merge.py` holds main in the middle of its run and sees that nothing lands.",
    "since": 1798904482.4463956
-  },
-  {
-   "pr": 1000459,
-   "branch": "sound/objc-media",
-   "sha": "6c202b9f5069e1c585f79783a8583b796c0af898",
-   "title": "Apps with Objective-C share one AVFoundation and Core Media with Swift",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc91BxMwV22xHcQV7cGBuLyd3)_\n\n\nApps written in Objective-C had silent stand-ins for AVFoundation and Core Media, separate from the ones Swift apps use. Now both languages share one implementation, so songs, films, recorders and an audio engine started from Objective-C are heard, and objects can be passed between the two.\n\n**Shared modules**\n- Core Media and AVFoundation join the modules that `compiler/overlay/share.py` turns into classes for both languages. The old `AVFoundation.m`, `AVFAudio.m` and `SampleRendering.m` are no longer built for apps.\n- Members are marked `@objc` one by one. `@objcMembers` also reached an app's own extensions and subclasses of these classes: `@inlinable` was refused there, and two methods that differ only in a type clashed. A quick type check finds the members that Objective-C can't have. Compared with the headers of the build before, nothing that Apple offers is lost.\n- Objective-C code after the line `// header` in `objc/NAME.m` becomes categories in the generated header.\n\n**Apps and libraries**\n- UIKit names that LNPopupController uses, such as `prominentButtonAppearance`, `frameInView:`, `systemTraitsAffectingColorAppearance` and reserved regions. The address of `objc_setAssociatedObject` can be taken again.\n- Objective-C++ with C++20 reads Swift's generated headers.\n- FFmpeg frameworks without a module map use the FFmpeg of the machine when its major version is the same.\n- Toolbar builders can be used outside the main actor, `NSPointerArray.weakObjects()`, and more UIKit text attributes.\n- Names that NeoMusic, a music player, uses: `UIBarMinimization`, `UICellAccessory.accessoryType`, `UIWindowScene.displayLink`, zoom transitions whose alignment rectangle may be nil, `XMLParser.externalEntityResolvingPolicy`, `isTriviallyIdentical(to:)`, and a UIFont where Core Text's functions take a CTFont. The bars keep their minimization and style settings but don't act on them yet.\n- A UIFont for an enum case that holds a CTFont, and `onCancel: { [weak self] in Task { @MainActor in ... } }`, which Swift before 6.4 refuses.\n- Buttons can be made outside the main actor, and subclasses of `MTKView`, `PDFView` and other system views count as `Sendable`, as Apple's do.\n- Filters that an app writes itself keep the properties that are set by name.\n- `<mach/mach.h>` and Darwin have one definition of `vm_allocate`. The report of a build no longer stops when a list of arguments is missing.\n- `latest = (1, x)`, where `latest` is an optional pair of numbers, compiles with Swift before 6.4.\n\n**Tested**\n- `compiler/tests/players` plays and hears songs, films and an engine from Objective-C.\n- All parts of `compiler/tests/swift.sh` for frameworks in Objective-C.\n- UIKit's own tests, with a new one for these names, and the tests of sound, the audio engine, the music library, Foundation additions, Darwin and the source rewriter.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rjhoAcgCgt1VJWYyw",
-   "since": 1798904826.686292
   }
  ],
  "refused": {
@@ -212,13 +204,14 @@
   "1000411": "it conflicts with main in uikit-bridge/Sources/UIKit/MoreNames.swift. Merge origin/main into your branch, commit, and run this again",
   "1000413": "it conflicts with main in frameworks/Sources/Darwin/Control.swift, frameworks/Sources/FoundationAdditions/AppleFoundation.swift, uikit-bridge/Sources/UIKit/MoreNames.swift, uikit/src/UIApplication.m. Merge origin/main into your branch, commit, and run this again",
   "1000394": "setup or the test apps fail on your branch together with main at 7f8f5ca. If main alone fails too, tell the thread that owns the part. The end of the output:\nFoundation no longer builds with the compiler for Objective-C, which apps with Objective-C code need.\n130 |   public init(from decoder: any Decoder) throws { var list = try decoder.unkeyedContainer(); self.init(width: try list.decode(CGFloat.self), height: try list.decode(CGFloat.self)) }\n131 |   public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(width); try list.encode(height) }\n\n/home/claude/ghost/.sim/merge/compiler/overlay/CoreFoundation/Geometry.swift:133:19: warning: 'retroactive' attribute does not apply; 'CGRect' is declared in this module; this is an error in the Swift 6 language mode\n131 |   public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(width); try list.encode(height) }\n132 | }\n133 | extension CGRect: @retroactive Codable {\n    |                   `- warning: 'retroactive' attribute does not apply; 'CGRect' is declared in this module; this is an error in the Swift 6 language mode\n134 |   public init(from decoder: any Decoder) throws { var list = try decoder.unkeyedContainer(); self.init(origin: try list.decode(CGPoint.self), size: try list.decode(CGSize.self)) }\n135 |   public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(origin); try list.encode(size) }\n\n/home/claude/ghost/.sim/merge/compiler/overlay/CoreFoundation/Geometry.swift:133:19: warning: 'retroactive' attribute does not apply; 'CGRect' is declared in this module; this is an error in the Swift 6 language mode\n131 |   public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(width); try list.encode(height) }\n132 | }\n133 | extension CGRect: @retroactive Codable {\n    |                   `- warning: 'retroactive' attribute does not apply; 'CGRect' is declared in this module; this is an error in the Swift 6 language mode\n134 |   public init(from decoder: any Decoder) throws { var list = try decoder.unkeyedContainer(); self.init(origin: try list.decode(CGPoint.self), size: try list.decode(CGSize.self)) }\n135 |   public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(origin); try list.encode(size) }\n<unknown>:0: warning: using (deprecated) legacy driver, Swift installation does not contain swift-driver at: '/home/claude/ghost/.sim/merge/.sim/objc/sim-swift/usr/bin/swift-driver-new'\n<unknown>:0: error: no such file or directory: '/home/claude/ghost/.sim/merge/compiler/overlay/../../frameworks/Sources/FoundationAdditions/AttributedStringCoding.swift'\nCode that only stock Swift needs goes between #if !SIM_OBJC_RUNTIME and #endif. The whole output is in /home/claude/ghost/.sim/merge/.sim/objc/check/log",
-  "1000434": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h. Merge origin/main into your branch, commit, and run this again"
+  "1000434": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h. Merge origin/main into your branch, commit, and run this again",
+  "1000459": "it conflicts with main in compiler/overlay/build-frameworks.py, frameworks/Sources/AuthenticationServices/Authorization.swift, frameworks/Sources/MapKit/Controls.swift, frameworks/Sources/MapKit/MapView.swift, frameworks/Sources/MapKit/Overlays.swift, xcode-build/Sources/SimBuildCore/Planner.swift. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798904844.9708977,
-  "beat": 1798904844.9708977
+  "since": 1798904848.3690805,
+  "beat": 1798904848.3690808
  },
  "limit": 8,
  "runs": [
@@ -345,18 +338,6 @@
    ],
    "since": 1798904766.5545726,
    "beat": 1798904766.5545728
-  },
-  {
-   "by": "cf42cf31",
-   "kind": "check",
-   "prs": [
-    1000459
-   ],
-   "shas": [
-    "6c202b9f5069e1c585f79783a8583b796c0af898"
-   ],
-   "since": 1798904836.4302979,
-   "beat": 1798904836.4302979
   }
  ],
  "failed": [],
@@ -779,7 +760,8 @@
   "xcode-build/more-apps",
   "apps/objc-gaps-3",
   "xcode-build/old-xibs",
-  "xcode-build/next"
+  "xcode-build/next",
+  "sound/objc-media"
  ],
  "behind": [
   [
