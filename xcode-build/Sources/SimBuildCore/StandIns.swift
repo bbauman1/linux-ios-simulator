@@ -135,6 +135,18 @@ public struct StandIn {
         let slices = ((try? FileManager.default.contentsOfDirectory(atPath: xcframework)) ?? []).filter { $0.hasPrefix("ios-") && !$0.contains("maccatalyst") }.sorted()
         return (slices.first { $0.hasSuffix("simulator") } ?? slices.first).map { xcframework.appending(path: $0) }
     }
+    /// The module that an xcframework brings
+    static func module(of xcframework: String) -> String? {
+        guard let slice = slice(of: xcframework) else { return nil }
+        let list = (try? FileManager.default.contentsOfDirectory(atPath: slice)) ?? []
+        return list.first { $0.hasSuffix(".framework") }?.deletingPathExtension ?? readText(slice.appending(path: "Headers/module.modulemap")).flatMap(moduleName)
+    }
+    /// The targets whose headers a stand-in may look for. Some packages offer a library in several forms, as Sentry does
+    /// with one that is linked and one that is loaded: their headers declare the same module, so only one of them is taken.
+    static func neighbors(of module: String, among targets: [(name: String, module: String)]) -> [String] {
+        var seen: Set = [module]
+        return targets.filter { seen.insert($0.module).inserted }.map(\.name)
+    }
     static func moduleName(inMap map: String) -> String? {
         let words = map.split { $0.isWhitespace || $0 == "{" }
         return words.firstIndex(of: "module").flatMap { $0 + 1 < words.count ? String(words[$0 + 1]) : nil }

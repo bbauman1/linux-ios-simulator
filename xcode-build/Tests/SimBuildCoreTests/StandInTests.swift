@@ -154,6 +154,11 @@ final class StandInTests: XCTestCase {
     }
 
     /// Apps hold on to such objects in constants, so making one must work.
+    func testFormsOfOneLibrary() {
+        let forms = [("Sentry", "Sentry"), ("Sentry-Dynamic", "Sentry"), ("Sentry-Plain", "SentryPlain"), ("Sentry-Plain-Dynamic", "SentryPlain")]
+        XCTAssertEqual(StandIn.neighbors(of: "Sentry", among: forms), ["Sentry-Plain"])
+        XCTAssertEqual(StandIn.neighbors(of: "vorbis", among: [("vorbis", "vorbis"), ("ogg", "ogg")]), ["ogg"])
+    }
     func testObjectsThatAppsKeep() {
         let text = SwiftInterface.sources(from: """
             @_hasMissingDesignatedInitializers final public class Counts {
