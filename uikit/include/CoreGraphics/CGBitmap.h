@@ -61,6 +61,8 @@ CG_EXTERN CGColorSpaceRef _Nullable CGColorSpaceRetain(CGColorSpaceRef _Nullable
 CG_EXTERN void CGColorSpaceRelease(CGColorSpaceRef _Nullable s);
 CG_EXTERN size_t CGColorSpaceGetNumberOfComponents(CGColorSpaceRef _Nullable s);
 CG_EXTERN CGColorSpaceModel CGColorSpaceGetModel(CGColorSpaceRef _Nullable s);
+/// Whether pictures can be drawn in it.
+CG_EXTERN bool CGColorSpaceSupportsOutput(CGColorSpaceRef _Nullable s);
 /// Components in the space's order, alpha last.
 CG_EXTERN CGColorRef _Nullable CGColorCreate(CGColorSpaceRef _Nullable s, const CGFloat *_Nullable components);
 CG_EXTERN CGColorSpaceRef _Nullable CGColorGetColorSpace(CGColorRef _Nullable c);

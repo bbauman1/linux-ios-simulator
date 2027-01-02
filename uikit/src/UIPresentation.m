@@ -44,6 +44,7 @@ static SIMTransitionCoordinator *gCoordinator;
   return [self animateAlongsideTransition:animation completion:completion];
 }
 - (void)notifyWhenInteractionChangesUsingBlock:(void (^)(id<UIViewControllerTransitionCoordinatorContext>))h { if (!_changes) _changes = [NSMutableArray new]; [_changes addObject:[h copy]]; }
+- (void)notifyWhenInteractionEndsUsingBlock:(void (^)(id<UIViewControllerTransitionCoordinatorContext>))h { [self notifyWhenInteractionChangesUsingBlock:h]; }
 - (UIViewAnimationCurve)completionCurve { return UIViewAnimationCurveEaseInOut; }
 - (CGFloat)completionVelocity { return 1; }
 - (BOOL)isInterruptible { return NO; }
@@ -163,6 +164,12 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   if (self.clipsPlainly) { c.clipsToBounds = YES; c.layer.cornerCurve = kCACornerCurveContinuous; }
   else if (!_custom) c.layer.mask = _clip;
   [self addSubview:c];
+  [self simContentStyleChanged];
+}
+// The bubble is dark when its page asks for dark. From memory of iOS, not measured.
+- (void)simContentStyleChanged {
+  UIUserInterfaceStyle s = _content.simViewController.overrideUserInterfaceStyle ?: _content.overrideUserInterfaceStyle;
+  if (s != self.overrideUserInterfaceStyle) self.overrideUserInterfaceStyle = s;
 }
 // A bubble with a colour of its own hides its glass.
 - (void)setShownPart:(CGFloat)a { if (_glass && !_custom) { _glass.alpha = _content.alpha = a; _plate.alpha = _nook.alpha = a; } else self.alpha = a; }
@@ -1056,6 +1063,8 @@ static __weak UIViewController *SIMWaited;
   else if (p.simTime) [UIView animateWithDuration:time delay:0 usingSpringWithDamping:1 initialSpringVelocity:0 options:0 animations:show completion:end];
   else [UIView animateWithDuration:time animations:show completion:end];
 }
+- (void)presentModalViewController:(UIViewController *)c animated:(BOOL)a { [self presentViewController:c animated:a completion:nil]; }
+- (void)dismissModalViewControllerAnimated:(BOOL)a { [self dismissViewControllerAnimated:a completion:nil]; }
 - (void)dismissViewControllerAnimated:(BOOL)a completion:(void (^)(void))done {
   // Whoever presents something dismisses that; otherwise ask to be dismissed.
   UIViewController *root = self.simRoot;
