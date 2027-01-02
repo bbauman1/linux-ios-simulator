@@ -26,7 +26,9 @@
    "sha": "c1d2734fa7deca7d1fe9dc2088e5fff124aaa704",
    "title": "AVFoundation brings simd, one DarwinBoolean, and shader header folders as in Xcode",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nThree small faults found while trying MetalPetal, an open source video library in Objective-C and Swift.\n\n**Fixed**\n- `import AVFoundation` also brings simd, as on Apple's platforms, so `simd_clamp` works without another import. `AVCameraCalibrationData` has its two matrices.\n- With the Objective-C compiler, `DarwinBoolean` existed twice and was ambiguous in files that see both Foundation and simd. It is one type now.\n- Relative folders in `MTL_HEADER_SEARCH_PATHS` were looked up from the build folder. Now they are seen from the project's folder, as in Xcode, and `/**` works there too.\n\n**Not yet**\n- MetalPetal itself doesn't build: its Objective-C headers hand out Metal's objects, and Swift code sees Metal's types as different ones from Objective-C's.\n\n**Tests**\nThe xcode-build tests pass (137, with a new check of the shader folders). A small file that only imports AVFoundation compiles and runs, and AVFoundation and everything on it builds with both compilers. CloudKit does not build with the Objective-C compiler on main either; branch compiler/interop changes that file.\n\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
-   "since": 1798848330.2408721
+   "since": 1798848330.2408721,
+   "ok": "c1d2734fa7deca7d1fe9dc2088e5fff124aaa704",
+   "on": "40cfa7c0b608e0e7397c63e295a35d1074a8e62b"
   },
   {
    "pr": 1000238,
@@ -134,8 +136,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798849883.3989713,
-  "beat": 1798849883.3989713
+  "since": 1798849885.371868,
+  "beat": 1798849885.371868
  },
  "limit": 8,
  "runs": [
@@ -150,18 +152,6 @@
    ],
    "since": 1798848511.9037652,
    "beat": 1798849820.6506257
-  },
-  {
-   "by": "c6b2060a",
-   "kind": "check",
-   "prs": [
-    1000237
-   ],
-   "shas": [
-    "c1d2734fa7deca7d1fe9dc2088e5fff124aaa704"
-   ],
-   "since": 1798848852.2006433,
-   "beat": 1798849850.7597036
   },
   {
    "by": "175be240",
