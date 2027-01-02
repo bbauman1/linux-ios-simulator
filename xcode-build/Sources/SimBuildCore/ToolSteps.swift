@@ -596,9 +596,9 @@ public enum ToolSteps {
         let types = found ? crypto.replacing(#/(^|[^\w.])(mode_t|off_t)\b/#) { "\($0.1)Foundation.\($0.2)" } : crypto
         let bindable = (namesBindable ? nameBindable(types) : nil) ?? types
         // Most of Core Foundation's names are in Foundation here. A file may import only a few types of that by name.
-        let named = bindable.contains(#/\b(?:kCF|CF)[A-Z]/#) && !bindable.contains(#/import Foundation\b(?!\.)/#) && bindable.contains(#/import \w+ Foundation\./#)
+        let single = bindable.contains(#/\b(?:kCF|CF)[A-Z]/#) && !bindable.contains(#/import Foundation\b(?!\.)/#) && bindable.contains(#/import \w+ Foundation\./#)
             ? bindable.replacing("import CoreFoundation", with: "import CoreFoundation; import Foundation", maxReplacements: 1) : bindable
-        let combine = publishCombine(named) ?? named
+        let combine = publishCombine(single) ?? single
         let bundles = nameBundle(combine, hasOwn: hasOwnBundle) ?? combine
         // Foundation for Linux has an empty type of this name: see ComponentsStyle.swift in frameworks/.
         let spans = bundles.replacing(#/\bDate\.ComponentsFormatStyle\b/#, with: "Date._ComponentsFormatStyle")
