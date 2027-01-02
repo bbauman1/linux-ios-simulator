@@ -190,7 +190,8 @@ def enums(text):
     def one(m):
         body, ty, name = m[1], m[2], m[3]
         flags = '<<' in body or re.search(r'(Options|Mask|Flags)$', name)
-        if name in ('NSStringEncoding',): return m[0]
+        if name == 'NSStringEncoding':  # Swift sees the encodings as whole numbers, as with Apple's. Their type keeps its 32 bits, which GNUstep was compiled with.
+            return f'#ifdef __swift__\nenum : unsigned long {{{body}}};\ntypedef enum _NSStringEncoding : unsigned int {{ _SIMSomeStringEncoding }} NSStringEncoding;\n#else\n{m[0]}\n#endif'
         return f'typedef {"NS_OPTIONS" if flags else "NS_ENUM"}({ty}, {name}) {{{body}}};'
     text = re.sub(r'^(?:typedef\s+)?enum\s*(?:_?\w+\s*)?\{([^{}]*)\}\s*;\s*typedef\s+(NSU?Integer)\s+(\w+)\s*;', one, text, flags=re.M)
     return re.sub(r'^typedef\s+enum\s*(?:\w+\s*)?\{([^{}]*)\}\s*(\w+)\s*;',
