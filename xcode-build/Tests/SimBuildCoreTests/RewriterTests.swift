@@ -78,6 +78,22 @@ import Testing
     @Test(arguments: [("open override func addOperation(_ block: @escaping @Sendable () -> Void) {}", true), ("override func addOperation(_ work: () -> Void) {}", true),
                       ("override func addOperation(_ op: Operation) {}", false), ("queue.addOperation { run() }", false)])
     func queueOverride(text: String, expected: Bool) { #expect(ToolSteps.overridesAddOperation(text) == expected) }
+
+    @Test func bundlesThatFindTextsThemselves() {
+        #expect(ToolSteps.overridesLocalizedString("nonisolated override func localizedString(forKey key: String, value: String?, table: String?) -> String {"))
+        #expect(!ToolSteps.overridesLocalizedString("override func draw() { bundle.localizedString(forKey: key, value: nil, table: nil) }"))
+    }
+
+    @Test func tokensOfNotificationsInDeinit() {
+        let text = """
+            private var tokens: [NSObjectProtocol] = []
+            var other: NSObjectProtocol?
+            private var one: (any NSObjectProtocol)?
+            deinit { if let one { center.removeObserver(one) }; tokens.forEach(center.removeObserver) }
+            """
+        #expect(ToolSteps.freeTokens(text) == text.replacing("private var tokens", with: "nonisolated(unsafe) private var tokens").replacing("private var one", with: "nonisolated(unsafe) private var one"))
+        #expect(ToolSteps.freeTokens("var token: NSObjectProtocol?\ndeinit {}") == nil)
+    }
 }
 
 @Suite struct LinuxPackageTests {

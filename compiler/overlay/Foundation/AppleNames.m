@@ -29,6 +29,9 @@
 @implementation NSBundle (AppleNames)
 - (NSURL *)appStoreReceiptURL { return [[self.bundleURL URLByAppendingPathComponent:@"_MASReceipt"] URLByAppendingPathComponent:@"receipt"]; }
 @end
+@implementation NSFileManager (SIMTemporary)
+- (NSURL *)temporaryDirectory { return [NSURL fileURLWithPath:NSTemporaryDirectory() isDirectory:YES]; }
+@end
 @implementation NSOperation (AppleNames)
 - (NSString *)name { return objc_getAssociatedObject(self, @selector(name)); }
 - (void)setName:(NSString *)name { objc_setAssociatedObject(self, @selector(name), name, OBJC_ASSOCIATION_COPY); }

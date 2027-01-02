@@ -41,4 +41,15 @@ import Testing
         let a = h.element(label: "A")?.frame, c = h.element(label: "C")?.frame
         #expect(a != nil && a?[1] == c?[1] && abs((a?[1] ?? 0) + (a?[3] ?? 0) / 2 - 50) < 2)
     }
+    /// The views that weren't chosen are there as well, but only one popover opens.
+    @Test func viewThatFitsPresentsOnce() {
+        struct Choices: View {
+            @State var isOpen = false
+            func row(_ width: CGFloat) -> some View { Button("Open \(Int(width))") { isOpen = true }.frame(width: width, height: 20).sheet(isPresented: $isOpen) { Text("Tip \(Int(width))") } }
+            var body: some View { ViewThatFits(in: .horizontal) { row(500); ForEach([450, 400, 200, 100], id: \.self) { row($0) } } }
+        }
+        let h = host(390, 700, Choices())
+        h.tap(h.control(label: "Open 200"))
+        #expect(h.labels.filter { $0.hasPrefix("Tip") } == ["Tip 200"])
+    }
 }

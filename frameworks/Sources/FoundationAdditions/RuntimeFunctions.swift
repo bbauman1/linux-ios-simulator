@@ -21,8 +21,14 @@ public func class_getName(_ type: AnyClass?) -> UnsafePointer<CChar> {
     }.text
 }
 public func object_getClassName(_ object: Any?) -> UnsafePointer<CChar> { class_getName(object_getClass(object)) }
-/// An object made in Swift keeps its class, so this changes nothing and gives the class that it has.
-@discardableResult public func object_setClass(_ object: Any?, _ type: AnyClass) -> AnyClass? { object_getClass(object) }
+/// Objects made in Swift keep their class, except for bundles, whose texts apps replace this way. The new class can't add anything stored.
+@discardableResult public func object_setClass(_ object: Any?, _ type: AnyClass) -> AnyClass? {
+    let old: AnyClass? = object_getClass(object)
+    if let bundle = object as? Bundle, type is Bundle.Type, class_getInstanceSize(type) == class_getInstanceSize(old) {
+        Unmanaged.passUnretained(bundle).toOpaque().storeBytes(of: unsafeBitCast(type, to: UnsafeRawPointer.self), as: UnsafeRawPointer.self)
+    }
+    return old
+}
 /// Classes can't be made while an app runs, so there is never a new one.
 public func objc_allocateClassPair(_ superclass: AnyClass?, _ name: UnsafePointer<CChar>, _ extraBytes: Int) -> AnyClass? { nil }
 public func objc_registerClassPair(_ type: AnyClass) {}

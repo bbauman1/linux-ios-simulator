@@ -155,6 +155,7 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
     }
 
     @Test func filesWithAnUnfairLockSeeDarwin() {
+        #expect(ToolSteps.nameClasses("let a = NSStringFromClass(Self.self), b = Foundation.NSStringFromClass(c)") == "let a = _simNameOfClass(Self.self), b = Foundation.NSStringFromClass(c)")
         #expect(ToolSteps.enumerateAtOnce("e.enumerateMatches(in: s, range: r) { }") == "e._simEnumerateMatches(in: s, range: r) { }")
         #expect(ToolSteps.enumerateAtOnce("Self.enumerateMatches(pattern, in: s)") == nil)
         #expect(ToolSteps.enumerateAtOnce("detector.enumerateMatches(in: text) { result in }") == nil)

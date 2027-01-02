@@ -20,7 +20,8 @@ struct SplitColumns: View {
     let visibility: Binding<NavigationSplitViewVisibility>?
     /// For `NavigationView`, and whether it has one view only.
     var isOlder = false, isAlone = false
-    @State private var ownVisibility = NavigationSplitViewVisibility.automatic
+    /// What the button asked for. With a binding it only counts where that doesn't follow, such as `.constant(.all)`, which doesn't lock the columns.
+    @State private var ownVisibility: NavigationSplitViewVisibility?
     @State private var sidebarWidth: ColumnWidth?
     @State private var contentWidth: ColumnWidth?
     /// What links in the sidebar and the content opened in the column after theirs.
@@ -46,9 +47,9 @@ struct SplitColumns: View {
     private struct OpenedColumn { let id: Int, view: AnyView, onPop: (@MainActor () -> Void)? }
     private struct Shown: Equatable { var sidebar: Bool, content: Bool }
 
-    private var wanted: NavigationSplitViewVisibility { visibility?.wrappedValue ?? ownVisibility }
+    private var wanted: NavigationSplitViewVisibility { ownVisibility ?? visibility?.wrappedValue ?? .automatic }
     private func set(_ new: NavigationSplitViewVisibility) {
-        withAnimation(ColumnLook.motion) { covers = false; if let visibility { visibility.wrappedValue = new } else { ownVisibility = new } }
+        withAnimation(ColumnLook.motion) { covers = false; visibility?.wrappedValue = new; ownVisibility = new }
     }
     private func shown(isSideways: Bool) -> Shown {
         switch wanted {
@@ -74,6 +75,7 @@ struct SplitColumns: View {
             columns(proxy.size.width, isSideways: proxy.size.width > proxy.size.height) }
             // The safe area is up to each column.
             .ignoresSafeArea(.keyboard)
+            .onChange(of: visibility?.wrappedValue) { ownVisibility = nil }
             .safeAreaPadding(.top, staysBelowTabs ? 0 : -tabRow).environment(\.tabRow, 0)
             .transformEnvironment(\.topTabsHeight) { $0 = staysBelowTabs ? 0 : min($0, 50) }
     }

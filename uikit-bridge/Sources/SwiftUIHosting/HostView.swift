@@ -424,6 +424,16 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         if isMade { host.outsideKeyboardHasBar = hasBar }
         setNeedsLayout()
     }
+    /// A tap that SwiftUI takes is none for the UIKit views around this one, such as a scroll view, unless they want to hear of it as well.
+    override func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+        guard let tap = recognizer as? UITapGestureRecognizer, tap.numberOfTapsRequired == 1, tap.numberOfTouchesRequired == 1, let around = tap.view, around !== self, isDescendant(of: around),
+              host.takesTap(at: tap.location(in: self)) else { return super.gestureRecognizerShouldBegin(recognizer) }
+        #if SIM_OBJC_RUNTIME
+        return tap.delegate?.gestureRecognizer?(tap, shouldRecognizeSimultaneouslyWith: tap) == true
+        #else
+        return tap.delegate?.gestureRecognizer(tap, shouldRecognizeSimultaneouslyWith: tap) == true
+        #endif
+    }
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { lift(touches) { host.fingerCancelled($0.id, time: now()) } }
     override var canBecomeFirstResponder: Bool { true }
     var hasText: Bool { keyboard?.needsText != true || host.focusedFieldHasText }

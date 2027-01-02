@@ -38,6 +38,10 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, readonly, getter=isLowLatencyEventDispatchConfirmed) BOOL lowLatencyEventDispatchConfirmed;
 @property(nonatomic, readonly, getter=isPerformingLowLatencyPhases) BOOL performingLowLatencyPhases;
 @end
+/// The parts of a frame, in their order
+@interface UIUpdateActionPhase : NSObject
+@property(class, nonatomic, readonly) UIUpdateActionPhase *afterUpdateScheduled, *beforeEventDispatch, *afterEventDispatch, *beforeCADisplayLinkDispatch, *afterCADisplayLinkDispatch, *beforeCATransactionCommit, *afterCATransactionCommit, *beforeLowLatencyEventDispatch, *afterLowLatencyEventDispatch, *beforeLowLatencyCATransactionCommit, *afterLowLatencyCATransactionCommit, *afterUpdateComplete;
+@end
 @interface UIUpdateLink : NSObject
 + (instancetype)updateLinkForWindowScene:(UIWindowScene *)windowScene NS_SWIFT_NAME(init(windowScene:));
 + (instancetype)updateLinkForWindowScene:(UIWindowScene *)windowScene actionHandler:(void (^)(UIUpdateLink *updateLink, UIUpdateInfo *updateInfo))handler NS_SWIFT_NAME(init(windowScene:actionHandler:));
@@ -45,6 +49,8 @@ NS_ASSUME_NONNULL_BEGIN
 + (instancetype)updateLinkForView:(UIView *)view actionHandler:(void (^)(UIUpdateLink *updateLink, UIUpdateInfo *updateInfo))handler NS_SWIFT_NAME(init(view:actionHandler:));
 - (void)addActionWithHandler:(void (^)(UIUpdateLink *updateLink, UIUpdateInfo *updateInfo))handler NS_SWIFT_NAME(addAction(handler:));
 - (void)addActionWithTarget:(id)target selector:(SEL)selector NS_SWIFT_NAME(addAction(target:selector:));
+- (void)addActionToPhase:(UIUpdateActionPhase *)phase handler:(void (^)(UIUpdateLink *updateLink, UIUpdateInfo *updateInfo))handler NS_SWIFT_NAME(addAction(to:handler:));
+- (void)addActionToPhase:(UIUpdateActionPhase *)phase target:(id)target selector:(SEL)selector NS_SWIFT_NAME(addAction(to:target:selector:));
 @property(nonatomic, getter=isEnabled) BOOL enabled;
 /// Without it, actions run only on frames that something else asked for. Here they run on each frame either way.
 @property(nonatomic) BOOL requiresContinuousUpdates;

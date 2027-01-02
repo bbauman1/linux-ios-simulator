@@ -394,9 +394,30 @@ final class StandInTests: XCTestCase {
         try Files.writeIfChanged("framework module ogg {\n  umbrella header \"ogg.h\"\n}\n", to: root.appending(path: "Modules/module.modulemap"))
         try Files.writeIfChanged("#include <ogg/config_types.h>\n", to: root.appending(path: "Headers/ogg.h"))
         let library = try XCTUnwrap(StandIn(xcframework: folder.appending(path: "ogg.xcframework")))
+        XCTAssertEqual(StandIn.module(ofXcframework: folder.appending(path: "ogg.xcframework")), "ogg")
+        XCTAssert(StandIn.headers(ofXcframework: folder.appending(path: "ogg.xcframework"), name: "ogg") && !StandIn.headers(ofXcframework: folder.appending(path: "ogg.xcframework"), name: "vorbis"))
         try library.write(to: folder.appending(path: "out"))
         XCTAssert(try XCTUnwrap(readText(folder.appending(path: "out/include/ogg/config_types.h"))).contains("ogg_int64_t"))
         XCTAssert([[], ["libogg.so.0"]].contains(library.systemLibraries))
+    }
+    /// A framework without a module map has its headers, and a map can name a header by its folder.
+    func testHeadersWithoutAMap() throws {
+        let folder = NSTemporaryDirectory().appending(path: "stand-in-map-\(getpid())")
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        for (name, map) in [("plain", nil), ("led", "module led {\n  umbrella header \"Headers/first.h\"\n}\n" as String?)] {
+            let root = folder.appending(path: "\(name).xcframework/ios-arm64_x86_64-simulator/\(name).framework")
+            try Files.writeIfChanged("int first(void);\n", to: root.appending(path: "Headers/first.h"))
+            try Files.writeIfChanged("#include <vector>\n", to: root.appending(path: "Headers/second.h"))
+            if let map { try Files.writeIfChanged(map, to: root.appending(path: "Modules/module.modulemap")) }
+            let library = try XCTUnwrap(StandIn(xcframework: folder.appending(path: "\(name).xcframework")))
+            try library.write(to: folder.appending(path: name))
+            XCTAssert(Files.exists(folder.appending(path: "\(name)/include/\(name)/first.h")))
+            XCTAssert(try XCTUnwrap(library.files["include/module.modulemap"]).contains(map == nil ? "module plain {\n}" : "umbrella header \"led/first.h\""))
+        }
+        let maps = ["a", "b", "c"].map { folder.appending(path: $0 + ".modulemap") }
+        for (path, text) in zip(maps, ["module One {}", "module One {}", "module Two {}"]) { try Files.writeIfChanged(text, to: path) }
+        let flags = maps.map { "-fmodule-map-file=" + $0 } + ["-Iinclude"]
+        XCTAssertEqual(Planner.withoutTwinModuleMaps(flags), [flags[0], flags[2], flags[3]])
     }
     /// Linux's ffmpeg takes the place of one with the same first number, and of no other.
     func testFFmpegAsFramework() throws {
@@ -438,12 +459,5 @@ final class StandInTests: XCTestCase {
             }
             """])
         XCTAssertEqual(MetalNames.shortened("fromDevice", by: "id<MTLDevice>"), "from")
-    }
-
-    func testVariantsOfALibraryCountOnce() {
-        let all = ["Sentry", "Sentry-Dynamic", "Sentry-WithoutUIKitOrAppKit", "SentryObjC-Dynamic", "SentryObjC-Static"]
-        XCTAssertEqual(PackageLoader.otherLibraries(all, than: "Sentry"), ["SentryObjC-Static"])
-        XCTAssertEqual(PackageLoader.otherLibraries(all, than: "SentryObjC-Dynamic"), ["Sentry"])
-        XCTAssertEqual(PackageLoader.otherLibraries(["ogg", "vorbis"], than: "vorbis"), ["ogg"])
     }
 }

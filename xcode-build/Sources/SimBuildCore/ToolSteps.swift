@@ -372,6 +372,7 @@ public enum ToolSteps {
             || text.contains(#/\bclass [^{\n]*: *(Operation|ValueTransformer|URLProtocol)\b|\boverride (\w+ )*(var (description|debugDescription|hash)|func isEqual)\b/#.wordBoundaryKind(.simple))
             // Foundation for Linux refuses this in async functions
             || text.contains("Timer.scheduledTimer(") || text.contains("in: .tracking") || text.contains("RunLoop.Mode.tracking")
+            || text.contains(#/class \w+ *: *(Foundation\.)?Bundle\b/#.wordBoundaryKind(.simple))
             // A type of a package with a name that Foundation or Combine has too. The rewriter has the full list.
             || text.contains(#/\b(?!Foundation|Combine|SwiftUI)[A-Z]\w*\.(Notification|Operation|Process|Thread|Stream|Timer|Progress|Unit|Data|Date|Calendar|Predicate|Expression|Record|Publisher|Subject)\b/#.wordBoundaryKind(.simple))
             // Watching a property by its key path
@@ -419,7 +420,7 @@ public enum ToolSteps {
         DispatchQueue.concurrentPerform(iterations: paths.count) { index in
             let path = paths[index]
             guard let original = readText(path) else { return }
-            let spelled = spellOptionals(original), text = spelled ?? original
+            let optionals = spellOptionals(original), spelled = freeTokens(optionals ?? original) ?? optionals, text = spelled ?? original
             let copy = folder.appending(path: "\(stableHash(Data(path.utf8)))-\(path.lastPathComponent)")
             func keep(_ rewritten: String) {
                 let result = Result { try Files.writeIfChanged(rewritten, to: copy); return (path, copy) }
@@ -452,7 +453,8 @@ public enum ToolSteps {
             let relaxed = relaxFoundation(versions ?? text) ?? versions
             let actors = (isLenient ? relaxActors(relaxed ?? text) : nil) ?? relaxed
             let matches = enumerateAtOnce(actors ?? text) ?? actors
-            let bindable = (namesBindable ? nameBindable(matches ?? text) : nil) ?? matches
+            let classes = nameClasses(matches ?? text) ?? matches
+            let bindable = (namesBindable ? nameBindable(classes ?? text) : nil) ?? classes
             let bundles = nameBundle(bindable ?? text, hasOwn: hasOwnBundle) ?? bindable
             guard let rewritten = (hasUIKit ? importUIKit(bundles ?? text, checksMembers: checksMembers) : nil) ?? bundles else { return }
             keep(rewritten)
@@ -586,6 +588,13 @@ public enum ToolSteps {
         // An app's own method of that name has no range, or it stands in the file.
         guard text.contains("enumerateMatches(in:"), !text.contains(#/func enumerateMatches\(in [^)]*\brange\b/#) else { return nil }
         let result = text.replacing(#/\benumerateMatches(\(in:[^{}]*?\brange:)/#.wordBoundaryKind(.simple)) { "_simEnumerateMatches\($0.1)" }
+        return result == text ? nil : result
+    }
+
+    /// Linux's Foundation stops the app when it is asked for the name of a class inside another type, and an overload never wins over it.
+    static func nameClasses(_ text: String) -> String? {
+        guard text.contains("NSStringFromClass("), !text.contains("func NSStringFromClass(") else { return nil }
+        let result = text.replacing(#/(^|[^\w.])NSStringFromClass\(/#) { "\($0.1)_simNameOfClass(" }
         return result == text ? nil : result
     }
 
@@ -776,6 +785,8 @@ public enum ToolSteps {
         text.contains("addOperation") && text.contains(#/\boverride\s+(?:\w+\s+)*func\s+addOperation\s*\(\s*_\s+\w+\s*:\s*(?:@|\()/#)
     }
 
+    /// Whether a bundle of the module's own finds texts itself, as in apps that let people choose a language.
+    static func overridesLocalizedString(_ text: String) -> Bool { text.contains("localizedString(forKey") && text.contains(#/\boverride\s+(?:\w+\s+)*func\s+localizedString\(forKey/#) }
     /// `#bundle` is a macro of Apple's Foundation: the bundle that holds the resources of the code around it.
     static func nameBundle(_ text: String, hasOwn: Bool) -> String? {
         guard text.contains("#bundle") else { return nil }
@@ -876,6 +887,22 @@ public enum ToolSteps {
         for name in Set(text.matches(of: #/\b(?:let|var) (\w+)\s*(?::[^=\n]+)?=\s*DispatchSource\.make/#).map { String($0.1) }) {
             guard let regex = try? NSRegularExpression(pattern: #"(\[(?:[^\[\]\n]*,)?\s*)weak "# + name + #"(?=\s*[,\]])"#) else { continue }
             result = regex.stringByReplacingMatches(in: result, range: NSRange(result.startIndex..., in: result), withTemplate: "$1\(name) = Optional(\(name))")
+        }
+        return result == text ? nil : result
+    }
+    /// Apps in Swift 6 mode use the tokens of notifications in the `deinit` of a class on the main actor, and build with Apple's tools.
+    /// The Swift here calls that an error, as a token is no Sendable type. So the properties for tokens that a `deinit` names become `nonisolated(unsafe)`.
+    static func freeTokens(_ text: String) -> String? {
+        guard text.contains("deinit"), text.contains("NSObjectProtocol") else { return nil }
+        var used = ""
+        for start in text.matches(of: #/\bdeinit\s*\{/#) {
+            var depth = 1, at = start.range.upperBound
+            while at < text.endIndex, depth > 0 { if text[at] == "{" { depth += 1 } else if text[at] == "}" { depth -= 1 }; at = text.index(after: at) }
+            used += text[start.range.upperBound..<at]
+        }
+        let names = Set(used.matches(of: #/\w+/#).map(\.output))
+        let result = text.replacing(#/(?m)^([ \t]*(?:@ObservationIgnored\s+)?)((?:(?:private|fileprivate|internal)\s+)?var (\w+)\s*:\s*\[?\(?(?:any )?NSObjectProtocol\b)/#) {
+            names.contains($0.3) ? "\($0.1)nonisolated(unsafe) \($0.2)" : String($0.0)
         }
         return result == text ? nil : result
     }
