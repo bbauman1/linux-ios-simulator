@@ -37,6 +37,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
 @implementation UIScrollView {
   SIMAxis _axis[2];
   BOOL _animating;  // setContentOffset:animated:
+  CGSize _placedSize;  // the size that the offset was last checked for
   double _animStart; CGPoint _animFrom, _animTo;
   CGPoint _dragStart;
   int _lock;  // 1: horizontal only, 2: vertical only
@@ -52,6 +53,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   BOOL _own;         // the next setContentOffset: comes from a finger, momentum or an animation
   UIEdgeInsets _appliedInset;  // the inset the offset was last fitted to
 }
+- (id)simDelegate { return _delegate; }
 - (CGSize)visibleSize { return self.bounds.size; }
 - (UIScrollEdgeEffect *)topEdgeEffect { return [self simEdge:0]; }
 - (UIScrollEdgeEffect *)leftEdgeEffect { return [self simEdge:1]; }
@@ -121,7 +123,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   [_simBarOwner simContentScrolled:self];
   [_simRefresh simFollow];
   if (_simBarOwner && (self.dragging || self.decelerating)) [self.simTabs simScrolled:self by:by];
-  id<UIScrollViewDelegate> d = self.delegate;
+  id<UIScrollViewDelegate> d = _delegate;
   if ([d respondsToSelector:@selector(scrollViewDidScroll:)]) [d scrollViewDidScroll:self];
 }
 - (void)setContentSize:(CGSize)s {
@@ -153,7 +155,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   if (UIEdgeInsetsEqualToEdgeInsets(old, now)) return;
   _appliedInset = now;
   [self adjustedContentInsetDidChange];
-  if ([self.delegate respondsToSelector:@selector(scrollViewDidChangeAdjustedContentInset:)]) [self.delegate scrollViewDidChangeAdjustedContentInset:self];
+  if ([_delegate respondsToSelector:@selector(scrollViewDidChangeAdjustedContentInset:)]) [_delegate scrollViewDidChangeAdjustedContentInset:self];
   if (_fits) return;
   CGPoint o = self.contentOffset;
   if (o.y == -old.top) o.y = -now.top;
@@ -179,12 +181,23 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
 }
 - (void)setFrame:(CGRect)f {
   [super setFrame:f];
-  if (_panGestureRecognizer) { [self simInsetsMayHaveChanged]; [self simPlaceBars]; }
+  if (_panGestureRecognizer) { [self simInsetsMayHaveChanged]; [self simSizeMayHaveChanged]; [self simPlaceBars]; }
+}
+// An offset that the new size doesn't allow goes to the nearest one it does, such as "the end" worked out while the view had no height yet.
+- (void)simSizeMayHaveChanged {
+  CGSize size = self.bounds.size;
+  if (CGSizeEqualToSize(size, _placedSize)) return;
+  _placedSize = size;
+  if (size.width <= 0 || size.height <= 0 || _contentSize.width <= 0 || _contentSize.height <= 0) return;
+  if (self.dragging || self.decelerating || _animating) return;
+  CGPoint o = self.contentOffset, lo = self.simMin, hi = self.simMax;
+  [self simMoveTo:CGPointMake(MAX(lo.x, MIN(hi.x, o.x)), MAX(lo.y, MIN(hi.y, o.y)))];
 }
 - (void)layoutSubviews {
   [super layoutSubviews];
   [_simRefresh simFollow];
   [self simInsetsMayHaveChanged];  // Auto Layout moves the view without setFrame:
+  [self simSizeMayHaveChanged];
 }
 - (CGPoint)simMin { UIEdgeInsets i = self.adjustedContentInset; return CGPointMake(-i.left, -i.top - _simTopSlack); }
 - (CGPoint)simMax {
@@ -229,13 +242,13 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
 }
 - (void)simPan:(UIPanGestureRecognizer *)g {
   if (_zooming) {  // the pinch moves the content too
-    if (g.state == UIGestureRecognizerStateBegan) { _dragging = YES; if ([self.delegate respondsToSelector:@selector(scrollViewWillBeginDragging:)]) [self.delegate scrollViewWillBeginDragging:self]; }
-    if (g.state >= UIGestureRecognizerStateEnded) { _dragging = NO; if ([self.delegate respondsToSelector:@selector(scrollViewDidEndDragging:willDecelerate:)]) [self.delegate scrollViewDidEndDragging:self willDecelerate:NO]; }
+    if (g.state == UIGestureRecognizerStateBegan) { _dragging = YES; if ([_delegate respondsToSelector:@selector(scrollViewWillBeginDragging:)]) [_delegate scrollViewWillBeginDragging:self]; }
+    if (g.state >= UIGestureRecognizerStateEnded) { _dragging = NO; if ([_delegate respondsToSelector:@selector(scrollViewDidEndDragging:willDecelerate:)]) [_delegate scrollViewDidEndDragging:self willDecelerate:NO]; }
     _rebase = YES;
     return;
   }
   if (_rebase) { [g setTranslation:CGPointZero inView:nil]; _dragStart = [self simUnband:self.contentOffset]; _rebase = NO; }
-  id<UIScrollViewDelegate> d = self.delegate;
+  id<UIScrollViewDelegate> d = _delegate;
   CGPoint t = [g translationInView:nil];
   switch (g.state) {
     case UIGestureRecognizerStateBegan: {
@@ -295,7 +308,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   else if (back && self.contentOffset.y < rest) [self setContentOffset:CGPointMake(self.contentOffset.x, rest) animated:YES];
 }
 - (void)simRelease:(CGPoint)finger {
-  id<UIScrollViewDelegate> d = self.delegate;
+  id<UIScrollViewDelegate> d = _delegate;
   _dragging = NO;
   double v[2] = {_lock != 2 && [self simCanScroll:0] ? -finger.x : 0, _lock != 1 && [self simCanScroll:1] ? -finger.y : 0};
   CGPoint o = self.contentOffset, lo = self.simMin, hi = self.simMax;
@@ -353,7 +366,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
 - (void)simStop { _axis[0].active = _axis[1].active = _decelerating = _animating = NO; }
 - (void)simEndDecelerating {
   _decelerating = NO;
-  id<UIScrollViewDelegate> d = self.delegate;
+  id<UIScrollViewDelegate> d = _delegate;
   if ([d respondsToSelector:@selector(scrollViewDidEndDecelerating:)]) [d scrollViewDidEndDecelerating:self];
 }
 
@@ -395,7 +408,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
     if (p >= 1) [self simMoveTo:_animTo];
     else [self simGlideTo:CGPointMake(_animFrom.x + (_animTo.x - _animFrom.x) * e, _animFrom.y + (_animTo.y - _animFrom.y) * e)];
     if (p >= 1) {
-      id<UIScrollViewDelegate> d = self.delegate;
+      id<UIScrollViewDelegate> d = _delegate;
       if ([d respondsToSelector:@selector(scrollViewDidEndScrollingAnimation:)]) [d scrollViewDidEndScrollingAnimation:self];
     }
   } else if (_axis[0].active || _axis[1].active) {
@@ -418,7 +431,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   if (CGPointEqualToPoint(o, self.contentOffset)) return;
   if (!self.window) {  // Measured: before the page is on screen it happens inside the call, and the delegate hears of the end at once.
     [self simMoveTo:o];
-    id<UIScrollViewDelegate> d = self.delegate;
+    id<UIScrollViewDelegate> d = _delegate;
     if ([d respondsToSelector:@selector(scrollViewDidEndScrollingAnimation:)]) [d scrollViewDidEndScrollingAnimation:self];
     return;
   }
@@ -437,7 +450,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
 }
 
 #pragma mark Zooming
-- (UIView *)simZoomView { id<UIScrollViewDelegate> d = self.delegate; return [d respondsToSelector:@selector(viewForZoomingInScrollView:)] ? [d viewForZoomingInScrollView:self] : nil; }
+- (UIView *)simZoomView { id<UIScrollViewDelegate> d = _delegate; return [d respondsToSelector:@selector(viewForZoomingInScrollView:)] ? [d viewForZoomingInScrollView:self] : nil; }
 - (void)simZoomRangeChanged {
   BOOL can = _maximumZoomScale > _minimumZoomScale;
   if (can && !_pinchGestureRecognizer) {
@@ -468,7 +481,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   [self simMoveTo:o];
   [self setNeedsLayout];
   [self simPlaceBars];
-  if ([self.delegate respondsToSelector:@selector(scrollViewDidZoom:)]) [self.delegate scrollViewDidZoom:self];
+  if ([_delegate respondsToSelector:@selector(scrollViewDidZoom:)]) [_delegate scrollViewDidZoom:self];
 }
 - (void)simZoomTo:(CGFloat)s spot:(CGPoint)spot at:(CGPoint)at animated:(BOOL)animated {
   s = MAX(_minimumZoomScale, MIN(_maximumZoomScale, s));
@@ -476,7 +489,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   if (!v) return;
   [self simStop];
   if (!animated) { [self simZoom:s spot:spot at:at inside:YES]; return; }
-  id<UIScrollViewDelegate> d = self.delegate;
+  id<UIScrollViewDelegate> d = _delegate;
   _zoomAnimations++;
   [UIView animateWithDuration:0.3 delay:0 options:UIViewAnimationOptionAllowUserInteraction animations:^{ [self simZoom:s spot:spot at:at inside:YES]; } completion:^(BOOL done) {
     self->_zoomAnimations--;
@@ -487,7 +500,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
 - (void)setZoomScale:(CGFloat)s animated:(BOOL)animated {
   CGRect b = self.bounds;
   UIView *v = [self simZoomView];
-  id<UIScrollViewDelegate> d = self.delegate;
+  id<UIScrollViewDelegate> d = _delegate;
   if (animated && v && [d respondsToSelector:@selector(scrollViewWillBeginZooming:withView:)]) [d scrollViewWillBeginZooming:self withView:v];  // measured
   CGPoint middle = CGPointMake(CGRectGetMidX(b), CGRectGetMidY(b));
   [self simZoomTo:s spot:[v convertPoint:middle fromView:self] at:CGPointMake(b.size.width / 2, b.size.height / 2) animated:animated];
@@ -499,7 +512,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
 }
 - (void)simPinch:(UIPinchGestureRecognizer *)g {
   UIView *v = [self simZoomView];
-  id<UIScrollViewDelegate> d = self.delegate;
+  id<UIScrollViewDelegate> d = _delegate;
   CGPoint p = [g locationInView:self], at = CGPointMake(p.x - self.bounds.origin.x, p.y - self.bounds.origin.y);
   if (g.state == UIGestureRecognizerStateBegan) {
     [self simStop];

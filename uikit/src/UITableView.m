@@ -949,7 +949,7 @@ UIColor *SIMListLine(void) {
 
 #pragma mark Placeholders
 - (id<UITableViewDataSource>)simSource { id<UITableViewDataSource> d = _dataSource; return _simPlaceholders ? [_simPlaceholders sourceFor:d] : d; }
-- (id<UITableViewDelegate>)simAsked { id<UITableViewDelegate> d = self.delegate; return _simPlaceholders ? [_simPlaceholders delegateFor:d] : d; }
+- (id<UITableViewDelegate>)simAsked { id<UITableViewDelegate> d = self.simDelegate; return _simPlaceholders ? [_simPlaceholders delegateFor:d] : d; }
 - (BOOL)hasUncommittedUpdates { return _nesting > 0 || _simPlaceholders; }
 - (NSIndexPath *)dataSourceIndexPathForPresentationIndexPath:(NSIndexPath *)p { return p && _simPlaceholders ? [_simPlaceholders told:p] : p; }
 - (NSIndexPath *)presentationIndexPathForDataSourceIndexPath:(NSIndexPath *)p { return p && _simPlaceholders ? [_simPlaceholders shown:p] : p; }

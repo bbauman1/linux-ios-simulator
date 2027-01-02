@@ -260,6 +260,18 @@ static void TestLabel(void) {
 @implementation SceneWindow
 - (instancetype)initWithFrame:(CGRect)f { abort(); }
 @end
+// Hide a delegate of their own behind the one others set, as apps do.
+@interface HidingNavigation : UINavigationController <UINavigationControllerDelegate> @property(nonatomic) int shows; @end
+@implementation HidingNavigation
+- (id<UINavigationControllerDelegate>)delegate { return nil; }
+- (void)navigationController:(UINavigationController *)n willShowViewController:(UIViewController *)c animated:(BOOL)a { _shows++; }
+@end
+@interface HidingTextView : UITextView <UITextViewDelegate> @property(nonatomic) int scrolls, changes; @end
+@implementation HidingTextView
+- (id<UITextViewDelegate>)delegate { return nil; }
+- (void)scrollViewDidScroll:(UIScrollView *)s { _scrolls++; }
+- (void)textViewDidChangeSelection:(UITextView *)t { _changes++; }
+@end
 @interface Probe : UIControl
 @property(nonatomic) int swipes;
 @property(nonatomic) UISwipeGestureRecognizerDirection swipe;
@@ -2622,6 +2634,27 @@ static void TestBarsAndCommands(void) {
   CHECK([[SceneWindow alloc] initWithWindowScene:(UIWindowScene *)scene].windowScene == scene, "a window that only a scene can make");
   UITextField *secret = [UITextField new];
   CHECK([NSStringFromClass([secret.subviews.firstObject class]) containsString:@"TextLayoutCanvasView"], "what hides a page from screenshots: %@", secret.subviews);
+  HidingNavigation *hiding = [HidingNavigation new];
+  hiding.delegate = hiding;
+  (void)hiding.view;
+  [hiding pushViewController:[UIViewController new] animated:NO];
+  CHECK(hiding.shows == 1, "a delegate that an app hides is still asked: %d", hiding.shows);
+  HidingTextView *hidden = [[HidingTextView alloc] initWithFrame:CGRectMake(0, 0, 100, 50)];
+  hidden.delegate = hidden;
+  hidden.text = @"one\ntwo\nthree\nfour\nfive\nsix";
+  hidden.selectedRange = NSMakeRange(2, 1);
+  hidden.contentOffset = CGPointMake(0, 20);
+  CHECK(hidden.scrolls && hidden.changes, "and of a text view: %d %d", hidden.scrolls, hidden.changes);
+  UIView *sheet = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 200, 100)];
+  UIScrollView *early = [UIScrollView new];
+  early.translatesAutoresizingMaskIntoConstraints = NO;
+  [sheet addSubview:early];
+  for (NSNumber *n in @[ @(NSLayoutAttributeTop), @(NSLayoutAttributeBottom), @(NSLayoutAttributeLeading), @(NSLayoutAttributeTrailing) ])
+    [NSLayoutConstraint constraintWithItem:early attribute:n.integerValue relatedBy:NSLayoutRelationEqual toItem:sheet attribute:n.integerValue multiplier:1 constant:0].active = YES;
+  early.contentSize = CGSizeMake(200, 100);
+  early.contentOffset = CGPointMake(0, 100);  // the end, for a height of 0
+  [sheet layoutIfNeeded];
+  CHECK(early.bounds.size.height == 100 && early.contentOffset.y == 0, "an offset from before the first layout: %f", early.contentOffset.y);
   __block int answered = 0;
   [scene openURL:[NSURL URLWithString:@"nothing-has-this:x"] options:nil completionHandler:^(BOOL ok) { answered = ok ? 1 : 2; }];
   for (int i = 0; i < 5 && !answered; i++) { SIMHostAdvance(0.1); [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]]; }
@@ -10466,7 +10499,9 @@ static void TestBundles(NSString *dir) {
 static void TestOwnSymbols(void) {
   NSString *d = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"own-symbols-%d.bundle", getpid()]], *assets = [d stringByAppendingPathComponent:@"Assets.simassets"];
   [NSFileManager.defaultManager createDirectoryAtPath:assets withIntermediateDirectories:YES attributes:nil error:NULL];
-  [@"{\"version\": 1, \"images\": {\"flower\": {\"renditions\": [{\"file\": \"flower.png\"}]}}, \"symbols\": {\"flavors/box\": {\"renditions\": [{\"file\": \"box.svg\"}]}}}" writeToFile:[assets stringByAppendingPathComponent:@"index.json"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+  [@"{\"version\": 1, \"images\": {\"flower\": {\"renditions\": [{\"file\": \"flower.png\"}]},"
+    "\"next\": {\"renditions\": [{\"file\": \"dot.png\", \"traits\": {\"direction\": \"left-to-right\"}}]},"
+    "\"both\": {\"renditions\": [{\"file\": \"far.png\", \"traits\": {\"direction\": \"right-to-left\"}}, {\"file\": \"dot2.png\", \"traits\": {\"direction\": \"left-to-right\"}}]}}, \"symbols\": {\"flavors/box\": {\"renditions\": [{\"file\": \"box.svg\"}]}}}" writeToFile:[assets stringByAppendingPathComponent:@"index.json"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
   // A square of 100 with a smaller one of the second colour in it, 10 from the margins and 20 below the baseline
   [@"<svg><g\n id=\"Guides\"><line id=\"Baseline-M\" x1=\"0\" x2=\"900\" y1=\"500\" y2=\"500\"/><line id=\"left-margin-Regular-M\" x1=\"190\" x2=\"190\" y1=\"0\" y2=\"9\"/>"
    "<line id=\"right-margin-Regular-M\" x1=\"310\" x2=\"310\" y1=\"0\" y2=\"9\"/></g><g id=\"Symbols\"><g id=\"Regular-M\" transform=\"matrix(1 0 0 1 190 500)\">"
@@ -10485,6 +10520,11 @@ static void TestOwnSymbols(void) {
 #define PIXEL(x, y) (p + (size_t)((y) * k) * row + (size_t)((x) * k) * 4)
   CHECK(PIXEL(2, 28)[3] == 0); CHECK(PIXEL(10, 28)[3] == 255 && PIXEL(10, 28)[0] != PIXEL(30, 28)[0] && PIXEL(30, 28)[3] == 255);
   CHECK(![UIImage imageNamed:@"flavors/other" inBundle:b withConfiguration:nil]);
+  NSData *dot = UIImagePNGRepresentation(shot);
+  for (NSString *n in @[ @"dot.png", @"dot2.png" ]) [dot writeToFile:[assets stringByAppendingPathComponent:n] atomically:YES];
+  UIImage *next = [UIImage imageNamed:@"next" inBundle:b withConfiguration:nil], *both = [UIImage imageNamed:@"both" inBundle:b withConfiguration:nil];
+  CHECK(next && next.flipsForRightToLeftLayoutDirection, "a picture with one direction is mirrored for the other");
+  CHECK(both && !both.flipsForRightToLeftLayoutDirection, "one with both isn't");
   [UIImagePNGRepresentation(shot) writeToFile:[assets stringByAppendingPathComponent:@"flower.png"] atomically:YES];
   CHECK([UIImage imageNamed:@"flower.jpg" inBundle:b withConfiguration:nil] && ![UIImage imageNamed:@"tree.jpg" inBundle:b withConfiguration:nil]);
   [NSFileManager.defaultManager removeItemAtPath:d error:NULL];

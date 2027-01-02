@@ -273,19 +273,19 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 }
 // The newer forms of these are for several ranges, of which there is only ever one here.
 - (BOOL)shouldChangeTextInRange:(UITextRange *)r replacementText:(NSString *)s {
-  id<UITextViewDelegate> d = self.delegate;
+  id<UITextViewDelegate> d = self.simDelegate;
   if (SIMSystemVersion() >= 26 && [d respondsToSelector:@selector(textView:shouldChangeTextInRanges:replacementText:)]) return [d textView:self shouldChangeTextInRanges:@[ [NSValue valueWithRange:r.simRange] ] replacementText:s];
   return ![d respondsToSelector:@selector(textView:shouldChangeTextInRange:replacementText:)] || [d textView:self shouldChangeTextInRange:r.simRange replacementText:s];
 }
 - (UIMenu *)editMenuForTextRange:(UITextRange *)r suggestedActions:(NSArray *)a { return nil; }
 - (UIMenu *)simEditMenuFor:(NSRange)r suggested:(NSArray *)a {
-  id<UITextViewDelegate> d = self.delegate;
+  id<UITextViewDelegate> d = self.simDelegate;
   if (SIMSystemVersion() >= 26 && [d respondsToSelector:@selector(textView:editMenuForTextInRanges:suggestedActions:)]) return [d textView:self editMenuForTextInRanges:@[ [NSValue valueWithRange:r] ] suggestedActions:a];
   if ([d respondsToSelector:@selector(textView:editMenuForTextInRange:suggestedActions:)]) return [d textView:self editMenuForTextInRange:r suggestedActions:a];
   return [self editMenuForTextRange:SIMTextRange(r) suggestedActions:a];
 }
-- (void)willPresentEditMenuWithAnimator:(id<UIEditMenuInteractionAnimating>)a { if ([self.delegate respondsToSelector:@selector(textView:willPresentEditMenuWithAnimator:)]) [self.delegate textView:self willPresentEditMenuWithAnimator:a]; }
-- (void)willDismissEditMenuWithAnimator:(id<UIEditMenuInteractionAnimating>)a { if ([self.delegate respondsToSelector:@selector(textView:willDismissEditMenuWithAnimator:)]) [self.delegate textView:self willDismissEditMenuWithAnimator:a]; }
+- (void)willPresentEditMenuWithAnimator:(id<UIEditMenuInteractionAnimating>)a { if ([self.simDelegate respondsToSelector:@selector(textView:willPresentEditMenuWithAnimator:)]) [self.simDelegate textView:self willPresentEditMenuWithAnimator:a]; }
+- (void)willDismissEditMenuWithAnimator:(id<UIEditMenuInteractionAnimating>)a { if ([self.simDelegate respondsToSelector:@selector(textView:willDismissEditMenuWithAnimator:)]) [self.simDelegate textView:self willDismissEditMenuWithAnimator:a]; }
 - (NSAttributedString *)attributedTextInRange:(UITextRange *)r { return [_storage attributedSubstringFromRange:NSIntersectionRange(r.simRange, NSMakeRange(0, _storage.length))]; }
 - (void)replaceRange:(UITextRange *)r withAttributedText:(NSAttributedString *)t { [self simReplace:NSIntersectionRange(r.simRange, NSMakeRange(0, _storage.length)) with:t.string looks:t]; }
 - (void)insertAttributedText:(NSAttributedString *)t { [self simReplace:_selection with:t.string looks:t]; }
@@ -325,7 +325,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 - (BOOL)canBecomeFirstResponder { return (_editable || _selectable) && self.window; }
 - (BOOL)becomeFirstResponder {
   if (_editing) return YES;
-  id<UITextViewDelegate> d = self.delegate;
+  id<UITextViewDelegate> d = self.simDelegate;
   if (!self.window && (_editable || _selectable)) return [self simFocusInWindow];
   if (!self.canBecomeFirstResponder) return NO;
   if (!_editable) return [super becomeFirstResponder];
@@ -339,7 +339,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 }
 - (BOOL)resignFirstResponder {
   if (!_editing) { BOOL ok = [super resignFirstResponder]; if (_selection.length) [self simTextChanged]; return ok; }
-  id<UITextViewDelegate> d = self.delegate;
+  id<UITextViewDelegate> d = self.simDelegate;
   if ([d respondsToSelector:@selector(textViewShouldEndEditing:)] && ![d textViewShouldEndEditing:self] && self.window) return NO;
   if (![super resignFirstResponder]) return NO;
   _editing = NO;
@@ -364,7 +364,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   // New text looks like the text before it.
   if (_storage.length) { NSUInteger i = r.location ? r.location - 1 : 0; [self simTypeLike:i]; }
   if (_editing) [self scrollRangeToVisible:NSMakeRange(NSMaxRange(r), 0)];
-  if ([self.delegate respondsToSelector:@selector(textViewDidChangeSelection:)]) [self.delegate textViewDidChangeSelection:self];
+  if ([self.simDelegate respondsToSelector:@selector(textViewDidChangeSelection:)]) [self.simDelegate textViewDidChangeSelection:self];
 }
 - (void)simTypeLike:(NSUInteger)i {
   NSMutableDictionary *d = [[_storage attributesAtIndex:i effectiveRange:NULL] mutableCopy];
@@ -376,7 +376,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 - (BOOL)simReplace:(NSRange)r with:(NSString *)s { return [self simReplace:r with:s looks:nil]; }
 - (BOOL)simReplace:(NSRange)r with:(NSString *)s looks:(NSAttributedString *)looks {
   _marked = NSMakeRange(0, 0);
-  id<UITextViewDelegate> d = self.delegate;
+  id<UITextViewDelegate> d = self.simDelegate;
   if (![self shouldChangeTextInRange:SIMTextRange(r) replacementText:s]) return NO;
   if (_editing && self.simRTL && s.length && r.length == _storage.length && !SIMKeyboardIsNumeric(_keyboardType)) {
     // Typed with the English keyboard, the new text runs from left to right.
@@ -421,7 +421,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   _upDownX = -1;
   [self simTextChanged];
   [self scrollRangeToVisible:s];
-  id<UITextViewDelegate> d = self.delegate;
+  id<UITextViewDelegate> d = self.simDelegate;
   if ([d respondsToSelector:@selector(textViewDidChangeSelection:)]) [d textViewDidChangeSelection:self];
   if ([d respondsToSelector:@selector(textViewDidChange:)]) [d textViewDidChange:self];
   [NSNotificationCenter.defaultCenter postNotificationName:UITextViewTextDidChangeNotification object:self];
@@ -576,7 +576,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   }];
   [_storage endEditing];
   _selection = all;
-  if ([(id)self.delegate respondsToSelector:@selector(textViewDidChange:)]) [(id)self.delegate textViewDidChange:self];
+  if ([(id)self.simDelegate respondsToSelector:@selector(textViewDidChange:)]) [(id)self.simDelegate textViewDidChange:self];
   [NSNotificationCenter.defaultCenter postNotificationName:UITextViewTextDidChangeNotification object:self];
 }
 - (NSDictionary *)simStyleNow { return _selection.length ? [_storage attributesAtIndex:_selection.location effectiveRange:NULL] : _typing; }

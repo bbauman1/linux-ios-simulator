@@ -403,7 +403,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 - (BOOL)canBecomeFirstResponder { return self.enabled && self.window; }
 - (BOOL)becomeFirstResponder {
   if (_editing) return YES;
-  id<UITextFieldDelegate> d = self.delegate;
+  id<UITextFieldDelegate> d = _delegate;
   if (!self.window && self.enabled) return [self simFocusInWindow];
   if (!self.canBecomeFirstResponder) return NO;
   if ([d respondsToSelector:@selector(textFieldShouldBeginEditing:)] && ![d textFieldShouldBeginEditing:self]) return NO;
@@ -419,7 +419,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 }
 - (BOOL)resignFirstResponder {
   if (!_editing) return [super resignFirstResponder];
-  id<UITextFieldDelegate> d = self.delegate;
+  id<UITextFieldDelegate> d = _delegate;
   if ([d respondsToSelector:@selector(textFieldShouldEndEditing:)] && ![d textFieldShouldEndEditing:self] && self.window) return NO;
   if (![super resignFirstResponder]) return NO;
   _editing = NO;
@@ -457,7 +457,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 - (NSRange)simUndoSelection { return _selection; }
 - (void)simSetUndoText:(NSAttributedString *)t selection:(NSRange)s { _shown = [t mutableCopy]; _marked = NSMakeRange(0, 0); _selection = s; [self simChanged]; [self simEdited]; }
 - (void)simEdited {
-  if ([self.delegate respondsToSelector:@selector(textFieldDidChangeSelection:)]) [self.delegate textFieldDidChangeSelection:self];
+  if ([_delegate respondsToSelector:@selector(textFieldDidChangeSelection:)]) [_delegate textFieldDidChangeSelection:self];
   [self sendActionsForControlEvents:UIControlEventEditingChanged];
   [NSNotificationCenter.defaultCenter postNotificationName:UITextFieldTextDidChangeNotification object:self];
 }
@@ -488,7 +488,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 - (BOOL)simWantsKeyboard { return _editing; }
 - (NSString *)simBeforeCaret { NSUInteger at = _selection.location, n = MIN(at, 60u); return [_shown.string substringWithRange:NSMakeRange(at - n, n)]; }
 - (void)simReturn {
-  id<UITextFieldDelegate> d = self.delegate;
+  id<UITextFieldDelegate> d = _delegate;
   if ([d respondsToSelector:@selector(textFieldShouldReturn:)] && ![d textFieldShouldReturn:self]) return;
   BOOL ends = NO;
   for (id t in self.allTargets) if ([self actionsForTarget:t == NSNull.null ? nil : t forControlEvent:UIControlEventEditingDidEndOnExit]) ends = YES;
@@ -513,10 +513,10 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   if (NSEqualRanges(r, _selection)) return;
   _selection = r;
   [self simChanged];
-  if ([self.delegate respondsToSelector:@selector(textFieldDidChangeSelection:)]) [self.delegate textFieldDidChangeSelection:self];
+  if ([_delegate respondsToSelector:@selector(textFieldDidChangeSelection:)]) [_delegate textFieldDidChangeSelection:self];
 }
 - (void)simClear {
-  id<UITextFieldDelegate> d = self.delegate;
+  id<UITextFieldDelegate> d = _delegate;
   if ([d respondsToSelector:@selector(textFieldShouldClear:)] && ![d textFieldShouldClear:self]) return;
   [self simSetString:@"" selection:NSMakeRange(0, 0)];
   [self simEdited];
@@ -595,19 +595,19 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 }
 // The newer forms of these are for several ranges, of which there is only ever one here.
 - (BOOL)shouldChangeTextInRange:(UITextRange *)r replacementText:(NSString *)s {
-  id<UITextFieldDelegate> d = self.delegate;
+  id<UITextFieldDelegate> d = _delegate;
   if (SIMSystemVersion() >= 26 && [d respondsToSelector:@selector(textField:shouldChangeCharactersInRanges:replacementString:)]) return [d textField:self shouldChangeCharactersInRanges:@[ [NSValue valueWithRange:r.simRange] ] replacementString:s];
   return ![d respondsToSelector:@selector(textField:shouldChangeCharactersInRange:replacementString:)] || [d textField:self shouldChangeCharactersInRange:r.simRange replacementString:s];
 }
 - (UIMenu *)editMenuForTextRange:(UITextRange *)r suggestedActions:(NSArray *)a { return nil; }
 - (UIMenu *)simEditMenuFor:(NSRange)r suggested:(NSArray *)a {
-  id<UITextFieldDelegate> d = self.delegate;
+  id<UITextFieldDelegate> d = _delegate;
   if (SIMSystemVersion() >= 26 && [d respondsToSelector:@selector(textField:editMenuForCharactersInRanges:suggestedActions:)]) return [d textField:self editMenuForCharactersInRanges:@[ [NSValue valueWithRange:r] ] suggestedActions:a];
   if ([d respondsToSelector:@selector(textField:editMenuForCharactersInRange:suggestedActions:)]) return [d textField:self editMenuForCharactersInRange:r suggestedActions:a];
   return [self editMenuForTextRange:SIMTextRange(r) suggestedActions:a];
 }
-- (void)willPresentEditMenuWithAnimator:(id<UIEditMenuInteractionAnimating>)a { if ([self.delegate respondsToSelector:@selector(textField:willPresentEditMenuWithAnimator:)]) [self.delegate textField:self willPresentEditMenuWithAnimator:a]; }
-- (void)willDismissEditMenuWithAnimator:(id<UIEditMenuInteractionAnimating>)a { if ([self.delegate respondsToSelector:@selector(textField:willDismissEditMenuWithAnimator:)]) [self.delegate textField:self willDismissEditMenuWithAnimator:a]; }
+- (void)willPresentEditMenuWithAnimator:(id<UIEditMenuInteractionAnimating>)a { if ([_delegate respondsToSelector:@selector(textField:willPresentEditMenuWithAnimator:)]) [_delegate textField:self willPresentEditMenuWithAnimator:a]; }
+- (void)willDismissEditMenuWithAnimator:(id<UIEditMenuInteractionAnimating>)a { if ([_delegate respondsToSelector:@selector(textField:willDismissEditMenuWithAnimator:)]) [_delegate textField:self willDismissEditMenuWithAnimator:a]; }
 - (NSAttributedString *)attributedTextInRange:(UITextRange *)r { return [_shown attributedSubstringFromRange:NSIntersectionRange(r.simRange, NSMakeRange(0, _shown.length))]; }
 - (void)replaceRange:(UITextRange *)r withAttributedText:(NSAttributedString *)t { [self simReplace:NSIntersectionRange(r.simRange, NSMakeRange(0, _shown.length)) with:t.string looks:t]; }
 - (void)insertAttributedText:(NSAttributedString *)t { [self simReplace:_selection with:t.string looks:t]; }

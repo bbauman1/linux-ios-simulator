@@ -1465,7 +1465,7 @@ static const char kAsksForTools;
     return;
   }
   a = a && from && to && self.view.window && UIView.areAnimationsEnabled;
-  id<UINavigationControllerDelegate> del = self.delegate;
+  id<UINavigationControllerDelegate> del = _delegate;
   if (to && [del respondsToSelector:@selector(navigationController:willShowViewController:animated:)]) [del navigationController:self willShowViewController:to animated:a];
   SIMPageTransition *x = nil;
   NSArray *before = _settled;
@@ -1759,7 +1759,7 @@ static const char kAsksForTools;
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g {
   CGPoint v = [_edge velocityInView:self.view];
   // An app with its own animations brings its own gesture too.
-  if ([self.delegate respondsToSelector:@selector(navigationController:animationControllerForOperation:fromViewController:toViewController:)]) return NO;
+  if ([_delegate respondsToSelector:@selector(navigationController:animationControllerForOperation:fromViewController:toViewController:)]) return NO;
   if ([SIMZoom zoomFor:self.topViewController]) return NO;
   return [self.view simTrailing:v.x] > fabs(v.y) && !_navigationBarHidden && !self.topViewController.navigationItem.hidesBackButton;
 }

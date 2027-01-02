@@ -38,14 +38,17 @@ NSDictionary *SIMAssets(NSBundle *b) {
 }
 NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection *t, CGFloat scale) {
   NSDictionary *env = @{@"idiom" : @"iphone", @"luminosity" : t.userInterfaceStyle == UIUserInterfaceStyleDark ? @"dark" : @"light",
-                        @"widthClass" : @"compact", @"heightClass" : @"regular"};
+                        @"widthClass" : @"compact", @"heightClass" : @"regular", @"direction" : SIMAppIsRightToLeft() ? @"right-to-left" : @"left-to-right"};
+  // A picture with one direction only is shown for both, and UIImageView turns it around for the other one.
+  NSMutableSet *directions = [NSMutableSet new];
+  for (NSDictionary *v in variants) if (v[@"traits"][@"direction"]) [directions addObject:v[@"traits"][@"direction"]];
   NSDictionary *best = nil;
   NSUInteger bestTraits = 0;
   double bestCost = 0;
   for (NSDictionary *v in variants) {
     NSDictionary *traits = v[@"traits"];
     BOOL fits = YES;
-    for (NSString *k in traits) if (![env[k] isEqual:traits[k]]) fits = NO;
+    for (NSString *k in traits) if (![env[k] isEqual:traits[k]] && !(directions.count == 1 && [k isEqual:@"direction"])) fits = NO;
     if (!fits) continue;
     double s = [v[@"scale"] doubleValue] ?: 1;
     double cost = s >= scale ? s - scale : 100 + scale - s;  // nearest from above, else the largest
@@ -255,6 +258,10 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
     i->_bundle = b; i->_name = [n copy];
     if ([entry[@"rendering"] isEqual:@"template"]) i->_renderingMode = UIImageRenderingModeAlwaysTemplate;
     if ([entry[@"rendering"] isEqual:@"original"]) i->_renderingMode = UIImageRenderingModeAlwaysOriginal;
+    if (r[@"traits"][@"direction"]) {
+      i->_flipsForRightToLeftLayoutDirection = YES;
+      for (NSDictionary *o in entry[@"renditions"]) if (o[@"traits"][@"direction"] && ![o[@"traits"][@"direction"] isEqual:r[@"traits"][@"direction"]]) i->_flipsForRightToLeftLayoutDirection = NO;
+    }
     NSDictionary *c = r[@"capInsets"];
     if (c) {
       i->_capInsets = UIEdgeInsetsMake([c[@"top"] doubleValue] / s, [c[@"left"] doubleValue] / s, [c[@"bottom"] doubleValue] / s, [c[@"right"] doubleValue] / s);
