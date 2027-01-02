@@ -105,6 +105,27 @@ import Testing
         check(red, yellow, [color(255, 106, 45), color(255, 141, 39), color(255, 173, 28)])
         check(yellow, blue, [color(202, 191, 130), color(148, 174, 181), color(91, 152, 221)])
     }
+    /// Colors in Apple's picture of test-apps/14-glass-swiftui, page gradients, at the top, in the middle and at the bottom.
+    @Test func aColorsOwnGradientGoesByItsLight() {
+        func check(_ color: Color, _ expected: [[Float]]) {
+            let stops = color.gradient.gradient.resolve(EnvironmentValues())
+            for (place, want) in zip([0, 0.5, 1] as [CGFloat], expected) {
+                let next = stops.firstIndex { $0.location >= place - 0.0001 }!, a = stops[max(next - 1, 0)], b = stops[next]
+                let t = b.location > a.location ? Float((place - a.location) / (b.location - a.location)) : 1
+                for (part, value) in zip([\Color.Resolved.red, \.green, \.blue], want) {
+                    let shown = min(max(a.color[keyPath: part] + (b.color[keyPath: part] - a.color[keyPath: part]) * t, 0), 1) * 255
+                    #expect(abs(shown - value) < 2.5, "\(color) at \(place): \(shown), not \(value)")
+                }
+            }
+        }
+        check(Color(white: 0), [[51, 51, 51], [14, 15, 15], [0, 0, 0]])
+        check(Color(white: 0.5), [[160, 160, 160], [137, 137, 137], [127, 127, 127]])
+        check(Color(white: 0.75), [[210, 210, 210], [197, 197, 197], [191, 191, 191]])
+        check(Color(white: 0.9), [[230, 230, 230], [223, 223, 223], [207, 207, 207]])
+        check(Color(hue: 0, saturation: 1, brightness: 0.8), [[240, 44, 44], [214, 13, 12], [204, 0, 0]])
+        check(Color(hue: 1 / 3, saturation: 0.45, brightness: 0.9), [[126, 230, 126], [118, 224, 119], [101, 212, 101]])
+        check(Color(hue: 2 / 3, saturation: 0.45, brightness: 0.9), [[164, 164, 251], [137, 137, 235], [126, 126, 230]])
+    }
     /// Measured on test-apps/18-details, page edges, and test-apps/canvas-probe.
     @Test func onlyGradientsInACanvasBlendTheirNumbers() {
         func first(_ node: RenderNode) -> (Paint, ShapeDrawing)? {
