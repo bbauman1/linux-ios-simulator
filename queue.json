@@ -1,17 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 1000281,
-   "branch": "frameworks/system-modules",
-   "sha": "d974f93f9c623e0a25a0ea7ab8d726be07e8c338",
-   "title": "Mach statistics, tools for Siri, one-time share links, Vapor inside apps",
-   "body": "More of Apple's system frameworks, found by building open source projects that use them.\n\n- **Darwin**: statistics of the processors together and one by one, of the app's threads, and `vm_allocate`/`vm_deallocate`. The network's first connection goes by a phone's name for Wi-Fi, `en0`, in `getifaddrs`, `if_nametoindex` and `NWPath`, so apps that show their own address find it.\n- **App Intents**: tools for Siri in iOS 27 (`@AppIntent(.tool)`, `@AppEntity(.generable)`, both also with a schema), and parameters that are called `title`.\n- **CloudKit**: one-time links for shares, participant identifiers.\n- **Core ML and Vision**: pictures as feature values by their constraint, `NLModel(mlModel:)`. Requests on turned photos of 20 megapixels take 0.06 to 0.2 seconds instead of up to 30.\n- **Foundation Models**: pictures from Core Image and pixel buffers in prompts.\n- `NSUserActivity` can be dragged and dropped; camera limits of maps by their Swift names; 11 types that are option sets at Apple are now.\n- **simbuild**: Vapor and its packages build inside an app; imports inside `#if` get the modules they need; older versions of The Composable Architecture build.",
-   "since": 1798860040.4446266,
-   "ok": "d974f93f9c623e0a25a0ea7ab8d726be07e8c338",
-   "on": "546f93ea1beae19c646f51ae2c67ec6110f34618",
-   "hurry": false
-  },
-  {
    "pr": 1000287,
    "branch": "uikit-bridge/mastodon",
    "sha": "5b9c23d5f00ad533eb1f140a7aba84473d0972fe",
@@ -135,13 +124,14 @@
   "1000222": "it conflicts with main in compiler/overlay/UIKit/UIKit.swift, swiftui/Sources/SwiftUI/Style/Color.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/Planner.swift, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
   "1000223": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Controls.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
   "1000224": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h, compiler/overlay/build-frameworks.py, compiler/overlay/make-foundation-headers.py, compiler/overlay/objc/DeviceCheck.h, compiler/tests/objc_frameworks.m, compiler/tests/swift.sh, frameworks/Sources/DeviceCheck/DeviceCheck.swift, objc-frameworks/include/Security/Security.h. Merge origin/main into your branch, commit, and run this again",
-  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000281": "it conflicts with main in frameworks/Sources/AppIntentsMacros/Macros.swift, frameworks/Sources/FoundationModels/Transcript.swift, frameworks/Tests/OwnNamesTests.swift, frameworks/Tests/SchemasTests.swift, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798870494.075182,
-  "beat": 1798870494.075182
+  "since": 1798870496.8604763,
+  "beat": 1798870496.8604765
  },
  "limit": 8,
  "runs": [
@@ -204,22 +194,6 @@
    ],
    "since": 1798870487.5718343,
    "beat": 1798870487.5718346
-  },
-  {
-   "by": "be44f7b8",
-   "kind": "train",
-   "prs": [
-    1000281,
-    1000287,
-    1000292
-   ],
-   "shas": [
-    "d974f93f9c623e0a25a0ea7ab8d726be07e8c338",
-    "5b9c23d5f00ad533eb1f140a7aba84473d0972fe",
-    "9852faa121fe92c5c8c6cb76e616e0902507bdde"
-   ],
-   "since": 1798870489.8056278,
-   "beat": 1798870489.8056278
   },
   {
    "by": "4ca3fecc",
@@ -647,7 +621,8 @@
   "glass/charts-3d",
   "sound/apps",
   "apps/objc-gaps-2",
-  "rendering/engine"
+  "rendering/engine",
+  "frameworks/system-modules"
  ],
  "behind": [
   [
