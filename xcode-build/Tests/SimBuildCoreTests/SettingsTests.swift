@@ -157,6 +157,9 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(ToolSteps.showDarwin("import Foundation\nlet t = Darwin.close(3)") == "import Darwin; import Foundation\nlet t = Darwin.close(3)")
         #expect(ToolSteps.showDarwin("import Foundation\n// Darwin.close(3)") == nil)
         #expect(ToolSteps.showDarwin("import Foundation\nlet n = _dyld_image_count()") == "import MachO; import Foundation\nlet n = _dyld_image_count()")
+        let indented = "#if DEBUG\n  import os\n  let n = _dyld_image_count()\n#endif"
+        #expect(ToolSteps.showDarwin(indented)?.contains("\n  import MachO; import os\n") == true)
+        #expect(ToolSteps.adaptForInterop(indented)?.contains("import MachO; import os") == true && ImportReport.requires("MachO", indented))
         #expect(ToolSteps.showDarwin("import StoreKit\nlet s: UIWindowScene") == "import StoreKit; import UIKit\nlet s: UIWindowScene")
         #expect(ToolSteps.showDarwin("import StoreKit\nimport SwiftUI\nlet s: UIWindowScene") == nil)
         // A whole file for Darwin, whose names the rest of the package uses without asking

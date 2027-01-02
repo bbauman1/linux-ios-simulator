@@ -471,7 +471,8 @@ public enum ToolSteps {
             return text.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
         }
         if text.contains("_dyld_"), !text.contains(#/import (?:MachO|Darwin)\b/#) {
-            return text.replacing(#/(?m)^import /#, with: "import MachO; import ", maxReplacements: 1)
+            // The first import can be inside an #if, as in the Composable Architecture's warnings.
+            return text.replacing(#/(?m)^([ \t]*)import /#, maxReplacements: 1) { "\($0.1)import MachO; import " }
         }
         // Apple's AVFoundation brings the log.
         if text.contains("OSLog."), text.contains("import AVFoundation"), !text.contains(#/import (?:os|OSLog)\b/#) {
@@ -527,7 +528,8 @@ public enum ToolSteps {
     static func adaptForInterop(_ text: String, hasDarwin: Bool = true) -> String? {
         let linux = hasDarwin && (text.contains("canImport(Darwin)") || text.contains(#/(?m)^\s*(?:@\w+ )?(?:public )?import (?:Foundation|UIKit|SwiftUI)\b/#)) ? text.replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) } : text
         let combine = publishCombine(linux) ?? linux
-        let result = rewriteVersionChecks(combine, keepOpaque: true) ?? combine
+        let images = combine.contains("_dyld_") ? showDarwin(combine) ?? combine : combine
+        let result = rewriteVersionChecks(images, keepOpaque: true) ?? images
         return result == text ? nil : result
     }
 
