@@ -43,5 +43,11 @@ t("plural, localizedStringWithFormat", String.localizedStringWithFormat(days, 1)
 let inside = bundle.localizedString(forKey: "in", value: nil, table: "")
 t("plural among others \(String(format: inside, "Ann", 1, 2.5))", String(format: inside, "Ann", 1, 2.5) == "Ann has 1 page and 2.5" && String(format: inside, "Ann" as NSString, 7, 2.5) == "Ann has 7 pages and 2.5")
 t("texts without plurals", bundle.localizedString(forKey: "plain", value: nil, table: nil) == "Plain" && bundle.localizedString(forKey: "lost", value: "V", table: nil) == "V" && String(format: "%d days ago", 1) == "1 days ago")
+let dos = String.Encoding(rawValue: UInt(CFStringConvertEncodingToNSStringEncoding(0x0400))), old = Data([0x61, 0x82])
+t("older encodings", String(data: old, encoding: dos) == "a\u{e9}" && String(data: old, encoding: .windowsCP1251) == "a\u{201a}" && String(bytes: [0x82, 0xa0], encoding: .shiftJIS) == "\u{3042}" && String(data: Data(), encoding: dos) == "")
+t("to an older encoding", "a\u{e9}".data(using: dos) == old && "\u{3042}".data(using: dos) == nil)
+@inline(never) func namesOfCallers() -> [String] { Thread.callStackSymbols }
+let first = namesOfCallers().first ?? ""
+t("names in the call stack: \(first)", first.hasPrefix("0   ") && first.range(of: #"^0 +\S+ +0x[0-9a-f]{16} \S*namesOfCallers\S* \+ [0-9]+$"#, options: .regularExpression) != nil)
 try? FileManager.default.removeItem(atPath: folder)
 exit(failed ? 1 : 0)

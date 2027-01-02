@@ -2051,7 +2051,7 @@ index 4c525e1..25b74f5 100644
  
  - (void) raise
 diff --git a/Source/NSFileManager.m b/Source/NSFileManager.m
-index 8732354..57d20b8 100644
+index 8732354..14e5823 100644
 --- a/Source/NSFileManager.m
 +++ b/Source/NSFileManager.m
 @@ -202,6 +202,10 @@
@@ -2065,7 +2065,52 @@ index 8732354..57d20b8 100644
  @interface	GSURLEnumerator : NSDirectoryEnumerator
  @end
  
-@@ -3050,6 +3054,11 @@ static inline void gsedRelease(GSEnumeratedDirectory X)
+@@ -1046,11 +1050,34 @@ static gs_mutex_t       classLock = GS_MUTEX_INIT_STATIC;
+       while (YES == result && (path = (NSString *)[paths nextObject]) != nil)
+ 	{
+ 	  dir = [dir stringByAppendingPathComponent: path];
++	  BOOL	isFolder = NO;
++
+ 	  // create directory only if it doesn't exist
+-	  if (NO == [self fileExistsAtPath: dir])
++	  if ([self fileExistsAtPath: dir isDirectory: &isFolder])
++	    {
++	      if (NO == isFolder)
++		{
++		  [self _setLastError: [NSString stringWithFormat:
++		    @"path %@ exists, but is not a directory", dir]
++				 code: NSFileWriteFileExistsError];
++		  result = NO;
++		}
++	    }
++	  else
+ 	    {
+ 	      result = [self createDirectoryAtPath: dir
+ 		     			attributes: attributes];
++	      if (NO == result)
++		{
++		  BOOL	isDir = NO;
++
++		  /* Another thread or program can make it in between.  */
++		  if ([self fileExistsAtPath: dir isDirectory: &isDir] && isDir)
++		    {
++		      [self _setLastError: nil code: 0];
++		      result = YES;
++		    }
++		}
+ 	    }
+ 	}
+     }
+@@ -1133,7 +1160,7 @@ static gs_mutex_t       classLock = GS_MUTEX_INIT_STATIC;
+           e = [NSString stringWithFormat:
+             @"path %@ exists ... cannot create", path];
+         }
+-      [self _setLastError: e];
++      [self _setLastError: e code: NSFileWriteFileExistsError];
+       return NO;
+     }
+   else
+@@ -3050,6 +3077,11 @@ static inline void gsedRelease(GSEnumeratedDirectory X)
    return returnFileName;
  }
  
@@ -2077,7 +2122,7 @@ index 8732354..57d20b8 100644
  @end /* NSDirectoryEnumerator */
  
  @implementation	GSURLEnumerator
-@@ -3057,7 +3066,8 @@ static inline void gsedRelease(GSEnumeratedDirectory X)
+@@ -3057,7 +3089,8 @@ static inline void gsedRelease(GSEnumeratedDirectory X)
  {
    id	name = [super nextObject];
  

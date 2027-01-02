@@ -1,3 +1,5 @@
+@_spi(SwiftCorelibsFoundation) import FoundationEssentials
+
 // NSString methods that GNUstep doesn't have. String's own versions, in corelibs/NSStringAPI.swift, use them.
 extension NSString { public typealias CompareOptions = String.CompareOptions }
 
@@ -70,4 +72,17 @@ extension NSString {
   @objc(uppercaseStringWithLocale:) public func uppercased(with locale: Locale?) -> String { (self as String).uppercased(with: locale) }
   @objc(lowercaseStringWithLocale:) public func lowercased(with locale: Locale?) -> String { (self as String).lowercased(with: locale) }
   @objc(capitalizedStringWithLocale:) public func capitalized(with locale: Locale?) -> String { (self as String).capitalized(with: locale) }
+}
+
+// MARK: Older encodings
+
+// FoundationEssentials converts Unicode, Latin 1 and Mac Roman itself and asks here about the others, such as the DOS encoding of names in zip files.
+@_dynamicReplacement(for: _cfMakeStringFromBytes(_:encoding:))
+private func makeString(_ bytes: UnsafeBufferPointer<UInt8>, encoding: UInt) -> String? {
+  guard let start = bytes.baseAddress else { return "" }
+  return NSString(bytes: start, length: bytes.count, encoding: encoding) as String?
+}
+@_dynamicReplacement(for: _cfStringEncodingConvert(string:using:allowLossyConversion:))
+private func convert(string: String, using encoding: UInt, allowLossyConversion: Bool) -> Data? {
+  (string as NSString).data(using: encoding, allowLossyConversion: allowLossyConversion)
 }

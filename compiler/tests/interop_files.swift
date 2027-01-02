@@ -108,4 +108,10 @@ do {  // An app is flat, and may have a folder of its own named Resources.
   check((try? PropertyListSerialization.propertyList(from: Data("\"Hi\" = ".utf8), format: nil)) == nil && (try? PropertyListSerialization.propertyList(from: Data([1, 2, 3]), format: nil)) == nil, "half a file isn't")
   try? files.removeItem(at: app)
 }
+// Folders that exist already
+do { try fm.createDirectory(at: root, withIntermediateDirectories: false); check(false, "a folder that exists isn't made again") } catch { check((error as? CocoaError)?.code == .fileWriteFileExists, "a folder that exists isn't made again") }
+do { try fm.createDirectory(at: a, withIntermediateDirectories: true); check(false, "a file is no folder") } catch { check((error as? CocoaError)?.code == .fileWriteFileExists, "a file is no folder") }
+DispatchQueue.concurrentPerform(iterations: 400) { n in
+  do { try fm.createDirectory(at: root.appendingPathComponent("same\(n / 8)/below"), withIntermediateDirectories: true) } catch { check(false, "a folder that several threads make: \(error)") }
+}
 print(failures, "failures"); exit(failures == 0 ? 0 : 1)
