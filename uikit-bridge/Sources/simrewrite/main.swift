@@ -392,9 +392,19 @@ final class Rewriter: SyntaxVisitor {
     let module: [String: TypeInfo], framework: [String: [String: String]]
     var uses = false, usesErrorKeys = false
     let declared: Set<String>
+    /// Parameters and variables of the type NSTextStorage.
+    var storages: Set<String> = []
     init(_ module: [String: TypeInfo], _ declared: Set<String>, _ framework: [String: [String: String]]) { self.module = module; self.declared = declared; self.framework = framework; super.init(viewMode: .sourceAccurate) }
 
     private func blank(_ n: some SyntaxProtocol) { edits.append((range(n), "")) }
+    /// Swift 6.3 gives up on `isOn ? model.open(path:) : nil` in a view when the function wanted is on the main actor. With `.none` it doesn't.
+    override func visit(_ n: NilLiteralExprSyntax) -> SyntaxVisitorContinueKind {
+        guard let all = n.parent?.as(ExprListSyntax.self), let i = all.index(of: ExprSyntax(n)), i != all.startIndex,
+              let choice = all[all.index(before: i)].as(UnresolvedTernaryExprSyntax.self),
+              let method = choice.thenExpression.as(MemberAccessExprSyntax.self), method.base != nil, method.declName.argumentNames != nil else { return .visitChildren }
+        edits.append((range(n), ".none"))
+        return .visitChildren
+    }
     /// Properties that hold a class are known before the first method: some stand below it.
     override func visit(_ n: SourceFileSyntax) -> SyntaxVisitorContinueKind {
         func look(_ members: MemberBlockItemListSyntax) {
@@ -1134,7 +1144,11 @@ final class Rewriter: SyntaxVisitor {
                 if isLet, b.initializer != nil { continue }
                 guard let t = type?.trimmedDescription ?? b.initializer.flatMap({ Self.type(of: $0.value) }) else { if starts { continue }; return }
                 names.append(id)
-                let value = b.initializer.map { " = " + $0.value.trimmedDescription } ?? (starts ? " = nil" : "")
+                var value = b.initializer.map { " = " + $0.value.trimmedDescription } ?? (starts ? " = nil" : "")
+                // An extension of Outer.Inner doesn't see Inner by its short name
+                for (i, name) in path.enumerated().dropFirst() {
+                    value = value.replacing(try! Regex<(Substring, Substring)>("([^\\w.]|^)\(name)(?=[.(])")) { $0.output.1 + path[...i].joined(separator: ".") }
+                }
                 if let wrapper {
                     let kind = wrapper.attributeName.trimmedDescription
                     if kind == "Binding" { given.append("\(id): SwiftUI.Binding<\(t)>"); set.append("self._\(id) = \(id)") }
@@ -1435,7 +1449,7 @@ final class Rewriter: SyntaxVisitor {
         if case .identifier("Selector") = t.tokenKind, !declared.contains("Selector"), t.parent?.is(IdentifierTypeSyntax.self) == true || t.parent?.is(DeclReferenceExprSyntax.self) == true { usesSelector = true }
         if case .identifier("ComponentsFormatStyle") = t.tokenKind, !declared.contains(where: { $0.hasSuffix("ComponentsFormatStyle") }) { edits.append((range(t), "_ComponentsFormatStyle")) }
         if case .identifier("NSSelectorFromString") = t.tokenKind { usesSelector = true }
-        if t.text == "textStorage", !imports.isDisjoint(with: ["UIKit", "SwiftUI"]), let e = handedOver(t) { let r = range(e); edits.append((r.lowerBound..<r.lowerBound, e.trimmedDescription.contains("?") ? "_simTextIfAny(" : "_simText(")); edits.append((r.upperBound..<r.upperBound, ")")) }
+        if t.text == "textStorage" || storages.contains(t.text), !imports.isDisjoint(with: ["UIKit", "SwiftUI"]), let e = handedOver(t) { let r = range(e); edits.append((r.lowerBound..<r.lowerBound, e.trimmedDescription.contains("?") ? "_simTextIfAny(" : "_simText(")); edits.append((r.upperBound..<r.upperBound, ")")) }
         if case .identifier(let s) = t.tokenKind, !usesUIKitNames, !declared.contains(s) {
             usesUIKitNames = uikitNames.contains(s) || s.hasPrefix("NS") && s.contains(#/^NS(Text(?!CheckingResult)|Layout|WritingDirection|(Mutable)?ParagraphStyle|Directional|Collection|DiffableDataSource|Shadow|StringDrawing|DataAsset)/#) || ["UI", "CA", "CI", "UN"].contains(s.prefix(2)) && s.count > 3 && s.dropFirst(2).first!.isUppercase && s.dropFirst(3).first!.isLowercase
         }
@@ -1947,6 +1961,7 @@ func isFromUIKit(_ name: String) -> Bool {
 let written = try spread(parsed) { (f, bytes, tree, types) -> (String, String)? in
     let r = Rewriter(all, declared, framework)
     r.usesErrorKeys = String(decoding: bytes, as: UTF8.self).contains("NSError.UserInfoKey")
+    r.storages = Set(String(decoding: bytes, as: UTF8.self).matches(of: #/\b(\w+)\s*:\s*NSTextStorage\b/#).map { String($0.1) })
     r.walk(tree)
     let original = String(decoding: bytes, as: UTF8.self)
     // Selector is in Foundation at Apple

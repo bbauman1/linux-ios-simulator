@@ -80,7 +80,7 @@ public func DNSServiceRegister(_ sdRef: UnsafeMutablePointer<DNSServiceRef?>!, _
   let wanted = text(name) ?? String(hostName.dropLast(7)), domain = dotted(text(domain) ?? "local"), record = txtRecord.map { Array(UnsafeRawBufferPointer(start: $0, count: Int(txtLen))) } ?? [0]
   let center = Center.shared; center.lock.lock(); defer { center.lock.unlock() }
   var name = wanted, number = 2; func taken() -> Bool { center.requests.values.contains { $0.own.map { $0.name == name && $0.type == dotted(type) && $0.domain == domain } ?? false } }
-  if taken(), flags & UInt32(kDNSServiceFlagsNoAutoRename) != 0 { return DNSServiceErrorType(kDNSServiceErr_NameConflict) }
+  if taken(), flags & kDNSServiceFlagsNoAutoRename != 0 { return DNSServiceErrorType(kDNSServiceErr_NameConflict) }
   while taken() { name = "\(wanted) (\(number))"; number += 1 }
   let service = Service(name: name, type: dotted(type), domain: domain, host: dotted(text(host) ?? hostName), port: port, text: record)
   nonisolated(unsafe) let context = context, callBack = callBack
@@ -158,7 +158,7 @@ public func DNSServiceQueryRecord(_ sdRef: UnsafeMutablePointer<DNSServiceRef?>!
   }
   let four = rrtype == kDNSServiceType_A
   return Center.shared.start(sdRef) { it, ref in
-    look(host, four ? UInt32(kDNSServiceProtocol_IPv4) : UInt32(kDNSServiceProtocol_IPv6)) { addresses, code in
+    look(host, four ? kDNSServiceProtocol_IPv4 : kDNSServiceProtocol_IPv6) { addresses, code in
       if addresses.isEmpty { Center.shared.tell(it) { callBack(ref, 0, 0, code == 0 ? DNSServiceErrorType(kDNSServiceErr_NoSuchRecord) : code, dotted(host), rrtype, rrclass, 0, nil, 0, context) } }
       for (i, bytes) in addresses.enumerated() {
         let data = four ? Array(bytes[4..<8]) : Array(bytes[8..<24])
@@ -169,7 +169,7 @@ public func DNSServiceQueryRecord(_ sdRef: UnsafeMutablePointer<DNSServiceRef?>!
 }
 public func DNSServiceEnumerateDomains(_ sdRef: UnsafeMutablePointer<DNSServiceRef?>!, _ flags: DNSServiceFlags, _ interfaceIndex: UInt32, _ callBack: DNSServiceDomainEnumReply!, _ context: UnsafeMutableRawPointer!) -> DNSServiceErrorType {
   guard let callBack else { return DNSServiceErrorType(kDNSServiceErr_BadParam) }; nonisolated(unsafe) let context = context
-  return Center.shared.start(sdRef) { it, ref in Center.shared.tell(it) { callBack(ref, UInt32(kDNSServiceFlagsAdd) | UInt32(kDNSServiceFlagsDefault), 0, 0, "local.", context) } }
+  return Center.shared.start(sdRef) { it, ref in Center.shared.tell(it) { callBack(ref, kDNSServiceFlagsAdd | kDNSServiceFlagsDefault, 0, 0, "local.", context) } }
 }
 public func DNSServiceSetDispatchQueue(_ service: DNSServiceRef!, _ queue: DispatchQueue!) -> DNSServiceErrorType {
   let center = Center.shared; guard let it = center[service] else { return DNSServiceErrorType(kDNSServiceErr_BadReference) }

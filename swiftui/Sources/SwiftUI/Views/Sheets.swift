@@ -193,6 +193,8 @@ struct SheetView: View {
     @Environment(\.hasWindowButtons) private var hasWindowButtons
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.colorScheme) private var scheme
+    /// The dimming goes by the page below, also where the sheet has a scheme of its own.
+    @Environment(\.presenterScheme) private var presenterScheme
     var body: some View {
         GeometryReader { proxy in
             sheet(PresentationDetent.Context(maxDetentValue: proxy.size.height - (hasWindowButtons ? 44 : usesGlass && !isOver ? 0 : 10), environment: environment), width: proxy.size.width, safe: max(proxy.windowBottomInset, proxy.safeAreaInsets.bottom))
@@ -218,7 +220,7 @@ struct SheetView: View {
         let float = !usesGlass ? 0 : before.map { highest < large - 1 ? 1 : 1 - min(max((height - $0) / (large - $0), 0), 1) } ?? 0
         // Halfway up the glass turns solid by itself, as recorded in test-apps/11-sheets-swiftui.
         let glass: CGFloat = float < 0.5 ? 0 : 1
-        let scale = 1 - 16 * float / max(width, 17), dimming = isOver ? 0 : usesGlass ? (scheme == .dark ? 0.48 : 0.2) : isInSheet || !isFull ? 0.12 : 0
+        let scale = 1 - 16 * float / max(width, 17), dimming = isOver ? 0 : usesGlass ? (presenterScheme ?? scheme == .dark ? 0.48 : 0.2) : isInSheet || !isFull ? 0.12 : 0
         // As recorded on iOS 18.0, the screen behind moves with the sheet, from the last height below the full one on.
         let _ = depths?.values[item.id] = highest < large - 1 ? 0 : below > 0 ? 1 - min(below / max(large, 1), 1) : before.map { min(max((height - $0) / max(large - $0, 1), 0), 1) } ?? 1
         let shape = SheetShape(radius: settings.cornerRadius ?? (usesGlass ? 38 : 10), bottomRadius: usesGlass ? 54 / scale * min(4 * float, 1) : 0, extra: usesGlass ? safe : 200)

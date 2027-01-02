@@ -42,19 +42,36 @@ extension AttributeScopes.FoundationAttributes {
     public typealias Value = InlinePresentationIntent
     public static let name = "NSInlinePresentationIntent"
   }
+  /// Never set: the Markdown reader here doesn't keep where its text came from.
+  public enum MarkdownSourcePositionAttribute: CodableAttributedStringKey {
+    public typealias Value = AttributedString.MarkdownSourcePosition
+    public static let name = "NSMarkdownSourcePosition"
+  }
 }
 extension AttributeScopes {
   /// The part of Apple's Foundation attributes that Linux Foundation leaves out.
   public struct FoundationAdditionsAttributes: AttributeScope {
     public let inlinePresentationIntent: FoundationAttributes.InlinePresentationIntentAttribute
     public let presentationIntent: FoundationAttributes.PresentationIntentAttribute
+    public let markdownSourcePosition: FoundationAttributes.MarkdownSourcePositionAttribute
   }
 }
 extension AttributeDynamicLookup {
   public subscript<T: AttributedStringKey>(dynamicMember keyPath: KeyPath<AttributeScopes.FoundationAdditionsAttributes, T>) -> T { self[T.self] }
 }
 
+extension NSAttributedString.Key {
+  public static let inlinePresentationIntent = NSAttributedString.Key("NSInlinePresentationIntent")
+  public static let presentationIntentAttributeName = NSAttributedString.Key("NSPresentationIntent")
+  public static let markdownSourcePosition = NSAttributedString.Key("NSMarkdownSourcePosition")
+}
+
 extension AttributedString {
+  /// Lines and columns start at 1, and a column counts UTF-8 bytes.
+  public struct MarkdownSourcePosition: Hashable, Codable, Sendable {
+    public let startLine: Int, startColumn: Int, endLine: Int, endColumn: Int
+    public init(startLine: Int, startColumn: Int, endLine: Int, endColumn: Int) { self.startLine = startLine; self.startColumn = startColumn; self.endLine = endLine; self.endColumn = endColumn }
+  }
   public struct MarkdownParsingOptions: Sendable {
     public enum InterpretedSyntax: Sendable { case full, inlineOnly, inlineOnlyPreservingWhitespace }
     public enum FailurePolicy: Sendable { case throwError, returnPartiallyParsedIfPossible }

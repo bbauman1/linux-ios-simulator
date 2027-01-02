@@ -85,6 +85,7 @@ NSNotificationName const NSUndoManagerDidCloseUndoGroupNotification = @"NSUndoMa
 - (BOOL)allowsConstrainedNetworkAccess { return YES; }
 @end
 NSString *const NSURLSessionDownloadTaskResumeData = @"NSURLSessionDownloadTaskResumeData";
+NSString *const NSURLErrorBackgroundTaskCancelledReasonKey = @"NSURLErrorBackgroundTaskCancelledReasonKey";
 @implementation NSURLSessionConfiguration (AppleNames)
 KEPT(tls_protocol_version_t, TLSMinimumSupportedProtocolVersion, setTLSMinimumSupportedProtocolVersion, tls_protocol_version_TLSv12)
 KEPT(tls_protocol_version_t, TLSMaximumSupportedProtocolVersion, setTLSMaximumSupportedProtocolVersion, tls_protocol_version_TLSv13)
@@ -240,7 +241,15 @@ static BOOL Write(id list, NSURL *url, NSError **error) {
 - (NSDateComponents *)components:(NSCalendarUnit)units fromDateComponents:(NSDateComponents *)start toDateComponents:(NSDateComponents *)end options:(NSCalendarOptions)options {
   return [self components:units fromDate:[self dateFromComponents:start] toDate:[self dateFromComponents:end] options:options];
 }
+// Sent to the calendar of autoupdatingCurrentCalendar after every change of user defaults. GNUstep's version closes its ICU calendar twice,
+// and takes the time zone and calendar from defaults that iOS doesn't have. The region and time zone don't change while an app runs here.
+- (void)sim_defaultsDidChange:(NSNotification *)note {}
 @end
+/// A category doesn't replace methods of a class that is in use, and UIKit can have used this one before.
+__attribute__((constructor)) static void KeepCalendars(void) {
+  Method ours = class_getInstanceMethod(NSCalendar.class, @selector(sim_defaultsDidChange:));
+  class_replaceMethod(NSCalendar.class, sel_registerName("_defaultsDidChange:"), method_getImplementation(ours), method_getTypeEncoding(ours));
+}
 @implementation NSCalendar (AppleSymbols)
 static id Symbols(NSCalendar *c, SEL name) {
   NSDateFormatter *f = [NSDateFormatter new];
@@ -447,6 +456,10 @@ NSString *const NSStringEncodingDetectionLikelyLanguageKey = @"NSStringEncodingD
   if (lossy) *lossy = NO;
   return 0;
 }
+@end
+
+@implementation NSOrderedCollectionDifference
+- (instancetype)initWithSimChanges:(id)changes any:(BOOL)any { if ((self = [super init])) { _simChanges = changes; _hasChanges = any; } return self; }
 @end
 
 // A missing behavior means the default one, which keeps every digit. GNUstep would ask nil, and round to whole numbers.

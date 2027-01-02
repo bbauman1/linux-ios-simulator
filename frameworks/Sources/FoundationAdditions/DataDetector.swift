@@ -97,6 +97,11 @@ open class NSDataDetector: NSObject, @unchecked Sendable {
   open func rangeOfFirstMatch(in string: String, options: MatchingOptions = [], range: NSRange) -> NSRange {
     firstMatch(in: string, options: options, range: range)?.range ?? NSRange(location: NSNotFound, length: 0)
   }
+  /// What simbuild calls in place of enumerateMatches (MethodFixes.swift).
+  public func _simEnumerateMatches(in string: String, options: MatchingOptions = [], range: NSRange,
+                                   using block: (NSTextCheckingResult?, NSRegularExpression.MatchingFlags, UnsafeMutablePointer<ObjCBool>) -> Void) {
+    enumerateMatches(in: string, options: options, range: range, using: block)
+  }
   open func enumerateMatches(in string: String, options: MatchingOptions = [], range: NSRange,
                              using block: (NSTextCheckingResult?, NSRegularExpression.MatchingFlags, UnsafeMutablePointer<ObjCBool>) -> Void) {
     var stop = ObjCBool(false)
