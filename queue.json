@@ -87,7 +87,9 @@
    "title": "Changing an inverted character set, packages inside packages, and other gaps found with well-known apps",
    "body": "Found by using well-known open source SwiftUI apps past their first screen.\n\n- `CharacterSet.alphanumerics.inverted` can be changed afterwards. On Linux the first `remove` or `insert` on it stopped the program, which ended an AI chat app on the first message (its syntax highlighter does this).\n- Files that import only UniformTypeIdentifiers or LinkPresentation get Foundation's names with the compiler for Objective-C too, as in Xcode. A Lemmy client stopped there.\n- `@Bindable` means SwiftUI's on that compiler too when an app uses the Composable Architecture, and a file with single imports from Foundation finds Core Foundation's names.\n- A package may name resources that aren't in its folder. The app then tried to copy a bundle that nothing makes.\n- A package may name source files inside another package in its own folder (secp256k1.swift with Swift Crypto).\n- New names: `URL(_:strategy:)` with `URL.ParseStrategy`, `NSURL.resourceValues(forKeys:fromBookmarkData:)`, `Darwin.OSStatus`, `_EndedGesture` and `_ChangedGesture`.\n\nTests: six new checks for Foundation pass, as do all 158 tests of xcode-build, with new ones for the three build changes.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
    "since": 1798873231.64599,
-   "hurry": false
+   "hurry": false,
+   "ok": "17d68e006f54466ef6fa10ef3b5712649224a2cd",
+   "on": "f91ecc54eeb60bc7270c703653ca0c15d23bb431"
   },
   {
    "pr": 1000342,
@@ -140,8 +142,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798874396.451179,
-  "beat": 1798874396.4511793
+  "since": 1798874411.828431,
+  "beat": 1798874411.8284311
  },
  "limit": 8,
  "runs": [
@@ -156,18 +158,6 @@
    ],
    "since": 1798873086.5784862,
    "beat": 1798874308.4188783
-  },
-  {
-   "by": "6d299a64",
-   "kind": "check",
-   "prs": [
-    1000340
-   ],
-   "shas": [
-    "17d68e006f54466ef6fa10ef3b5712649224a2cd"
-   ],
-   "since": 1798873238.694516,
-   "beat": 1798874325.7886202
   },
   {
    "by": "7b95dbd4",
