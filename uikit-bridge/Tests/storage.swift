@@ -30,6 +30,15 @@ final class Listener: NSObject, NSTextStorageDelegate {
     var told: [String] = []
     func textStorage(_ textStorage: NSTextStorage, didProcessEditing editedMask: NSTextStorage.EditActions, range editedRange: NSRange, changeInLength delta: Int) { told.append("\(editedMask.contains(.editedCharacters)) \(editedRange.location) \(editedRange.length) \(delta)") }
 }
+final class Keeper {
+    weak var editor: UITextView?
+    init(_ e: UITextView) { editor = e }
+    var _textStorage: NSTextStorage? { editor?.textStorage }
+    var mainTextStorage: NSTextStorage { editor!.textStorage }
+    var whole: NSAttributedString? { if editor == nil { return nil }; return _textStorage }
+    var sure: NSAttributedString { return mainTextStorage }
+    var same: NSTextStorage? { return _textStorage }
+}
 @main struct Test {
     @MainActor static func main() {
         var failures = 0
@@ -105,6 +114,9 @@ final class Listener: NSObject, NSTextStorageDelegate {
         check("a storage that is passed on", count(editor.textStorage) == 10 && isSame(editor.textStorage) && isStorage(editor.textStorage))
         let maybe: UITextView? = editor, text: NSAttributedString? = maybe?.textStorage
         check("a storage that may be missing", text?.string == live.string && maybe?.textStorage === editor.textStorage)
+        let keeper = Keeper(editor)
+        check("a storage under another name", keeper.whole?.string == live.string && keeper.sure.string == live.string && keeper.same === editor.textStorage)
+        check("compared", editor.textStorage.isEqual(to: NSAttributedString(attributedString: live)) && !editor.textStorage.isEqual(to: NSAttributedString(string: "x")))
         let label = UILabel(); label.attributedText = editor.textStorage; check("a storage that is assigned", label.text == live.string)
         let own: NSMutableAttributedString = storage.asText; own.append(NSAttributedString(string: "\nlet z = 0"))
         check("a live text of a storage of its own class", storage.string.hasSuffix("let z = 0") && own.string == storage.string && own.attribute(.foregroundColor, at: own.length - 9, effectiveRange: nil) as? UIColor == .red, own)
