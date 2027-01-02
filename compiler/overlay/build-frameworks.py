@@ -91,10 +91,6 @@ def gameplay():
     subprocess.run(['clang', '-O2', '-fPIC', '-fobjc-runtime=gnustep-2.0', '-fblocks', '-fexceptions', '-fobjc-exceptions', '-fobjc-arc', '-w', '-DGNUSTEP', '-DGNUSTEP_BASE_LIBRARY=1', '-D_NATIVE_OBJC_EXCEPTIONS',
                     '-isystem', G + '/include', '-c', d + '/StateMachine.m', '-o', tmp + '/GKState.o'], check=True)
     return ['-import-underlying-module', tmp + '/GKState.o']
-def coremedia():
-    # For `@import CoreMedia`. #import finds the header in objc-frameworks/ as before.
-    os.makedirs(f'{inc}/CoreMedia', exist_ok=True); open(f'{inc}/CoreMedia/ForImport.h', 'w').write('#import <CoreMedia/CoreMedia.h>\n')
-    open(f'{inc}/CoreMedia/module.modulemap', 'w').write('module CoreMedia [system] { header "ForImport.h" export * }\n'); return []
 def coremidi(): modules('CoreMIDITypes'); return []
 def coreaudiotypes(): modules('CoreAudioCTypes', 'CoreMIDITypes'); return []
 # Modules that Objective-C code imports too. The compiler writes a header with their classes, whose Swift side says what
@@ -196,7 +192,7 @@ def subclassed(n, text):
     return text[:start] + '\n'.join(body) + text[end:]
 def linked(flags):  # The compiler would take objects and archives for Swift files.
     return [w for f in flags for w in (('-Xlinker', f) if f.endswith(('.o', '.a')) else (f,))]
-SPECIAL = {'CryptoKit': cryptokit, 'Security': security, 'Compression': compression, 'Network': network, 'JavaScriptCore': javascript, 'PDFKit': pdf, 'CoreMIDI': coremidi, 'CoreAudioTypes': coreaudiotypes, 'CoreMedia': coremedia, 'GameplayKit': gameplay, 'simd': simd, 'Metal': metal,
+SPECIAL = {'CryptoKit': cryptokit, 'Security': security, 'Compression': compression, 'Network': network, 'JavaScriptCore': javascript, 'PDFKit': pdf, 'CoreMIDI': coremidi, 'CoreAudioTypes': coreaudiotypes, 'GameplayKit': gameplay, 'simd': simd, 'Metal': metal,
            'SpriteKit': box2d, 'SceneKit': bullet, '_MapData': mapdata, 'System': system, 'CoreText': renderer, 'ImageIO': sameas('ImageIO'), 'CoreImage': coreimage, 'Accelerate': sameas('Accelerate'),
            'SwiftData': lambda: swift_files(f'{fw}/Sources/SQLiteFile')}
 def swift_files(d): return sorted(os.path.join(p, f) for p, _, fs in os.walk(d) for f in fs if f.endswith('.swift'))
