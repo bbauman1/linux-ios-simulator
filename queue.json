@@ -19,18 +19,6 @@
    "hurry": false
   },
   {
-   "pr": 1000258,
-   "branch": "apps/untried-swiftui-5",
-   "sha": "497694fc627e7f08e69b359baebf43dcbcf73be2",
-   "title": "Large apps with Objective-C link again",
-   "body": "Large apps with Objective-C didn't link: `ld.lld: cannot open libswiftIOSurface.so: Cannot allocate memory`.\n\nEvery Swift object names the libraries it needs, and the linker opens a library again for each of them, until Linux's limit of 65,530 mapped files is reached. simbuild already keeps each name once with stock Swift, through a setting of its driver. The compiler for Objective-C has the older driver, which ignores that setting. simbuild now asks that driver which two programs it would run (`-driver-print-jobs`) and runs them itself, with the list cleaned in between.\n\nFound with an app of 2,629 objects, which now links in 2 seconds. The test links with stock Swift's older driver.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6rvLkxt6pxk47gR7Fc",
-   "since": 1798854949.4999874,
-   "ok": "497694fc627e7f08e69b359baebf43dcbcf73be2",
-   "on": "bc6f03e70778066c78b7d85a908bba2917eabcd0",
-   "hurry": false,
-   "pull": 702
-  },
-  {
    "pr": 1000260,
    "branch": "viewer/check-objc-swiftui",
    "sha": "02c562402c2a8fdb1366908da574e280e5f4dad9",
@@ -51,18 +39,6 @@
    "ok": "e4b859d04223f4b36f5b72cd7a882efc3ee1916c",
    "on": "207e2ded54b71ce5721616ddaac44c3e396b9636",
    "hurry": false
-  },
-  {
-   "pr": 1000268,
-   "branch": "metal/shared",
-   "sha": "039c28b8cd5f2b9d09ced803e21832cd682ce0c6",
-   "title": "Share Metal objects between Objective-C and Swift",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\nApps with both Objective-C and Swift had two kinds of Metal: Swift's module, and a separate one for Objective-C with classes of the same names. A device from one side wasn't a device on the other. Now there is one.\n\n- `compiler/overlay/share.py` writes, from the Swift sources of Metal, MetalKit, Model I/O and Metal Performance Shaders, a version whose classes and protocols Objective-C knows under Apple's names, and a header with their enums, option sets and plain structs. The Swift sources stay as they are, and apps without Objective-C don't change.\n- Selectors come from `compiler/overlay/objc/NAME.names`, made from Apple's public documentation.\n- Apps can subclass `MTKView` and `CAMetalLayer` from both languages.\n- Objective-C gets what only Swift had so far, such as heaps, Metal 4, matrix kernels and Model I/O.\n- The Objective-C `Metal` and `MetalKit` are still built for apps that don't use Swift (`OBJC_METAL=ON`).\n\nThe toolchain builds from source with these (255 frameworks, none failed), and [RxSwift-MVVM-iOS](https://github.com/yokurin/RxSwift-MVVM-iOS), which has Objective-C packages, builds and opens with it. `compiler/tests/metal` passes devices, buffers, textures and encoders both ways between the two languages, and subclasses views and layers in Objective-C. The Metal, MetalKit and Performance Shaders tests also pass when built with the Objective-C compiler.\n\nCore Video, IOSurface and Core Image follow in the next pull request.\n\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
-   "since": 1798857358.6406894,
-   "ok": "039c28b8cd5f2b9d09ced803e21832cd682ce0c6",
-   "on": "63dba5d1e54141f60f96775ed30870efec3bf04e",
-   "hurry": false,
-   "pull": 701
   },
   {
    "pr": 1000271,
@@ -290,9 +266,6 @@
  ],
  "failed": [],
  "landed": [
-  1000090,
-  1000078,
-  1000092,
   1000093,
   1000095,
   1000081,
@@ -489,7 +462,10 @@
   1000263,
   1000266,
   1000263,
-  1000270
+  1000270,
+  1000270,
+  1000268,
+  1000258
  ],
  "last": 1000279,
  "pulls": {
