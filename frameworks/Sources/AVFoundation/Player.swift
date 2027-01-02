@@ -363,7 +363,8 @@ open class AVPlayerLayer: CALayer, @unchecked Sendable {
     }
   }
   open var videoGravity = AVLayerVideoGravity.resizeAspect { didSet { fit() } }
-  open private(set) var isReadyForDisplay = false
+  // Layers keep values by name, and players are often watched with "readyForDisplay".
+  open private(set) var isReadyForDisplay = false { didSet { if isReadyForDisplay != oldValue { for name in ["readyForDisplay", "isReadyForDisplay"] { setValue(isReadyForDisplay, forKey: name) } } } }
   open var pixelBufferAttributes: [String: Any]?
   /// Where the picture is inside the layer
   open var videoRect: CGRect {

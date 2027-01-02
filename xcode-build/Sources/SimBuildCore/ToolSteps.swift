@@ -267,6 +267,8 @@ public enum ToolSteps {
             || text.contains("override ") && text.contains(#/\bextension [A-Z]/#)
             // A private property with a value, which the initializer that Swift writes for a struct leaves out since Swift 6.4
             || text.contains("struct ") && text.contains(#/(?m)^[ \t]+(file)?private var \w+ *(:[^=\{\n]*)?(=|\?[ \t]*$)/#)
+            // Arguments of a block without names, used in its `defer`
+            || text.contains("defer {") && text.contains(#/defer \{[^\}]*\$\d/#)
             // A block that Foundation for Linux wants to keep
             || text.contains(".enumerateMatches(in:")
             // These bring UIKit along, and their delegates need it.
@@ -279,7 +281,7 @@ public enum ToolSteps {
     /// The compiler only compiles files again that changed on disk, and does not see that the copy of another one did, as
     /// rewriting one file can depend on others. So the object file of each source with a new copy is deleted.
     public static func prepareSources(list: String, folder: String, overlay: String, outputMap: String = "", keepConditions: Bool = false, hasDarwin: Bool = true, hasCamera: Bool = false, separateNetworking: Bool = false, hasUIKit: Bool = false, checksMembers: Bool = false, isLenient: Bool = false, hideDarwin: Bool = false,
-                                      module: String = "", rewriter: [String] = []) throws {
+                                      namesBindable: Bool = false, module: String = "", rewriter: [String] = []) throws {
         let paths = splitWords(readText(list) ?? "")
         var copies: [String: String] = [:]
         let hasOwnBundle = paths.contains { $0.lastPathComponent == "resource_bundle_accessor.swift" }
@@ -294,9 +296,12 @@ public enum ToolSteps {
                 made.withLock { $0.append(result) }
             }
             // The compiler answers most questions like one for iOS.
+            let timers = holdTimers(text)
             if keepConditions {
-                let timers = holdTimers(text), adapted = adaptForInterop(timers ?? text, hasDarwin: hasDarwin) ?? timers
-                return ((hasUIKit ? importUIKit(adapted ?? text, checksMembers: checksMembers) : nil) ?? adapted).map(keep) ?? ()
+                let adapted = adaptForInterop(timers ?? text, hasDarwin: hasDarwin) ?? timers
+                let imports = rewriteSubmoduleImports(adapted ?? text) ?? adapted
+                let named = (hasUIKit ? importUIKit(imports ?? text, checksMembers: checksMembers) : nil) ?? imports
+                return (writeKeyPaths(named ?? text) ?? named).map(keep) ?? ()
             }
             let streams = showNetworking(text)
             let shown = showDarwin(streams ?? text) ?? (hideDarwin ? Self.hideDarwin(streams ?? text) : nil) ?? showObjectiveC(streams ?? text) ?? streams
@@ -311,7 +316,8 @@ public enum ToolSteps {
             let versions = rewriteVersionChecks(numbered ?? text, keepOpaque: rewriter.isEmpty) ?? numbered
             let actors = (isLenient ? relaxActors(versions ?? text) : nil) ?? versions
             let matches = enumerateAtOnce(actors ?? text) ?? actors
-            let bundles = nameBundle(matches ?? text, hasOwn: hasOwnBundle) ?? matches
+            let bindable = (namesBindable ? nameBindable(matches ?? text) : nil) ?? matches
+            let bundles = nameBundle(bindable ?? text, hasOwn: hasOwnBundle) ?? bindable
             guard let rewritten = (hasUIKit ? importUIKit(bundles ?? text, checksMembers: checksMembers) : nil) ?? bundles else { return }
             keep(rewritten)
         }
@@ -321,6 +327,11 @@ public enum ToolSteps {
         }
         if hasUIKit, let (path, text) = bringUIKit(paths.lazy.compactMap { path in readText(copies[path] ?? path).map { (path, $0) } }) {
             let copy = folder.appending(path: "\(stableHash(Data(path.utf8)))-uikit-\(path.lastPathComponent)")
+            try Files.writeIfChanged(text, to: copy)
+            copies[path] = copy
+        }
+        for (path, text) in freeEntities(paths.lazy.compactMap { path in readText(copies[path] ?? path).map { (path, $0) } }) {
+            let copy = folder.appending(path: "\(stableHash(Data(path.utf8)))-entities-\(path.lastPathComponent)")
             try Files.writeIfChanged(text, to: copy)
             copies[path] = copy
         }
@@ -425,6 +436,14 @@ public enum ToolSteps {
         }
     }
 
+    /// The package swift-perception has a `Bindable` for older versions and marks it as obsoleted in iOS 17. Only a compiler for iOS understands
+    /// that, so a file that means SwiftUI's has to say so.
+    static func nameBindable(_ text: String) -> String? {
+        guard text.contains("Bindable"), ImportReport.imports("SwiftUI", text), !text.contains(#/(struct|class|enum|protocol|func|typealias) +Bindable\b/#) else { return nil }
+        let result = text.replacing(#/@Bindable\b(?!\.)/#, with: "@SwiftUI.Bindable").replacing(#/(^|[^\w.@])Bindable(?=[(<])/#.anchorsMatchLineEndings()) { "\($0.1)SwiftUI.Bindable" }
+        return result == text ? nil : result
+    }
+
     /// The block that NSRegularExpression runs for each match doesn't outlive the call on Apple's systems, so it can use other blocks
     /// that don't. Foundation for Linux wants one to keep. FoundationAdditions has a method that takes both.
     static func enumerateAtOnce(_ text: String) -> String? {
@@ -437,7 +456,7 @@ public enum ToolSteps {
     ///
     /// Apple's Foundation brings all of Darwin. Ours brings Glibc, so files with a name that only Darwin has get the import.
     static func showDarwin(_ text: String) -> String? {
-        if !text.contains("import Darwin"), ["funopen(", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec", "mach_task_self_", "mach_task_basic_info", "mach_timebase_info", "clock_gettime_nsec_np(", "backtrace_symbols(", "task_vm_info_data_t"].contains(where: text.contains) {
+        if !text.contains("import Darwin"), ["funopen(", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec", "st_flags", "UTIME_OMIT", "renamex_np(", "renameatx_np(", "F_FULLFSYNC", "F_BARRIERFSYNC", "F_NOCACHE", "F_GETPATH", "COPYFILE_", "clonefile(", "UnsafeMutablePointer<DIR>", "mach_task_self_", "mach_task_basic_info", "mach_timebase_info", "clock_gettime_nsec_np(", "backtrace_symbols(", "task_vm_info_data_t", "getxattr(", "setxattr(", "removexattr(", "listxattr("].contains(where: text.contains) {
             return text.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
         }
         if let named = importNamedDarwin(text) { return named }
@@ -599,7 +618,9 @@ public enum ToolSteps {
         for (index, name) in names.enumerated() {
             guard let name, frameworks.contains(name), let range = lines[index].range(of: "import \(name)") else { continue }
             guard lines[index][range.upperBound...].first.map({ $0.isWhitespace || $0 == ";" }) ?? true else { continue }
-            lines[index].insert(contentsOf: "; import UIKit", at: range.upperBound)
+            // In a module whose imports are internal by default, what shows SwiftUI to others has to show UIKit too.
+            let shown = lines[index][..<range.lowerBound].split(separator: " ").last.map { ["public", "package"].contains($0) ? "\($0) " : "" } ?? ""
+            lines[index].insert(contentsOf: "; \(shown)import UIKit", at: range.upperBound)
             changed = true
         }
         return changed ? lines.joined(separator: "\n") : nil
@@ -649,11 +670,45 @@ public enum ToolSteps {
         return needed ? first : nil
     }
 
+    /// Entities and enumerations of App Intents belong to no actor, also in a module that puts everything else on the main actor. Swift sees
+    /// that by itself if the type names the protocol where it is declared, but not if an extension or a macro such as `@AppEntity(schema:)`
+    /// does. So a type with the macro gets the protocol, and one with an extension the word `nonisolated`.
+    static func freeEntities(_ files: some Sequence<(String, String)>) -> [(String, String)] {
+        let extended = #/(?m)^[ \t]*(?:public )?extension ([A-Z]\w*)\s*:[^\{\n]*\bApp(?:Enum|Entity)\b/#
+        let marked = #/@(App(?:Enum|Entity))\(schema:[^)]*\)\s+(?:@\w+\s+)*(?:(?:public|internal|private|fileprivate|final)\s+)*(?:struct|enum|class)\s+\w+(?:\s*(:[^\{]*[^\{\s]))?(?=\s*\{)/#
+        var files = Array(files), names: Set<String> = [], changed: Set<Int> = []
+        for (index, (_, text)) in files.enumerated() where text.contains("AppEn") {
+            for match in text.matches(of: extended) { names.insert(String(match.1)) }
+            for match in text.matches(of: marked).reversed() where !(match.2?.contains(match.1) ?? false) && !match.0.contains("@MainActor") {
+                files[index].1.insert(contentsOf: (match.2 == nil ? ": " : ", ") + match.1, at: match.range.upperBound)
+                changed.insert(index)
+            }
+        }
+        let list = names.sorted().joined(separator: "|")
+        if !names.isEmpty, let places = try? Regex(#"(?m)^([ \t]*(?:@\w+(?:\([^()\n]*\))?[ \t]+)*)(?=(?:(?:public|internal|private|fileprivate|final|indirect) )*(?:(?:struct|enum|class) (?:\#(list))\b|extension (?:\#(list))\s*:[^\{\n]*\bApp(?:Enum|Entity)\b))"#) {
+            for (index, (_, text)) in files.enumerated() where names.contains(where: text.contains) {
+                for match in text.matches(of: places).reversed() where !text[match.range].contains("@MainActor") {
+                    files[index].1.insert(contentsOf: "nonisolated ", at: match.range.upperBound)
+                    changed.insert(index)
+                }
+            }
+        }
+        return changed.sorted().map { files[$0] }
+    }
+
     /// Turns `Foundation.URLRequest` into `FoundationNetworking.URLRequest`, which is where Linux has it.
     static func qualifyNetworking(_ text: String) -> String? {
         guard text.contains("Foundation.") else { return nil }
         let pattern = #/\bFoundation\.(URLRequest|URLResponse|HTTPURLResponse|URLSession\w*|URLCache|CachedURLResponse|URLCredential\w*|URLProtectionSpace|URLAuthenticationChallenge\w*|URLProtocol\w*|HTTPCookie\w*|NSURLRequest|NSMutableURLRequest)\b/#.wordBoundaryKind(.simple)
         let result = text.replacing(pattern) { "FoundationNetworking.\($0.1)" }
+        return result == text ? nil : result
+    }
+
+    /// `#keyPath(AVPlayerItem.status)` needs properties that Objective-C knows. AVFoundation is written in Swift, with structures and enums
+    /// that Objective-C can't have, and answers to these names itself.
+    static func writeKeyPaths(_ text: String) -> String? {
+        guard text.contains("#keyPath(") else { return nil }
+        let result = text.replacing(#/#keyPath\(\s*AV[A-Z]\w*\.([\w.]+)\s*\)/#) { "\"\($0.1)\"" }
         return result == text ? nil : result
     }
 

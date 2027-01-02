@@ -454,7 +454,13 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   }
   [self simPosition];
 }
+// As on iOS, the app's code for a cell runs outside of any animation, also in a list that grows inside one.
 - (UITableViewCell *)simMakeCell:(NSIndexPath *)p {
+  __block UITableViewCell *c;
+  [UIView performWithoutAnimation:^{ c = [self simPrepareCell:p]; }];
+  return c;
+}
+- (UITableViewCell *)simPrepareCell:(NSIndexPath *)p {
   UITableViewCell *c = [self.simSource tableView:self cellForRowAtIndexPath:p];
   if (!c) [NSException raise:NSInternalInconsistencyException format:@"UITableView (%@) failed to obtain a cell from its dataSource (%@)", self, self.simSource];
   c.simTable = self;
@@ -595,7 +601,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 - (void)simStyle:(UITableViewCell *)c row:(NSInteger)r of:(SIMSection *)s {
   BOOL last = r == s->count - 1, inset = _style == UITableViewStyleInsetGrouped;
   // iOS 18 also draws a line under each header of a plain table, and above its very first row.
-  c.simTopSeparator = r == 0 && (s->headerView || s == _sections.firstObject) && !self.simGrouped && _separatorStyle != UITableViewCellSeparatorStyleNone && SIMSystemVersion() < 26;
+  c.simTopSeparator = r == 0 && (s->headerView || s == _sections.firstObject) && !self.simGrouped && _separatorStyle != UITableViewCellSeparatorStyleNone && (SIMSystemVersion() < 26 || _simStartsWithLine);
   c.simSeparatorHidden = _separatorStyle == UITableViewCellSeparatorStyleNone || (inset && last);
   if (!inset) return;
   c.layer.cornerRadius = r == 0 || last ? (SIMSystemVersion() >= 26 ? 26 : 10) : 0;

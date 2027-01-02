@@ -14,7 +14,7 @@ from optional_methods import optional_methods
 
 MODULES = ["QuartzCore", "UIKit"]
 # Written by hand in Sources/UIKit, or replaced by a Swift type there.
-SKIP = set("""UITraitVerticalBarEdge UIConfigurationState UITextPasteItem UITextPasteDelegate UITextPasteConfigurationSupporting UIPasteConfigurationSupporting UIMutableTraits UICGFloatTraitDefinition UINSIntegerTraitDefinition UIObjectTraitDefinition UITrait UITraitDefinition UITraitChangeObservable UITraitUserInterfaceStyle UITraitUserInterfaceLevel UITraitPreferredContentSizeCategory UITraitHorizontalSizeClass UITraitVerticalSizeClass UITraitUserInterfaceIdiom UITraitDisplayGamut UIActivityItemProvider UITraitLayoutDirection UITraitDisplayScale UITraitLegibilityWeight UITraitAccessibilityContrast UITraitForceTouchCapability UITraitActiveAppearance UITraitSceneCaptureState
+SKIP = set("""UITraitVerticalBarEdge UITraitTabAccessoryEnvironment UIConfigurationState UITextPasteItem UITextPasteDelegate UITextPasteConfigurationSupporting UIPasteConfigurationSupporting UIMutableTraits UICGFloatTraitDefinition UINSIntegerTraitDefinition UIObjectTraitDefinition UITrait UITraitDefinition UITraitChangeObservable UITraitUserInterfaceStyle UITraitUserInterfaceLevel UITraitPreferredContentSizeCategory UITraitHorizontalSizeClass UITraitVerticalSizeClass UITraitUserInterfaceIdiom UITraitDisplayGamut UIActivityItemProvider UITraitLayoutDirection UITraitDisplayScale UITraitLegibilityWeight UITraitAccessibilityContrast UITraitForceTouchCapability UITraitActiveAppearance UITraitSceneCaptureState
 UIEdgeInsets NSDirectionalEdgeInsets UIOffset UIFloatRange UIPointerAccessoryPosition NSObject NSValue NSIndexPath NSBundle NSString NSAttributedString CATransform3D
 UICollectionViewCellRegistration UICollectionViewSupplementaryRegistration UIDocument UIApplicationMain NSNotificationCenter NSCoder""".split())
 # Classes that are Swift structs for apps. The generated class gets an underscore and the struct wraps it.
@@ -107,9 +107,10 @@ CONVENIENCE = {("UIStackView", "initWithArrangedSubviews:")}
 # Methods that take a narrower type than the superclass's: for Swift another method of the same name, not an override.
 OVERLOADS = {("UITargetedDragPreview", "retargetedPreviewWithTarget:")}
 NARROWED = {"UIScrollView": "delegate", "UINavigationController": "delegate", "UIPresentationController": "delegate", "UIPageControlProgress": "delegate", "NSTextContentManager": "delegate"}
-# #colorLiteral and #imageLiteral. The initializers are `required`, so an extension can't have them.
+# #colorLiteral, #imageLiteral, and numbers for the radius of a corner. The initializers are `required`, so an extension can't have them.
 LITERALS = {"UIColor": "init(_colorLiteralRed red: Float, green: Float, blue: Float, alpha: Float) { self.init(red: CGFloat(red), green: CGFloat(green), blue: CGFloat(blue), alpha: CGFloat(alpha)) }",
-            "UIImage": "init(imageLiteralResourceName name: String) { self.init(named: name)! }"}
+            "UIImage": "init(imageLiteralResourceName name: String) { self.init(named: name)! }",
+            "UICornerRadius": "init(floatLiteral value: Double) { self.init(fixedRadius: value) }\n  public required convenience init(integerLiteral value: Int) { self.init(fixedRadius: CGFloat(value)) }"}
 # Members written in Swift that apps override, so they must be in the class itself
 MEMBERS = {"UIResponder": "open var undoManager: UndoManager? { UIResponder._undoManager(of: self) }"}
 # Initializers that extensions of apps use to conform to a protocol of theirs. Apple's are Objective-C, where every initializer can do that.
@@ -997,6 +998,9 @@ class Generator:
             + "const char *const so_selector_names[] = {" + ", ".join(f'"{n}"' for n in names) + "};\n" + f"const int so_selector_count = {len(names)};\n"
             + "static const void *const kGlobals[] = {" + ", ".join(f"&{n}" for n in self.exports) + "};\nconst void *so_global(long i) { return kGlobals[i]; }\n"
             + "static void *const kFunctions[] = {" + ", ".join(f"(void *){n}" for n in self.functions) + "};\nvoid *so_function(long i) { return kFunctions[i]; }\n")
+        # A protocol that no class adopts isn't in the library unless something names it. The runtime is asked for them by name.
+        found = sorted({n for h in (pathlib.Path(__file__).resolve().parents[2] / "uikit/include/UIKit").glob("*.h") for n in re.findall(r"^@protocol (\w+) *(?:<.*)?$", h.read_text(), re.M)})
+        with open(self.outdir / "Exports.m", "a") as f: f.write("void so_keep_protocols(void) { Protocol *all[] = {" + ", ".join(f"@protocol({n})" for n in found) + "}; (void)all[0]; }\n")
         table = {n: {d.name: d.selector for d in ds if d.kind == "func"} for n, ds in self.class_decls.items()}
         # The optional methods of delegates, for calls such as delegate.done?(self)
         table["?"] = optional_methods(pathlib.Path(__file__).resolve().parents[2] / "frameworks/Sources") | {d.name: "Void" if d.ret.swift == "Void" else "value" for n, ds in self.protocol_decls for d in ds if d.kind == "func" and d.optional}

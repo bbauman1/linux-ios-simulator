@@ -183,6 +183,17 @@ private struct Resizing: View {
         let half = panes(animator.frame(at: 1.5)), end = panes(animator.frame(at: 3)).flatMap(\.shapes).map(\.rect.midX).sorted()
         #expect(half.first?.shapes.count == 1 && end.count == 3 && abs(end[2] - end[0] - 160) < 0.5, "\(half) \(end)")
     }
+    /// What counts for a piece that comes is how near it was laid out, for one that goes how near it is seen.
+    @Test func glassMovedByAnOffsetComesOutOfItsNeighbour() {
+        let view = host(300, 200, OpeningRow(shift: 30)), animator = Animator()
+        animator.update(view.render(), animation: nil, at: 0)
+        view.tap(at: CGPoint(x: 150, y: 100))
+        animator.update(view.render(), animation: view.animation, at: 1)
+        #expect(panes(animator.frame(at: 1.5)).map(\.shapes.count) == [3])
+        view.tap(at: CGPoint(x: 88, y: 100))
+        animator.update(view.render(), animation: view.animation, at: 4)
+        #expect(panes(animator.frame(at: 4.5)).first?.shapes.count == 1)
+    }
     @Test func glassTurnsIntoAnotherViewWithItsID() {
         let view = host(300, 200, Turning()), animator = Animator()
         func shapes(_ time: Double) -> [CGRect] { panes(animator.frame(at: time)).flatMap { $0.shapes.map(\.rect) } }
@@ -682,7 +693,8 @@ private struct Resizing: View {
             let host = glassPhone(NavigationStack { ScrollView { Text("First") }.navigationTitle(Text(verbatim: title)) }); host.render()
             return host.element(label: "First")?.frame[1] ?? 0
         }
-        #expect(abs(top("Title") - top("") - 52) < 0.5, "\(top("Title")) \(top(""))")
+        // Not even for a bar: 54 for that and 52 for the large title.
+        #expect(abs(top("Title") - top("") - 106) < 0.5, "\(top("Title")) \(top(""))")
     }
     @Test func rowIconsDoNotMakeRowsTaller() {
         struct Rows: View {
@@ -849,14 +861,14 @@ private struct Resizing: View {
 }
 
 private struct OpeningRow: View {
-    var gap: CGFloat = 12
+    var gap: CGFloat = 12, shift: CGFloat = 0
     @State private var isOpen = false
     var body: some View {
         GlassEffectContainer(spacing: 20) {
             HStack(spacing: gap) {
                 Button { withAnimation(.linear(duration: 1)) { isOpen.toggle() } } label: { Color.clear.frame(width: 50, height: 50).glassEffect().clipShape(Circle()) }.buttonStyle(.plain)
                 if isOpen {
-                    HStack(spacing: gap) { ForEach(0..<2) { _ in Color.clear.frame(width: 50, height: 50).glassEffect(.regular.interactive()).clipShape(Circle()) } }
+                    HStack(spacing: gap) { ForEach(0..<2) { _ in Color.clear.frame(width: 50, height: 50).glassEffect(.regular.interactive()).clipShape(Circle()) } }.offset(x: shift)
                 }
             }
         }

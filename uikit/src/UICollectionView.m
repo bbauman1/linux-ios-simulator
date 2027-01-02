@@ -327,7 +327,13 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
   _placing = YES;
   @try { [self simPlaceNow]; } @finally { _placing = NO; }
 }
+// The app's code for a cell runs outside of any animation, as in a table.
 - (UICollectionReusableView *)simMake:(UICollectionViewLayoutAttributes *)a {
+  __block UICollectionReusableView *v;
+  [UIView performWithoutAnimation:^{ v = [self simPrepare:a]; }];
+  return v;
+}
+- (UICollectionReusableView *)simPrepare:(UICollectionViewLayoutAttributes *)a {
   NSIndexPath *p = a.indexPath;
   _making = p; _makingAs = a; _makingRow = a.simRow;
   UICollectionReusableView *v = nil;

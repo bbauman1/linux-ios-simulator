@@ -437,7 +437,10 @@ public final class Planner {
 
         var swiftHeader: String?
         if !swift.isEmpty {
-            let result = try planSwift(target, layout, host: key.host, extraModules: output.extraModules, sources: swift, inputs: interface,
+            // The compiler for iOS leaves out by itself what ended with the app's lowest version.
+            let namesBindable = !toolchain.nativePlatformConditions && (Double(target.settings.string("IPHONEOS_DEPLOYMENT_TARGET").split(separator: ".").first ?? "") ?? 0) >= 17
+                && dependencyKeys.contains { graph.targets[$0.id]?.moduleName == "Perception" }
+            let result = try planSwift(target, layout, host: key.host, extraModules: output.extraModules, namesBindable: namesBindable, sources: swift, inputs: interface,
                                        clangFlags: clangFlags, macros: macros, hasClang: !clang.isEmpty, hasModule: headers.hasModule)
             output.objects += result.objects; output.classNames = result.classNames
             if let module = result.module { output.interface.append(module) }
@@ -715,7 +718,7 @@ public final class Planner {
         target.package.flatMap { toolchain.linuxPackageModulePaths[$0.identity.lowercased()] } ?? []
     }
 
-    private func planSwift(_ target: BuildTarget, _ layout: Layout, host: Bool, extraModules: Set<String>, sources: [String], inputs: [String],
+    private func planSwift(_ target: BuildTarget, _ layout: Layout, host: Bool, extraModules: Set<String>, namesBindable: Bool, sources: [String], inputs: [String],
                            clangFlags: [String], macros: [(executable: String, module: String)],
                            hasClang: Bool, hasModule: Bool) throws -> (objects: [String], module: String?, header: String?, classNames: [String]) {
         let settings = target.settings
@@ -863,6 +866,7 @@ public final class Planner {
             if simulated, !toolchain.nativePlatformConditions || rewrites || hasCamera || sources.contains(where: {
                 let text = readText($0) ?? ""
                 return ToolSteps.adaptForInterop(text, hasDarwin: extraModules.contains("Darwin")) != nil
+                    || ToolSteps.rewriteSubmoduleImports(text) != nil || ToolSteps.holdTimers(text) != nil || ToolSteps.writeKeyPaths(text) != nil
                     || hasUIKit && ToolSteps.importUIKit(text, checksMembers: checksMembers) != nil
             }) {
                 let overlay = folder.appending(path: "platform-overlay.yaml")
@@ -872,6 +876,7 @@ public final class Planner {
                                             + (hasCamera ? ["--has-camera"] : toolchain.nativePlatformConditions ? ["--keep-conditions"] + (extraModules.contains("Darwin") ? ["--has-darwin"] : []) : [])
                                             + (toolchain.implicitImports.contains("FoundationNetworking") ? ["--separate-networking"] : [])
                                             + (extraModules.contains("Darwin") ? ["--hide-darwin"] : [])
+                                            + (namesBindable ? ["--names-bindable"] : [])
                                             + (hasUIKit ? ["--has-uikit"] + (checksMembers ? ["--checks-members"] : []) : [])
                                             + (swiftLanguageMode(settings.string("SWIFT_VERSION")) == "6" ? [] : ["--is-lenient"])
                                             + (rewrites ? ["--module", target.moduleName, "--"] + toolchain.sourceRewriter
@@ -1214,6 +1219,9 @@ public final class Planner {
         if isTestProgram {
             // The app has a main function as well. The first one is used, and the tests' objects come first.
             arguments += ["-lXCTest", "-lTesting", "-Xlinker", "--allow-multiple-definition"]
+            // Packages look up what their test support has by name, as in Apple's test bundles. Only Swift's names, so that no C library of an app
+            // takes the place of the system's.
+            arguments += ["-Xlinker", "--export-dynamic-symbol=$s*"]
         } else if target.kind.isTest { arguments += ["-Xlinker", "--unresolved-symbols=ignore-all"] }
         if !key.host, let name = mainFunction(of: target) { arguments += ["-Xlinker", "--defsym=main=\(name)"] }
         // The compiler gives a class its short name only within the library that has the class. Library and app may have one each of the same name.
@@ -1433,6 +1441,12 @@ public final class Planner {
             add("Process Info.plist for \(target.name)", tool("info-plist", ["--spec", specPath, "--output", destination]),
                 inputs: [specPath] + (spec.source.map { Files.exists($0) ? [$0] : [] } ?? []), outputs: [destination])
             stamps.append(destination)
+            if let spec = InfoPlistSpec(entitlementsOf: target), let source = spec.source {
+                let specPath = try write(jsonText(spec) + "\n", layout.intermediates.appending(path: "entitlements.json"))
+                let destination = folder.appending(path: "archived-expanded-entitlements.xcent")
+                add("Process entitlements for \(target.name)", tool("info-plist", ["--spec", specPath, "--output", destination]), inputs: [specPath, source], outputs: [destination])
+                stamps.append(destination)
+            }
         }
         return stamps
     }

@@ -134,7 +134,7 @@ typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
 - (void)cancelByProducingResumeData:(void (^)(NSData *_Nullable resumeData))completionHandler __attribute__((swift_name("cancel(byProducingResumeData:)")));
 @end
 
-/// The times of one request. Nothing measures them yet: a task's metrics are empty.
+/// The times of one request. Only its start and end are measured.
 __attribute__((swift_name("URLSessionTaskTransactionMetrics"))) GS_EXPORT_CLASS
 @interface NSURLSessionTaskTransactionMetrics : NSObject
 @property(copy, readonly) NSURLRequest *request;
@@ -151,6 +151,7 @@ __attribute__((swift_name("URLSessionTaskTransactionMetrics"))) GS_EXPORT_CLASS
 __attribute__((swift_name("URLSessionTaskMetrics"))) GS_EXPORT_CLASS
 @interface NSURLSessionTaskMetrics : NSObject
 @property(copy, readonly) NSArray<NSURLSessionTaskTransactionMetrics *> *transactionMetrics;
+@property(copy, readonly) NSDateInterval *taskInterval;
 @property(readonly) NSUInteger redirectCount;
 @end
 
@@ -298,6 +299,18 @@ extern NSNotificationName const NSUndoManagerDidCloseUndoGroupNotification;
 #define __nonnull _Nonnull
 #define __nullable _Nullable
 #define __null_unspecified _Null_unspecified
+
+// Property lists that say why they can't be read or written
+@interface NSDictionary (SIMListErrors)
++ (nullable instancetype)dictionaryWithContentsOfURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
+- (nullable instancetype)initWithContentsOfURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
+- (BOOL)writeToURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
+@end
+@interface NSArray (SIMListErrors)
++ (nullable instancetype)arrayWithContentsOfURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
+- (nullable instancetype)initWithContentsOfURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
+- (BOOL)writeToURL:(nonnull NSURL *)url error:(NSError *_Nullable *_Nullable)error;
+@end
 
 @interface NSOperation (AppleNames)
 @property(copy, nullable) NSString *name;

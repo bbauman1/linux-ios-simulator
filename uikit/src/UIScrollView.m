@@ -37,6 +37,8 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   return all[i];
 }
 @end
+@interface UIScrollView () <UIGestureRecognizerDelegate>
+@end
 @implementation UIScrollView {
   SIMAxis _axis[2];
   BOOL _animating;  // setContentOffset:animated:

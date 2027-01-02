@@ -1,534 +1,450 @@
 import Dispatch
 import Foundation
+import FoundationAdditions
 import Security
 
-// iOS 26's connections, listeners and browsers for async code, on top of NWConnection, NWListener and NWBrowser.
-// TCP, UDP, TLS (clients only, as with NWListener), TLV, Coder and WebSocket work. QUIC fails when it starts.
-// Apple doesn't document the bytes that Coder sends. Here each value has its length in front of it, in four bytes.
+// NetworkConnection, NetworkListener and NetworkBrowser: the newer way to use the network, with async calls. They stand on NWConnection, NWListener and NWBrowser.
 
-// MARK: Protocols
+public protocol Connectable { var _endpoint: NWEndpoint { get } }
+extension NWEndpoint: Connectable { public var _endpoint: NWEndpoint { self } }
 
-public protocol NetworkProtocolOptions: Sendable { func _prepare(_ parameters: NWParameters) throws }
-public protocol StreamProtocol: NetworkProtocolOptions {}
-public protocol DatagramProtocol: NetworkProtocolOptions {}
-public protocol OneToOneProtocol: NetworkProtocolOptions {}
-/// Protocols that give whole messages: what `receive()` and `messages` return for them
-public protocol MessageProtocol: NetworkProtocolOptions {
-  associatedtype ContentType: Sendable
-  associatedtype Metadata: Sendable
-  func _receive(_ wire: _Wire) async throws -> (ContentType, Metadata)?
-}
+/// Hands out what arrives to the tasks that wait for it, in the order in which they asked. A task that is cancelled loses nothing for the next one.
+private final class Inbox: @unchecked Sendable {
+    private struct Waiter { let id: Int, attempt: () -> (() -> Void)?, stop: (any Error) -> Void }
+    private let lock = NSLock(), base: NWConnection, isStream: Bool
+    // Guarded by the lock
+    private var waiters: [Waiter] = [], last = 0, isAsking = false
+    fileprivate var buffer = Data(), messages: [(data: Data, context: NWConnection.ContentContext?)] = [], half = Data(), context: NWConnection.ContentContext?
+    fileprivate var isOver = false, error: NWError?
 
-@resultBuilder public enum ProtocolStackBuilder {
-  public static func buildBlock<P: NetworkProtocolOptions>(_ a: P) -> P { a }
-}
+    init(_ base: NWConnection, isStream: Bool) { self.base = base; self.isStream = isStream }
 
-/// A copy with one setting more
-protocol _Tuned { associatedtype Options: NWProtocolOptions; var changes: [@Sendable (Options) -> Void] { get set } }
-extension _Tuned { func with(_ change: @escaping @Sendable (Options) -> Void) -> Self { var new = self; new.changes.append(change); return new } }
-
-public struct TCP: StreamProtocol, OneToOneProtocol, _Tuned {
-  typealias Options = NWProtocolTCP.Options
-  var changes: [@Sendable (NWProtocolTCP.Options) -> Void] = [], ip: IP?
-  public init() {}
-  public init(_ below: () -> IP) { ip = below() }
-  public func _prepare(_ parameters: NWParameters) {
-    let options = NWProtocolTCP.Options(); for change in changes { change(options) }
-    parameters.defaultProtocolStack.transportProtocol = options
-  }
-  public func ackStretchingDisabled(_ on: Bool) -> TCP { with { $0.disableAckStretching = on } }
-  public func connectionTimeout(_ seconds: UInt32) -> TCP { with { $0.connectionTimeout = Int(seconds) } }
-  public func ecnDisabled(_ on: Bool) -> TCP { with { $0.disableECN = on } }
-  public func fastOpenAllowed(_ on: Bool) -> TCP { with { $0.enableFastOpen = on } }
-  public func keepalive(idleTimeInSeconds: UInt32, count: UInt32, intervalInSeconds: UInt32) -> TCP {
-    with { $0.enableKeepalive = true; $0.keepaliveIdle = Int(idleTimeInSeconds); $0.keepaliveCount = Int(count); $0.keepaliveInterval = Int(intervalInSeconds) }
-  }
-  public func maximumSegmentSize(_ size: UInt32) -> TCP { with { $0.maximumSegmentSize = Int(size) } }
-  public func noDelay(_ on: Bool) -> TCP { with { $0.noDelay = on } }
-  public func noOptions(_ on: Bool) -> TCP { with { $0.noOptions = on } }
-  public func noPush(_ on: Bool) -> TCP { with { $0.noPush = on } }
-  public func persistTimeout(_ seconds: UInt32) -> TCP { with { $0.persistTimeout = Int(seconds) } }
-  public func retransmitConnectionDropTime(_ seconds: UInt32) -> TCP { with { $0.connectionDropTime = Int(seconds) } }
-  public func retransmitFinDrop(_ on: Bool) -> TCP { with { $0.retransmitFinDrop = on } }
-}
-
-public struct UDP: DatagramProtocol, OneToOneProtocol, MessageProtocol {
-  var checksum = true, ip: IP?
-  public init() {}
-  public init(_ below: () -> IP) { ip = below() }
-  public func _prepare(_ parameters: NWParameters) {
-    let options = NWProtocolUDP.Options(); options.preferNoChecksum = !checksum
-    parameters.defaultProtocolStack.transportProtocol = options
-  }
-  public func noChecksumPreferred(_ on: Bool) -> UDP { var new = self; new.checksum = !on; return new }
-  public struct Metadata: Sendable {}
-  public func _receive(_ wire: _Wire) async throws -> (Data, Metadata)? { try await wire.message().map { ($0.0, Metadata()) } }
-}
-
-public struct TLS: StreamProtocol, OneToOneProtocol, _Tuned {
-  typealias Options = NWProtocolTLS.Options
-  var changes: [@Sendable (NWProtocolTLS.Options) -> Void] = [], tcp = TCP()
-  public init() {}
-  public init(_ below: () -> TCP) { tcp = below() }
-  public func _prepare(_ parameters: NWParameters) {
-    tcp._prepare(parameters)
-    let options = NWProtocolTLS.Options(); for change in changes { change(options) }
-    parameters.usesTLS = true; parameters.defaultProtocolStack.applicationProtocols.append(options)
-  }
-  public enum PeerAuthentication: Sendable { case none, optional, required }
-  public func applicationProtocols(_ names: [String]) -> TLS { with { for name in names { sec_protocol_options_add_tls_application_protocol($0.securityProtocolOptions, name) } } }
-  public func earlyDataEnabled(_ on: Bool) -> TLS { self }
-  public func ticketsEnabled(_ on: Bool) -> TLS { self }
-  public func peerAuthentication(_ how: PeerAuthentication) -> TLS { with { sec_protocol_options_set_peer_authentication_required($0.securityProtocolOptions, how == .required) } }
-  public func localIdentity(_ identity: sec_identity_t) -> TLS { with { sec_protocol_options_set_local_identity($0.securityProtocolOptions, identity) } }
-  /// The app's answer decides, in place of the usual check.
-  public func certificateValidator(_ validator: @escaping (sec_protocol_metadata_t, sec_trust_t) async -> Bool) -> TLS {
-    nonisolated(unsafe) let validator = validator  // an async closure runs where it was written
-    return with { options in
-      sec_protocol_options_set_verify_block(options.securityProtocolOptions, { metadata, trust, answer in
-        nonisolated(unsafe) let answer = answer
-        Task { answer(await validator(metadata, trust)) }
-      }, .global())
+    /// `want` runs with the lock held, until it gives something or throws.
+    func wait<T>(_ want: @escaping (Inbox) throws -> T?) async throws -> T {
+        let id = lock.withLock { last += 1; return last }
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (done: CheckedContinuation<Handed<T>, any Error>) in
+                lock.lock()
+                if Task.isCancelled { lock.unlock(); return done.resume(throwing: CancellationError()) }
+                waiters.append(Waiter(id: id, attempt: { [unowned self] in
+                    do { return try want(self).map { it in let it = Handed(it); return { done.resume(returning: it) } } } catch { return { done.resume(throwing: error) } }
+                }, stop: { done.resume(throwing: $0) }))
+                serve()
+            }.it
+        } onCancel: {
+            lock.lock()
+            let at = waiters.firstIndex { $0.id == id }, gone = at.map { waiters.remove(at: $0) }
+            serve()
+            gone?.stop(CancellationError())
+        }
     }
-  }
+    /// Called with the lock held, and gives it back
+    private func serve() {
+        var ready: [() -> Void] = []
+        while let done = waiters.first?.attempt() { waiters.removeFirst(); ready.append(done) }
+        let asks = !waiters.isEmpty && !isAsking && !isOver
+        if asks { isAsking = true }
+        lock.unlock()
+        for done in ready { done() }
+        guard asks else { return }
+        let took: NWConnection.Receiver = { [weak self] data, context, isComplete, error in self?.take(data, context, isComplete, error) }
+        if isStream { base.receive(minimumIncompleteLength: 1, maximumLength: 65536, completion: took) } else { base.receiveMessage(completion: took) }
+    }
+    private func take(_ data: Data?, _ context: NWConnection.ContentContext?, _ isComplete: Bool, _ error: NWError?) {
+        lock.lock(); isAsking = false
+        if let error { isOver = true; self.error = error }
+        else if isStream { buffer.append(data ?? Data()); self.context = context; if isComplete { isOver = true } }
+        else if let context, context !== NWConnection.ContentContext.finalMessage || data != nil { messages.append((data ?? Data(), context)) }
+        else { isOver = true }
+        serve()
+    }
+}
+private struct Handed<T>: @unchecked Sendable { let it: T; init(_ it: T) { self.it = it } }
+
+private func number(_ data: Data) -> Int { data.reduce(0) { $0 << 8 | Int($1) } }
+private func bigEndian(_ value: Int, _ size: Int) -> Data { Data((0..<size).reversed().map { $0 < 8 ? UInt8(truncatingIfNeeded: value >> ($0 * 8)) : 0 }) }
+
+public class NetworkChannel<ApplicationProtocol: NetworkProtocolOptions>: Hashable, Identifiable, CustomDebugStringConvertible, @unchecked Sendable {
+    public enum State: Equatable, Sendable { case setup, waiting(NWError), preparing, ready, failed(NWError), cancelled }
+    public typealias Message = ApplicationProtocol.Message<Data>
+
+    public let id = UUID().uuidString
+    let base: NWConnection, stack: _NetworkStack
+    private let inbox: Inbox, begun = NSLock()
+    private var isBegun = false
+
+    init(_ base: NWConnection, _ stack: _NetworkStack) { self.base = base; self.stack = stack; inbox = Inbox(base, isStream: !stack.hasMessages) }
+    deinit { base.cancel() }
+
+    public static func == (a: NetworkChannel, b: NetworkChannel) -> Bool { a === b }
+    public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
+    public var debugDescription: String { base.debugDescription }
+    public var parameters: NWParameters { base.parameters }
+    public var maximumDatagramSize: Int { base.maximumDatagramSize }
+    public var state: State { stack.needsQUIC ? .failed(.posix(.EPROTONOSUPPORT)) : state(base.state) }
+    func state(_ state: NWConnection.State) -> State {
+        switch state { case .setup: .setup; case .waiting(let e): .waiting(e); case .preparing: .preparing; case .ready: .ready; case .failed(let e): .failed(e); case .cancelled: .cancelled }
+    }
+    public func metadata(definition: NWProtocolDefinition) -> NWProtocolMetadata? { base.metadata(definition: definition) }
+
+    /// The first thing that a connection is asked to do starts it.
+    func begin() throws {
+        if stack.needsQUIC { throw NWError.posix(.EPROTONOSUPPORT) }
+        guard begun.withLock({ defer { isBegun = true }; return !isBegun }) else { return }
+        base.start(queue: DispatchQueue(label: "Network.connection"))
+    }
+    public func establishmentReport() async throws -> NWConnection.EstablishmentReport {
+        try begin()
+        return try await withCheckedThrowingContinuation { done in
+            base.requestEstablishmentReport(queue: .global()) { report in let it = Handed(report); if let report = it.it { done.resume(returning: report) } else { done.resume(throwing: NWError.posix(.ENOTCONN)) } }
+        }
+    }
+    public func dataTransferReport() async throws -> NWConnection.DataTransferReport {
+        try begin()
+        return await withCheckedContinuation { done in base.startDataTransferReport().collect(queue: .global()) { done.resume(returning: $0) } }
+    }
+
+    // MARK: Sending
+
+    private func context(_ metadata: [NWProtocolMetadata], isFinal: Bool) -> NWConnection.ContentContext {
+        metadata.isEmpty ? (isFinal ? .finalMessage : .defaultMessage) : .init(identifier: "message", isFinal: isFinal, metadata: metadata)
+    }
+    fileprivate func pack(_ data: Data, type: Int) -> Data {
+        stack.frames.reversed().enumerated().reduce(data) { data, frame in bigEndian(frame.offset == 0 ? type : 0, frame.element.type) + bigEndian(data.count, frame.element.length) + data }
+    }
+    fileprivate func put(_ data: Data, _ metadata: [NWProtocolMetadata], type: Int = 0, isFinal: Bool = false, isComplete: Bool = true) async throws {
+        try begin(); try Task.checkCancellation()
+        let data = pack(data, type: type), context = context(marked(metadata), isFinal: isFinal)
+        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in
+            base.send(content: data, contentContext: context, isComplete: isComplete, completion: .contentProcessed { error in if let error { done.resume(throwing: error) } else { done.resume() } })
+        }
+    }
+    fileprivate func post(_ data: Data, _ metadata: [NWProtocolMetadata], type: Int = 0, isFinal: Bool = false, isComplete: Bool = true) {
+        guard (try? begin()) != nil else { return }
+        base.send(content: pack(data, type: type), contentContext: context(marked(metadata), isFinal: isFinal), isComplete: isComplete, completion: .idempotent)
+    }
+    /// A web socket wants to know what a message is.
+    private func marked(_ metadata: [NWProtocolMetadata]) -> [NWProtocolMetadata] {
+        stack.layers.contains { $0 is NWProtocolWebSocket.Options } && !metadata.contains { $0 is NWProtocolWebSocket.Metadata } ? metadata + [NWProtocolWebSocket.Metadata(opcode: .binary)] : metadata
+    }
+
+    // MARK: Receiving
+
+    /// What came belongs to a message. What the connection agreed on, as for TLS, is the same for all of them.
+    fileprivate func known(_ context: NWConnection.ContentContext?) -> NWConnection.ContentContext? {
+        guard ApplicationProtocol.Metadata.self == NWProtocolTLS.Metadata.self, let agreed = base.metadata(definition: NWProtocolTLS.definition) else { return context }
+        return .init(identifier: context?.identifier ?? "", metadata: (context?.protocolMetadata ?? []) + [agreed])
+    }
+    fileprivate func bytes(_ least: Int, _ most: Int, exactly: Bool = false) async throws -> ApplicationProtocol.Message<Data> {
+        try begin()
+        let (data, context) = try await inbox.wait { inbox -> (Data, NWConnection.ContentContext?)? in
+            if inbox.buffer.count >= least || inbox.isOver && !inbox.buffer.isEmpty && !exactly {
+                let part = Data(inbox.buffer.prefix(most)); inbox.buffer = Data(inbox.buffer.dropFirst(part.count))
+                return (part, inbox.context)
+            }
+            if inbox.isOver { throw inbox.error ?? .posix(.ENODATA) }
+            return nil
+        }
+        return (data, ApplicationProtocol._metadata(known(context), type: 0))
+    }
+    /// The next message with what the frames around it said, or nil once the other side is done
+    fileprivate func next() async throws -> (data: Data, type: Int, context: NWConnection.ContentContext?)? {
+        try begin()
+        let frames = stack.frames, isStream = !stack.hasMessages
+        return try await inbox.wait { inbox -> (Data, Int, NWConnection.ContentContext?)?? in
+            var data: Data, type = 0, context: NWConnection.ContentContext?, rest = frames[...]
+            if isStream {
+                guard let frame = rest.popFirst() else { throw NWError.posix(.EINVAL) }
+                guard let (found, kind, size) = try unpack(inbox.buffer, frame) else {
+                    if inbox.isOver { if let error = inbox.error { throw error }; if inbox.buffer.isEmpty { return .some(nil) }; throw NWError.posix(.ECONNRESET) }
+                    return nil
+                }
+                inbox.buffer = Data(inbox.buffer.dropFirst(size)); data = found; type = kind; context = inbox.context
+            } else {
+                guard !inbox.messages.isEmpty else { if inbox.isOver { if let error = inbox.error { throw error }; return .some(nil) }; return nil }
+                (data, context) = inbox.messages.removeFirst()
+            }
+            while let frame = rest.popFirst() {
+                guard let (found, kind, _) = try unpack(data, frame) else { throw NWError.posix(.EBADMSG) }
+                data = found; type = kind
+            }
+            return .some((data, type, context))
+        }
+    }
+    fileprivate func message() async throws -> (data: Data, type: Int, context: NWConnection.ContentContext?) {
+        guard let it = try await next() else { throw NWError.posix(.ENODATA) }
+        return it
+    }
+}
+private func unpack(_ data: Data, _ frame: _NetworkStack.Frame) throws -> (Data, Int, Int)? {
+    let head = frame.type + frame.length
+    guard data.count >= head else { return nil }
+    let start = data.startIndex, type = number(data[start..<start + frame.type]), length = number(data[start + frame.type..<start + head])
+    guard length >= 0, length < .max - head else { throw NWError.posix(.EMSGSIZE) }
+    guard data.count >= head + length else { return nil }
+    return (Data(data[start + head..<start + head + length]), type, head + length)
 }
 
-public protocol NetworkFixedWidthInteger: FixedWidthInteger, Sendable {}
-extension UInt8: NetworkFixedWidthInteger {}
-extension UInt16: NetworkFixedWidthInteger {}
-extension UInt32: NetworkFixedWidthInteger {}
-extension UInt64: NetworkFixedWidthInteger {}
+public protocol NetworkFixedWidthInteger: FixedWidthInteger {}
 extension Int8: NetworkFixedWidthInteger {}
 extension Int16: NetworkFixedWidthInteger {}
 extension Int32: NetworkFixedWidthInteger {}
 extension Int64: NetworkFixedWidthInteger {}
-func _bytes(_ value: some FixedWidthInteger) -> Data { withUnsafeBytes(of: value.bigEndian) { Data($0) } }
-func _number<T: FixedWidthInteger>(_ data: Data, _ type: T.Type = T.self) -> T { data.reduce(T.zero) { T(truncatingIfNeeded: UInt64(truncatingIfNeeded: $0) << 8 | UInt64($1)) } }
-
-/// Messages with a type and a length in front of them
-public struct TLV: MessageProtocol, OneToOneProtocol {
-  let below: any NetworkProtocolOptions, sizes: (type: Int, length: Int)
-  public init<Below: NetworkProtocolOptions>(@ProtocolStackBuilder _ below: () -> Below) { self.below = below(); sizes = (4, 4) }
-  public init<T: NetworkFixedWidthInteger, L: NetworkFixedWidthInteger, Below: NetworkProtocolOptions>(type: T.Type, length: L.Type, @ProtocolStackBuilder _ below: () -> Below) {
-    self.below = below(); sizes = (MemoryLayout<T>.size, MemoryLayout<L>.size)
-  }
-  public func _prepare(_ parameters: NWParameters) throws { try below._prepare(parameters) }
-  public struct Metadata: Sendable { public let type: Int }
-  func frame(_ data: Data, _ type: Int) throws -> Data {
-    guard type >= 0, sizes.type == 8 || type >> (8 * sizes.type) == 0, sizes.length == 8 || data.count >> (8 * sizes.length) == 0 else { throw NWError.posix(.EMSGSIZE) }
-    return _bytes(UInt64(type)).suffix(sizes.type) + _bytes(UInt64(data.count)).suffix(sizes.length) + data
-  }
-  public func _receive(_ wire: _Wire) async throws -> (Data, Metadata)? {
-    let head = sizes.type + sizes.length
-    if wire.isDatagram {
-      guard let (data, _) = try await wire.message() else { return nil }
-      guard data.count >= head else { throw NWError.posix(.EBADMSG) }
-      return (Data(data.dropFirst(head)), Metadata(type: _number(data.prefix(sizes.type))))
-    }
-    guard let start = try await wire.exactly(head) else { return nil }
-    let count: UInt64 = _number(start.suffix(sizes.length)); guard count <= 1 << 30 else { throw NWError.posix(.EMSGSIZE) }
-    guard let data = try await wire.exactly(Int(count)) else { throw NWError.posix(.ECONNRESET) }
-    return (data, Metadata(type: _number(start.prefix(sizes.type))))
-  }
-}
-
-public protocol NetworkEncoder { func encode<T: Encodable>(_ value: T) throws -> Data }
-public protocol NetworkDecoder { func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T }
-extension JSONEncoder: NetworkEncoder {}
-extension JSONDecoder: NetworkDecoder {}
-extension PropertyListEncoder: NetworkEncoder {}
-extension PropertyListDecoder: NetworkDecoder {}
-public protocol NetworkCoder: Sendable {
-  associatedtype Encoder: NetworkEncoder
-  associatedtype Decoder: NetworkDecoder
-  func makeEncoder() -> Encoder
-  func makeDecoder() -> Decoder
-}
-public struct NetworkJSONCoder: NetworkCoder {
-  public init() {}
-  public func makeEncoder() -> JSONEncoder { JSONEncoder() }
-  public func makeDecoder() -> JSONDecoder { JSONDecoder() }
-}
-public struct NetworkPropertyListCoder: NetworkCoder {
-  public init() {}
-  public func makeEncoder() -> PropertyListEncoder { let it = PropertyListEncoder(); it.outputFormat = .binary; return it }
-  public func makeDecoder() -> PropertyListDecoder { PropertyListDecoder() }
-}
-extension NetworkCoder where Self == NetworkJSONCoder { public static var json: NetworkJSONCoder { NetworkJSONCoder() } }
-extension NetworkCoder where Self == NetworkPropertyListCoder { public static var propertyList: NetworkPropertyListCoder { NetworkPropertyListCoder() } }
-
-/// Codable values as messages
-public struct Coder<Receiving: Decodable & Sendable, Sending: Encodable & Sendable, Format: NetworkCoder>: MessageProtocol, OneToOneProtocol {
-  let below: any NetworkProtocolOptions, format: Format
-  public init<Below: NetworkProtocolOptions>(receiving: Receiving.Type, sending: Sending.Type, using format: Format, @ProtocolStackBuilder _ below: () -> Below) { self.below = below(); self.format = format }
-  public init<Below: NetworkProtocolOptions>(_ type: Receiving.Type, using format: Format, @ProtocolStackBuilder _ below: () -> Below) where Receiving == Sending { self.below = below(); self.format = format }
-  public func _prepare(_ parameters: NWParameters) throws { try below._prepare(parameters) }
-  public struct Metadata: Sendable {}
-  public func _receive(_ wire: _Wire) async throws -> (Receiving, Metadata)? {
-    var data: Data
-    if wire.isMessages {
-      guard let (whole, _) = try await wire.message() else { return nil }; data = whole
-    } else {
-      guard let start = try await wire.exactly(4) else { return nil }
-      let count: UInt32 = _number(start); guard count <= 1 << 30 else { throw NWError.posix(.EMSGSIZE) }
-      guard let whole = try await wire.exactly(Int(count)) else { throw NWError.posix(.ECONNRESET) }; data = whole
-    }
-    return (try format.makeDecoder().decode(Receiving.self, from: data), Metadata())
-  }
-}
-
-public struct WebSocket: MessageProtocol, OneToOneProtocol, _Tuned {
-  typealias Options = NWProtocolWebSocket.Options
-  let below: any NetworkProtocolOptions
-  var changes: [@Sendable (NWProtocolWebSocket.Options) -> Void] = [{ $0.autoReplyPing = true }]
-  public init<Below: NetworkProtocolOptions>(@ProtocolStackBuilder _ below: () -> Below) { self.below = below() }
-  public func _prepare(_ parameters: NWParameters) throws {
-    try below._prepare(parameters)
-    let options = NWProtocolWebSocket.Options(); for change in changes { change(options) }
-    parameters.defaultProtocolStack.applicationProtocols.insert(options, at: 0)
-  }
-  public func additionalHeaders(_ headers: [(name: String, value: String)]) -> WebSocket { with { $0.setAdditionalHeaders(headers) } }
-  public func autoReplyPing(_ on: Bool) -> WebSocket { with { $0.autoReplyPing = on } }
-  public func maximumMessageSize(_ size: Int) -> WebSocket { with { $0.maximumMessageSize = size } }
-  public func skipHandshake(_ on: Bool) -> WebSocket { with { $0.skipHandshake = on } }
-  public func subprotocols(_ names: [String]) -> WebSocket { with { $0.setSubprotocols(names) } }
-  public struct Metadata: Sendable { public let opcode: NWProtocolWebSocket.Opcode }
-  public func _receive(_ wire: _Wire) async throws -> (Data, Metadata)? {
-    try await wire.message().map { ($0.0, Metadata(opcode: ($0.1?.protocolMetadata(definition: NWProtocolWebSocket.definition) as? NWProtocolWebSocket.Metadata)?.opcode ?? .binary)) }
-  }
-}
-extension QUIC: MessageProtocol {
-  public struct Metadata: Sendable {}
-  public func _prepare(_ parameters: NWParameters) throws { throw NWError.posix(.EPROTONOSUPPORT) }
-  public func _receive(_ wire: _Wire) async throws -> (Data, Metadata)? { throw NWError.posix(.EPROTONOSUPPORT) }
-}
-
-// MARK: Parameters
-
-public struct NWParametersBuilder<ApplicationProtocol: NetworkProtocolOptions>: Sendable {
-  let stack: ApplicationProtocol
-  var changes: [@Sendable (NWParameters) -> Void] = []
-  public static func parameters(@ProtocolStackBuilder _ stack: () -> ApplicationProtocol) -> Self { Self(stack: stack()) }
-  func make() throws -> NWParameters { let it = NWParameters(); try stack._prepare(it); for change in changes { change(it) }; return it }
-  public func _with(_ change: @escaping @Sendable (NWParameters) -> Void) -> Self { var new = self; new.changes.append(change); return new }
-  public func constrainedPathsProhibited(_ on: Bool) -> Self { _with { $0.prohibitConstrainedPaths = on } }
-  public func expensivePathsProhibited(_ on: Bool) -> Self { _with { $0.prohibitExpensivePaths = on } }
-  public func dnssecValidationRequired(_ on: Bool) -> Self { self }
-  public func ultraConstrainedPathsAllowed(_ on: Bool) -> Self { self }
-  public func expiredDNSBehavior(_ how: NWParameters.ExpiredDNSBehavior) -> Self { _with { $0.expiredDNSBehavior = how } }
-  public func fastOpenAllowed(_ on: Bool) -> Self { _with { $0.allowFastOpen = on } }
-  public func localEndpoint(_ endpoint: NWEndpoint?) -> Self { _with { $0.requiredLocalEndpoint = endpoint } }
-  public func localEndpointReuseAllowed(_ on: Bool) -> Self { _with { $0.allowLocalEndpointReuse = on } }
-  public func localOnly(_ on: Bool) -> Self { _with { $0.acceptLocalOnly = on } }
-  /// Port 0 is any. The rest of the machine can reach it, unless `localOnly` is set too.
-  public func localPort(_ port: NWEndpoint.Port) -> Self { _with { $0.wantedPort = port } }
-  public func multipathServiceType(_ type: NWParameters.MultipathServiceType) -> Self { _with { $0.multipathServiceType = type } }
-  public func noProxiesPreferred(_ on: Bool) -> Self { _with { $0.preferNoProxies = on } }
-  public func peerToPeerIncluded(_ on: Bool) -> Self { _with { $0.includePeerToPeer = on } }
-  public func prohibitedInterfaceTypes(_ types: [NWInterface.InterfaceType]) -> Self { _with { $0.prohibitedInterfaceTypes = types } }
-  public func prohibitedInterfaces(_ interfaces: [NWInterface]) -> Self { _with { $0.prohibitedInterfaces = interfaces } }
-  public func requiredInterface(_ interface: NWInterface) -> Self { _with { $0.requiredInterface = interface } }
-  public func requiredInterfaceType(_ type: NWInterface.InterfaceType) -> Self { _with { $0.requiredInterfaceType = type } }
-  public func serviceClass(_ value: NWParameters.ServiceClass) -> Self { _with { $0.serviceClass = value } }
-}
-
-// MARK: Connections
-
-/// The reading side of a connection, one reader at a time
-public final class _Wire: @unchecked Sendable {
-  let connection: NWConnection
-  var isDatagram: Bool { connection.parameters.isDatagram }
-  /// Whether something below keeps messages apart already
-  var isMessages: Bool { isDatagram || !connection.parameters.framing.isEmpty }
-  private let lock = NSLock(); private var busy = false, waiting: [CheckedContinuation<Void, Never>] = []
-  init(_ connection: NWConnection) { self.connection = connection }
-
-  func alone<T>(_ body: () async throws -> T) async throws -> T {
-    await withCheckedContinuation { next in
-      let isFree = lock.withLock { () -> Bool in if busy { waiting.append(next); return false }; busy = true; return true }
-      if isFree { next.resume() }
-    }
-    defer { lock.withLock { () -> CheckedContinuation<Void, Never>? in if waiting.isEmpty { busy = false; return nil }; return waiting.removeFirst() }?.resume() }
-    // A read can't be taken back, so a reader that is canceled ends the connection.
-    return try await withTaskCancellationHandler { try Task.checkCancellation(); return try await body() } onCancel: { connection.cancel() }
-  }
-  /// nil when the other side is done
-  func some(_ least: Int, _ most: Int) async throws -> Data? {
-    try await withCheckedThrowingContinuation { next in
-      connection.receive(minimumIncompleteLength: least, maximumLength: most) { data, _, _, error in
-        if let data, !data.isEmpty { next.resume(returning: data) } else if let error { next.resume(throwing: Task<Never, Never>.isCancelled ? CancellationError() : error) } else { next.resume(returning: nil) }
-      }
-    }
-  }
-  func exactly(_ count: Int) async throws -> Data? {
-    if count == 0 { return Data() }
-    guard let data = try await some(count, count) else { return nil }
-    guard data.count == count else { throw NWError.posix(.ECONNRESET) }
-    return data
-  }
-  func message() async throws -> (Data, NWConnection.ContentContext?)? {
-    try await withCheckedThrowingContinuation { next in
-      connection.receiveMessage { data, context, _, error in
-        if let error { next.resume(throwing: error) } else if data == nil && context == nil { next.resume(returning: nil) } else { next.resume(returning: (data ?? Data(), context)) }
-      }
-    }
-  }
-}
-
-open class NetworkChannel<ApplicationProtocol: NetworkProtocolOptions>: Identifiable, @unchecked Sendable {
-  public enum State: Sendable { case setup, waiting(NWError), preparing, ready, failed(NWError), cancelled }
-  let stack: ApplicationProtocol, wire: _Wire
-  /// Why it can't start at all
-  let problem: NWError?
-  let lock = NSRecursiveLock(); private var started = false, now = State.setup, onState: (@Sendable (State) -> Void)?
-  init(_ stack: ApplicationProtocol, _ connection: NWConnection, _ problem: NWError?) {
-    self.stack = stack; self.problem = problem; wire = _Wire(connection)
-  }
-  deinit { wire.connection.stateUpdateHandler = nil; wire.connection.cancel() }
-
-  public let id = UUID().uuidString
-  public var parameters: NWParameters { wire.connection.parameters }
-  public var state: State { lock.withLock { now } }
-  public var currentPath: NWPath? { wire.connection.currentPath }
-  public var remoteEndpoint: NWEndpoint? { wire.connection.endpoint }
-  public var localEndpoint: NWEndpoint? { wire.connection.currentPath?.localEndpoint }
-  public var maximumDatagramSize: Int { wire.connection.maximumDatagramSize }
-  public func metadata(definition: NWProtocolDefinition) -> NWProtocolMetadata? { wire.connection.metadata(definition: definition) }
-
-  private func become(_ new: State) { lock.withLock { () -> (@Sendable (State) -> Void)? in now = new; return onState }?(new) }
-  func watch(_ handler: @escaping @Sendable (State) -> Void) { lock.withLock { onState = handler } }
-  /// The first send or receive starts it too.
-  func open() throws {
-    let isFirst = lock.withLock { defer { started = true }; return !started }
-    if let problem { if isFirst { become(.failed(problem)) }; throw problem }
-    guard isFirst else { return }
-    wire.connection.stateUpdateHandler = { [weak self] state in
-      let new: State = switch state {
-      case .setup: .setup
-      case .waiting(let error): .waiting(error)
-      case .preparing: .preparing
-      case .ready: .ready
-      case .failed(let error): .failed(error)
-      case .cancelled: .cancelled
-      }
-      self?.become(new)
-    }
-    wire.connection.start(queue: DispatchQueue(label: "NetworkConnection"))
-  }
-  func write(_ data: Data?, _ context: NWConnection.ContentContext = .defaultMessage, isComplete: Bool = true) async throws {
-    try Task.checkCancellation(); try open()
-    try await withCheckedThrowingContinuation { (next: CheckedContinuation<Void, any Error>) in
-      wire.connection.send(content: data, contentContext: context, isComplete: isComplete, completion: .contentProcessed { if let error = $0 { next.resume(throwing: error) } else { next.resume() } })
-    }
-  }
-}
+extension UInt8: NetworkFixedWidthInteger {}
+extension UInt16: NetworkFixedWidthInteger {}
+extension UInt32: NetworkFixedWidthInteger {}
+extension UInt64: NetworkFixedWidthInteger {}
+private func data(_ value: some FixedWidthInteger) -> Data { withUnsafeBytes(of: value.bigEndian) { Data($0) } }
 
 extension NetworkChannel where ApplicationProtocol: StreamProtocol {
-  public func send(_ content: some DataProtocol, endOfStream: Bool = false) async throws {
-    try await write(Data(content), endOfStream ? .finalMessage : .defaultStreamPart, isComplete: endOfStream)
-  }
-  public func send(_ value: some NetworkFixedWidthInteger, endOfStream: Bool = false) async throws { try await send(_bytes(value), endOfStream: endOfStream) }
-  public struct Received<Content: Sendable>: Sendable { public let content: Content, metadata: Metadata }
-  public struct Metadata: Sendable { public let endOfStream: Bool }
-  private func got<T: Sendable>(_ content: T?) throws -> Received<T> { guard let content else { throw NWError.posix(.ENODATA) }; return Received(content: content, metadata: Metadata(endOfStream: false)) }
-  public func receive(exactly count: Int) async throws -> Received<Data> { try open(); return try got(try await wire.alone { try await wire.exactly(count) }) }
-  public func receive(atLeast least: Int = 1, atMost most: Int) async throws -> Received<Data> { try open(); return try got(try await wire.alone { try await wire.some(least, most) }) }
-  public func receive<T: NetworkFixedWidthInteger>(as type: T.Type) async throws -> Received<T> {
-    let data = try await receive(exactly: MemoryLayout<T>.size).content; return try got(_number(data, type))
-  }
-}
-extension NWConnection.ContentContext { static let defaultStreamPart = NWConnection.ContentContext(identifier: "stream") }
-
-extension NetworkChannel where ApplicationProtocol: MessageProtocol {
-  /// Throws ENODATA when the other side is done.
-  public func receive() async throws -> (content: ApplicationProtocol.ContentType, metadata: ApplicationProtocol.Metadata) {
-    guard let next = try await next() else { throw NWError.posix(.ENODATA) }; return (next.0, next.1)
-  }
-  fileprivate func next() async throws -> (ApplicationProtocol.ContentType, ApplicationProtocol.Metadata)? { try open(); return try await wire.alone { try await stack._receive(wire) } }
-  /// Every message until the other side is done
-  public var messages: Messages { Messages(channel: self) }
-  public struct Messages: AsyncSequence, Sendable {
-    let channel: NetworkChannel
-    public typealias Element = (content: ApplicationProtocol.ContentType, metadata: ApplicationProtocol.Metadata)
-    public struct AsyncIterator: AsyncIteratorProtocol {
-      let channel: NetworkChannel
-      public mutating func next() async throws -> Element? { try await channel.next().map { ($0.0, $0.1) } }
+    public func send<Content: DataProtocol>(_ content: Content, endOfStream: Bool = false, @ProtocolMetadataBuilder metadata: () -> [NWProtocolMetadata] = { [] }) async throws { try await put(Data(content), metadata(), isFinal: endOfStream) }
+    public func send<Value: NetworkFixedWidthInteger>(_ value: Value, endOfStream: Bool = false, @ProtocolMetadataBuilder metadata: () -> [NWProtocolMetadata] = { [] }) async throws { try await put(data(value), metadata(), isFinal: endOfStream) }
+    public func sendIdempotent<Content: DataProtocol>(_ content: Content, endOfStream: Bool = false, @ProtocolMetadataBuilder metadata: () -> [NWProtocolMetadata] = { [] }) { post(Data(content), metadata(), isFinal: endOfStream) }
+    public func sendIdempotent<Value: NetworkFixedWidthInteger>(_ value: Value, endOfStream: Bool = false, @ProtocolMetadataBuilder metadata: () -> [NWProtocolMetadata] = { [] }) { post(data(value), metadata(), isFinal: endOfStream) }
+    /// What there is, once it is at least so much. At the end of the stream it can be less, and after that this throws.
+    public func receive(atLeast: Int = 1, atMost: Int) async throws -> ApplicationProtocol.Message<Data> { try await bytes(atLeast, atMost) }
+    public func receive(exactly count: Int) async throws -> ApplicationProtocol.Message<Data> { try await bytes(count, count, exactly: true) }
+    /// A number in network byte order
+    public func receive<Value: NetworkFixedWidthInteger>(as type: Value.Type) async throws -> ApplicationProtocol.Message<Value> {
+        let it = try await bytes(Value.bitWidth / 8, Value.bitWidth / 8, exactly: true)
+        return (it.content.reduce(0) { Value.bitWidth == 8 ? Value(truncatingIfNeeded: $1) : $0 << 8 | Value(truncatingIfNeeded: $1) }, it.metadata)
     }
-    public func makeAsyncIterator() -> AsyncIterator { AsyncIterator(channel: channel) }
-  }
 }
-extension NetworkChannel where ApplicationProtocol == UDP {
-  public func send(_ content: some DataProtocol) async throws { try await write(Data(content)) }
+extension NetworkChannel where ApplicationProtocol: MessageProtocol {
+    /// The messages until the other side is done
+    public var messages: AsyncThrowingStream<ApplicationProtocol.Message<ApplicationProtocol.ContentType>, any Error> {
+        AsyncThrowingStream { [self] in
+            guard let it = try await next() else { return nil }
+            return (try ApplicationProtocol._content(it.data), ApplicationProtocol._metadata(known(it.context), type: it.type))
+        }
+    }
+    fileprivate func received() async throws -> ApplicationProtocol.Message<ApplicationProtocol.ContentType> {
+        let it = try await message()
+        return (try ApplicationProtocol._content(it.data), ApplicationProtocol._metadata(known(it.context), type: it.type))
+    }
+    public func receive() async throws -> ApplicationProtocol.Message<ApplicationProtocol.ContentType> { try await received() }
+}
+extension NetworkChannel where ApplicationProtocol: DatagramProtocol {
+    public func send<Content: DataProtocol>(_ content: Content, @ProtocolMetadataBuilder metadata: () -> [NWProtocolMetadata] = { [] }) async throws { try await put(Data(content), metadata()) }
+    public func sendIdempotent<Content: DataProtocol>(_ content: Content, @ProtocolMetadataBuilder metadata: () -> [NWProtocolMetadata] = { [] }) { post(Data(content), metadata()) }
 }
 extension NetworkChannel where ApplicationProtocol == TLV {
-  public func send(_ content: some DataProtocol, type: Int, lastMessage: Bool = false) async throws {
-    try await write(stack.frame(Data(content), type), lastMessage ? .finalMessage : .defaultMessage)
-  }
+    public func send<Content: DataProtocol>(_ content: Content, type: Int, lastMessage: Bool = false, @ProtocolMetadataBuilder metadata: () -> [NWProtocolMetadata] = { [] }) async throws { try await put(Data(content), metadata(), type: type, isFinal: lastMessage) }
+    public func sendIdempotent<Content: DataProtocol>(_ content: Content, type: Int, lastMessage: Bool = false, @ProtocolMetadataBuilder metadata: () -> [NWProtocolMetadata] = { [] }) { post(Data(content), metadata(), type: type, isFinal: lastMessage) }
 }
 extension NetworkChannel {
-  public func send<Receiving, Sending, Format>(_ content: Sending) async throws where ApplicationProtocol == Coder<Receiving, Sending, Format> {
-    let data = try stack.format.makeEncoder().encode(content)
-    try await write(wire.isMessages ? data : _bytes(UInt32(data.count)) + data)
-  }
+    public func send<Sending, Receiving, CoderType>(_ value: Sending, @ProtocolMetadataBuilder metadata: () -> [NWProtocolMetadata] = { [] }) async throws where ApplicationProtocol == Coder<Sending, Receiving, CoderType> {
+        try await put(CoderType().makeEncoder().encode(value), metadata())
+    }
+    public func send<T: FramerProtocol>(_ content: Data, lastMessage: Bool = false, metadata: NWProtocolFramer.Message? = nil, @ProtocolMetadataBuilder other: () -> [NWProtocolMetadata] = { [] }) async throws where ApplicationProtocol == Framer<T> {
+        try await put(content, [metadata ?? NWProtocolFramer.Message(definition: T.definition)] + other(), isFinal: lastMessage)
+    }
 }
 extension NetworkChannel where ApplicationProtocol == WebSocket {
-  private func say(_ data: Data?, _ metadata: NWProtocolWebSocket.Metadata) async throws { try await write(data, NWConnection.ContentContext(identifier: "message", metadata: [metadata])) }
-  public func send(_ content: some DataProtocol) async throws { try await say(Data(content), NWProtocolWebSocket.Metadata(opcode: .binary)) }
-  public func send(_ text: String) async throws { try await say(Data(text.utf8), NWProtocolWebSocket.Metadata(opcode: .text)) }
-  public func ping() async throws { try await say(Data(), NWProtocolWebSocket.Metadata(opcode: .ping)) }
-  public func close(code: NWProtocolWebSocket.CloseCode, reason: String? = nil) async throws {
-    let metadata = NWProtocolWebSocket.Metadata(opcode: .close); metadata.closeCode = code
-    try await say(reason.map { Data($0.utf8) }, metadata)
-  }
+    private func mark(_ opcode: NWProtocolWebSocket.Opcode) -> NWProtocolWebSocket.Metadata { .init(opcode: opcode) }
+    public func send<Content: DataProtocol>(_ content: Content, @ProtocolMetadataBuilder metadata: () -> [NWProtocolMetadata] = { [] }) async throws { try await put(Data(content), metadata()) }
+    public func send(_ text: String, @ProtocolMetadataBuilder metadata: () -> [NWProtocolMetadata] = { [] }) async throws { try await put(Data(text.utf8), metadata() + [mark(.text)]) }
+    public func sendIdempotent<Content: DataProtocol>(_ content: Content, @ProtocolMetadataBuilder metadata: () -> [NWProtocolMetadata] = { [] }) { post(Data(content), metadata()) }
+    public func sendIdempotent(_ text: String, @ProtocolMetadataBuilder metadata: () -> [NWProtocolMetadata] = { [] }) { post(Data(text.utf8), metadata() + [mark(.text)]) }
+    /// A message in parts. The closure gets a function that sends the next part and says whether it is the last.
+    public func startSend<Content: DataProtocol>(_ content: Content, @ProtocolMetadataBuilder metadata: () -> [NWProtocolMetadata] = { [] }, handler: ((Content, Bool) async throws -> Void) async throws -> Void) async throws {
+        var all = Data(content)
+        let metadata = metadata()
+        try await handler { part, isLast in all.append(contentsOf: part); if isLast { try await self.put(all, metadata) } }
+    }
+    public func startSend(_ text: String, @ProtocolMetadataBuilder metadata: () -> [NWProtocolMetadata] = { [] }, handler: ((String, Bool) async throws -> Void) async throws -> Void) async throws {
+        var all = text
+        let metadata = metadata()
+        try await handler { part, isLast in all += part; if isLast { try await self.put(Data(all.utf8), metadata + [self.mark(.text)]) } }
+    }
+    /// Returns when the other side has answered.
+    public func ping<Content: DataProtocol>(_ content: Content? = Data?.none, @ProtocolMetadataBuilder metadata: () -> [NWProtocolMetadata] = { [] }) async throws {
+        try begin()
+        let ping = mark(.ping), data = content.map { Data($0) }
+        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in
+            ping.setPongHandler(.global()) { error in if let error { done.resume(throwing: error) } else { done.resume() } }
+            base.send(content: data, contentContext: .init(identifier: "ping", metadata: [ping]), completion: .idempotent)
+        }
+    }
+    public func pong<Content: DataProtocol>(_ content: Content? = Data?.none, @ProtocolMetadataBuilder metadata: () -> [NWProtocolMetadata] = { [] }) async throws { try await put(content.map { Data($0) } ?? Data(), metadata() + [mark(.pong)]) }
+    public func close(code: NWProtocolWebSocket.CloseCode = .protocolCode(.normalClosure), reason: String? = nil, @ProtocolMetadataBuilder metadata: () -> [NWProtocolMetadata] = { [] }) async throws {
+        let close = mark(.close); close.closeCode = code
+        try await put(Data((reason ?? "").utf8), metadata() + [close])
+    }
 }
-
-/// What a connection can go to
-public protocol Connectable: Sendable { var _endpoint: NWEndpoint { get }; var _problem: NWError? { get } }
-extension Connectable { public var _problem: NWError? { nil } }
 
 public final class NetworkConnection<ApplicationProtocol: NetworkProtocolOptions>: NetworkChannel<ApplicationProtocol>, @unchecked Sendable {
-  private init(_ endpoint: NWEndpoint, _ builder: NWParametersBuilder<ApplicationProtocol>, _ known: NWError?) {
-    var problem = known, parameters = NWParameters()
-    do { parameters = try builder.make() } catch { problem = problem ?? (error as? NWError) ?? .posix(.EINVAL) }
-    super.init(builder.stack, NWConnection(to: endpoint, using: parameters), problem)
-  }
-  fileprivate init(accepted: NWConnection, _ stack: ApplicationProtocol) { super.init(stack, accepted, nil) }
-  public convenience init(to endpoint: NWEndpoint, using parameters: NWParametersBuilder<ApplicationProtocol>) { self.init(endpoint, parameters, nil) }
-  public convenience init(to endpoint: NWEndpoint, @ProtocolStackBuilder using stack: () -> ApplicationProtocol) { self.init(endpoint, .parameters(stack), nil) }
-  public convenience init(to place: some Connectable, using parameters: NWParametersBuilder<ApplicationProtocol>) { self.init(place._endpoint, parameters, place._problem) }
-  public convenience init(to place: some Connectable, @ProtocolStackBuilder using stack: () -> ApplicationProtocol) { self.init(place._endpoint, .parameters(stack), place._problem) }
+    public convenience init(to endpoint: NWEndpoint, using parameters: NWParametersBuilder<ApplicationProtocol>) { self.init(NWConnection(to: endpoint, using: parameters.parameters), parameters.stack) }
+    public convenience init(to endpoint: any Connectable, using parameters: NWParametersBuilder<ApplicationProtocol>) { self.init(to: endpoint._endpoint, using: parameters) }
+    public convenience init(to endpoint: NWEndpoint, @ProtocolStackBuilder<ApplicationProtocol> using stack: () -> ApplicationProtocol) { self.init(to: endpoint, using: NWParametersBuilder(stack())) }
+    public convenience init(to endpoint: any Connectable, @ProtocolStackBuilder<ApplicationProtocol> using stack: () -> ApplicationProtocol) { self.init(to: endpoint._endpoint, using: NWParametersBuilder(stack())) }
 
-  @discardableResult public func start() -> Self { try? open(); return self }
-  public func tryNextEndpoint() {}
-  @discardableResult public func onStateUpdate(_ handler: @escaping @Sendable (NetworkConnection<ApplicationProtocol>, State) -> Void) -> Self {
-    watch { [weak self] in if let self { handler(self, $0) } }; return self
-  }
-  @discardableResult public func onPathUpdate(_ handler: @escaping @Sendable (NetworkConnection<ApplicationProtocol>, NWPath) -> Void) -> Self {
-    wire.connection.pathUpdateHandler = { [weak self] in if let self { handler(self, $0) } }; return self
-  }
-  @discardableResult public func onViabilityUpdate(_ handler: @escaping @Sendable (NetworkConnection<ApplicationProtocol>, Bool) -> Void) -> Self {
-    wire.connection.viabilityUpdateHandler = { [weak self] in if let self { handler(self, $0) } }; return self
-  }
-  @discardableResult public func onBetterPathUpdate(_ handler: @escaping @Sendable (NetworkConnection<ApplicationProtocol>, Bool) -> Void) -> Self {
-    wire.connection.betterPathUpdateHandler = { [weak self] in if let self { handler(self, $0) } }; return self
-  }
+    @discardableResult public func start() -> Self { try? begin(); return self }
+    public func tryNextEndpoint() { base.cancelCurrentEndpoint() }
+    public var currentPath: NWPath? { base.currentPath }
+    public var localEndpoint: NWEndpoint? { base.currentPath?.localEndpoint }
+    public var remoteEndpoint: NWEndpoint? { base.currentPath?.remoteEndpoint ?? base.endpoint }
+    public var negotiatedALPN: String? { (base.metadata(definition: NWProtocolTLS.definition) as? NWProtocolTLS.Metadata)?.securityProtocolMetadata.chosen.map { String(cString: $0) } }
+
+    @discardableResult public func onStateUpdate(_ handler: @escaping @Sendable (NetworkConnection<ApplicationProtocol>, State) -> Void) -> Self {
+        if stack.needsQUIC { DispatchQueue.global().async { [self] in handler(self, state) } }
+        base.stateUpdateHandler = { [weak self] state in if let self { handler(self, self.state(state)) } }
+        return self
+    }
+    @discardableResult public func onPathUpdate(_ handler: @escaping @Sendable (NetworkConnection<ApplicationProtocol>, NWPath) -> Void) -> Self {
+        base.pathUpdateHandler = { [weak self] path in if let self { handler(self, path) } }; return self
+    }
+    @discardableResult public func onViabilityUpdate(_ handler: @escaping @Sendable (NetworkConnection<ApplicationProtocol>, Bool) -> Void) -> Self {
+        base.viabilityUpdateHandler = { [weak self] isViable in if let self { handler(self, isViable) } }; return self
+    }
+    @discardableResult public func onBetterPathUpdate(_ handler: @escaping @Sendable (NetworkConnection<ApplicationProtocol>, Bool) -> Void) -> Self {
+        base.betterPathUpdateHandler = { [weak self] isBetter in if let self { handler(self, isBetter) } }; return self
+    }
 }
 
-// MARK: Listeners
+// MARK: QUIC's streams
 
-public protocol ListenerProvider: Sendable { var service: NWListener.Service? { get }; var _problem: NWError? { get } }
-extension ListenerProvider { public var _problem: NWError? { nil } }
-public struct BonjourListenerProvider: ListenerProvider {
-  public let service: NWListener.Service?
-  public init(name: String? = nil, type: String, domain: String? = nil, txtRecord: NWTXTRecord? = nil) {
-    service = txtRecord.map { NWListener.Service(name: name, type: type, domain: domain, txtRecord: $0) } ?? NWListener.Service(name: name, type: type, domain: domain)
-  }
+extension QUIC {
+    public final class Stream<StreamProtocol: NetworkProtocolOptions>: NetworkChannel<StreamProtocol>, @unchecked Sendable {
+        public let directionality = QUICStream.Directionality.bidirectional, initiator = QUICStream.Initiator.client
+        public var streamID: UInt64 { 0 }
+        public var streamApplicationErrorCode: UInt64 { get { 0 } set {} }
+    }
+    public final class Datagrams<DatagramProtocol: NetworkProtocolOptions>: NetworkChannel<DatagramProtocol>, @unchecked Sendable {}
+}
+extension NetworkConnection where ApplicationProtocol == QUIC {
+    public func openStream(directionality: QUICStream.Directionality = .bidirectional) async throws -> QUIC.Stream<QUICStream> { throw NWError.posix(.EPROTONOSUPPORT) }
+    public func openStream<New: NetworkProtocolOptions>(directionality: QUICStream.Directionality = .bidirectional, _ stack: (QUICStream) -> New) async throws -> QUIC.Stream<New> { throw NWError.posix(.EPROTONOSUPPORT) }
+    public func inboundStreams(_ handler: @escaping @Sendable (QUIC.Stream<QUICStream>) async throws -> Void) async throws { throw NWError.posix(.EPROTONOSUPPORT) }
+    public func inboundStreams<New: NetworkProtocolOptions>(prepending: @escaping (QUICStream) -> New, _ handler: @escaping @Sendable (QUIC.Stream<New>) async throws -> Void) async throws { throw NWError.posix(.EPROTONOSUPPORT) }
+    public var datagrams: QUIC.Datagrams<QUICDatagram> { .init(base, stack) }
+    public var keepalive: NWProtocolQUIC.Metadata.KeepAliveBehavior { get { .off } set {} }
+    public var applicationError: NWProtocolQUIC.ApplicationError { get { .init(code: 0, reason: "") } set {} }
+    public var remoteIdleTimeout: Int { 0 }
+    public var remoteMaxStreamsBidirectional: Int { 0 }
+    public var remoteMaxStreamsUnidirectional: Int { 0 }
+    public var usableDatagramFrameSize: Int { 0 }
+}
+
+// MARK: Listener
+
+public protocol ListenerProvider { var service: NWListener.Service { get } }
+public struct BonjourListenerProvider: ListenerProvider, Sendable {
+    public let service: NWListener.Service
+    public init(name: String? = nil, type: String, domain: String? = nil, txtRecord: NWTXTRecord? = nil) { service = .init(name: name, type: type, domain: domain, txtRecord: txtRecord?.data) }
 }
 extension ListenerProvider where Self == BonjourListenerProvider {
-  public static func bonjour(name: String? = nil, type: String, domain: String? = nil, txtRecord: NWTXTRecord? = nil) -> BonjourListenerProvider { .init(name: name, type: type, domain: domain, txtRecord: txtRecord) }
+    public static func bonjour(name: String? = nil, type: String, domain: String? = nil, txtRecord: NWTXTRecord? = nil) -> BonjourListenerProvider { .init(name: name, type: type, domain: domain, txtRecord: txtRecord) }
 }
 
-public final class NetworkListener<ApplicationProtocol: NetworkProtocolOptions>: @unchecked Sendable {
-  public enum State: Sendable { case setup, waiting(NWError), ready, failed(NWError), cancelled }
-  public typealias ServiceRegistrationChange = NWListener.ServiceRegistrationChange
-  private let stack: ApplicationProtocol, listener: NWListener, problem: NWError?
-  private let lock = NSLock(); private var onState: (@Sendable (State) -> Void)?
-  private init(_ builder: NWParametersBuilder<ApplicationProtocol>, _ service: NWListener.Service?, _ problem: NWError?) throws {
-    let parameters = try builder.make()
-    stack = builder.stack; self.problem = problem; listener = try NWListener(using: parameters, on: parameters.wantedPort ?? .any); listener.service = service
-  }
-  public convenience init(using parameters: NWParametersBuilder<ApplicationProtocol>) throws { try self.init(parameters, nil, nil) }
-  public convenience init(@ProtocolStackBuilder using stack: () -> ApplicationProtocol) throws { try self.init(.parameters(stack), nil, nil) }
-  public convenience init(for provider: some ListenerProvider, using parameters: NWParametersBuilder<ApplicationProtocol>) throws { try self.init(parameters, provider.service, provider._problem) }
-  public convenience init(for provider: some ListenerProvider, @ProtocolStackBuilder using stack: () -> ApplicationProtocol) throws { try self.init(.parameters(stack), provider.service, provider._problem) }
+public final class NetworkListener<ApplicationProtocol: NetworkProtocolOptions>: CustomDebugStringConvertible, @unchecked Sendable {
+    public enum State: Equatable, Sendable { case setup, waiting(NWError), ready, failed(NWError), cancelled }
+    public enum ServiceRegistrationChange: Sendable { case add(NWEndpoint), remove(NWEndpoint) }
+    public typealias StateUpdateHandler = @Sendable (NetworkListener<ApplicationProtocol>, State) -> Void
+    public typealias ServiceRegistrationUpdateHandler = @Sendable (NetworkListener<ApplicationProtocol>, ServiceRegistrationChange) -> Void
+    private let base: NWListener, stack: _NetworkStack, lock = NSLock()
+    private var onState: StateUpdateHandler?, isRunning = false
 
-  public var port: NWEndpoint.Port? { listener.port }
-  public var service: NWListener.Service? { get { listener.service } set { listener.service = newValue } }
-  public var newConnectionLimit: Int { get { listener.newConnectionLimit } set { listener.newConnectionLimit = newValue } }
-  @discardableResult public func newConnectionLimit(_ limit: Int) -> Self { listener.newConnectionLimit = limit; return self }
-  @discardableResult public func onStateUpdate(_ handler: @escaping @Sendable (NetworkListener<ApplicationProtocol>, State) -> Void) -> Self {
-    lock.withLock { onState = { [weak self] in if let self { handler(self, $0) } } }; return self
-  }
-  @discardableResult public func onServiceRegistrationUpdate(_ handler: @escaping @Sendable (NetworkListener<ApplicationProtocol>, ServiceRegistrationChange) -> Void) -> Self {
-    listener.serviceRegistrationUpdateHandler = { [weak self] in if let self { handler(self, $0) } }; return self
-  }
-  private func become(_ new: State) { lock.withLock { onState }?(new) }
-
-  /// Listens until its task is canceled, or the listener fails. Each connection has a task of its own, and ends with it.
-  public func run(_ handler: @escaping (NetworkConnection<ApplicationProtocol>) async throws -> Void) async throws {
-    nonisolated(unsafe) let handler = handler
-    if let problem { become(.failed(problem)); throw problem }
-    let (accepted, more) = AsyncThrowingStream<NWConnection, any Error>.makeStream()
-    listener.newConnectionHandler = { more.yield($0) }
-    listener.stateUpdateHandler = { [weak self] state in
-      switch state {
-      case .setup: self?.become(.setup)
-      case .waiting(let error): self?.become(.waiting(error))
-      case .ready: self?.become(.ready)
-      case .failed(let error): self?.become(.failed(error)); more.finish(throwing: error)
-      case .cancelled: self?.become(.cancelled); more.finish()
-      }
+    public convenience init(for provider: (any ListenerProvider)? = nil, @ProtocolStackBuilder<ApplicationProtocol> using stack: () -> ApplicationProtocol) throws { try self.init(for: provider, using: NWParametersBuilder(stack())) }
+    public init(for provider: (any ListenerProvider)? = nil, using parameters: NWParametersBuilder<ApplicationProtocol>) throws {
+        stack = parameters.stack
+        if stack.needsQUIC { throw NWError.posix(.EPROTONOSUPPORT) }
+        base = try NWListener(using: parameters.parameters, on: .any)
+        base.service = provider?.service
     }
-    defer { listener.cancel() }
-    listener.start(queue: DispatchQueue(label: "NetworkListener"))
-    try await withThrowingTaskGroup(of: Void.self) { [stack] group in
-      for try await one in accepted {
-        // What goes wrong in one connection isn't the listener's end.
-        group.addTask { let connection = NetworkConnection(accepted: one, stack).start(); try? await handler(connection); withExtendedLifetime(connection) {} }
-      }
-      group.cancelAll()
+    deinit { base.cancel() }
+    public var debugDescription: String { base.debugDescription }
+    public var port: NWEndpoint.Port? { base.port }
+    public var service: NWListener.Service? { get { base.service } set { base.service = newValue } }
+    public var newConnectionLimit: Int { get { base.newConnectionLimit } set { base.newConnectionLimit = newValue } }
+    public func newConnectionLimit(_ limit: Int) -> Self { newConnectionLimit = limit; return self }
+    @discardableResult public func onStateUpdate(_ handler: @escaping StateUpdateHandler) -> Self { lock.withLock { onState = handler }; return self }
+    @discardableResult public func onServiceRegistrationUpdate(_ handler: @escaping ServiceRegistrationUpdateHandler) -> Self {
+        base.serviceRegistrationUpdateHandler = { [weak self] change in
+            guard let self else { return }
+            switch change { case .add(let place): handler(self, .add(place)); case .remove(let place): handler(self, .remove(place)) }
+        }
+        return self
     }
-    try Task.checkCancellation()
-  }
+    private func tell(_ state: NWListener.State) -> State {
+        let new: State = switch state { case .setup: .setup; case .waiting(let e): .waiting(e); case .ready: .ready; case .failed(let e): .failed(e); case .cancelled: .cancelled }
+        lock.withLock { self.onState }?(self, new)
+        return new
+    }
+    /// Runs until its task is cancelled or the listener fails. Each connection gets a task of its own and is closed when that ends. An error in one doesn't end the others.
+    public func run(_ handler: @escaping @Sendable (NetworkConnection<ApplicationProtocol>) async throws -> Void) async throws {
+        guard lock.withLock({ defer { isRunning = true }; return !isRunning }) else { throw NWError.posix(.EALREADY) }
+        let (accepted, more) = AsyncThrowingStream<NWConnection, any Error>.makeStream()
+        base.newConnectionHandler = { more.yield($0) }
+        base.stateUpdateHandler = { [weak self] state in
+            switch self?.tell(state) { case .failed(let error)?: more.finish(throwing: error); case .cancelled?, nil: more.finish(); default: break }
+        }
+        more.onTermination = { [base] _ in base.cancel() }
+        base.start(queue: DispatchQueue(label: "Network.listener"))
+        let stack = stack
+        try await withThrowingDiscardingTaskGroup { group in
+            for try await new in accepted { group.addTask { try? await handler(NetworkConnection(new, stack)) } }
+        }
+        try Task.checkCancellation()
+    }
 }
 
-// MARK: Browsers
+// MARK: Browser
 
 public protocol BrowserProvider: Sendable {
-  associatedtype Endpoint: Sendable
-  /// Everything found, again after each change
-  func _browse(_ state: @escaping @Sendable (NWBrowser.State) -> Void) -> AsyncThrowingStream<[Endpoint], any Error>
+    associatedtype Endpoint: Connectable
+    var _descriptor: NWBrowser.Descriptor { get }
+    func _found(_ result: NWBrowser.Result) -> Endpoint?
 }
 public struct Bonjour: BrowserProvider {
-  let type: String, domain: String?, withRecord: Bool
-  public struct Endpoint: Connectable, Hashable, Identifiable {
-    public let result: NWBrowser.Result
-    public var nwEndpoint: NWEndpoint { result.endpoint }
-    public var _endpoint: NWEndpoint { result.endpoint }
-    private var parts: (name: String, type: String, domain: String) { if case .service(let name, let type, let domain, _) = result.endpoint { (name, type, domain) } else { ("", "", "") } }
-    public var name: String { parts.name }
-    public var type: String { parts.type }
-    public var domain: String { parts.domain }
-    public var id: String { "\(name).\(type)\(domain)" }
-    public var txtRecord: NWTXTRecord { if case .bonjour(let record) = result.metadata { record } else { NWTXTRecord([:] as [String: String]) } }
-  }
-  public func _browse(_ state: @escaping @Sendable (NWBrowser.State) -> Void) -> AsyncThrowingStream<[Endpoint], any Error> {
-    let browser = NWBrowser(for: withRecord ? .bonjourWithTXTRecord(type: type, domain: domain) : .bonjour(type: type, domain: domain), using: .tcp)
-    let (stream, more) = AsyncThrowingStream<[Endpoint], any Error>.makeStream()
-    browser.browseResultsChangedHandler = { all, _ in more.yield(all.map(Endpoint.init(result:)).sorted { $0.id < $1.id }) }
-    browser.stateUpdateHandler = { state($0); if case .failed(let error) = $0 { more.finish(throwing: error) }; if case .cancelled = $0 { more.finish() } }
-    more.onTermination = { _ in browser.cancel() }
-    browser.start(queue: DispatchQueue(label: "NetworkBrowser"))
-    return stream
-  }
+    public struct Endpoint: Connectable, Hashable, Identifiable, Sendable {
+        public let name: String, type: String, domain: String, result: NWBrowser.Result
+        public var nwEndpoint: NWEndpoint { result.endpoint }
+        public var _endpoint: NWEndpoint { result.endpoint }
+        public var txtRecord: NWTXTRecord { if case .bonjour(let record) = result.metadata { record } else { NWTXTRecord([:] as [String: String]) } }
+        public var id: String { "\(name).\(type).\(domain)" }
+    }
+    let type: String, domain: String?, includesText: Bool
+    public var _descriptor: NWBrowser.Descriptor { includesText ? .bonjourWithTXTRecord(type: type, domain: domain) : .bonjour(type: type, domain: domain) }
+    public func _found(_ result: NWBrowser.Result) -> Endpoint? {
+        guard case .service(let name, let type, let domain, _) = result.endpoint else { return nil }
+        return Endpoint(name: name, type: type, domain: domain, result: result)
+    }
 }
 extension BrowserProvider where Self == Bonjour {
-  public static func bonjour(_ type: String, domain: String? = nil, includeTxtRecord: Bool = false) -> Bonjour { Bonjour(type: type, domain: domain, withRecord: includeTxtRecord) }
+    public static func bonjour(_ type: String, domain: String? = nil, includeTxtRecord: Bool = false) -> Bonjour { Bonjour(type: type, domain: domain, includesText: includeTxtRecord) }
 }
+public struct UnexpectedEndpointType: Error, Sendable { public let endpoint: NWEndpoint; public init(endpoint: NWEndpoint) { self.endpoint = endpoint } }
 
-public final class NetworkBrowser<Provider: BrowserProvider>: @unchecked Sendable {
-  public typealias State = NWBrowser.State
-  public enum RunResult<Value> { case `continue`, finish(Value) }
-  private let provider: Provider, lock = NSLock(); private var onState: (@Sendable (State) -> Void)?
-  public init(for provider: Provider) { self.provider = provider }
-  @discardableResult public func onStateUpdate(_ handler: @escaping @Sendable (NetworkBrowser<Provider>, State) -> Void) -> Self {
-    lock.withLock { onState = { [weak self] in if let self { handler(self, $0) } } }; return self
-  }
-  /// Calls the handler with all that is there, after each change, until it returns `.finish`.
-  public func run<Value>(_ handler: ([Provider.Endpoint]) async throws -> RunResult<Value>) async throws -> Value {
-    for try await found in provider._browse({ [weak self] state in self.flatMap { it in it.lock.withLock { it.onState } }?(state) }) {
-      if case .finish(let value) = try await handler(found) { return value }
+public final class NetworkBrowser<Provider: BrowserProvider>: CustomDebugStringConvertible, @unchecked Sendable {
+    public enum State: Equatable, Sendable { case setup, ready, failed(NWError), cancelled, waiting(NWError) }
+    public enum RunResult<T> { case `continue`, finish(T) }
+    public typealias StateUpdateHandler = @Sendable (NetworkBrowser<Provider>, State) -> Void
+    private let provider: Provider, base: NWBrowser, lock = NSLock()
+    private var onState: StateUpdateHandler?
+    public init(for provider: Provider, using parameters: NWParameters? = nil) { self.provider = provider; base = NWBrowser(for: provider._descriptor, using: parameters ?? NWParameters()) }
+    deinit { base.cancel() }
+    public var debugDescription: String { base.debugDescription }
+    @discardableResult public func onStateUpdate(_ handler: @escaping StateUpdateHandler) -> Self { lock.withLock { onState = handler }; return self }
+    /// Tells the closure about everything that is there, each time that changes, until the closure is content.
+    public func run<Return>(isolation: isolated (any Actor)? = #isolation, _ handler: ([Provider.Endpoint]) async throws -> RunResult<Return>) async throws -> Return {
+        let (found, more) = AsyncThrowingStream<[NWBrowser.Result], any Error>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        base.browseResultsChangedHandler = { results, _ in more.yield(Array(results)) }
+        base.stateUpdateHandler = { [weak self] state in
+            guard let self else { return }
+            let new: State = switch state { case .setup: .setup; case .ready: .ready; case .failed(let e): .failed(e); case .cancelled: .cancelled; case .waiting(let e): .waiting(e) }
+            lock.withLock { self.onState }?(self, new)
+            if case .failed(let error) = state { more.finish(throwing: error) }
+        }
+        more.onTermination = { [base] _ in base.cancel() }
+        base.start(queue: DispatchQueue(label: "Network.browser"))
+        defer { base.cancel() }
+        for try await results in found {
+            if case .finish(let it) = try await handler(results.compactMap(provider._found).sorted { "\($0._endpoint)" < "\($1._endpoint)" }) { return it }
+        }
+        throw CancellationError()
     }
-    throw CancellationError()
-  }
+    public func run(isolation: isolated (any Actor)? = #isolation, _ handler: ([Provider.Endpoint]) async throws -> Void) async throws {
+        let _: Never = try await run { try await handler($0); return .continue }
+    }
 }

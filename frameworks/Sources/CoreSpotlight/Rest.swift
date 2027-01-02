@@ -13,7 +13,8 @@ func _idle(_ what: String = #function) {
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 extension CSSearchableItem {
-  public func compare(byRank: CSSearchableItem) -> ComparisonResult { _missing("compare") }
+  /// For results of a ranked query, which come best first. Ours have no ranks.
+  public func compare(byRank other: CSSearchableItem) -> ComparisonResult { .orderedSame }
 }
 extension CSSearchableItem { public struct UpdateListenerOptions: OptionSet, @unchecked Sendable {
   public let rawValue: UInt

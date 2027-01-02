@@ -128,6 +128,10 @@ static const char *Types(Class super, SEL s, const char *protocol, BOOL instance
   }
   return fallback;
 }
+const char *so_protocol_method(const char *protocol, void *s, bool required, bool instance) {
+  Protocol *p = objc_getProtocol(protocol);
+  return p ? protocol_getMethodDescription(p, (SEL)s, required, instance).types : NULL;
+}
 void so_add_method(void *c, void *s, void *imp, const char *types, const char *protocol) {
   class_addMethod((Class)c, (SEL)s, (IMP)imp, Types(class_getSuperclass((Class)c), (SEL)s, protocol, YES, types));
 }

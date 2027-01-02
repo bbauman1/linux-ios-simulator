@@ -186,7 +186,7 @@ It writes `<app>/reference/ipadpro11-ios18.0` and `-ios27.2`. `./tapsim test --i
 
 ## flow.json
 
-`scenarios` each start from a fresh install, with optional launch `args`. An optional `devices` list, such as `["ios27"]`,
+`scenarios` each start from a fresh install, with optional launch `args`. One with its own `devices` runs only on those. An optional `devices` list, such as `["ios27"]`,
 limits an app to those simulators. A scenario with `"keyboard": true` needs the on-screen keyboard. Steps run in order:
 
 | Step | Value |

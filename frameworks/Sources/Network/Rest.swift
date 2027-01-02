@@ -443,89 +443,9 @@ public struct nw_quic_stream_type_t: RawRepresentable, Hashable, @unchecked Send
   public init(rawValue: UInt32) { self.rawValue = rawValue }
   public init(_ rawValue: UInt32) { self.rawValue = rawValue }
 }
-public struct DTLS: @unchecked Sendable {
-  public init() {  }
-  public init(_ a: @escaping () -> UDP) {  }
-  public func applicationProtocols(_ a: [String]) -> DTLS { _idle(); return DTLS() }
-  public func earlyDataEnabled(_ a: Bool) -> DTLS { _idle(); return DTLS() }
-  public func peerAuthentication(_ a: DTLS.PeerAuthentication) -> DTLS { _idle(); return DTLS() }
-  public func ticketsEnabled(_ a: Bool) -> DTLS { _idle(); return DTLS() }
-}
-extension DTLS { public enum PeerAuthentication: Sendable {
-  case none
-  case optional
-  case required
-} }
-public struct DefaultProtocolStorage: @unchecked Sendable {
-  init() {}
-}
-public struct Framer: @unchecked Sendable {
-  private var _options: NWProtocolFramer.Options?; public var options: NWProtocolFramer.Options { get { _options ?? _missing() } set { _options = newValue } }
-  public init<BelowProtocol>(_ a: @escaping () -> BelowProtocol) {  }
-  init() {}
-}
-public struct IP: @unchecked Sendable {
-  public init() {  }
-  public func fragmentationDisabled(_ a: Bool) -> IP { _idle(); return IP() }
-  public func hopLimit(_ a: UInt8) -> IP { _idle(); return IP() }
-  public func localAddressPreference(_ a: NWProtocolIP.Options.AddressPreference) -> IP { _idle(); return IP() }
-  public func minimumMTU(_ a: Bool) -> IP { _idle(); return IP() }
-  public func multicastLoopbackDisabled(_ a: Bool) -> IP { _idle(); return IP() }
-  public func receiveTimeCalculated(_ a: Bool) -> IP { _idle(); return IP() }
-  public func version(_ a: NWProtocolIP.Options.Version) -> IP { _idle(); return IP() }
-}
-public struct ProtocolMetadataBuilder: @unchecked Sendable {
-  init() {}
-  public static func buildBlock(_ a: NWProtocolMetadata...) -> [NWProtocolMetadata] { _idle(); return [] }
-}
-public struct QUIC: @unchecked Sendable {
-  private var _tls: QUIC.TLS?; public var tls: QUIC.TLS { get { _tls ?? QUIC.TLS() } set { _tls = newValue } }
-  public init(alpn: [String]) {  }
-  public init(alpn: [String], _ b: @escaping () -> UDP) {  }
-  init() {}
-  public func idleTimeout(_ a: Int) -> QUIC { _idle(); return QUIC() }
-  public func initialMaxBidirectionalStreams(_ a: Int) -> QUIC { _idle(); return QUIC() }
-  public func initialMaxData(_ a: Int) -> QUIC { _idle(); return QUIC() }
-  public func initialMaxStreamDataBidirectionalLocal(_ a: Int) -> QUIC { _idle(); return QUIC() }
-  public func initialMaxStreamDataBidirectionalRemote(_ a: Int) -> QUIC { _idle(); return QUIC() }
-  public func initialMaxStreamDataUnidirectional(_ a: Int) -> QUIC { _idle(); return QUIC() }
-  public func initialMaxUnidirectionalStreams(_ a: Int) -> QUIC { _idle(); return QUIC() }
-  public func maxDatagramFrameSize(_ a: Int) -> QUIC { _idle(); return QUIC() }
-  public func maxUDPPayloadSize(_ a: Int) -> QUIC { _idle(); return QUIC() }
-}
-extension QUIC { open class Datagrams: NSObject, @unchecked Sendable {
-} }
-extension QUIC { open class Stream: NSObject, @unchecked Sendable {
-  open var directionality: QUICStream.Directionality = .bidirectional
-  open var initiator: QUICStream.Initiator = .client
-  open var streamApplicationErrorCode: UInt64 = 0
-  open var streamID: UInt64 = 0
-} }
-extension QUIC { public struct TLS: @unchecked Sendable {
-  init() {}
-} }
-public struct QUICDatagram: @unchecked Sendable {
-  init() {}
-}
-public struct QUICStream: @unchecked Sendable {
-  init() {}
-}
-extension QUICStream { public enum Directionality: Sendable {
-  case bidirectional
-  case unidirectional
-} }
-extension QUICStream { public enum Initiator: Sendable {
-  case client
-  case server
-} }
 public struct TXTRecordDecoder: @unchecked Sendable {
   public init() {  }
   public func decode<T>(_ a: T.Type, from: NWTXTRecord) throws -> T { throw _unavailable() }
-}
-public struct UnexpectedEndpointType: @unchecked Sendable {
-  private var _endpoint: NWEndpoint?; public var endpoint: NWEndpoint { get { _endpoint ?? _missing() } set { _endpoint = newValue } }
-  public init(endpoint: NWEndpoint) { self.endpoint = endpoint }
-  init() {}
 }
 public struct nw_link_quality_t: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: UInt8
@@ -535,36 +455,6 @@ public struct nw_link_quality_t: RawRepresentable, Hashable, @unchecked Sendable
 open class NWMultiplexGroup: NWGroupDescriptor, @unchecked Sendable {
   public let members: [NWEndpoint]
   public init(to: NWEndpoint) { members = [to] }
-}
-public protocol ConnectionStorage {
-}
-public protocol FramerProtocol {
-  static var definition: NWProtocolFramer.Definition { get }
-}
-public protocol MultiplexProtocol {
-}
-public protocol NWParametersProvider {
-  var parameters: NWParameters { get }
-  func constrainedPathsProhibited(_ a: Bool) -> Self
-  func dnssecValidationRequired(_ a: Bool) -> Self
-  func expensivePathsProhibited(_ a: Bool) -> Self
-  func expiredDNSBehavior(_ a: NWParameters.ExpiredDNSBehavior) -> Self
-  func fastOpenAllowed(_ a: Bool) -> Self
-  func localEndpoint(_ a: NWEndpoint?) -> Self
-  func localEndpointReuseAllowed(_ a: Bool) -> Self
-  func localOnly(_ a: Bool) -> Self
-  func localPort(_ a: NWEndpoint.Port) -> Self
-  func multipathServiceType(_ a: NWParameters.MultipathServiceType) -> Self
-  func noProxiesPreferred(_ a: Bool) -> Self
-  func peerToPeerIncluded(_ a: Bool) -> Self
-  func prohibitedInterfaceTypes(_ a: [NWInterface.InterfaceType]) -> Self
-  func prohibitedInterfaces(_ a: [NWInterface]) -> Self
-  func requiredInterface(_ a: NWInterface) -> Self
-  func requiredInterfaceType(_ a: NWInterface.InterfaceType) -> Self
-  func serviceClass(_ a: NWParameters.ServiceClass) -> Self
-  func ultraConstrainedPathsAllowed(_ a: Bool) -> Self
-}
-public protocol NetworkMetadataProtocol {
 }
 // let nw_connection_group_state_invalid: nw_connection_group_state_t
 // let nw_connection_group_state_waiting: nw_connection_group_state_t

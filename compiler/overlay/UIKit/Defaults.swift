@@ -142,6 +142,7 @@ extension NSValue {
   public func getValue(_ value: UnsafeMutableRawPointer, size: Int) { getValue(value) }
 }
 extension CAFrameRateRange: @retroactive Equatable {
+  public init(minimum: Float, maximum: Float, __preferred: Float) { self = CAFrameRateRangeMake(minimum, maximum, __preferred) }
   public static func == (a: Self, b: Self) -> Bool { a.minimum == b.minimum && a.maximum == b.maximum && a.preferred == b.preferred }
 }
 // UTType is a Swift structure, so these can't come from the header.

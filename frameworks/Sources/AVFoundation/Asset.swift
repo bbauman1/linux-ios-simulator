@@ -189,10 +189,6 @@ open class AVMetadataItem: NSObject, AVAsynchronousKeyValueLoading, @unchecked S
   open var dateValue: Date? { stringValue.flatMap { ISO8601DateFormatter().date(from: $0) } }
   public func _ready() async throws {}
   open class func metadataItems(from items: [AVMetadataItem], withKey key: Any?, keySpace: AVMetadataKeySpace?) -> [AVMetadataItem] { items.filter { i in key == nil || i.commonKey?.rawValue == (key as? AVMetadataKey)?.rawValue ?? (key as? String) } }
-  /// Without what tells about the person or the place.
-  open class func metadataItems(from items: [AVMetadataItem], filteredBy filter: AVMetadataItemFilter) -> [AVMetadataItem] {
-    items.filter { i in let name = (i.identifier?.rawValue ?? "").lowercased(); return !["location", "gps", "xyz", "content.identifier", "accuracy", "direction"].contains { name.contains($0) } }
-  }
   open class func metadataItems(from items: [AVMetadataItem], filteredByIdentifier id: AVMetadataIdentifier) -> [AVMetadataItem] { items.filter { $0.identifier == id } }
 }
 open class AVMutableMetadataItem: AVMetadataItem, @unchecked Sendable {
@@ -633,9 +629,4 @@ public func AVMakeRect(aspectRatio a: CGSize, insideRect r: CGRect) -> CGRect {
   guard a.width > 0, a.height > 0 else { return r }
   let k = min(r.width / a.width, r.height / a.height), s = CGSize(width: a.width * k, height: a.height * k)
   return CGRect(x: r.midX - s.width / 2, y: r.midY - s.height / 2, width: s.width, height: s.height)
-}
-
-open class AVMetadataItemFilter: NSObject, @unchecked Sendable {
-  /// Leaves out what could tell who made a recording, or where.
-  open class func forSharing() -> AVMetadataItemFilter { AVMetadataItemFilter() }
 }
