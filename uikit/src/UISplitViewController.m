@@ -308,9 +308,14 @@ WIDTH(maximumSupplementaryColumnWidth, MaximumSupplementaryColumnWidth)
 }
 - (BOOL)isShowingColumn:(UISplitViewControllerColumn)c {
   if (c == UISplitViewControllerColumnInspector) { UIViewController *vc = _columns[@(c)]; return vc && (_wide ? _wide.inspects : self.collapsed ? vc.presentingViewController != nil : _inspects); }
-  if (c == UISplitViewControllerColumnCompact) return self.collapsed && _columns[@(c)];
   if (_wide) return _columns[@(c)] && [_wide shows:(int)c];
-  return _nav && _columns[@(c)] && _nav.topViewController == [self simPage:_columns[@(c)]];
+  if (_shown && !_nav) return _shown == _columns[@(c)];
+  UIViewController *v = _columns[@(c)];  // only the page on top is seen
+  return v && _nav && [_nav.viewControllers containsObject:[self simPage:v]] && ![self simShowingAbove:c];
+}
+- (BOOL)simShowingAbove:(UISplitViewControllerColumn)c {
+  for (int up = (int)c + 1; up < 3; up++) if ([self simShowing:(UISplitViewControllerColumn)up]) return YES;
+  return NO;
 }
 - (void)showColumn:(UISplitViewControllerColumn)c { if (c == UISplitViewControllerColumnInspector) [self simShowInspector:YES]; else if (_wide) [_wide show:(int)c]; else if (self.isViewLoaded) [self simShowUpTo:c animated:YES]; }
 - (void)hideColumn:(UISplitViewControllerColumn)c {

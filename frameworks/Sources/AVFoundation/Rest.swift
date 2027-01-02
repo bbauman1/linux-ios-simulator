@@ -1628,14 +1628,6 @@ extension AVCaptureSessionDeferredStartDelegate {
 }
 extension AVCaptureSessionControlsDelegate {
 }
-extension AVCaptureSession { public enum InterruptionReason: Int, Sendable {
-  case videoDeviceNotAvailableInBackground = 1
-  case audioDeviceInUseByAnotherClient = 2
-  case videoDeviceInUseByAnotherClient = 3
-  case videoDeviceNotAvailableWithMultipleForegroundApps = 4
-  case videoDeviceNotAvailableDueToSystemPressure = 5
-  case sensitiveContentMitigationActivated = 6
-} }
 extension AVCaptureOutput {
   public func transformedMetadataObject(for a: AVMetadataObject, connection: AVCaptureConnection) -> AVMetadataObject? { _idle(); return nil }
   public func metadataOutputRectConverted(fromOutputRect: CGRect) -> CGRect { _idle(); return .zero }
@@ -2027,9 +2019,7 @@ extension AVCaptureFileOutputRecordingDelegate {
 }
 extension AVCaptureVideoDataOutput {
   public func recommendedMovieMetadata(forVideoCodecType: AVVideoCodecType, assetWriterOutputFileType: AVFileType) -> [AVMetadataItem]? { _idle(); return nil }
-  public func recommendedVideoSettings(forVideoCodecType: AVVideoCodecType, assetWriterOutputFileType: AVFileType) -> [String : Any]? { _idle(); return nil }
-  public func recommendedVideoSettings(forVideoCodecType: AVVideoCodecType, assetWriterOutputFileType: AVFileType, outputFileURL: URL? = nil) -> [String : Any]? { _idle(); return nil }
-  public func recommendedVideoSettingsForAssetWriter(writingTo: AVFileType) -> [String : Any]? { _idle(); return nil }
+  public func recommendedVideoSettings(forVideoCodecType codec: AVVideoCodecType, assetWriterOutputFileType type: AVFileType, outputFileURL: URL?) -> [String : Any]? { recommendedVideoSettings(forVideoCodecType: codec, assetWriterOutputFileType: type) }
   public func availableVideoCodecTypesForAssetWriter(writingTo: AVFileType) -> [AVVideoCodecType] { _idle(); return [] }
 }
 open class AVCaptureSpatialAudioMetadataSampleGenerator: NSObject, @unchecked Sendable {
@@ -2345,9 +2335,6 @@ public let AVContentKeyRequestShouldRandomizeDeviceIdentifierKey: String = "Shou
 public func AVSampleBufferAttachContentKey(_ a: CMSampleBuffer, _ b: AVContentKey, _ c: UnsafeMutablePointer<NSError?>?) -> Bool { _idle(); return false }
 public let AVSampleBufferDisplayLayerFailedToDecodeNotificationErrorKey: String = "AVSampleBufferDisplayLayerFailedToDecodeNotificationErrorKey"
 public let AVSampleBufferVideoRendererRequiresFlushToResumeDecodingDidChangeNotificationRequiresFlushKey: String = "AVSampleBufferVideoRendererRequiresFlushToResumeDecodingDidChangeNotificationRequiresFlushKey"
-public let AVCaptureSessionInterruptionSystemPressureStateKey: String = "AVCaptureSessionInterruptionSystemPressureStateKey"
-public let AVCaptureSessionInterruptionReasonKey: String = "AVCaptureSessionInterruptionReasonKey"
-public let AVCaptureSessionErrorKey: String = "AVCaptureSessionErrorKey"
 public let AVMovieReferenceRestrictionsKey: String = "AVMovieReferenceRestrictionsKey"
 public let AVMovieShouldSupportAliasDataReferencesKey: String = "AVMovieShouldSupportAliasDataReferencesKey"
 public let AVErrorDeviceKey: String = "AVErrorDeviceKey"
