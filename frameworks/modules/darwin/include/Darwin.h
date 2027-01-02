@@ -154,9 +154,6 @@ typedef struct task_vm_info task_vm_info_data_t;
 // Only the four kinds above, and only for this process.
 kern_return_t task_info(task_name_t task, task_flavor_t flavor, task_info_t info, mach_msg_type_number_t *count);
 
-double __sinpi(double x);
-double __cospi(double x);
-double __tanpi(double x);
 float __sinpif(float x);
 float __cospif(float x);
 float __tanpif(float x);

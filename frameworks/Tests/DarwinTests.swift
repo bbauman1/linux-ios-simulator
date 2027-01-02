@@ -92,7 +92,7 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     }
     busy.cancel(); check(threadCount >= 2 && own == TH_STATE_RUNNING && most > 10 && most <= TH_USAGE_SCALE, "a busy thread \(most) of \(threadCount)")
     _ = vm_deallocate(mach_task_self_, vm_address_t(bitPattern: threads), vm_size_t(threadCount) * vm_size_t(MemoryLayout<thread_act_t>.size))
-    check(__sinpi(1) == 0 && __sinpi(0.5) == 1 && __cospi(1.5) == 0 && abs(__sinpi(1.0 / 6) - 0.5) < 1e-12, "sinpi")
+    check(__sinpif(1) == 0 && __sinpif(0.5) == 1 && __cospif(1.5) == 0 && abs(__sinpif(1.0 / 6) - 0.5) < 1e-6, "sinpif")
     var host = vm_statistics64(), hostCount = mach_msg_type_number_t(MemoryLayout<vm_statistics64>.size / 4)
     let hostResult = withUnsafeMutablePointer(to: &host) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(hostCount)) {
       host_statistics64(mach_host_self(), HOST_VM_INFO64, $0, &hostCount) } }
