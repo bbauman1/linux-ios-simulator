@@ -14,6 +14,7 @@ public struct MLModelError: CustomNSError, LocalizedError, Hashable, Sendable {
     init(_ code: Code, _ text: String) { self.code = code; self.text = text }
     public static var errorDomain: String { MLModelErrorDomain }
     public var errorCode: Int { code.rawValue }
+    public var errorUserInfo: [String: Any] { [NSLocalizedDescriptionKey: text] }
     public var errorDescription: String? { text }
     public static var generic: Code { .generic }
     public static var featureType: Code { .featureType }
@@ -22,10 +23,10 @@ public struct MLModelError: CustomNSError, LocalizedError, Hashable, Sendable {
 
 public enum MLComputeUnits: Int, Sendable { case cpuOnly, cpuAndGPU, all, cpuAndNeuralEngine }
 open class MLModelConfiguration: NSObject, NSCopying, @unchecked Sendable {
-    open var computeUnits = MLComputeUnits.all, allowLowPrecisionAccumulationOnGPU = false, modelDisplayName: String?, functionName: String?, parameters: [MLParameterKey: Any]?
+    open var computeUnits = MLComputeUnits.all, allowLowPrecisionAccumulationOnGPU = false, modelDisplayName: String?, functionName: String?, parameters: [MLParameterKey: Any]?, preferredMetalDevice: (any MTLDevice)?, optimizationHints = MLOptimizationHints()
     open func copy(with zone: NSZone? = nil) -> Any {
         let new = MLModelConfiguration()
-        new.computeUnits = computeUnits; new.allowLowPrecisionAccumulationOnGPU = allowLowPrecisionAccumulationOnGPU; new.modelDisplayName = modelDisplayName; new.functionName = functionName; new.parameters = parameters
+        new.computeUnits = computeUnits; new.allowLowPrecisionAccumulationOnGPU = allowLowPrecisionAccumulationOnGPU; new.modelDisplayName = modelDisplayName; new.functionName = functionName; new.parameters = parameters; new.preferredMetalDevice = preferredMetalDevice; new.optimizationHints = optimizationHints
         return new
     }
 }
@@ -153,7 +154,7 @@ open class MLFeatureValue: NSObject, NSCopying, @unchecked Sendable {
     /// The picture stretched to the size that a model asks for
     public convenience init(cgImage: CGImage, pixelsWide w: Int, pixelsHigh h: Int, pixelFormatType: OSType, options: [ImageOption: Any]? = nil) throws {
         var b: CVPixelBuffer?, picture = cgImage
-        guard CVPixelBufferCreate(nil, w, h, pixelFormatType, nil, &b) == 0, let b, b._simReadable else { throw MLModelError(.generic) }
+        guard CVPixelBufferCreate(nil, w, h, pixelFormatType == 0 ? kCVPixelFormatType_32BGRA : pixelFormatType, nil, &b) == 0, let b, b._simReadable else { throw MLModelError(.generic) }
         if let turn = options?[.cropAndScale] as? NSNumber, turn == 0 { let k = min(Double(cgImage.width) / Double(w), Double(cgImage.height) / Double(h)), size = CGSize(width: Double(w) * k, height: Double(h) * k); picture = cgImage.cropping(to: CGRect(x: (CGFloat(cgImage.width) - size.width) / 2, y: (CGFloat(cgImage.height) - size.height) / 2, width: size.width, height: size.height)) ?? cgImage }
         var bytes = [UInt8](repeating: 0, count: w * h * 4)
         bytes.withUnsafeMutableBytes { CGContext(data: $0.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.draw(picture, in: CGRect(x: 0, y: 0, width: w, height: h)) }

@@ -70,6 +70,7 @@ final class Runner: @unchecked Sendable {
     private var run: (Values) throws -> Values = { $0 }
     /// A program can read and write what the app keeps from one prediction to the next.
     private var remembering: ((Values, Memories) throws -> Values)?
+    let structure: () throws -> MLModelStructure
     /// The functions that the file has, and the one that is run if the app names none
     let functions: [String]
 
@@ -79,7 +80,7 @@ final class Runner: @unchecked Sendable {
         // A file with several functions describes each of them.
         let one = all.first { $0.text(1) == chosen } ?? (whole.has(1) || whole.has(10) ? nil : all.first)
         if let function, one == nil, !(all.isEmpty && function == "main") { throw MLModelError(.generic, "The model has no function \(function)") }
-        metadata = try whole.message(100)
+        metadata = try whole.message(100); structure = { try MLModelStructure(model, code, weights) }
         let about = one ?? whole, fields = one == nil ? (1, 10, 13, 11, 12) : (2, 3, 6, 4, 5)
         inputs = try about.messages(fields.0).map(MLFeatureDescription.init); outputs = try about.messages(fields.1).map(MLFeatureDescription.init); states = try about.messages(fields.2).map(MLFeatureDescription.init)
         predicted = about.text(fields.3); probabilities = about.text(fields.4)
@@ -165,6 +166,8 @@ final class Runner: @unchecked Sendable {
         } else if code != nil || model.has(502) {
             let program = try Program(code ?? Code(model.message(502), weights: weights), function: chosen.isEmpty ? nil : chosen); labels = program.labels
             remembering = Self.program(program, inputs: inputs, outputs: outputs)
+        } else if model.has(555) {
+            run = try Self.own(model.message(555), MLModelDescription(self), outputs: outputs.map(\.name))
         } else if let other = try Self.small(model, inputs: inputs, outputs: outputs, predicted: predicted, probabilities: probabilities) {
             run = other.run; labels = other.labels
         } else {

@@ -14,6 +14,7 @@ public struct EKError: CustomNSError, LocalizedError, Hashable, Sendable {
   public init(_ code: Code) { self.code = code }
   public static var errorDomain: String { EKErrorDomain }
   public var errorCode: Int { code.rawValue }
+  public var errorUserInfo: [String: Any] { errorDescription.map { [NSLocalizedDescriptionKey: $0] } ?? [:] }
   public var errorDescription: String? { "EventKit: \(code)" }
 }
 public enum EKAuthorizationStatus: Int, Sendable { case notDetermined, restricted, denied, fullAccess, writeOnly; public static var authorized: Self { .fullAccess } }

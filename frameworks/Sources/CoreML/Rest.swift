@@ -14,7 +14,7 @@ func _idle(_ what: String = #function) {
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 extension MLModel {
-  public static var availableComputeDevices: [MLComputeDevice] { [.cpu(MLCPUComputeDevice())] }
+  public static var availableComputeDevices: [MLComputeDevice] { MLComputeDevice.allComputeDevices }
 }
 open class MLImageConstraint: NSObject, @unchecked Sendable {
   open var pixelsWide: Int = 0
@@ -81,24 +81,6 @@ extension MLOptimizationHints { public enum SpecializationStrategy: Sendable {
   case `default`
   case fastPrediction
 } }
-public protocol MLCustomLayer {
-  func setWeightData(_ a: [Data]) throws
-  func outputShapes(forInputShapes: [[NSNumber]]) throws -> [[NSNumber]]
-  func evaluate(inputs: [MLMultiArray], outputs: [MLMultiArray]) throws
-}
-extension MLCustomLayer {
-  public func setWeightData(_ a: [Data]) throws { throw _unavailable() }
-  public func outputShapes(forInputShapes: [[NSNumber]]) throws -> [[NSNumber]] { throw _unavailable() }
-  public func evaluate(inputs: [MLMultiArray], outputs: [MLMultiArray]) throws { throw _unavailable() }
-}
-public protocol MLCustomModel {
-  func prediction(from: any MLFeatureProvider, options: MLPredictionOptions) throws -> any MLFeatureProvider
-  func predictions(from: any MLBatchProvider, options: MLPredictionOptions) throws -> any MLBatchProvider
-}
-extension MLCustomModel {
-  public func prediction(from: any MLFeatureProvider, options: MLPredictionOptions) throws -> any MLFeatureProvider { throw _unavailable() }
-  public func predictions(from: any MLBatchProvider, options: MLPredictionOptions) throws -> any MLBatchProvider { throw _unavailable() }
-}
 extension MLFeatureValue.ImageOption {
   public init(_ rawValue: String) { self.rawValue = rawValue }
 }
@@ -110,7 +92,7 @@ public enum MLComputeDevice: Sendable {
   case cpu(MLCPUComputeDevice)
   case gpu(MLGPUComputeDevice)
   case neuralEngine(MLNeuralEngineComputeDevice)
-  public static var allComputeDevices: [MLComputeDevice] { [] }
+  public static let allComputeDevices: [MLComputeDevice] = [.cpu(MLCPUComputeDevice())]
 }
 open class MLCPUComputeDevice: NSObject, @unchecked Sendable {
 }
@@ -121,88 +103,6 @@ open class MLNeuralEngineComputeDevice: NSObject, @unchecked Sendable {
 }
 public protocol MLComputeDeviceProtocol: NSObjectProtocol {
 }
-open class MLComputePlan: NSObject, @unchecked Sendable {
-  open var modelStructure: MLModelStructure = .unsupported
-  public static func load(asset: MLModelAsset, configuration: MLModelConfiguration) async throws -> MLComputePlan { throw _unavailable() }
-  public static func load(contentsOf: URL, configuration: MLModelConfiguration) async throws -> MLComputePlan { throw _unavailable() }
-  open func deviceUsage(for a: MLModelStructure.NeuralNetwork.Layer) -> MLComputePlan.DeviceUsage? { _idle(); return nil }
-  open func deviceUsage(for a: MLModelStructure.Program.Operation) -> MLComputePlan.DeviceUsage? { _idle(); return nil }
-  open func estimatedCost(of: MLModelStructure.Program.Operation) -> MLComputePlan.Cost? { _idle(); return nil }
-}
-extension MLComputePlan { public struct DeviceUsage: @unchecked Sendable {
-  private var _preferred: MLComputeDevice?; public var preferred: MLComputeDevice { get { _preferred ?? _missing() } set { _preferred = newValue } }
-  public var supported: [MLComputeDevice] = []
-  init() {}
-} }
-extension MLComputePlan { public struct Cost: @unchecked Sendable {
-  public var weight: Double = 0
-  init() {}
-} }
-public enum MLModelStructure: Sendable {
-  case neuralNetwork(MLModelStructure.NeuralNetwork)
-  case pipeline(MLModelStructure.Pipeline)
-  case program(MLModelStructure.Program)
-  case unsupported
-  public static func load(asset: MLModelAsset) async throws -> MLModelStructure { throw _unavailable() }
-  public static func load(contentsOf: URL) async throws -> MLModelStructure { throw _unavailable() }
-}
-extension MLModelStructure { public struct NeuralNetwork: @unchecked Sendable {
-  public var layers: [MLModelStructure.NeuralNetwork.Layer] = []
-  init() {}
-} }
-extension MLModelStructure.NeuralNetwork { public struct Layer: @unchecked Sendable {
-  public var inputNames: [String] = []
-  public var name: String = ""
-  public var outputNames: [String] = []
-  public var type: String = ""
-  init() {}
-} }
-extension MLModelStructure { public struct Pipeline: @unchecked Sendable {
-  public var subModelNames: [String] = []
-  public var subModels: [MLModelStructure] = []
-  init() {}
-} }
-extension MLModelStructure { public struct Program: @unchecked Sendable {
-  public var functions: [String : MLModelStructure.Program.Function] = [:]
-  init() {}
-} }
-extension MLModelStructure.Program { public struct Argument: @unchecked Sendable {
-  public var bindings: [MLModelStructure.Program.Binding] = []
-  init() {}
-} }
-extension MLModelStructure.Program { public struct Block: @unchecked Sendable {
-  public var inputs: [MLModelStructure.Program.NamedValueType] = []
-  public var operations: [MLModelStructure.Program.Operation] = []
-  public var outputNames: [String] = []
-  init() {}
-} }
-extension MLModelStructure.Program { public struct Function: @unchecked Sendable {
-  private var _block: MLModelStructure.Program.Block?; public var block: MLModelStructure.Program.Block { get { _block ?? MLModelStructure.Program.Block() } set { _block = newValue } }
-  public var inputs: [MLModelStructure.Program.NamedValueType] = []
-  init() {}
-} }
-extension MLModelStructure.Program { public struct NamedValueType: @unchecked Sendable {
-  public var name: String = ""
-  private var _type: MLModelStructure.Program.ValueType?; public var type: MLModelStructure.Program.ValueType { get { _type ?? MLModelStructure.Program.ValueType() } set { _type = newValue } }
-  init() {}
-} }
-extension MLModelStructure.Program { public struct Operation: @unchecked Sendable {
-  public var blocks: [MLModelStructure.Program.Block] = []
-  public var inputs: [String : MLModelStructure.Program.Argument] = [:]
-  public var operatorName: String = ""
-  public var outputs: [MLModelStructure.Program.NamedValueType] = []
-  init() {}
-} }
-extension MLModelStructure.Program { public struct Value: @unchecked Sendable {
-  init() {}
-} }
-extension MLModelStructure.Program { public struct ValueType: @unchecked Sendable {
-  init() {}
-} }
-extension MLModelStructure.Program { public enum Binding: Sendable {
-  case name(String)
-  case value(MLModelStructure.Program.Value)
-} }
 public struct MLComputePolicy: @unchecked Sendable {
   private var _which = ""
   public static var cpuAndGPU: MLComputePolicy { var it = MLComputePolicy(); it._which = "cpuAndGPU"; return it }

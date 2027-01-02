@@ -61,7 +61,7 @@ final class Network: @unchecked Sendable {
                 }); continue
             }
             if kind == 620 || kind == 625 { steps.append(Step(inputs: []) { _ in throw kind == 620 ? Jump.leave : Jump.next }); continue }
-            guard let run = try Self.layer(kind, p, outputs.count, isLegacy) else { throw MLModelError(kind == 500 ? .customLayer : .generic, kind == 500 ? "The layer \(p.text(10)) is the app's own, which Core ML on Linux can't run" : "Core ML on Linux doesn't know layers of the kind \(kind)") }
+            guard let run = try kind == 500 ? Self.own(p, outputs: outputs.count) : Self.layer(kind, p, outputs.count, isLegacy) else { throw MLModelError(.generic, "Core ML on Linux doesn't know layers of the kind \(kind)") }
             steps.append(Step(inputs: inputs) { blobs in
                 let given = try inputs.map { one in guard let x = blobs[one] else { throw broken("Nothing makes \(one), which the layer \(name) needs") }; return x }
                 do {

@@ -513,7 +513,9 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   self.delegate = d;
   NSBundle *b = NSBundle.mainBundle;
   BOOL asks = [d respondsToSelector:@selector(application:configurationForConnectingSceneSession:options:)];
-  BOOL scenes = asks || [b objectForInfoDictionaryKey:@"UIApplicationSceneManifest"];
+  // A manifest that lists no configurations doesn't make an app one with scenes (TorchCoreMLDemo ships so, and its window comes from its storyboard).
+  NSDictionary *listed = [b objectForInfoDictionaryKey:@"UIApplicationSceneManifest"][@"UISceneConfigurations"];
+  BOOL scenes = asks || listed.count;
   if (!scenes && !gLaunched) [self simMakeOwnScene];
   NSString *main = scenes ? nil : [b objectForInfoDictionaryKey:@"UIMainStoryboardFile"];
   UIWindow *w = main.length ? [self simOpen:[UIStoryboard storyboardWithName:main bundle:nil] scene:nil for:d] : nil;
