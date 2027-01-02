@@ -180,6 +180,7 @@ static NSHashTable<CALayer *> *gLive;  // layers with SIMLiveContents
   NSMutableDictionary *_extra;
   CALayer *_model;  // of a presentation copy
   NSMutableDictionary<NSNumber *, NSNumber *> *_later;  // how many delayed animations wait behind a running one, by property
+  __weak CALayer *_superlayer;
   __weak CALayer *_masked;  // the layer that this one is the mask of
 }
 @synthesize simIsScreenRoot = _simIsScreenRoot, simFollowsViews = _simFollowsViews, simRecords = _simRecords, simRedraw = _simRedraw;
@@ -547,6 +548,8 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
 - (void)setName:(NSString *)n { _name = [n copy]; sr_layer_set_name(_sr, n.UTF8String); }
 
 #pragma mark Tree
+// As on iOS, a mask's superlayer is the layer that it masks.
+- (CALayer *)superlayer { return _superlayer ?: _masked; }
 - (NSArray *)simSublayers { return [_subs copy] ?: @[]; }
 - (NSArray *)sublayers {
   NSArray *all = _subs.count ? [_subs copy] : nil;
@@ -638,7 +641,7 @@ static CGRect ConvertRect(CGRect r, CGPoint (^f)(CGPoint)) {
 - (CALayer *)hitTest:(CGPoint)p {
   if (self.hidden) return nil;
   // A presentation layer has no superlayer of its own, so its model's place says how to get here, at this moment.
-  CALayer *place = _model ?: self, *parent = place->_superlayer;
+  CALayer *place = _model ?: self, *parent = place.superlayer;
   SrPoint at = {p.x, p.y};
   sr_layer_convert_point(parent ? parent->_sr : NULL, place->_sr, SIMPoint(p), _model ? SIMNow() : NAN, &at);
   CGPoint q = CGPointMake(at.x, at.y);
