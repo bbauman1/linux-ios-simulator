@@ -41,8 +41,8 @@ public struct CVPixelBufferLockFlags: OptionSet, Sendable {
   public init(rawValue: CVOptionFlags) { self.rawValue = rawValue }
   public static let readOnly = Self(rawValue: 1)
 }
-public typealias CVPixelBufferReleaseBytesCallback = (UnsafeMutableRawPointer?, UnsafeRawPointer?) -> Void
-public typealias CVPixelBufferReleasePlanarBytesCallback = (UnsafeMutableRawPointer?, UnsafeRawPointer?, Int, Int, UnsafeMutablePointer<UnsafeRawPointer?>?) -> Void
+public typealias CVPixelBufferReleaseBytesCallback = @Sendable (UnsafeMutableRawPointer?, UnsafeRawPointer?) -> Void
+public typealias CVPixelBufferReleasePlanarBytesCallback = @Sendable (UnsafeMutableRawPointer?, UnsafeRawPointer?, Int, Int, UnsafeMutablePointer<UnsafeRawPointer?>?) -> Void
 
 /// How one part of a format lies in memory: its share of the width and height, and the bytes for one place.
 struct Layout {
