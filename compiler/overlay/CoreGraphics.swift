@@ -48,7 +48,11 @@ extension _CGColorMaking where Self: CGColor {
     self = unsafeDowncast(CGColor(colorSpace: CGColorSpace(name: CGColorSpace.genericCMYK)!, components: [c, magenta, yellow, black, alpha])!, to: Self.self)
   }
   public init(gray: CGFloat, alpha: CGFloat) { self = unsafeDowncast(CGColor(srgbRed: gray, green: gray, blue: gray, alpha: alpha), to: Self.self) }
+  public init(_colorLiteralRed red: Float, green: Float, blue: Float, alpha: Float) {
+    self = unsafeDowncast(CGColor(srgbRed: CGFloat(red), green: CGFloat(green), blue: CGFloat(blue), alpha: CGFloat(alpha)), to: Self.self)
+  }
 }
+extension CGColor: @retroactive _ExpressibleByColorLiteral {}
 extension CGColor {
   public var alpha: CGFloat { CGColorGetAlpha(self) }
   public var numberOfComponents: Int { SIMColorGetSpace(self).map { $0.numberOfComponents + 1 } ?? CGColorGetNumberOfComponents(self) }
@@ -339,6 +343,7 @@ extension _CGDataProviderMaking where Self: CGDataProvider {
     guard let data = try? Data(contentsOf: url as URL) else { return nil }
     self.init(data: data as CFData)
   }
+  public init?(filename: UnsafePointer<CChar>) { self.init(url: NSURL(fileURLWithPath: String(cString: filename))) }
 }
 extension CGImage { public static var typeID: UInt { CGImageGetTypeID() } }
 extension CGColor { public static var typeID: UInt { CGColorGetTypeID() } }

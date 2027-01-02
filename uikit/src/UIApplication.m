@@ -73,6 +73,7 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
 @implementation UIWindow { UITransitionView *_container; NSUndoManager *_undo; __weak UIWindowScene *_windowScene; }
 // Nothing here keeps a window: one that its app lets go of leaves the screen.
 - (void)dealloc {
+  [_container simLeaveReleasedWindow:_rootViewController];
   if (self.hidden) return;
   [self.layer removeFromSuperlayer];
   [UIApplication.sharedApplication simFindKeyWindow];
@@ -88,18 +89,19 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
 }
 - (NSUndoManager *)undoManager { if (!_undo) _undo = [NSUndoManager new]; return _undo; }
 - (instancetype)init { return [self initWithFrame:SIMWindowBounds()]; }
+- (void)simBeginInScene:(UIWindowScene *)s {
+  _screen = UIScreen.mainScreen;
+  [super setHidden:YES];  // until shown
+  [self simSetWindow:self];
+  if (s) self.windowScene = s;
+}
 - (instancetype)initWithFrame:(CGRect)f {
-  if ((self = [super initWithFrame:f])) {
-    _screen = UIScreen.mainScreen;
-    [super setHidden:YES];  // until shown
-    [self simSetWindow:self];
-    UIWindowScene *own = UIApplication.sharedApplication.simOwnScene;
-    if (own) self.windowScene = own;
-  }
+  if ((self = [super initWithFrame:f])) [self simBeginInScene:UIApplication.sharedApplication.simOwnScene];
   return self;
 }
+// Doesn't go through initWithFrame:, which a subclass written in Swift with an initializer of its own doesn't have.
 - (instancetype)initWithWindowScene:(UIWindowScene *)s {
-  if ((self = [self initWithFrame:SIMWindowBounds()])) self.windowScene = s;
+  if ((self = [super initWithFrame:SIMWindowBounds()])) [self simBeginInScene:s];
   return self;
 }
 - (void)simSetWindow:(UIWindow *)w { if (w) [super simSetWindow:w]; }
@@ -370,7 +372,8 @@ static void Layout(void);
   NSMutableIndexSet *_tasks;  // begun and not ended
   NSTimeInterval _leftAt;
   NSMutableArray<_SIMShownWindow *> *_visible;
-  __weak UIWindow *_key, *_keyBefore;
+  __weak UIWindow *_key;  // one name for each __weak: clang leaves out the second of two pointers
+  __weak UIWindow *_keyBefore;
   BOOL _hadKey;
   id _delegateOwner;
   UISceneSession *_session;
@@ -945,6 +948,8 @@ int SIMRenderCarryOn(BOOL (*ready)(void), void *(*memory)(int32_t width, int32_t
   pthread_mutex_unlock(&gSurfaceLock);
   return drew;
 }
+// SwiftUI's view takes typed text all the time, but wants it only while one of its fields has the focus.
+static BOOL SIMTyping(id f) { return [f conformsToProtocol:@protocol(UIKeyInput)] && !([f respondsToSelector:@selector(simPressKeyNamed:)] && ![f simWantsKeyboard]); }
 void SIMHostType(NSString *text) {
   if ([gApp.simFirstResponder conformsToProtocol:@protocol(UIKeyInput)]) SIMHostSetHardwareKeyboard(YES);
   // One character at a time, so that delegates see each change.
@@ -953,7 +958,7 @@ void SIMHostType(NSString *text) {
     NSString *c = [text substringWithRange:r];
     id f = gApp.simFirstResponder;
     i = NSMaxRange(r);
-    if (![f conformsToProtocol:@protocol(UIKeyInput)] && SIMPressKey(c, 0)) continue;
+    if (!SIMTyping(f) && (SIMPressKey(c, 0) || SIMPressSwiftUIKey([c isEqualToString:@"\n"] ? @"return" : c, 0))) continue;
     if (!SIMSendPress([c isEqualToString:@"\n"] ? @"return" : c, 0)) continue;
     f = gApp.simFirstResponder;
     if ([c isEqualToString:@"\n"] && [f respondsToSelector:@selector(simKey:)]) [f simKey:@"return"];
@@ -981,7 +986,9 @@ static BOOL StandardCommand(NSString *k, UIKeyModifierFlags flags) {
   if ([k isEqualToString:@"z"]) return SIMUndo(f, flags & UIKeyModifierShift ? SIMUndoAgain : SIMUndoBack, nil, nil);
   NSString *edit = @{@"a" : @"selectAll:", @"c" : @"copy:", @"x" : @"cut:", @"v" : @"paste:"}[k];
   if (!edit || flags != UIKeyModifierCommand) return NO;
-  return [gApp sendAction:NSSelectorFromString(edit) to:nil from:nil forEvent:nil];
+  if ([gApp sendAction:NSSelectorFromString(edit) to:nil from:nil forEvent:nil]) return YES;
+  for (UIResponder *r = [k isEqualToString:@"v"] ? f : nil; r; r = r.nextResponder) if (SIMPasteItems(r, YES)) return YES;
+  return NO;
 }
 void SIMHostSetInBackground(BOOL away) {
   if (away) for (NSNumber *n in gTouches.allKeys) SIMSendTouch(UITouchPhaseCancelled, n.integerValue, [gTouches[n] locationInView:nil], SIMNow());
@@ -1021,6 +1028,9 @@ void SIMHostKey(NSString *k) {
   BOOL typing = [f conformsToProtocol:@protocol(UIKeyInput)];
   if (typing) SIMHostSetHardwareKeyboard(YES);
   if ((!typing || flags) && SIMPressKey(k, flags)) return;
+  // A text in UIKit keeps the arrows, and Command with A, C, V, X and Z.
+  BOOL isSwiftUI = [f respondsToSelector:@selector(simPressKeyNamed:)], edits = k.length == 1 && [@"acvxz" containsString:k.lowercaseString];
+  if ((!SIMTyping(f) || (isSwiftUI && k.length > 1) || (flags & ~UIKeyModifierShift && (isSwiftUI || !edits))) && SIMPressSwiftUIKey(k, flags)) return;
   if (!SIMSendPress(k, flags) || StandardCommand(k, flags) || flags & (UIKeyModifierCommand | UIKeyModifierControl)) return;
   f = gApp.simFirstResponder;
   if (k.length == 1 && typing) { [f respondsToSelector:@selector(simKey:)] ? [f simType:flags & UIKeyModifierShift ? k.uppercaseString : k] : [f insertText:flags & UIKeyModifierShift ? k.uppercaseString : k]; return; }

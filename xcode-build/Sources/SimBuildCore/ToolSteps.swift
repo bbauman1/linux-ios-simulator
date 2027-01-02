@@ -142,11 +142,18 @@ public enum ToolSteps {
             // Swiftly puts itself in place of every tool, and refuses to be started by a tool that it started. Its swiftc says where the real one is.
             if real.lastPathComponent == "swiftly" { places = [try resourceFolder(of: compiler).deletingLastPathComponent.deletingLastPathComponent.appending(path: "bin")] }
         }
+        let command = command + librariesForObjectiveC(command)
         if let tool = places.map({ $0.appending(path: "swift-autolink-extract") }).first(where: FileManager.default.isExecutableFile(atPath:)) {
             setenv(autolinkVariable, tool, 1)
             setenv("SWIFT_DRIVER_SWIFT_AUTOLINK_EXTRACT_EXEC", try FileManager.default.destinationOfSymbolicLink(atPath: "/proc/self/exe"), 1)
         } else if let status = try linkInSteps(command) { exit(status) }
         try replaceProcess(with: command)
+    }
+
+    /// Flags for frameworks that only Objective-C files import. Clang notes their libraries in the objects in a way that Linux's linker passes over.
+    static func librariesForObjectiveC(_ command: [String]) -> [String] {
+        let words = command.flatMap { $0.hasPrefix("@") ? splitWords(readText(String($0.dropFirst())) ?? "") : [$0] }
+        return Set(words.filter { $0.hasSuffix(".o") }.flatMap { linkedLibraries(of: $0) }.filter { $0.hasPrefix("swift") }).sorted().map { "-l" + $0 }
     }
 
     /// The older Swift driver in the compiler for Objective-C always starts its own tool. But it tells which two programs it would run, the
@@ -196,6 +203,25 @@ public enum ToolSteps {
         let lines = String(decoding: try read(words[option + 1]), as: UTF8.self).split(separator: "\n").filter { !$0.hasPrefix("-l") || seen.insert($0).inserted }
         try Data((lines.joined(separator: "\n") + "\n").utf8).write(to: URL(fileURLWithPath: words[option + 1]))
         return 0
+    }
+
+    /// The libraries that an object's `.linker-options` name, which clang writes for `link "name"` in the module maps of imported modules.
+    static func linkedLibraries(of object: String) -> [String] {
+        guard let file = try? Data(contentsOf: URL(fileURLWithPath: object), options: .alwaysMapped), file.count > 64, file.starts(with: [0x7f, 0x45, 0x4c, 0x46, 2, 1]) else { return [] }
+        func number(_ place: Int, _ size: Int) -> Int {
+            guard place >= 0, place + size <= file.count else { return 0 }
+            return (0..<size).reversed().reduce(0) { $0 << 8 | Int(truncatingIfNeeded: UInt64(file[place + $1])) }
+        }
+        let table = number(0x28, 8), entry = number(0x3a, 2), count = number(0x3c, 2), names = number(table + number(0x3e, 2) * entry + 0x18, 8)
+        let wanted = Data(".linker-options\0".utf8)
+        var result: [String] = []
+        for header in (0..<count).map({ table + $0 * entry }) {
+            let name = names + number(header, 4), start = number(header + 0x18, 8), size = number(header + 0x20, 8)
+            guard name >= 0, name + wanted.count <= file.count, file[name..<name + wanted.count] == wanted, start >= 0, size >= 0, start <= file.count, size <= file.count - start else { continue }
+            let words = file[start..<start + size].split(separator: 0).map { String(decoding: $0, as: UTF8.self) }
+            result += zip(words, words.dropFirst()).enumerated().filter { $0.offset % 2 == 0 && $0.element.0 == "lib" }.map(\.element.1)
+        }
+        return result
     }
 
     public static func convertLibrary(_ library: String, to output: String, support: String, clang: String, archiver: String) throws {
@@ -549,11 +575,15 @@ public enum ToolSteps {
 
     /// Files that the compiler with interop would misread. There a module has both Darwin and Glibc once one of its files, or of its
     /// dependencies, needs Darwin, while code expects only one of them. Foundation brings Darwin along.
-    static func adaptForInterop(_ text: String, hasDarwin: Bool = true) -> String? {
+    static func adaptForInterop(_ original: String, hasDarwin: Bool = true) -> String? {
+        // `Darwin.close(file)` says it by name, also in a file that only imports Foundation.
+        let text = hasDarwin && original.contains("Darwin.") && !original.contains("canImport(Darwin)") ? showDarwin(original) ?? original : original
         let linux = hasDarwin && (text.contains("canImport(Darwin)") || text.contains(#/(?m)^\s*(?:@\w+ )?(?:public )?import (?:Foundation|UIKit|SwiftUI)\b/#)) ? text.replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) } : text
         let combine = publishCombine(linux) ?? linux
-        let result = rewriteVersionChecks(combine, keepOpaque: true) ?? combine
-        return result == text ? nil : result
+        let versions = rewriteVersionChecks(combine, keepOpaque: true) ?? combine
+        // Only for files with UIKit's names, so that all others stay as they are.
+        let result = (text.contains(#/\bUI[A-Z]\w/#.wordBoundaryKind(.simple)) ? importUIKit(versions) : nil) ?? versions
+        return result == original ? nil : result
     }
 
     /// The bodies of functions and properties of a type like `some View` that use `return`. There a view for each version of iOS is only
