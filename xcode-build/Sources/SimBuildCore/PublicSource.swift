@@ -25,7 +25,9 @@ struct PublicSource: Equatable {
             return [
                 PublicSource(repository: database, target: "SQLCipher", traits: [
                     "THREADSAFE_1", "ENABLE_COLUMN_METADATA", "ENABLE_FTS3", "ENABLE_FTS4", "ENABLE_FTS5", "ENABLE_RTREE", "ENABLE_SNAPSHOT",
-                    "ENABLE_MATH_FUNCTIONS", "ENABLE_SESSION", "ENABLE_PREUPDATE_HOOK", "ENABLE_STAT4"]),
+                    "ENABLE_MATH_FUNCTIONS", "ENABLE_SESSION", "ENABLE_PREUPDATE_HOOK", "ENABLE_STAT4"],
+                    // libsodium has a function of this name too, and both end up in one program here.
+                    cConditions: ["blake2b_init=sqlcipher_blake2b_init"]),
                 PublicSource(repository: library, target: "GRDB", uses: ["SQLCipher"], swiftConditions: ["GRDBCIPHER", "SQLITE_HAS_CODEC"],
                              cConditions: ["SQLITE_HAS_CODEC"], isPackage: false),
             ]
