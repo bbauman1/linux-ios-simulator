@@ -96,6 +96,20 @@ for w in "$@"; do
 done
 [ -z "$out" ] || cp -f "$file" "$out"
 T
+# The names that programs hold have an underscore in front on a Mac, and -m describes each in words.
+tool nm <<'T'
+#!/usr/bin/env bash
+words=() long=
+for w in "$@"; do case $w in -m) long=1;; -arch) ;; *) words+=("$w");; esac; done
+PATH=${PATH//$(dirname "$(readlink -f "$0")"):/} nm "${words[@]}" | awk -v long="$long" '
+  BEGIN { split("T (__TEXT,__text) D (__DATA,__data) B (__DATA,__bss) C (__DATA,__common) R (__TEXT,__const) S (__DATA,__bss) G (__DATA,__data)", w, " "); for (i = 1; i in w; i += 2) place[w[i]] = w[i + 1] }
+  NF < 2 || /:$/ { print; next }
+  { name = "_" $NF; kind = $(NF - 1); sub(/@.*/, "", name)
+    if (!long) { $NF = name; if (NF == 2) printf "%17s", ""; print; next }
+    if (kind == "U" || kind == "w") { printf "%17s(undefined) external %s\n", "", name; next }
+    up = toupper(kind); print $1, (up in place ? place[up] : "(__DATA,__other)"), (kind == up ? "external" : "non-external"), name }'
+exit "${PIPESTATUS[0]}"
+T
 for n in install_name_tool codesign dsymutil; do printf '#!/bin/sh\nexit 0\n' | tool $n; done
 tool sysctl <<'T'
 #!/usr/bin/env bash

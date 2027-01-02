@@ -40,6 +40,7 @@ final class BazelLoader {
         for (label, item) in targets {
             items[label] = Item(kind: item["kind"] as? String ?? "missing", folder: item["folder"] as? String ?? folder, path: item["path"] as? String, attributes: item["attributes"] as? [String: Any] ?? [:])
         }
+        for label in items.keys where items[label]?.kind == "cc_binary" { let needs = headersAndSources(label) + usedLibraries(label); items[label]?.attributes["needs"] = needs }
         for note in json["notes"] as? [String] ?? [] { graph.diagnostics.warn(note, path: folder) }
         let apps = json["apps"] as? [String] ?? []
         for app in apps { try addApp(app) }
@@ -60,20 +61,25 @@ final class BazelLoader {
         if item.kind != "file", let own = OwnLibrary.path(for: text(label, "name") ?? ""), let made = OwnLibrary.sources(at: own) { return made }
         switch item.kind {
         case "file": return item.path.map { [$0] } ?? []
+        case "rule": return texts(label, "files").map { $0.hasPrefix("bazel-out/") ? view.appending(path: $0) : absolute($0, relativeTo: root) }
         case "filegroup", "apple_resource_group": return ["srcs", "resources", "structured_resources"].flatMap { texts(label, $0) }.flatMap(files)
         case "output": return [made(label)]
         case "archive": return text(label, "of").map(files) ?? []
         case "http_file": return [output.appending(path: "external/\(text(label, "name") ?? "")/\((text(label, "url") ?? "").lastPathComponent)")]
-        case "swift_binary": return [output.appending(path: package(label) + "/" + (text(label, "name") ?? "tool"))]
+        case "swift_binary", "cc_binary": return [output.appending(path: package(label) + "/" + (text(label, "name") ?? "tool"))]
         case "cc_library": return archived(label).isEmpty ? [] : [output.appending(path: package(label) + "/lib\(text(label, "name") ?? "").a")]
         case "genrule": return texts(label, "outs").map { output.appending(path: package(label) + "/" + $0.drop { $0 == ":" }) }
         default: return []
         }
     }
     /// What a library in C consists of, for a command that asks for its archive.
-    private func archived(_ label: String) -> [String] { texts(label, "srcs").filter { items[$0]?.kind == "file" }.flatMap(files).filter { [.clang, .assembly].contains(fileRole($0)) } }
+    private func archived(_ label: String) -> [String] { archivedSources(label).map(\.path) }
+    private func archivedSources(_ label: String) -> [SourceFile] { forLinux(texts(label, "srcs").filter { ["file", "rule", "output", "genrule"].contains(items[$0]?.kind) }.flatMap(files).filter { [.clang, .assembly].contains(fileRole($0)) }.map { SourceFile(path: $0) }) }
     private func package(_ label: String) -> String { String(label.drop { $0 == "@" }.replacingOccurrences(of: "//", with: "/").split(separator: ":")[0].drop { $0 == "/" }) }
     private func made(_ label: String) -> String { output.appending(path: package(label) + "/" + (text(label, "file") ?? "").drop { $0 == ":" }) }
+
+    /// The commands of a rule that the workspace writes itself.
+    private func steps(_ label: String) -> [[String: Any]] { items[label]?.attributes["actions"] as? [[String: Any]] ?? [] }
 
     /// The rules that make files for these labels.
     private func makers(_ labels: [String]) -> Set<String> {
@@ -81,7 +87,8 @@ final class BazelLoader {
         for label in labels {
             switch items[label]?.kind {
             case "output": if let rule = text(label, "of") { found.insert(rule) }
-            case "genrule", "swift_binary", "http_file": found.insert(label)
+            case "genrule", "swift_binary", "cc_binary", "http_file": found.insert(label)
+            case "rule": if steps(label).isEmpty { found.formUnion(makers(texts(label, "needs"))) } else { found.insert(label) }
             case "cc_library": if !archived(label).isEmpty { found.insert(archive(label)) }
             case "filegroup", "apple_resource_group": found.formUnion(makers(["srcs", "resources", "structured_resources"].flatMap { texts(label, $0) }))
             default: break
@@ -133,6 +140,30 @@ final class BazelLoader {
         return kept + added
     }
 
+    // MARK: libuv
+    //
+    // Projects keep a copy of libuv with the parts for Apple's systems only. The ones for Linux come from libuv's own repository, in the same version.
+
+    private func forLinux(_ sources: [SourceFile]) -> [SourceFile] {
+        guard let kqueue = sources.first(where: { $0.path.hasSuffix("/unix/kqueue.c") })?.path, sources.contains(where: { $0.path.hasSuffix("/unix/darwin.c") }) else { return sources }
+        let folder = kqueue.deletingLastPathComponent, library = folder.deletingLastPathComponent.deletingLastPathComponent
+        let others: Set = ["kqueue.c", "darwin.c", "darwin-proctitle.c", "fsevents.c", "bsd-ifaddrs.c", "bsd-proctitle.c", "random-getentropy.c"]
+        let parts = ["linux.c", "proctitle.c", "procfs-exepath.c", "random-getrandom.c", "random-sysctl-linux.c"]
+        guard let header = try? String(contentsOfFile: library.appending(path: "include/uv/version.h"), encoding: .utf8) else { return sources }
+        let version = ["MAJOR", "MINOR", "PATCH"].map { name in header.split(separator: "\n").first { $0.hasPrefix("#define UV_VERSION_\(name) ") }?.split(separator: " ").last.map { String($0).trimmed } ?? "0" }.joined(separator: ".")
+        let cache = (ProcessInfo.processInfo.environment["XDG_CACHE_HOME"] ?? NSHomeDirectory().appending(path: ".cache")).appending(path: "tapsim/libuv-" + version)
+        let paths = parts.map { Files.exists(folder.appending(path: $0)) ? folder.appending(path: $0) : cache.appending(path: $0) }
+        for path in paths where !Files.exists(path) {
+            try? FileManager.default.createDirectory(atPath: cache, withIntermediateDirectories: true)
+            let result = try? runProcess(["curl", "-fsSL", "--retry", "3", "-o", path + ".part", "https://raw.githubusercontent.com/libuv/libuv/v\(version)/src/unix/\(path.lastPathComponent)"])
+            guard result?.status == 0, rename(path + ".part", path) == 0 else {
+                graph.diagnostics.warn("the workspace's libuv \(version) has no part for Linux, and \(path.lastPathComponent) could not be downloaded", path: folder); return sources
+            }
+        }
+        let kept = sources.filter { $0.path.deletingLastPathComponent != folder || !others.contains($0.path.lastPathComponent) }, known = Set(kept.map(\.path))
+        return (kept + paths.filter { !known.contains($0) }.map { SourceFile(path: $0) }).map { SourceFile(path: $0.path, flags: $0.flags + ["-D_GNU_SOURCE", "-I" + folder]) }
+    }
+
     // MARK: Targets
 
     private func settings(_ label: String, _ kind: ProductKind, _ values: [String: String]) -> SettingsScope {
@@ -159,7 +190,7 @@ final class BazelLoader {
 
     /// Adds a library and what it needs. Returns what a user of it has to depend on.
     private func addLibrary(_ label: String) -> [String] {
-        if graph.targets[label] != nil { return [label] }
+        if let known = [label, label + " library"].first(where: { graph.targets[$0] != nil }), items[label]?.kind != "rule" || known != label { return [known] }
         guard let item = items[label] else { return [] }
         let needed = ["deps", "private_deps", "implementation_deps"].flatMap { texts(label, $0) }
         if let own = OwnLibrary.path(for: text(label, "name") ?? "") {
@@ -169,6 +200,20 @@ final class BazelLoader {
         guard Self.libraries.contains(item.kind) else {
             // A framework or a group of other targets stands for what it consists of.
             if ["ios_framework", "alias", "apple_framework", "swift_library_group"].contains(item.kind) { return (needed + texts(label, "frameworks") + [text(label, "actual")].compactMap { $0 }).flatMap(addLibrary) }
+            // Something compiled: for Apple's systems, which the planner converts or makes a stand-in for, or a library from a rule.
+            if let compiled = compiled(label, item) {
+                let target = BuildTarget(id: label + " library", name: compiled.lastPathComponent.deletingPathExtension, kind: .binary, container: root, settings: settings(label, .binary, [:]))
+                target.prebuiltLibraries = [compiled]; graph.add(target)
+                for maker in makers([label]) { if let id = addMaker(maker) { target.addDependency(id, link: false) } }
+                return [target.id]
+            }
+            if let definition = text(label, "src"), item.kind.hasSuffix("_intent_library") {
+                let target = BuildTarget(id: label, name: text(label, "name") ?? label, kind: .packageModule, container: root, settings: settings(label, .packageModule, ["PRODUCT_MODULE_NAME": text(label, "module_name") ?? text(label, "name") ?? "Intents"]))
+                target.package = PackageTargetInfo(identity: c99Identifier(package(label)), name: package(label), directory: item.folder, namesItself: false)
+                let path = output.appending(path: package(label) + "/\(text(label, "name") ?? "Intents").swift")
+                try? Files.writeIfChanged("// The code comes from the intent definition.\n", to: path)
+                target.sources = [SourceFile(path: path)] + files(definition).map { SourceFile(path: $0) }; graph.add(target); return [label]
+            }
             if !Self.silent.contains(item.kind) { leftOut["rules that simbuild doesn't know (\(item.kind))", default: []].append(label) }
             return []
         }
@@ -210,6 +255,7 @@ final class BazelLoader {
             }
         }
         if onlyForARM { target.sources = Self.forIntel(target.sources) }
+        if !isSwift { target.sources = forLinux(target.sources) }
         if !isSwift {
             let headers = texts(label, "hdrs").flatMap(files).filter { fileRole($0) == .header }
             target.headers += headers.map { HeaderFile(path: $0, visibility: .public) }
@@ -223,11 +269,33 @@ final class BazelLoader {
         return [label]
     }
 
+    private func compiled(_ label: String, _ item: Item) -> String? {
+        if item.kind == "rule" { return files(label).first { $0.pathExtension == "a" } }
+        for file in ["xcframework_imports", "framework_imports"].flatMap({ texts(label, $0) }).flatMap(files) {
+            if let end = file.range(of: ".xcframework/") ?? file.range(of: ".framework/") { return String(file[..<file.index(before: end.upperBound)]) }
+        }
+        return nil
+    }
+
     /// A library can be in the app and given to a command. The command's is a target of its own.
     private func archive(_ label: String) -> String {
         let name = label + ".a"
-        if items[name] == nil { items[name] = Item(kind: "archive", folder: items[label]?.folder ?? root, path: nil, attributes: ["name": (text(label, "name") ?? "") + ".a", "of": label]) }
+        if items[name] == nil { items[name] = Item(kind: "archive", folder: items[label]?.folder ?? root, path: nil, attributes: ["name": (text(label, "name") ?? "") + ".a", "of": label, "needs": headersAndSources(label)]) }
         return name
+    }
+    /// Files that compiling a library in C can need, its own and those of the libraries that it uses.
+    private func headersAndSources(_ label: String) -> [String] {
+        var found = texts(label, "srcs"), open = [label], seen: Set<String> = []
+        while let next = open.popLast() {
+            guard seen.insert(next).inserted else { continue }
+            found += texts(next, "hdrs") + texts(next, "textual_hdrs"); open += ["deps", "implementation_deps"].flatMap { texts(next, $0) }
+        }
+        return found
+    }
+    private func usedLibraries(_ label: String) -> [String] {
+        var found: [String] = [], open = texts(label, "deps")
+        while !open.isEmpty { let next = open.removeFirst(); if !found.contains(next) { found.append(next); open += ["deps", "implementation_deps"].flatMap { texts(next, $0) } } }
+        return found
     }
     private func archiver(_ name: String) -> String? {
         guard items[name]?.kind == "archive", let label = text(name, "of"), let path = files(label).first else { return nil }
@@ -237,10 +305,11 @@ final class BazelLoader {
             words += texts(next, "includes").flatMap { ["-I" + absolute($0, relativeTo: folder), "-I" + absolute($0, relativeTo: output.appending(path: package(next)))] } + texts(next, "defines").map { "-D" + $0 }
             open += ["deps", "implementation_deps"].flatMap { texts(next, $0) }
         }
-        let all = (["-O2", "-fPIC", "-w", "-D_DEFAULT_SOURCE", "-I" + root] + flags(texts(label, "copts")) + words).map(shellQuote).joined(separator: " "), parts = shellQuote(path + "-parts")
+        let forPlusPlus = (texts(label, "cxxopts").isEmpty ? [] : flags(texts(label, "cxxopts"))).map(shellQuote).joined(separator: " ")
+        let all = (["-O2", "-fPIC", "-w", "-D_DEFAULT_SOURCE", "-I" + root] + flags(texts(label, "copts")) + words + archivedSources(label).flatMap(\.flags).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }).map(shellQuote).joined(separator: " "), parts = shellQuote(path + "-parts")
         return """
         rm -rf \(parts) && mkdir -p \(parts) || exit 1
-        compile() { o=$(printf %s "$1" | tr / _).o; clang \(all) -c "$1" -o \(parts)/"$o"; }; export -f compile
+        compile() { o=$(printf %s "$1" | tr / _).o; more=; case $1 in *.cc|*.cpp|*.cxx|*.mm) more=\(shellQuote(forPlusPlus));; esac; clang \(all) $more -c "$1" -o \(parts)/"$o"; }; export -f compile
         printf '%s\\0' \(archived(label).map(shellQuote).joined(separator: " ")) | xargs -0 -P "$(nproc)" -I {} bash -c 'compile "$1"' _ {} || exit 1
         rm -f \(shellQuote(path)); ar rcs \(shellQuote(path)) \(parts)/*.o
         """
@@ -249,7 +318,7 @@ final class BazelLoader {
     /// A command that makes files. It runs where Bazel would run it, in a folder that shows the workspace.
     private func addMaker(_ label: String) -> String? {
         if graph.targets[label] != nil { return label }
-        if let script = hostTool(label) ?? download(label) ?? archiver(label) { return addScript(label, script, inputs: texts(label, "srcs").flatMap(files)) }
+        if let script = hostTool(label) ?? hostProgram(label) ?? download(label) ?? archiver(label) ?? ownRule(label) { return addScript(label, script, inputs: (texts(label, "srcs") + texts(label, "needs")).flatMap(files)) }
         guard items[label]?.kind == "genrule", let command = text(label, "cmd_bash") ?? text(label, "cmd") else {
             leftOut["rules that simbuild doesn't know (\(items[label]?.kind ?? "?"))", default: []].append(label); return nil
         }
@@ -322,6 +391,34 @@ final class BazelLoader {
         return script
     }
 
+    /// A program in C that a command runs, with the libraries that it uses.
+    private func hostProgram(_ label: String) -> String? {
+        guard items[label]?.kind == "cc_binary", let program = files(label).first else { return nil }
+        var libraries: [String] = [], words: [String] = [], options = texts(label, "linkopts")
+        for next in usedLibraries(label) {
+            guard let folder = items[next]?.folder else { continue }
+            libraries += files(next).filter { $0.pathExtension == "a" }; options += texts(next, "linkopts")
+            words += texts(next, "includes").flatMap { ["-I" + absolute($0, relativeTo: folder), "-I" + absolute($0, relativeTo: output.appending(path: package(next)))] } + texts(next, "defines").map { "-D" + $0 }
+        }
+        let all = ["-O2", "-w", "-D_DEFAULT_SOURCE", "-ffunction-sections", "-fdata-sections", "-I" + root] + words + flags(texts(label, "copts")), sources = texts(label, "srcs").flatMap(files).filter { [.clang, .assembly].contains(fileRole($0)) }
+        // Apple's linker has other names for some options, and its libraries hold what is in libm, libdl and libpthread here.
+        let links = options.flatMap(splitWords).filter { !$0.hasPrefix("-Wl,") && $0 != "-ObjC" } + (options.contains { $0.contains("dead_strip") } ? ["-Wl,--gc-sections"] : [])
+        let quoted = { (words: [String]) in words.map(shellQuote).joined(separator: " ") }, parts = shellQuote(program + "-parts")
+        return """
+        rm -rf \(parts); mkdir -p \(parts) || exit 1
+        n=0; for f in \(quoted(sources)); do n=$((n + 1)); clang \(quoted(all)) -c "$f" -o \(parts)/$n.o || exit 1; done
+        clang++ \(parts)/*.o -Wl,--start-group \(quoted(libraries)) -Wl,--end-group \(quoted(links)) -lm -ldl -lpthread -o \(shellQuote(program))
+        """
+    }
+
+    /// What a rule that the workspace writes itself asks for. The reader has worked out the commands, and runs them too.
+    private func ownRule(_ label: String) -> String? {
+        let steps = steps(label), listing = output.appending(path: package(label) + "/." + (text(label, "name") ?? "rule") + "-steps.json")
+        guard !steps.isEmpty, let data = try? JSONSerialization.data(withJSONObject: steps, options: [.sortedKeys, .withoutEscapingSlashes]),
+              (try? Files.writeIfChanged(String(decoding: data, as: UTF8.self), to: listing)) != nil else { return nil }
+        return "export PATH=\(shellQuote(macTools))/bin:$PATH\n" + (options.toolchain.bazelReader + ["--run", listing]).map(shellQuote).joined(separator: " ")
+    }
+
     private func addScript(_ label: String, _ text: String, inputs: [String]) -> String {
         let target = BuildTarget(id: label, name: self.text(label, "name") ?? label, kind: .aggregate, container: root, settings: settings(label, .aggregate, [:])), outputs = files(label)
         let folders = Set(outputs.map(\.deletingLastPathComponent)).sorted().map(shellQuote).joined(separator: " ")
@@ -329,7 +426,7 @@ final class BazelLoader {
         let start = "[ \"${SIM_CLEAN:-}\" ] || { mapfile -t own < <(env | grep -iE '^[a-z_]*(proxy|ca_bundle|cert_file)='); exec env -i SIM_CLEAN=1 PATH=\"$PATH\" HOME=\"${HOME:-/tmp}\" LANG=C.UTF-8 \"${own[@]}\" /bin/bash \"$0\"; }\nmkdir -p \(folders) \(shellQuote(view)) && ln -sfn \(shellQuote(root))/* \(shellQuote(view))/ && cd \(shellQuote(view)) || exit 1\n"
         target.scripts = [ScriptPhase(name: target.name, shell: "/bin/bash", script: start + text + "\n", inputs: inputs, outputs: outputs, inputFileLists: [], outputFileLists: [], alwaysOutOfDate: false, beforeSources: true, bringsTools: true)]
         graph.add(target)
-        for maker in makers(texts(label, "srcs") + texts(label, "tools")).sorted() where maker != label { if let id = addMaker(maker) { target.addDependency(id, link: false) } }
+        for maker in makers(["srcs", "tools", "needs"].flatMap { texts(label, $0) }).sorted() where maker != label { if let id = addMaker(maker) { target.addDependency(id, link: false) } }
         return label
     }
 
@@ -415,6 +512,17 @@ final class BazelLoader {
 
     /// One Info.plist of all the pieces that a target names. A piece is a file, or text that the workspace's own rule puts between the
     /// beginning and the end of one.
+    private func makeNow(_ label: String) -> Bool {
+        guard let id = addMaker(label), let target = graph.targets[id] else { return false }
+        for dependency in target.dependencies where graph.targets[dependency.id]?.kind == .aggregate && !makeNow(dependency.id) { return false }
+        for script in target.scripts {
+            let file = output.appending(path: ".now/" + c99Identifier(label) + ".sh")
+            guard (try? Files.writeIfChanged(script.script, to: file)) != nil, let result = try? runProcess(["/bin/bash", file]) else { return false }
+            if result.status != 0 { graph.diagnostics.warn("\(label): \(result.errors.trimmed)", path: root); return false }
+        }
+        return true
+    }
+
     private func writeInfo(_ label: String) throws -> String {
         var values: [String: Any] = [:]
         for piece in texts(label, "infoplists") {
@@ -423,9 +531,12 @@ final class BazelLoader {
                 var body = template
                 for (name, value) in items[piece]?.attributes["defaults"] as? [String: Any] ?? [:] { body = body.replacingOccurrences(of: "{\(name)}", with: "\(value)") }
                 data = Data("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\">\n<dict>\(body)</dict>\n</plist>\n".utf8)
-            } else if items[piece]?.kind == "file" { data = files(piece).first.flatMap { FileManager.default.contents(atPath: $0) } }
+            } else if items[piece] != nil {
+                // The planner reads the file, so a command that makes one runs right away.
+                for maker in makers([piece]) where !makeNow(maker) { leftOut["their commands failed", default: []].append(maker) }
+                data = files(piece).first.flatMap { FileManager.default.contents(atPath: $0) } }
             if let data, let found = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] { values.merge(found) { $1 } }
-            else { leftOut["pieces of an Info.plist are made while building", default: []].append(piece) }
+            else { leftOut["pieces of an Info.plist could not be read", default: []].append(piece) }
         }
         let path = output.appending(path: package(label) + "/\(text(label, "name") ?? "app")-Info.plist")
         try Files.writeIfChanged(try PropertyListSerialization.data(fromPropertyList: values, format: .xml, options: 0), to: path)
