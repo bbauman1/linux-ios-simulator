@@ -1,6 +1,6 @@
 import Dispatch
 import Foundation
-import FoundationAdditions
+@_spi(Simulator) import FoundationAdditions
 import FoundationNetworking
 import UniformTypeIdentifiers
 
@@ -143,6 +143,26 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(try runs("*a **b** c*"), "a :1|b:3| c:1", "nested"); same(try runs("a\n b", .full), "a:0| :64|b:0", "soft break"); same(try runs("a\n b", .inlineOnlyPreservingWhitespace), "a\n b:0", "white space kept")
   }
 
+  /// As if it were Saturday, 2 January 2027, 10:30 in New York
+  static func textDates() throws {
+    var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(identifier: "America/New_York")!; let now = calendar.date(from: DateComponents(year: 2027, month: 1, day: 2, hour: 10, minute: 30))!
+    let show = DateFormatter(); show.locale = Locale(identifier: "en_US_POSIX"); show.timeZone = calendar.timeZone; show.dateFormat = "yyyy-MM-dd HH:mm"
+    func found(_ text: String, _ locale: String = "en_US") -> String { TextDates(now: now, calendar: calendar, locale: Locale(identifier: locale)).matches(text, NSRange(text.startIndex..., in: text)).map { "\((text as NSString).substring(with: $0.range))=\(show.string(from: $0.date))" + ($0.duration > 0 ? "+\(Int($0.duration / 60))" : "") + ($0.zone.map { " \($0.secondsFromGMT() / 3600)" } ?? "") }.joined(separator: " | ") }
+    for (text, want) in [
+      ("book the cab tomorrow at 9", "tomorrow at 9=2027-01-03 09:00"), ("Dinner tomorrow at 7:30 pm!", "tomorrow at 7:30 pm=2027-01-03 19:30"), ("call Ann today", "today=2027-01-02 12:00"), ("tomorrow at 5", "tomorrow at 5=2027-01-03 17:00"), ("at 6pm", "6pm=2027-01-02 18:00"),
+      ("Friday", "Friday=2027-01-08 12:00"), ("next Friday 8am", "next Friday 8am=2027-01-08 08:00"), ("last Monday", "last Monday=2026-12-28 12:00"), ("noon on Sunday", "noon on Sunday=2027-01-03 12:00"), ("tonight", "tonight=2027-01-02 20:00"), ("tonight at 9", "tonight at 9=2027-01-02 21:00"), ("9pm tonight", "9pm tonight=2027-01-02 21:00"), ("tomorrow morning", "tomorrow morning=2027-01-03 09:00"),
+      ("January 5th, 2028 at 3 PM", "January 5th, 2028 at 3 PM=2028-01-05 15:00"), ("Dec 30", "Dec 30=2026-12-30 12:00"), ("5 March", "5 March=2027-03-05 12:00"), ("Tue, Mar 9, 10:15", "Tue, Mar 9, 10:15=2027-03-09 10:15"), ("the 4th of July", "4th of July=2027-07-04 12:00"), ("2/3/2027", "2/3/2027=2027-02-03 12:00"), ("25/12/26", "25/12/26=2026-12-25 12:00"),
+      ("Mar 9, 3-5pm", "Mar 9, 3-5pm=2027-03-09 15:00+120"), ("10 am to 1 pm tomorrow", "10 am to 1 pm tomorrow=2027-01-03 10:00+180"), ("10:00–11:30", "10:00–11:30=2027-01-02 10:00+90"), ("11-1pm", "11-1pm=2027-01-02 11:00+120"), ("3pm PST", "3pm PST=2027-01-02 18:00 -8"), ("2027-01-05T10:00:00Z", "2027-01-05T10:00:00Z=2027-01-05 05:00 0"), ("2027-02-28", "2027-02-28=2027-02-28 12:00"),
+      ("in 2 hours", "in 2 hours=2027-01-02 12:30"), ("in three days at 8 am", "in three days at 8 am=2027-01-05 08:00"), ("today, then Monday", "today=2027-01-02 12:00 | Monday=2027-01-04 12:00"), ("Wed 4pm", "Wed 4pm=2027-01-06 16:00"),
+      ("I sat in the sun and may go at 3 or 1/2 or February 30 or v1.2.3 or 25:00 or march on", ""), ("a dozen eggs, 12 apples, 3 a day", ""),
+    ] { same(found(text), want, text) }
+    same(found("2/3/2027", "de_DE"), "2/3/2027=2027-03-02 12:00", "day first"); same(found("morgen um 9 Uhr", "de_DE"), "morgen um 9 Uhr=2027-01-03 09:00", "German"); same(found("5. März 2027 um 15:30", "de_DE"), "5. März 2027 um 15:30=2027-03-05 15:30", "German"); same(found("vendredi à 14:00", "fr_FR"), "vendredi à 14:00=2027-01-08 14:00", "French"); same(found("3 de marzo", "es_ES"), "3 de marzo=2027-03-03 12:00", "Spanish")
+    typealias Kind = NSTextCheckingResult.CheckingType
+    let all = try NSDataDetector(types: Kind.date.rawValue | Kind.address.rawValue | Kind.transitInformation.rawValue | Kind.phoneNumber.rawValue), text = "UA 123 lands tomorrow at 9, then to 1 Infinite Loop, Cupertino, CA 95014 or call (555) 123-4567 by 2027-01-05", got = all.matches(in: text, range: NSRange(text.startIndex..., in: text))
+    same(got.map(\.resultType), [.transitInformation, .date, .address, .phoneNumber, .date], "kinds"); same(got.first?.components?[.airline], "United Airlines", "airline"); same(got.first?.components?[.flight], "123", "flight"); check(got.count > 2 && got[1].date != nil && got[1].duration == 0, "a date")
+    same(got.count > 2 ? got[2].addressComponents : nil, [.street: "1 Infinite Loop", .city: "Cupertino", .state: "CA", .zip: "95014"], "address"); same(NSTextCheckingResult.dateCheckingResult(range: NSRange(location: 1, length: 2), date: now).date, now, "made by hand")
+  }
+
   static func detector() throws {
     let detector = try NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue | NSTextCheckingResult.CheckingType.phoneNumber.rawValue)
     func found(_ text: String) -> String {
@@ -152,6 +172,7 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(found("mail bob@example.com now"), "bob@example.com=mailto:bob@example.com", "mail"); same(found("👍 example.org"), "example.org=https://example.org", "after an emoji")
     same(found("file.txt a.b 1.2.3 x@y https://"), "", "not links"); same(found("call (555) 123-4567 on 2024-01-02"), "(555) 123-4567=(555) 123-4567", "phone")
     check((try? NSDataDetector(types: 0)) == nil, "no types")
+    try textDates()
   }
 
   @MainActor static func undo() {
