@@ -93,7 +93,7 @@ nonisolated(unsafe) public let kCFSOCKSNegotiationMethodKey: CFString = "kCFSOCK
 nonisolated(unsafe) public let kCFDNSServiceFailureKey: CFString = "kCFDNSServiceFailureKey"
 nonisolated(unsafe) public let kCFFTPStatusCodeKey: CFString = "kCFFTPStatusCodeKey"
 // Our compiler has it in Foundation too, as Apple.
-nonisolated(unsafe) @_disfavoredOverload public let kCFErrorDomainCFNetwork: CFString = "kCFErrorDomainCFNetwork"
+@_disfavoredOverload nonisolated(unsafe) public let kCFErrorDomainCFNetwork: CFString = "kCFErrorDomainCFNetwork"
 nonisolated(unsafe) public let kCFErrorDomainWinSock: CFString = "kCFErrorDomainWinSock"
 public func CFHostCancelInfoResolution(_ a: CFHost, _ b: CFHostInfoType) { _idle() }
 public func CFHostCreateCopy(_ a: CFAllocator?, _ b: CFHost) -> Unmanaged<CFHost> { _missing("CFHostCreateCopy") }
