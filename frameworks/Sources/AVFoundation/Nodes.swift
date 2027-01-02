@@ -169,6 +169,7 @@ open class AVAudioNode: NSObject, @unchecked Sendable {
   open func removeTap(onBus bus: AVAudioNodeBus) { guarded.withLock { taps.removeValue(forKey: bus) }?.stop() }
 
   var isTapped: Bool { guarded.withLock { !taps.isEmpty } }
+  func isTapped(_ bus: AVAudioNodeBus) -> Bool { guarded.withLock { taps[bus] != nil } }
   func set(_ format: AVAudioFormat, _ bus: Int) { guarded.withLock { formats[bus] = format } }
   /// How loud the next mixer makes it, and where between left and right.
   fileprivate(set) var level: (volume: Float, pan: Float) { get { (1, 0) } set {} }

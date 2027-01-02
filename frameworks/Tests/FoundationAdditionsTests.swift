@@ -384,6 +384,15 @@ same([Bird(name: "é"), Bird(name: "f"), Bird(name: "e")].sorted(using: SortDesc
     var moved = true; check(try URL(resolvingBookmarkData: mark, options: .withoutUI, relativeTo: nil, bookmarkDataIsStale: &moved).lastPathComponent == "a.txt" && !moved, "bookmark")
     try FileManager.default.moveItem(at: book, to: renamed); check(try URL(resolvingBookmarkData: mark, bookmarkDataIsStale: &moved).lastPathComponent == "b.txt" && moved, "bookmark of a renamed file")
     try FileManager.default.removeItem(at: shelf); check((try? URL(resolvingBookmarkData: mark, bookmarkDataIsStale: &moved)) == nil, "bookmark of nothing")
+do {
+  var opposite = CharacterSet.alphanumerics.inverted; opposite.remove("_"); opposite.insert(charactersIn: "xy")
+  check(opposite.contains("x") && opposite.contains("#") && !opposite.contains("_") && !opposite.contains("a"), "the opposite of a built-in set can be changed")
+  check(!CharacterSet.alphanumerics.inverted.contains("x"), "and the built-in one stays as it was")
+  same(try URL("https://a.b/c", strategy: .url).path, "/c", "an address by strategy"); check((try? URL("/only/a/path", strategy: .url)) == nil, "an address without a host")
+  same(try URL("http://q.r", strategy: .url.port(.defaultValue(80))).port, 80, "a part with a value for when it is missing")
+  let file = FileManager.default.temporaryDirectory.appendingPathComponent("named-\(UUID().uuidString)"); try Data("x".utf8).write(to: file)
+  same(NSURL.resourceValues(forKeys: [.nameKey], fromBookmarkData: try file.bookmarkData())?[.nameKey] as? String, file.lastPathComponent, "a bookmark's name"); try FileManager.default.removeItem(at: file)
+}
 let reader = NumberFormatter(); reader.numberStyle = .decimal; reader.locale = Locale(identifier: "en_US")
 for (text, value, length) in [("1,234.5", 1234.5, 7), ("12abc", 12, 2), ("1.2.3", 1.2, 3)] {
   var object: AnyObject?, range = NSRange(location: 0, length: text.utf16.count)
