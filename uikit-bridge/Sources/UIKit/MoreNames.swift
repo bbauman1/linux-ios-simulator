@@ -251,6 +251,26 @@ extension UITextView {
     }
 }
 
+extension UICornerConfiguration {
+    // The corners that share the first radius, and the other two.
+    public static func uniformTopRadius(_ radius: UICornerRadius, bottomLeftRadius: UICornerRadius? = nil, bottomRightRadius: UICornerRadius? = nil) -> UICornerConfiguration {
+        .corners(topLeftRadius: radius, topRightRadius: radius, bottomLeftRadius: bottomLeftRadius, bottomRightRadius: bottomRightRadius)
+    }
+    public static func uniformBottomRadius(_ radius: UICornerRadius, topLeftRadius: UICornerRadius? = nil, topRightRadius: UICornerRadius? = nil) -> UICornerConfiguration {
+        .corners(topLeftRadius: topLeftRadius, topRightRadius: topRightRadius, bottomLeftRadius: radius, bottomRightRadius: radius)
+    }
+    public static func uniformLeftRadius(_ radius: UICornerRadius, topRightRadius: UICornerRadius? = nil, bottomRightRadius: UICornerRadius? = nil) -> UICornerConfiguration {
+        .corners(topLeftRadius: radius, topRightRadius: topRightRadius, bottomLeftRadius: radius, bottomRightRadius: bottomRightRadius)
+    }
+    public static func uniformRightRadius(_ radius: UICornerRadius, topLeftRadius: UICornerRadius? = nil, bottomLeftRadius: UICornerRadius? = nil) -> UICornerConfiguration {
+        .corners(topLeftRadius: topLeftRadius, topRightRadius: radius, bottomLeftRadius: bottomLeftRadius, bottomRightRadius: radius)
+    }
+    // Apple's radius takes a number too.
+    @_disfavoredOverload public static func uniformCorners(radius: CGFloat) -> UICornerConfiguration { uniformCorners(radius: .fixed(radius)) }
+    public static func uniformEdges(topRadius: CGFloat, bottomRadius: CGFloat) -> UICornerConfiguration { uniformEdges(topRadius: .fixed(topRadius), bottomRadius: .fixed(bottomRadius)) }
+    public static func uniformEdges(leftRadius: CGFloat, rightRadius: CGFloat) -> UICornerConfiguration { uniformEdges(leftRadius: .fixed(leftRadius), rightRadius: .fixed(rightRadius)) }
+}
+
 extension UITabBarController.Sidebar {
     public typealias Delegate = UITabBarControllerSidebarDelegate
     public typealias Animating = UITabBarControllerSidebarAnimating

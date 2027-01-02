@@ -71,10 +71,11 @@ STYLE_FIELDS(GET)
   if (!tabs) { NSMutableArray *a = [NSMutableArray new]; for (int i = 1; i <= 12; i++) [a addObject:[[NSTextTab alloc] initWithTextAlignment:NSTextAlignmentLeft location:28 * i options:@{}]]; tabs = a; }
   return tabs;
 }
-+ (NSWritingDirection)defaultWritingDirectionForLanguage:(NSString *)l {
-  return [NSLocale characterDirectionForLanguage:l ?: NSBundle.mainBundle.preferredLocalizations.firstObject ?: @"en"] == NSLocaleLanguageDirectionRightToLeft ? NSWritingDirectionRightToLeft : NSWritingDirectionLeftToRight;
-}
 + (NSParagraphStyle *)defaultParagraphStyle { return [NSParagraphStyle new]; }
++ (NSWritingDirection)defaultWritingDirectionForLanguage:(NSString *)l {
+  if (!l) return SIMAppIsRightToLeft() ? NSWritingDirectionRightToLeft : NSWritingDirectionLeftToRight;
+  return [NSLocale characterDirectionForLanguage:l] == NSLocaleLanguageDirectionRightToLeft ? NSWritingDirectionRightToLeft : NSWritingDirectionLeftToRight;
+}
 - (instancetype)init { if ((self = [super init])) { _alignment = NSTextAlignmentNatural; _baseWritingDirection = NSWritingDirectionNatural; _tabStops = [NSParagraphStyle simDefaultTabs]; } return self; }
 - (void)simTake:(NSParagraphStyle *)p {
 #define TAKE(t, n, N) _##n = p->_##n;

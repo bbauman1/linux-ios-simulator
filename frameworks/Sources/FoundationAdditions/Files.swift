@@ -22,8 +22,11 @@ extension FileManager {
   /// apps can share it, and otherwise in the app's own home. Any group is allowed, since there are no entitlements here.
   /*@objc(containerURLForSecurityApplicationGroupIdentifier:)*/ open func containerURL(forSecurityApplicationGroupIdentifier group: String) -> URL? {
     guard !group.isEmpty, !group.contains("/"), group != ".." else { return nil }
-    let root = ProcessInfo.processInfo.environment["SIMULATOR_SHARED_CONTAINERS"].map { URL(fileURLWithPath: $0, isDirectory: true) }
-      ?? URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appendingPathComponent("Library/Group Containers", isDirectory: true)
+    let library = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appendingPathComponent("Library", isDirectory: true)
+    // No space in the name, as on iOS: apps read such files with `url.path()`, which would turn it into %20.
+    let root = ProcessInfo.processInfo.environment["SIMULATOR_SHARED_CONTAINERS"].map { URL(fileURLWithPath: $0, isDirectory: true) } ?? library.appendingPathComponent("AppGroup", isDirectory: true)
+    let old = library.appendingPathComponent("Group Containers", isDirectory: true)  // its name until January 2027
+    if fileExists(atPath: old.path), !fileExists(atPath: root.path) { try? moveItem(at: old, to: root) }
     let folder = root.appendingPathComponent(group, isDirectory: true)
     try? createDirectory(at: folder.appendingPathComponent("Library/Caches"), withIntermediateDirectories: true)
     return folder

@@ -93,6 +93,10 @@ extension AVAsynchronousKeyValueLoading {
   public func load<A, B>(_ a: AVAsyncProperty<Self, A>, _ b: AVAsyncProperty<Self, B>, isolation: isolated (any Actor)? = #isolation) async throws -> (A, B) { try await _ready(); return (a.get(self), b.get(self)) }
   public func load<A, B, C>(_ a: AVAsyncProperty<Self, A>, _ b: AVAsyncProperty<Self, B>, _ c: AVAsyncProperty<Self, C>, isolation: isolated (any Actor)? = #isolation) async throws -> (A, B, C) { try await _ready(); return (a.get(self), b.get(self), c.get(self)) }
   public func load<A, B, C, D>(_ a: AVAsyncProperty<Self, A>, _ b: AVAsyncProperty<Self, B>, _ c: AVAsyncProperty<Self, C>, _ d: AVAsyncProperty<Self, D>, isolation: isolated (any Actor)? = #isolation) async throws -> (A, B, C, D) { try await _ready(); return (a.get(self), b.get(self), c.get(self), d.get(self)) }
+  public func load<A, B, C, D, E>(_ a: AVAsyncProperty<Self, A>, _ b: AVAsyncProperty<Self, B>, _ c: AVAsyncProperty<Self, C>, _ d: AVAsyncProperty<Self, D>, _ e: AVAsyncProperty<Self, E>, isolation: isolated (any Actor)? = #isolation) async throws -> (A, B, C, D, E) { try await _ready(); return (a.get(self), b.get(self), c.get(self), d.get(self), e.get(self)) }
+  public func load<A, B, C, D, E, F>(_ a: AVAsyncProperty<Self, A>, _ b: AVAsyncProperty<Self, B>, _ c: AVAsyncProperty<Self, C>, _ d: AVAsyncProperty<Self, D>, _ e: AVAsyncProperty<Self, E>, _ f: AVAsyncProperty<Self, F>, isolation: isolated (any Actor)? = #isolation) async throws -> (A, B, C, D, E, F) { try await _ready(); return (a.get(self), b.get(self), c.get(self), d.get(self), e.get(self), f.get(self)) }
+  public func load<A, B, C, D, E, F, G>(_ a: AVAsyncProperty<Self, A>, _ b: AVAsyncProperty<Self, B>, _ c: AVAsyncProperty<Self, C>, _ d: AVAsyncProperty<Self, D>, _ e: AVAsyncProperty<Self, E>, _ f: AVAsyncProperty<Self, F>, _ g: AVAsyncProperty<Self, G>, isolation: isolated (any Actor)? = #isolation) async throws -> (A, B, C, D, E, F, G) { try await _ready(); return (a.get(self), b.get(self), c.get(self), d.get(self), e.get(self), f.get(self), g.get(self)) }
+  public func load<A, B, C, D, E, F, G, H>(_ a: AVAsyncProperty<Self, A>, _ b: AVAsyncProperty<Self, B>, _ c: AVAsyncProperty<Self, C>, _ d: AVAsyncProperty<Self, D>, _ e: AVAsyncProperty<Self, E>, _ f: AVAsyncProperty<Self, F>, _ g: AVAsyncProperty<Self, G>, _ h: AVAsyncProperty<Self, H>, isolation: isolated (any Actor)? = #isolation) async throws -> (A, B, C, D, E, F, G, H) { try await _ready(); return (a.get(self), b.get(self), c.get(self), d.get(self), e.get(self), f.get(self), g.get(self), h.get(self)) }
 }
 extension AVPartialAsyncProperty where Root: AVAsset {
   public static var duration: AVAsyncProperty<Root, CMTime> { .init { $0.duration } }
@@ -225,6 +229,17 @@ open class AVAssetTrack: NSObject, AVAsynchronousKeyValueLoading, @unchecked Sen
   open var estimatedDataRate: Float { Float(track.bits) }
   open var isPlayable: Bool { true }
   open var isEnabled: Bool { true }
+  open var isDecodable: Bool { isPlayable }
+  open var isSelfContained: Bool { true }
+  /// From the data rate, so close rather than exact
+  open var totalSampleDataLength: Int64 { Int64(track.bits * track.duration / 8) }
+  open var mediaCharacteristics: [AVMediaCharacteristic] { [.visual, .audible, .legible].filter(hasMediaCharacteristic) }
+  /// Which tracks belong together isn't read from the file.
+  open var availableTrackAssociationTypes: [AssociationType] { [] }
+  open func loadAssociatedTracks(ofType type: AssociationType) async throws -> [AVAssetTrack] { [] }
+  open func associatedTracks(ofType type: AssociationType) -> [AVAssetTrack] { [] }
+  public struct AssociationType: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
+    public static let audioFallback = Self(rawValue: "fall"), chapterList = Self(rawValue: "chap"), forcedSubtitlesOnly = Self(rawValue: "forc"), selectionFollower = Self(rawValue: "folw"), timecode = Self(rawValue: "tmcd"), metadataReferent = Self(rawValue: "cdsc") }
   open var languageCode: String? { track.language }
   open var timeRange: CMTimeRange { CMTimeRange(start: .zero, duration: CMTime(seconds: track.duration, preferredTimescale: 600)) }
   /// Turns the stored picture upright, and moves it back to the origin.
@@ -375,7 +390,7 @@ open class AVAssetResourceLoadingRequest: NSObject, @unchecked Sendable {
   open func finishLoading(with error: (any Error)?) { failure = error ?? AVError(.unknown); finishLoading() }
 }
 open class AVAssetResourceLoadingContentInformationRequest: NSObject, @unchecked Sendable {
-  open var contentType: String?, contentLength: Int64 = 0, isByteRangeAccessSupported = false, renewalDate: Date?
+  open var contentType: String?, contentLength: Int64 = 0, isByteRangeAccessSupported = false, isEntireLengthAvailableOnDemand = false, renewalDate: Date?
   open var allowedContentTypes: [String]? { nil }
 }
 open class AVAssetResourceLoadingDataRequest: NSObject, @unchecked Sendable {

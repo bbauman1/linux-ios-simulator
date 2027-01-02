@@ -424,7 +424,7 @@ sunglasses sunglasses f
 ear ear f
 nose soft:nose_side f
 mouth own:lips f
-brain brain
+brain brain f
 brain.head.profile head-circuit f
 hand.raised hand-palm f s
 hand.thumbsup thumbs-up f
@@ -1606,3 +1606,40 @@ progress.indicator own:spinner
 train.side.rear.car own:train_side|flipx f
 box.truck.badge.clock truck|round=22|badge=clock f
 tv.inset.filled own:screen_filled
+
+# --- found in open source SwiftUI apps, 2027-01-02
+arrow.down.and.line.horizontal.and.arrow.up arrows-in-line-vertical
+arrow.up.and.line.horizontal.and.arrow.down arrows-out-line-vertical
+arrow.left.and.line.vertical.and.arrow.right arrows-out-line-horizontal
+arrow.up.and.down.text.horizontal arrows-vertical|at=52,128,200|with=text-align-left@172,128,148
+arrow.down.document soft:doc|with=arrow-down@128,150,84 f
+checkmark.diamond diamond|with=check@128,128,96 f
+chevron.left.chevron.right soft:chevron|flipx|at=70,128,160|with=soft:chevron@186,128,160
+circle.dashed.inset.fill circle-dashed|with=circle!@128,128,150
+circle.dotted.and.circle own:circle_dotted|at=92,128,184|over=circle@168,128,184
+desktopcomputer.and.arrow.down soft:desktop_download
+doc.text.viewfinder own:corners|with=soft:doc_text@128,128,112
+dock.arrow.down.rectangle soft:screen_dock|with=arrow-down@128,108,84
+figure.kickboxing own:figure_kicking
+figure.run.treadmill person-simple-run|at=112,104,200|with=own:treadmill
+figure.stand.dress own:figure_dress
+gearshape.arrow.trianglehead.2.clockwise.rotate.90 arrows-clockwise|with=gear!@128,128,92
+inset.filled.leadinghalf.rectangle soft:part_left
+ipad.gen1 soft:tablet_button
+ipad.gen2 soft:tablet
+macbook.and.ipad soft:laptop|at=108,120,216|over=soft:tablet@208,148,128
+macbook.gen1 soft:laptop
+macbook.gen2 soft:laptop
+macmini.gen2 soft:small_computer f
+macmini.gen3 soft:small_computer f
+mic.badge.xmark microphone|badge=xmark
+moonphase.new.moon own:moon_new
+moonphase.first.quarter own:moon_half
+moonphase.last.quarter own:moon_half|flipx
+moonphase.waning.crescent own:moon_crescent|flipx
+moonphase.waning.gibbous own:moon_gibbous|flipx
+pause.rectangle soft:rectangle|with=own:pause!@128,128,100 f
+rectangle.portrait.center.inset.filled soft:portrait_center
+sparkles.square.filled.on.square soft:square|at=98,98,150|over=-soft:square!^with=sparkle!@128,128,150@158,158,160
+square.grid.4x3.fill own:cells_4x3!
+square.stack.3d.up.trianglebadge.exclamationmark stack|at=116,112,212|front=-own:warning_badge!@196,192,104 f

@@ -1570,3 +1570,29 @@ def sport(name):
 
 
 globals().update({f"sport_{name}": sport(name) for name in SPORTS})
+
+
+def figure_kicking(w, solid):
+    """One leg stretched out high, the fists in front of the chest."""
+    limbs = [polyline((92, 92), (80, 152)), polyline((80, 152), (88, 192), (72, 234)), polyline((80, 152), (148, 136), (222, 76)),
+             polyline((92, 94), (128, 116), (142, 76)), polyline((92, 94), (52, 116), (64, 78))]
+    return union(disc(96, 42, 22), *(stroke(limb, w * 1.4) for limb in limbs))
+
+
+def figure_dress(w, solid):
+    dress = polyline((120, 84), (136, 84), (172, 172), (84, 172), closed=True)
+    limbs = [polyline((112, 92), (78, 146)), polyline((144, 92), (178, 146)), polyline((112, 176), (112, 232)), polyline((144, 176), (144, 232))]
+    return union(disc(128, 36, 22), dress, stroke(dress, 12), *(stroke(limb, w * 1.2) for limb in limbs))
+
+
+def treadmill(w, solid):
+    """What a runner stands on: a belt and a post with a handle."""
+    return union(stroke(polyline((24, 236), (212, 236)), w), stroke(polyline((212, 236), (232, 116), (200, 116)), w))
+
+
+def moon_half(w, solid):
+    return moon_phase(w, 0.5)
+
+
+def moon_new(w, solid):
+    return ring(128, 128, 104, w, False)

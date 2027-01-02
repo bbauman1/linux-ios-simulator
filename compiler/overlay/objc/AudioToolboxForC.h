@@ -95,11 +95,6 @@ typedef struct AudioComponentDescription { OSType componentType, componentSubTyp
 typedef CF_OPTIONS(UInt32, AudioComponentFlags) { kAudioComponentFlag_Unsearchable = 1, kAudioComponentFlag_SandboxSafe = 2, kAudioComponentFlag_IsV3AudioUnit = 4,
   kAudioComponentFlag_RequiresAsyncInstantiation = 8, kAudioComponentFlag_CanLoadInProcess = 16 };
 typedef CF_OPTIONS(UInt32, AudioComponentInstantiationOptions) { kAudioComponentInstantiation_LoadOutOfProcess = 1, kAudioComponentInstantiation_LoadInProcess = 2 };
-typedef CF_OPTIONS(UInt32, AudioUnitRenderActionFlags) {
-  kAudioUnitRenderAction_PreRender = 1 << 2, kAudioUnitRenderAction_PostRender = 1 << 3, kAudioUnitRenderAction_OutputIsSilence = 1 << 4,
-  kAudioOfflineUnitRenderAction_Preflight = 1 << 5, kAudioOfflineUnitRenderAction_Render = 1 << 6, kAudioOfflineUnitRenderAction_Complete = 1 << 7,
-  kAudioUnitRenderAction_PostRenderError = 1 << 8, kAudioUnitRenderAction_DoNotCheckRenderArgs = 1 << 9
-};
 typedef OSStatus (*AURenderCallback)(void *refCon, AudioUnitRenderActionFlags *flags, const AudioTimeStamp *time, UInt32 bus, UInt32 frames, AudioBufferList *_Nullable data);
 typedef void (*AudioUnitPropertyListenerProc)(void *refCon, AudioUnit unit, AudioUnitPropertyID property, AudioUnitScope scope, AudioUnitElement element);
 typedef struct AURenderCallbackStruct { AURenderCallback _Nullable inputProc; void *_Nullable inputProcRefCon; } AURenderCallbackStruct;

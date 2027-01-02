@@ -42,6 +42,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
 @implementation UIScrollView {
   SIMAxis _axis[2];
   BOOL _animating;  // setContentOffset:animated:
+  CGSize _placedSize;  // the size that the offset was last checked for
   double _animStart; CGPoint _animFrom, _animTo;
   CGPoint _dragStart;
   int _lock;  // 1: horizontal only, 2: vertical only
@@ -57,6 +58,9 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   BOOL _own;         // the next setContentOffset: comes from a finger, momentum or an animation
   UIEdgeInsets _appliedInset;  // the inset the offset was last fitted to
 }
+// Who hears of the scrolling. The scroll view of a page view controller adds its owner to the delegate that an app may set.
+- (id)simDelegate { return _delegate; }
+- (CGSize)visibleSize { return self.bounds.size; }
 - (UIScrollEdgeEffect *)topEdgeEffect { return [self simEdge:0]; }
 - (UIScrollEdgeEffect *)leftEdgeEffect { return [self simEdge:1]; }
 - (UIScrollEdgeEffect *)bottomEdgeEffect { return [self simEdge:2]; }
@@ -184,15 +188,24 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
 }
 - (void)setFrame:(CGRect)f {
   [super setFrame:f];
-  if (_panGestureRecognizer) { [self simInsetsMayHaveChanged]; [self simPlaceBars]; }
+  if (_panGestureRecognizer) { [self simInsetsMayHaveChanged]; [self simSizeMayHaveChanged]; [self simPlaceBars]; }
+}
+// An offset that the new size doesn't allow goes to the nearest one it does, such as "the end" worked out while the view had no height yet.
+- (void)simSizeMayHaveChanged {
+  CGSize size = self.bounds.size;
+  if (CGSizeEqualToSize(size, _placedSize)) return;
+  _placedSize = size;
+  if (size.width <= 0 || size.height <= 0 || _contentSize.width <= 0 || _contentSize.height <= 0) return;
+  if (self.dragging || self.decelerating || _animating) return;
+  CGPoint o = self.contentOffset, lo = self.simMin, hi = self.simMax;
+  [self simMoveTo:CGPointMake(MAX(lo.x, MIN(hi.x, o.x)), MAX(lo.y, MIN(hi.y, o.y)))];
 }
 - (void)layoutSubviews {
   [super layoutSubviews];
   [_simRefresh simFollow];
   [self simInsetsMayHaveChanged];  // Auto Layout moves the view without setFrame:
+  [self simSizeMayHaveChanged];
 }
-// Who hears of the scrolling. The scroll view of a page view controller adds its owner to the delegate that an app may set.
-- (id<UIScrollViewDelegate>)simDelegate { return self.delegate; }
 - (CGPoint)simMin { UIEdgeInsets i = self.adjustedContentInset; return CGPointMake(-i.left, -i.top - _simTopSlack); }
 - (CGPoint)simMax {
   UIEdgeInsets i = self.adjustedContentInset;

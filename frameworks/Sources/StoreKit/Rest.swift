@@ -649,6 +649,8 @@ public struct SKANError: CustomNSError, Hashable, Sendable {
   public static var unsupported: SKANError.Code { .unsupported }
 }
 extension SKANError { public enum Code: Int, Sendable {
+  /// `catch SKANError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? SKANError)?.code == code }
   case adNetworkIdMissing = 2
   case impressionMissingRequiredValue = 0
   case impressionNotFound = 4

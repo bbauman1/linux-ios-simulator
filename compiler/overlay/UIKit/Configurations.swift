@@ -74,6 +74,28 @@ public struct _UIButtonConfigurationValue: _ObjectValue {
   public static func clearGlass() -> Self { Self(_ObjectiveCType.clearGlass()) }
   public static func prominentClearGlass() -> Self { Self(_ObjectiveCType.prominentClearGlass()) }
 
+  // Written out, because a key path isn't looked up where an extension of an app leaves out "self."
+  public var background: UIBackgroundConfiguration { get { _object.background } set { _own().background = newValue } }
+  public var cornerStyle: CornerStyle { get { _object.cornerStyle } set { _own().cornerStyle = newValue } }
+  public var buttonSize: Size { get { _object.buttonSize } set { _own().buttonSize = newValue } }
+  public var baseForegroundColor: UIColor? { get { _object.baseForegroundColor } set { _own().baseForegroundColor = newValue } }
+  public var baseBackgroundColor: UIColor? { get { _object.baseBackgroundColor } set { _own().baseBackgroundColor = newValue } }
+  public var image: UIImage? { get { _object.image } set { _own().image = newValue } }
+  public var preferredSymbolConfigurationForImage: UIImage.SymbolConfiguration? { get { _object.preferredSymbolConfigurationForImage } set { _own().preferredSymbolConfigurationForImage = newValue } }
+  public var showsActivityIndicator: Bool { get { _object.showsActivityIndicator } set { _own().showsActivityIndicator = newValue } }
+  public var title: String? { get { _object.title } set { _own().title = newValue } }
+  public var subtitle: String? { get { _object.subtitle } set { _own().subtitle = newValue } }
+  public var contentInsets: NSDirectionalEdgeInsets { get { _object.contentInsets } set { _own().contentInsets = newValue } }
+  public var imagePlacement: NSDirectionalRectEdge { get { _object.imagePlacement } set { _own().imagePlacement = newValue } }
+  public var imagePadding: CGFloat { get { _object.imagePadding } set { _own().imagePadding = newValue } }
+  public var titlePadding: CGFloat { get { _object.titlePadding } set { _own().titlePadding = newValue } }
+  public var titleAlignment: TitleAlignment { get { _object.titleAlignment } set { _own().titleAlignment = newValue } }
+  public var titleLineBreakMode: NSLineBreakMode { get { _object.titleLineBreakMode } set { _own().titleLineBreakMode = newValue } }
+  public var subtitleLineBreakMode: NSLineBreakMode { get { _object.subtitleLineBreakMode } set { _own().subtitleLineBreakMode = newValue } }
+  public var automaticallyUpdateForSelection: Bool { get { _object.automaticallyUpdateForSelection } set { _own().automaticallyUpdateForSelection = newValue } }
+  public var indicator: Indicator { get { _object.indicator } set { _own().indicator = newValue } }
+  /// The look for the state of a button. Ours takes the state into account while drawing.
+  public func updated(for button: UIButton) -> Self { self }
   public mutating func setDefaultContentInsets() { _own().setDefaultContentInsets() }
   public var attributedTitle: AttributedString? {
     get { _object.attributedTitle.map { AttributedString($0) } } set { _own().attributedTitle = newValue.map { NSAttributedString($0) } }
@@ -138,6 +160,26 @@ public struct UIBackgroundConfiguration: _ObjectValue {
   public static func listFooter() -> Self { Self(_ObjectiveCType.listFooter()) }
   public static func listPlainHeaderFooter() -> Self { Self(_ObjectiveCType.listPlainHeaderFooter()) }
   public static func listGroupedHeaderFooter() -> Self { Self(_ObjectiveCType.listGroupedHeaderFooter()) }
+  // Written out, because a key path isn't looked up where an extension of an app leaves out "self."
+  public var customView: UIView? { get { _object.customView } set { _own().customView = newValue } }
+  public var image: UIImage? { get { _object.image } set { _own().image = newValue } }
+  public var imageContentMode: UIView.ContentMode { get { _object.imageContentMode } set { _own().imageContentMode = newValue } }
+  public var cornerRadius: CGFloat { get { _object.cornerRadius } set { _own().cornerRadius = newValue } }
+  public var backgroundInsets: NSDirectionalEdgeInsets { get { _object.backgroundInsets } set { _own().backgroundInsets = newValue } }
+  public var edgesAddingLayoutMarginsToBackgroundInsets: NSDirectionalRectEdge { get { _object.edgesAddingLayoutMarginsToBackgroundInsets } set { _own().edgesAddingLayoutMarginsToBackgroundInsets = newValue } }
+  public var backgroundColor: UIColor? { get { _object.backgroundColor } set { _own().backgroundColor = newValue } }
+  public var strokeColor: UIColor? { get { _object.strokeColor } set { _own().strokeColor = newValue } }
+  public var strokeWidth: CGFloat { get { _object.strokeWidth } set { _own().strokeWidth = newValue } }
+  public var strokeOutset: CGFloat { get { _object.strokeOutset } set { _own().strokeOutset = newValue } }
+  public var visualEffect: UIVisualEffect? { get { _object.visualEffect } set { _own().visualEffect = newValue } }
+  /// None is seen until it has an opacity.
+  public var shadowProperties: UIListContentConfiguration.Part<UIShadowProperties> {
+    get { .init(object: _object.shadowProperties) }
+    set {
+      let from = newValue.object, to = _own().shadowProperties
+      to.color = from.color; to.opacity = from.opacity; to.radius = from.radius; to.offset = from.offset; to.path = from.path
+    }
+  }
   public func resolvedBackgroundColor(for tintColor: UIColor) -> UIColor { _object.resolvedBackgroundColor(for: tintColor) }
   public func resolvedStrokeColor(for tintColor: UIColor) -> UIColor { _object.resolvedStrokeColor(for: tintColor) }
   public func updated(for state: any UIConfigurationState) -> Self {
@@ -200,7 +242,9 @@ public struct UIListContentConfiguration: _ObjectValue, UIContentConfiguration {
   public typealias TextProperties = Part<_UIListContentTextProperties>
   public typealias ImageProperties = Part<_UIListContentImageProperties>
   private static func copy(_ from: _UIListContentTextProperties, to: _UIListContentTextProperties) {
-    to.font = from.font; to.color = from.color; to.numberOfLines = from.numberOfLines; to.alignment = from.alignment; to.lineBreakMode = from.lineBreakMode
+    to.font = from.font; to.color = from.color; to.numberOfLines = from.numberOfLines; to.alignment = from.alignment; to.lineBreakMode = from.lineBreakMode; to.transform = from.transform
+    to.adjustsFontSizeToFitWidth = from.adjustsFontSizeToFitWidth; to.adjustsFontForContentSizeCategory = from.adjustsFontForContentSizeCategory
+    to.allowsDefaultTighteningForTruncation = from.allowsDefaultTighteningForTruncation; to.minimumScaleFactor = from.minimumScaleFactor
   }
   public var textProperties: TextProperties { get { Part(object: _object.textProperties) } set { Self.copy(newValue.object, to: _own().textProperties) } }
   public var secondaryTextProperties: TextProperties {
