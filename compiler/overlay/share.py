@@ -15,6 +15,7 @@ def split(text, seps, keep=False):
         c = text[i]
         if text.startswith('//', i): i = text.find('\n', i); i = len(text) if i < 0 else i; continue
         if text.startswith('/*', i): i = text.index('*/', i) + 2; continue
+        if text.startswith('#"', i): i = text.index('"#', i + 2) + 2; continue  # its quotes and brackets count for nothing
         if c == '"':
             if text.startswith('"""', i): i = text.index('"""', i + 3) + 3; continue
             i += 1
@@ -39,7 +40,10 @@ def close(text, i):
     while True:
         if text.startswith('//', i): i = text.index('\n', i); continue
         c = text[i]
+        if text.startswith('#"', i): i = text.index('"#', i + 2) + 2; continue  # its quotes and brackets count for nothing
+        if text.startswith('/*', i): i = text.index('*/', i) + 2; continue
         if c == '"':
+            if text.startswith('"""', i): i = text.index('"""', i + 3) + 3; continue
             i += 1
             while text[i] != '"':
                 if text.startswith('\\(', i): i = close(text, i + 1) + 1; continue
