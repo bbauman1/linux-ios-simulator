@@ -20,11 +20,12 @@ cat > "$sim/toolchain.json" <<JSON
   "implicitImports": ["FoundationNetworking", "FoundationXML", "CoreFoundation", "CoreGraphics", "os_lock", "FoundationAdditions", "_CombineNames", "Security"],
   "foundationSources": ["$sim/modules/uikit/shadow/FoundationShadow.swift"],
   "headerSearchPaths": ["$headers", "$sim/modules/uikit", "$sim/modules/uikit/darwin/headers"],
-  "linuxPackages": ["grdb.swift", "opencombine", "swift-atomics", "swift-log", "swift-nio", "swift-nio-extras", "swift-nio-http2", "swift-nio-ssl", "swift-numerics", "swift-system", "xctest-dynamic-overlay", "zipfoundation"],
+  "linuxPackages": ["async-http-client", "async-kit", "console-kit", "grdb.swift", "multipart-kit", "opencombine", "routing-kit", "swift-atomics", "swift-log", "swift-nio", "swift-nio-extras", "swift-nio-http2", "swift-nio-ssl", "swift-nio-transport-services", "swift-numerics", "swift-system", "vapor", "websocket-kit", "xctest-dynamic-overlay", "zipfoundation"],
   "linuxPackageModulePaths": { "grdb.swift": ["$sim/modules/combine"] },
   "pluralStrings": false,
   "objcToolchain": "$sim/objc/toolchain.json",
   "fetchObjcToolchain": ["$(dirname "$sim")/scripts/get-objc-compiler.sh", "$sim"],
+  "bazelReader": ["python3", "-I", "$(dirname "$sim")/scripts/read-bazel.py"],
   "xcodeGen": ["$(dirname "$sim")/scripts/get-xcodegen.sh", "$sim"],
   "runtimeLibraryPaths": ["$sim/foundation", "$sim/render/lib", "$sim/symbols/lib", "$sim/swift/usr/lib/swift/linux", "$sim/gnustep/lib"],
   "modulePathsWhenImported": {

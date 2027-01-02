@@ -703,7 +703,7 @@ def split_all(ts):
 
 
 def opened(text):
-    """Takes away the namespaces that hold shaders or function constants, whose places are found by name.
+    """Takes away the namespaces that hold shaders, what they pass on, or function constants, whose places are found by name.
     Returns the text and the full names, which an app still asks for: normalBlend is metalpetal::normalBlend."""
     ts, blocks, stack, i = tokens(text), [], [], 0
     while i < len(ts):
@@ -720,6 +720,13 @@ def opened(text):
                 continue
         while stack and i >= stack[-1]["close"]:
             stack.pop()
+        if t == "struct" and stack:  # one that stages pass on: [[position]], [[color(0)]]
+            body = next((k for k in range(i, len(ts)) if ts[k] in ("{", ";", "(")), None)
+            if body and ts[body] == "{":
+                end = closing(ts, body)
+                name = ts[solid(ts, i + 1 if solid(ts, i + 1) != body else end + 1)]
+                if "[[" in ts[body:end] and not any(ts[k] in ("struct", "}") and ts[min(solid(ts, k + 1), len(ts) - 1)] == name for k in range(len(ts)) if k not in (i, end)):
+                    stack[-1]["holds"] = True
         if t in ("{", "("):
             i = closing(ts, i)
         elif t == "[[" and stack:
@@ -1315,7 +1322,11 @@ class Library:
 
     def prepare(self, words=None):
         """Function constants get their values. `words`: only those that are among them."""
-        return ("".join(f"  tm_has_{n} = a->constants[{i}]; if (tm_has_{n}) {n} = *(const {k} *)a->constants[{i}];\n" for i, k, n in self.constants if words is None or n in words)
+        if len(self.constants) > 64:
+            raise Problem("more than 64 function constants in one file")
+        large = " || ".join(f"({i}) >= TMConstants" for i, _, _ in self.constants)  # tm_constant_slot in tapsim_shader.h
+        slots = [(f"({large}) ? {place} : ({i})", k, n) for place, (i, k, n) in enumerate(self.constants)]
+        return ("".join(f"  tm_has_{n} = a->constants[{i}]; if (tm_has_{n}) {n} = *(const {k} *)a->constants[{i}];\n" for i, k, n in slots if words is None or n in words)
                 + "".join(f"  {n} = {v};\n" for _, n, v in self.computed if words is None or n in words))
 
     def vertex(self, name, result, parameters, _):
@@ -2428,7 +2439,125 @@ def preprocess(path, args):
         whole = pre.stdout
     # ::Name means the file's own names, which stand in a namespace here.
     whole = re.sub(r"(?<![\w>:\]\)])::(?=[A-Za-z_])", "", whole)
-    return re.sub(r"\bmetal\s*::\s*(?=(?:packed_)?(?:float|half|int|uint|short|ushort|char|uchar|long|ulong|bool)(?:[234](?:x[234])?)?\b)", "", whole)
+    return core_image(re.sub(r"\bmetal\s*::\s*(?=(?:packed_)?(?:float|half|int|uint|short|ushort|char|uchar|long|ulong|bool)(?:[234](?:x[234])?)?\b)", "", whole))
+
+
+CI_NAMES = {"sampler": "tm_ci_sampler", "sampler_h": "tm_ci_sampler", "destination": "tm_ci_destination", "sample_t": "tm_ci_sample", "sample_h": "tm_ci_sample_h"}
+CI_CALLS = {n: f"tm_ci_{n}" for n in ("premultiply", "unpremultiply", "srgb_to_linear", "linear_to_srgb", "sincos", "cossin", "compare")}
+CI_CALLS.update(cos_="cos", sin_="sin", tan_="tan", cossin_="tm_ci_cossin", sincos_="tm_ci_sincos")
+
+
+def core_image(text):
+    """Core Image's kernels: `extern "C"` or stitchable functions after <CoreImage/CoreImage.h>. Each gets a `kernel` function that calls
+    it for every pixel. What it takes stands in that one's name, tapsim_ci_<letters>__<name>, for the CoreImage module: first c for
+    a color or w for a place; then s sampler, c color of the pixel, d destination, 1 to 4 that many floats, i or u and a number, b data."""
+    top, mark, rest = text.partition("struct tm_ci_end;")
+    if not mark:
+        return text
+    ts, regions, i = tokens(rest), [], 0
+    after = lambda k: solid(ts, k + 1)
+
+    def clear(*spans):
+        for a, b in spans:
+            ts[a:b + 1] = [t if t.startswith("#") or "\n" in t else " " for t in ts[a:b + 1]]
+    while i < len(ts):
+        t = ts[i]
+        if t == "extern" and after(i) < len(ts) and ts[after(i)] == '"C"':
+            k = after(after(i))
+            if ts[k] == "{":
+                ts[closing(ts, k)], ts[k] = "/*tm_c_end*/", "/*tm_c*/"
+            else:
+                ts[k] = "/*tm_c_one*/" + ts[k]
+            clear((i, after(i)))
+        elif t == "namespace" and ts[after(i)] == "coreimage":
+            before, k = solid(ts, i - 1, -1), after(after(i))
+            if before >= 0 and ts[before] == "using":
+                regions.append((k, len(ts)))
+                clear((before, k))
+            elif ts[k] == "{":
+                end = closing(ts, k)
+                regions.append((k, end))
+                clear((i, k), (end, end))
+        elif t == "coreimage" and ts[after(i)] == "::":
+            k = after(after(i))
+            ts[k] = {**CI_NAMES, **CI_CALLS}.get(ts[k], ts[k])
+            clear((i, after(i)))
+        i += 1
+    for a, b in regions:
+        for i in range(a, b):
+            if (ts[i] in CI_NAMES or ts[i] in CI_CALLS and ts[after(i)] == "(") and ts[solid(ts, i - 1, -1)] not in (".", "->", "::"):
+                ts[i] = {**CI_NAMES, **CI_CALLS}[ts[i]]
+    ts, made, outside, start, i = tokens("".join(ts)), [], False, 0, 0
+    while i < len(ts):
+        t = ts[i]
+        if t == "/*tm_c*/":
+            outside = True
+        elif t == "/*tm_c_end*/":
+            outside = False
+        elif t == "(":
+            end = closing(ts, i)
+            body, name = solid(ts, end + 1), solid(ts, i - 1, -1)
+            if body < len(ts) and ts[body] == "{":
+                notes, words = attributes(ts[start:name])
+                stitched = "stitchable" in notes
+                parameters = [parameter(p) for p in split(ts[i + 1:end])]
+                if (outside or "/*tm_c_one*/" in ts[start:name]) and not {"static", "inline", "kernel", "vertex", "fragment"} & set(words) or stitched and any(w.startswith("tm_ci_") for p in parameters for w in p):
+                    one = ci_kernel(ts[name], words, parameters)
+                    made += [one] if one else []
+                    for k in range(start, name):
+                        if ts[k] == "[[" and "stitchable" in ts[k:closing(ts, k)]:
+                            clear((k, closing(ts, k)))
+            i = end
+        elif t == "{":
+            i = closing(ts, i)
+        if ts[i] in (";", "}"):
+            start = i + 1
+        i += 1
+    rest = re.sub(r"\btm_ci_sample(_h)?\b", lambda m: "half4" if m[1] else "float4", "".join(ts))
+    return top + rest + "\n" + "\n".join(made) + "\n"
+
+
+def ci_kernel(name, result, parameters):
+    """The `kernel` function that calls a kernel of Core Image, or None for one that can't be called so"""
+    result = [w for w in result if w not in ("const", "METAL_FUNC")]
+    if result not in (["float4"], ["half4"], ["float2"], ["tm_ci_sample"], ["tm_ci_sample_h"]):
+        return None
+    letters, takes, given, pictures, values = "w" if result == ["float2"] else "c", [], [], 0, 0
+    for p in parameters:
+        kind = [w for w in p[:-1] if w not in ("const", "&", "thread")]
+        known = re.fullmatch(r"(float|half|int|short|uint|ushort|bool)([234]?)", kind[0]) if len(kind) == 1 else None
+        if len(kind) == 1 and kind[0].startswith("tm_ci_sample"):
+            held = f"device const float4 *p{pictures} [[buffer({5 + pictures})]]"
+            takes.append(held)
+            if kind[0] == "tm_ci_sampler":
+                letters += "s"
+                given.append(f"tm_ci_sampler{{p{pictures}, held[{pictures}], whole[{pictures}], d, float(held[{pictures + 16}].x)}}")
+            else:
+                letters += "c"
+                given.append(f"{'half4' if kind[0].endswith('_h') else 'float4'}(tm_ci_read(p{pictures}, held[{pictures}], x, y))")
+            pictures += 1
+        elif kind == ["tm_ci_destination"]:
+            letters += "d"
+            given.append("tm_ci_destination{d}")
+        elif known:
+            n = int(known[2] or 1)
+            letters += ("" if known[1] in ("float", "half") else "u" if known[1].startswith("u") else "i") + str(n)
+            given.append(f"{kind[0]}(v[{values}]{'.xyzw'[:n + 1] if n < 4 else ''})")
+            values += 1
+        elif kind[0] in ("constant", "device") and len(kind) >= 2:
+            letters += "b"
+            takes.append(f"{' '.join(w for w in kind if w != '*')} *p{pictures} [[buffer({5 + pictures})]]")
+            given.append(f"p{pictures}" if "*" in kind else f"*p{pictures}")
+            pictures += 1
+        else:
+            return None
+    if pictures > 16:
+        return None
+    call = f"{name}({', '.join(given)})"
+    return (f"kernel void tapsim_ci_{letters}__{name}(device float4 *o [[buffer(0)]], constant int4 &area [[buffer(1)]], constant float4 *v [[buffer(2)]], "
+            f"constant int4 *held [[buffer(3)]], constant float4 *whole [[buffer(4)]], {''.join(t + ', ' for t in takes)}uint2 at [[thread_position_in_grid]]) {{\n"
+            f"  int x = int(at.x) + area.x, y = int(at.y) + area.y;\n  float2 d = float2(float(x) + 0.5, float(y) + 0.5);\n"
+            f"  o[at.y * area.z + at.x] = {f'float4({call}, 0.0, 1.0)' if letters[0] == 'w' else f'float4({call})'};\n}}")
 
 
 def fitting(text):
@@ -2571,9 +2700,11 @@ def main():
     p.add_argument("-o", default="default.metallib")
     p.add_argument("-I", action="append", default=[])
     p.add_argument("-D", action="append", default=[])
+    p.add_argument("-fcikernel", action="store_true", help="for Core Image: defines __METAL_CIKERNEL__. Its kernels work without this, too")
     p.add_argument("--keep", help="also write the C++ here, for debugging")
     p.add_argument("--verbose", action="store_true", help="say which of SwiftUI's effects run one pixel at a time, and why")
     args = p.parse_args()
+    args.D += ["__METAL_CIKERNEL__=1"] if args.fcikernel else []
     with tempfile.TemporaryDirectory() as folder:
         objects, eights = [], []
         texts = {path: preprocess(path, args) for path in args.files}

@@ -1,5 +1,6 @@
 // Compressed textures are unpacked when an app fills them. BC and ETC use Sergii Kudlai's bcdec and etcdec (third_party/).
 // ASTC is written after the Khronos Data Format Specification, section "ASTC Compressed Texture Image Formats".
+// PVRTC is written after the same specification, section "PVRTC Compressed Texture Image Formats".
 #include "MetalBlocks.h"
 #include <algorithm>
 #include <cstring>
@@ -252,7 +253,79 @@ int tm_block_format(uint32_t f, uint32_t *w, uint32_t *h, uint32_t *bytes, uint3
     case 174: case 176: *to = RG32Float; return 1;
     case 178: case 179: *to = f & 1 ? RGBA8sRGB : RGBA8; return 1;
     case 180: case 181: case 182: case 183: *bytes = 8; *to = f & 1 ? RGBA8sRGB : RGBA8; return 1;  // ETC2
+    case 160: case 161: case 164: case 165: *w = 8; *bytes = 8; *to = f & 1 ? RGBA8sRGB : RGBA8; return 1;  // PVRTC, 2 bits
+    case 162: case 163: case 166: case 167: *bytes = 8; *to = f & 1 ? RGBA8sRGB : RGBA8; return 1;           // and 4
     default: return 0;
+  }
+}
+
+// PVRTC: two small pictures, A and B, one pixel of each per word, drawn large and mixed by a weight per pixel
+namespace {
+struct Words {
+  const uint8_t *data; int across, down, wide;  // in words; pixels of a word
+  uint64_t at(int x, int y) const {
+    x &= across - 1; y &= down - 1;
+    // The bits of x and y in turns, y first; what is left of the longer one goes on top.
+    const int least = std::min(std::max(across, 2), std::max(down, 2)); uint32_t place = 0; int shift = 0;
+    for (int bit = 1; bit < least; bit <<= 1, shift++) place |= uint32_t((y & bit) | (x & bit) << 1) << shift;
+    place |= uint32_t((x | y) >> shift) << (shift * 2);
+    uint64_t v = 0; for (int i = 7; i >= 0; i--) v = v << 8 | data[size_t(place) * 8 + i];
+    return v;
+  }
+  /// Red, green and blue with 5 bits, alpha with 4
+  static void color(uint64_t word, bool b, int c[4]) {
+    const uint32_t v = b ? uint32_t(word >> 48) : uint32_t(word >> 32) & 0xFFFE;
+    if (v & 0x8000) { c[0] = v >> 10 & 31; c[1] = v >> 5 & 31; c[2] = v & 31; if (!b) c[2] |= c[2] >> 4; c[3] = 15; return; }
+    const int r = v >> 8 & 15, g = v >> 4 & 15, l = v & 15;
+    c[0] = r << 1 | r >> 3; c[1] = g << 1 | g >> 3; c[2] = b ? l << 1 | l >> 3 : (l >> 1) << 2 | l >> 2; c[3] = (v >> 12 & 7) << 1;
+  }
+  /// The weight of B, out of 8, for a pixel that has one of its own in an 8 x 4 word
+  int own(int x, int y) const {
+    x &= across * 8 - 1; y &= down * 4 - 1;
+    const uint64_t word = at(x >> 3, y >> 2); const uint32_t m = uint32_t(word); x &= 7; y &= 3;
+    if (!(word >> 32 & 1)) return m >> (y * 8 + x) & 1 ? 8 : 0;
+    const int bit = y * 8 + (x >> 1) * 2;
+    if (bit == 0 || (bit == 20 && (m & 1))) return m >> (bit + 1) & 1 ? 8 : 0;  // their lower bits are flags
+    static const int weights[4] = {0, 3, 5, 8};
+    return weights[m >> bit & 3];
+  }
+  int weight(int x, int y, bool &clear) const {
+    const uint64_t word = at(x / wide, y >> 2); const uint32_t m = uint32_t(word); const bool mode = word >> 32 & 1;
+    if (wide == 4) {
+      static const int weights[2][4] = {{0, 3, 5, 8}, {0, 4, 4, 8}}; const int v = m >> ((y & 3) * 8 + (x & 3) * 2) & 3;
+      clear = mode && v == 2; return weights[mode][v];
+    }
+    if (!mode || !((x ^ y) & 1)) return own(x, y);
+    if (!(m & 1)) return (own(x - 1, y) + own(x + 1, y) + own(x, y - 1) + own(x, y + 1) + 2) >> 2;
+    return m >> 20 & 1 ? (own(x, y - 1) + own(x, y + 1) + 1) >> 1 : (own(x - 1, y) + own(x + 1, y) + 1) >> 1;
+  }
+};
+}  // namespace
+void tm_unpack_pvrtc(uint32_t f, const uint8_t *in, int width, int height, int first, int last, uint8_t *out, size_t stride) {
+  const int wide = (f & ~1u) == 160 || (f & ~1u) == 164 ? 8 : 4; const bool opaque = f < 164;
+  const Words words = {in, std::max(1, width / wide), std::max(1, height / 4), wide};
+  for (int y = first; y < last; y++) {
+    const int fromTop = y + 2, row = (fromTop >> 2) - 1, down = fromTop & 3;
+    int c[2][2][2][4], have = -2;  // A or B, upper or lower, left or right
+    for (int x = 0; x < width; x++) {
+      const int fromLeft = x + wide / 2, column = fromLeft / wide - 1, right = fromLeft % wide;
+      if (column != have) {
+        for (int i = 0; i < 4; i++) { const uint64_t w = words.at(column + (i & 1), row + (i >> 1)); for (int b = 0; b < 2; b++) Words::color(w, b, c[b][i >> 1][i & 1]); }
+        have = column;
+      }
+      bool clear = false; const int weight = words.weight(x, y, clear); uint8_t *p = out + y * stride + x * 4;
+      for (int k = 0; k < 4; k++) {
+        int two[2];
+        for (int b = 0; b < 2; b++) {
+          int v = (c[b][0][0][k] * (wide - right) + c[b][0][1][k] * right) * (4 - down) + (c[b][1][0][k] * (wide - right) + c[b][1][1][k] * right) * down;
+          if (wide == 4) v *= 2;  // now with 5 bits behind the point for both kinds
+          two[b] = k < 3 ? (v >> 2) + (v >> 7) : (v >> 1) + (v >> 5);
+        }
+        p[k] = uint8_t((two[0] * (8 - weight) + two[1] * weight) >> 3);
+      }
+      if (clear) p[3] = 0;
+      if (opaque) p[3] = 255;
+    }
   }
 }
 void tm_unpack_block(uint32_t f, const uint8_t *in, uint8_t *out, size_t stride) {

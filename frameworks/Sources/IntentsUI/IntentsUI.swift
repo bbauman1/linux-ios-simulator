@@ -60,7 +60,7 @@ extension INImage {
   public convenience init(uiImage image: UIImage) { self.init(imageData: image.pngData() ?? Data()) }
   public convenience init(cgImage: CGImage) { self.init(uiImage: UIImage(cgImage: cgImage)) }
   /// Nil for a picture that has to come from the network.
-  public func fetchUIImage(completion: @escaping @Sendable (UIImage?) -> Void) {
+  @preconcurrency public func fetchUIImage(completion: @escaping @Sendable (UIImage?) -> Void) {
     let image = _name.flatMap { UIImage(named: $0) } ?? _symbol.flatMap { UIImage(systemName: $0) } ?? _data.flatMap { UIImage(data: $0) }
     DispatchQueue.main.async { completion(image) }
   }

@@ -11,7 +11,7 @@ public enum _SimulatorStore {
   /// Starts a session with the products of this file. False if it can't be read.
   public static func begin(_ configuration: URL, purchases: URL) -> Bool { guard Store.shared.load(configuration, purchases: purchases) else { return false }; Store.shared.rules = .init(active: true); return true }
   public static var locale: Locale { Store.shared.currency }
-  public static func rules(asks: Bool, interrupts: Bool, failure: SKError.Code?, grace: Bool, retries: Bool, storefront: String, length: (@Sendable (Product.SubscriptionPeriod) -> TimeInterval)?) {
+  @preconcurrency public static func rules(asks: Bool, interrupts: Bool, failure: SKError.Code?, grace: Bool, retries: Bool, storefront: String, length: (@Sendable (Product.SubscriptionPeriod) -> TimeInterval)?) {
     var it = Store.shared.rules; it.asks = asks; it.interrupts = interrupts; it.failure = failure; it.grace = grace; it.retries = retries; it.storefront = storefront; it.length = length; Store.shared.rules = it
   }
   public static func setError(_ error: (any Error)?, for name: String) { Store.shared.rules.errors[name] = error }

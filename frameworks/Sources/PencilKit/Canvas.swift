@@ -76,12 +76,7 @@ public enum PKCanvasViewDrawingPolicy: UInt, Sendable { case `default`, anyInput
     points = []; loop = []; shift = .zero; rubbed = nil; moving = false; redraw(); listener?.canvasViewDidEndUsingTool(self)
   }
   private func spot(_ touch: UITouch) -> CGPoint { let at = touch.location(in: self); return CGPoint(x: at.x / scale, y: at.y / scale) }
-  /// Pens get a little thinner when they move fast; markers and lines of one width don't
-  private func add(_ touch: UITouch) {
-    guard let tool = tool as? PKInkingTool else { return }; let at = spot(touch), time = Date().timeIntervalSince(born); if let old = points.last, hypot(old.location.x - at.x, old.location.y - at.y) < 0.5 { return }
-    var width = tool.width; if [.pen, .fountainPen, .reed].contains(tool.inkType), let old = points.last { let speed = hypot(at.x - old.location.x, at.y - old.location.y) / max(0.004, time - old.timeOffset), goal = tool.width * max(0.6, 1.1 - speed / 4000); width = old.size.width * 0.7 + goal * 0.3 }
-    points.append(PKStrokePoint(location: at, timeOffset: time, size: CGSize(width: width, height: width), opacity: 1, force: 1, azimuth: tool.azimuth, altitude: .pi / 2)); live.setNeedsDisplay()
-  }
+  private func add(_ touch: UITouch) { if let tool = tool as? PKInkingTool, let new = tool._point(at: spot(touch), time: Date().timeIntervalSince(born), after: points.last) { points.append(new); live.setNeedsDisplay() } }
   private func rub(_ at: CGPoint) {
     guard let eraser = tool as? PKEraserTool, var now = rubbed else { return }
     if eraser.eraserType == .vector { let count = now.strokes.count; now.strokes.removeAll { $0.touches(at, 5) }; guard now.strokes.count != count else { return } } else { let wide = eraser.eraserType == .fixedWidthBitmap ? eraser.width / scale : eraser.width; guard now.erase(at, wide / 2) else { return } }
@@ -115,4 +110,13 @@ private final class Pen: UIGestureRecognizer {
   override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { if let finger, touches.contains(finger) { self.finger = nil; canvas?.end(cancelled: false); state = .ended } }
   override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { if finger != nil { finger = nil; canvas?.end(cancelled: true); state = .cancelled } }
   override func reset() { finger = nil }
+}
+
+extension PKInkingTool {
+  /// The next point of a stroke, or nil when the finger hardly moved. Pens get a little thinner when they move fast; markers and lines of one width don't
+  public func _point(at: CGPoint, time: TimeInterval, after old: PKStrokePoint?) -> PKStrokePoint? {
+    if let old, hypot(old.location.x - at.x, old.location.y - at.y) < 0.5 { return nil }
+    var width = width; if [.pen, .fountainPen, .reed].contains(inkType), let old { let speed = hypot(at.x - old.location.x, at.y - old.location.y) / max(0.004, time - old.timeOffset), goal = self.width * max(0.6, 1.1 - speed / 4000); width = old.size.width * 0.7 + goal * 0.3 }
+    return PKStrokePoint(location: at, timeOffset: time, size: CGSize(width: width, height: width), opacity: 1, force: 1, azimuth: azimuth, altitude: .pi / 2)
+  }
 }

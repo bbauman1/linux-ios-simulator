@@ -1,6 +1,6 @@
 import Dispatch
 import Foundation
-import FoundationAdditions
+@_spi(Simulator) import FoundationAdditions
 import FoundationNetworking
 import UniformTypeIdentifiers
 
@@ -73,6 +73,16 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(number, Decimal(string: "123.4")!, "a decimal number with other parts")
     same(Decimal(_exponent: 1, _length: 1, _isNegative: 1, _isCompact: 1, _reserved: 0, _mantissa: (7, 0, 0, 0, 0, 0, 0, 0)), -70, "a decimal number made of parts")
     same(NSExceptionName.decimalNumberExactnessException.rawValue, "NSDecimalNumberExactnessException", "name of an exception"); same(NSString.EnumerationOptions.localized.rawValue, 1 << 10, "an option")
+  }
+  static func progress() {
+    let p = Progress(totalUnitCount: 10); p.completedUnitCount = 3
+    func words() -> [String] { [p.localizedDescription ?? "", p.localizedAdditionalDescription ?? ""] }
+    same(words(), ["30% completed", "3 of 10"], "how far it is")
+    p.kind = .file; p.fileOperationKind = .downloading; p.totalUnitCount = 3_000_000; p.completedUnitCount = 1_000_000
+    same(words(), ["Downloading files…", "1.0 MB of 3.0 MB"], "a download")
+    p.estimatedTimeRemaining = 75; p.throughput = 250_000; same(words()[1], "1.0 MB of 3.0 MB (250 KB/s) — About 1 minute, 15 seconds remaining", "its speed and time")
+    p.fileURL = URL(fileURLWithPath: "/a/Notes.txt"); same(words()[0], "Downloading “Notes.txt”…", "one file"); p.fileTotalCount = 12; same(words()[0], "Downloading 12 files…", "many files")
+    same([p.throughput, p.fileTotalCount, p.fileCompletedCount], [250_000, 12, nil], "numbers of files"); simulatorSetProgressText(p, "Almost", more: false); same(words()[0], "Almost", "an app's own words")
   }
   static func localization() throws {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("l10n-\(getpid()).bundle"), en = folder.appendingPathComponent("en.lproj")
@@ -154,6 +164,26 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(try JSONDecoder().decode(AttributedString.self, from: JSONEncoder().encode(text)), text, "written and read")
   }
 
+  /// As if it were Saturday, 2 January 2027, 10:30 in New York
+  static func textDates() throws {
+    var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(identifier: "America/New_York")!; let now = calendar.date(from: DateComponents(year: 2027, month: 1, day: 2, hour: 10, minute: 30))!
+    let show = DateFormatter(); show.locale = Locale(identifier: "en_US_POSIX"); show.timeZone = calendar.timeZone; show.dateFormat = "yyyy-MM-dd HH:mm"
+    func found(_ text: String, _ locale: String = "en_US") -> String { TextDates(now: now, calendar: calendar, locale: Locale(identifier: locale)).matches(text, NSRange(text.startIndex..., in: text)).map { "\((text as NSString).substring(with: $0.range))=\(show.string(from: $0.date))" + ($0.duration > 0 ? "+\(Int($0.duration / 60))" : "") + ($0.zone.map { " \($0.secondsFromGMT() / 3600)" } ?? "") }.joined(separator: " | ") }
+    for (text, want) in [
+      ("book the cab tomorrow at 9", "tomorrow at 9=2027-01-03 09:00"), ("Dinner tomorrow at 7:30 pm!", "tomorrow at 7:30 pm=2027-01-03 19:30"), ("call Ann today", "today=2027-01-02 12:00"), ("tomorrow at 5", "tomorrow at 5=2027-01-03 17:00"), ("at 6pm", "6pm=2027-01-02 18:00"),
+      ("Friday", "Friday=2027-01-08 12:00"), ("next Friday 8am", "next Friday 8am=2027-01-08 08:00"), ("last Monday", "last Monday=2026-12-28 12:00"), ("noon on Sunday", "noon on Sunday=2027-01-03 12:00"), ("tonight", "tonight=2027-01-02 20:00"), ("tonight at 9", "tonight at 9=2027-01-02 21:00"), ("9pm tonight", "9pm tonight=2027-01-02 21:00"), ("tomorrow morning", "tomorrow morning=2027-01-03 09:00"),
+      ("January 5th, 2028 at 3 PM", "January 5th, 2028 at 3 PM=2028-01-05 15:00"), ("Dec 30", "Dec 30=2026-12-30 12:00"), ("5 March", "5 March=2027-03-05 12:00"), ("Tue, Mar 9, 10:15", "Tue, Mar 9, 10:15=2027-03-09 10:15"), ("the 4th of July", "4th of July=2027-07-04 12:00"), ("2/3/2027", "2/3/2027=2027-02-03 12:00"), ("25/12/26", "25/12/26=2026-12-25 12:00"),
+      ("Mar 9, 3-5pm", "Mar 9, 3-5pm=2027-03-09 15:00+120"), ("10 am to 1 pm tomorrow", "10 am to 1 pm tomorrow=2027-01-03 10:00+180"), ("10:00–11:30", "10:00–11:30=2027-01-02 10:00+90"), ("11-1pm", "11-1pm=2027-01-02 11:00+120"), ("3pm PST", "3pm PST=2027-01-02 18:00 -8"), ("2027-01-05T10:00:00Z", "2027-01-05T10:00:00Z=2027-01-05 05:00 0"), ("2027-02-28", "2027-02-28=2027-02-28 12:00"),
+      ("in 2 hours", "in 2 hours=2027-01-02 12:30"), ("in three days at 8 am", "in three days at 8 am=2027-01-05 08:00"), ("today, then Monday", "today=2027-01-02 12:00 | Monday=2027-01-04 12:00"), ("Wed 4pm", "Wed 4pm=2027-01-06 16:00"),
+      ("I sat in the sun and may go at 3 or 1/2 or February 30 or v1.2.3 or 25:00 or march on", ""), ("a dozen eggs, 12 apples, 3 a day", ""),
+    ] { same(found(text), want, text) }
+    same(found("2/3/2027", "de_DE"), "2/3/2027=2027-03-02 12:00", "day first"); same(found("morgen um 9 Uhr", "de_DE"), "morgen um 9 Uhr=2027-01-03 09:00", "German"); same(found("5. März 2027 um 15:30", "de_DE"), "5. März 2027 um 15:30=2027-03-05 15:30", "German"); same(found("vendredi à 14:00", "fr_FR"), "vendredi à 14:00=2027-01-08 14:00", "French"); same(found("3 de marzo", "es_ES"), "3 de marzo=2027-03-03 12:00", "Spanish")
+    typealias Kind = NSTextCheckingResult.CheckingType
+    let all = try NSDataDetector(types: Kind.date.rawValue | Kind.address.rawValue | Kind.transitInformation.rawValue | Kind.phoneNumber.rawValue), text = "UA 123 lands tomorrow at 9, then to 1 Infinite Loop, Cupertino, CA 95014 or call (555) 123-4567 by 2027-01-05", got = all.matches(in: text, range: NSRange(text.startIndex..., in: text))
+    same(got.map(\.resultType), [.transitInformation, .date, .address, .phoneNumber, .date], "kinds"); same(got.first?.components?[.airline], "United Airlines", "airline"); same(got.first?.components?[.flight], "123", "flight"); check(got.count > 2 && got[1].date != nil && got[1].duration == 0, "a date")
+    same(got.count > 2 ? got[2].addressComponents : nil, [.street: "1 Infinite Loop", .city: "Cupertino", .state: "CA", .zip: "95014"], "address"); same(NSTextCheckingResult.dateCheckingResult(range: NSRange(location: 1, length: 2), date: now).date, now, "made by hand")
+  }
+
   static func detector() throws {
     let detector = try NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue | NSTextCheckingResult.CheckingType.phoneNumber.rawValue)
     func found(_ text: String) -> String {
@@ -163,6 +193,7 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(found("mail bob@example.com now"), "bob@example.com=mailto:bob@example.com", "mail"); same(found("👍 example.org"), "example.org=https://example.org", "after an emoji")
     same(found("file.txt a.b 1.2.3 x@y https://"), "", "not links"); same(found("call (555) 123-4567 on 2024-01-02"), "(555) 123-4567=(555) 123-4567", "phone")
     check((try? NSDataDetector(types: 0)) == nil, "no types")
+    try textDates()
   }
 
   static func systemVersion() {
@@ -244,6 +275,12 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(addresses, ["https://a.co"], "links one by one")
     check(wait { done in link.loadDataRepresentation(forTypeIdentifier: "public.png") { data, error in done(data == nil && error != nil) } } == true, "missing form")
     struct Place: Codable, Equatable { var id = "a", floor: Int? = 2 }
+    let plan = NSUserActivity(activityType: "plan"), carrier = NSItemProvider(); plan.title = "Trip"; plan.userInfo = ["days": 3]; carrier.registerObject(plan, visibility: .all)
+    let brought = try await withCheckedThrowingContinuation { (c: CheckedContinuation<[String], any Error>) in _ = carrier.loadObject(ofClass: NSUserActivity.self) { one, error in
+      let it = one as? NSUserActivity; c.resume(returning: [it?.activityType ?? "\(error as Any)", it?.title ?? "", "\(it?.userInfo?["days"] ?? 0)"]) } }
+    same(brought, ["plan", "Trip", "3"], "an activity is dragged along")
+    final class Kept {}; weak var watched: Kept?; do { let one = Kept(); watched = one; _ = Unmanaged.passRetained(one).autorelease() }; check(watched != nil, "autoreleased later")
+    try await Task.sleep(for: .milliseconds(20)); check(watched == nil, "and then freed")
     let visit = NSUserActivity(activityType: "visit"); try? visit.setTypedPayload(Place())
     check((try? visit.typedPayload(Place.self)) == Place() && visit.userInfo?["id"] as? String == "a" && (try? visit.setTypedPayload([1])) == nil, "a payload with a type")
     let address = URL(string: "https://me@www.a.co:8080/b?c=d#e")!
@@ -280,7 +317,7 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
   }
 
   @MainActor static func main() async throws {
-    formatters(); names(); try localization(); try markdown(); try markdownInOtherForms(); try detector(); systemVersion(); undo(); collections(); threads(); try files(); try await sharing(); await process(); await serialQueues()
+    formatters(); names(); progress(); try localization(); try markdown(); try markdownInOtherForms(); try detector(); systemVersion(); undo(); collections(); threads(); try files(); try await sharing(); await process(); await serialQueues()
     var size = 0; check(sysctlbyname("hw.machine", nil, &size, nil, 0) == 0 && size > 1, "sysctlbyname without Darwin")
     let plain = Data(String(repeating: "compress me ", count: 5000).utf8) as NSData
     check((try plain.compressed(using: .zlib)).length < 1000, "compressed"); check(try plain.compressed(using: .zlib).decompressed(using: .zlib) == plain, "decompressed"); check((try? plain.decompressed(using: .zlib)) == nil, "not compressed data")
@@ -323,12 +360,11 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     told("text") { defaults.set("a", forKey: "k") }; told("the same text") { defaults.set("a", forKey: "k") }; told("a number") { defaults.set(1, forKey: "n") }; told("yes") { defaults.set(true, forKey: "b") }
     told("a link") { defaults.set(URL(string: "https://example.com"), forKey: "u") }; told("removing") { defaults.removeObject(forKey: "k") }; told("setting a domain") { defaults.setPersistentDomain(["x": 1, "y": 2], forName: "sim.changes") }; told("removing a domain") { defaults.removePersistentDomain(forName: "sim.changes") }
     check(defaults.object(forKey: "n") == nil && defaults.object(forKey: "k") == nil, "removed"); NotificationCenter.default.removeObserver(token)
-    #if !SIM_OBJC_RUNTIME // apps don't call synchronize(), so what they set has to reach the disk without it
+    // Apps don't call synchronize(), so what they set has to reach the disk without it.
     let kept = UserDefaults(suiteName: "sim.kept")!, home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"] ?? NSHomeDirectory()
     func onDisk() -> String { (FileManager.default.enumerator(atPath: home)?.compactMap { $0 as? String } ?? []).filter { $0.contains("sim.kept") }.compactMap { FileManager.default.contents(atPath: home + "/" + $0) }.map { String(decoding: $0, as: UTF8.self) }.joined() }
     kept.set("first-value", forKey: "k"); kept.set(2, forKey: "n"); for _ in 0..<40 where !onDisk().contains("first-value") { try await Task.sleep(nanoseconds: 50_000_000) }
     check(onDisk().contains("first-value"), "defaults are saved by themselves"); kept.set("second-value", forKey: "k"); _saveDefaults(); check(onDisk().contains("second-value") && !onDisk().contains("first-value"), "and at once before the end")
-    #endif
     let search = "CAFE", equal = ComparisonResult.orderedSame
     let finds = #Predicate<String> { $0.localizedStandardContains(search) }, equals = #Predicate<String> { $0.caseInsensitiveCompare(search) == equal }
     same(["Café au lait", "cafe", "tea"].map { (try? finds.evaluate($0)) ?? false }, [true, true, false], "text search in a predicate"); same(["Café", "cafe"].map { (try? equals.evaluate($0)) ?? false }, [false, true], "comparing in a predicate")

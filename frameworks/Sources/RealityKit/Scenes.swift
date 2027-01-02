@@ -85,6 +85,7 @@ private func ordered() -> [any System.Type] {
   var ear: () -> float4x4? = { nil }
   private var roots: [any HasAnchoring] = [], running: [(any System.Type, any System)] = [], listeners: [ObjectIdentifier: [(id: Int, on: AnyObject?, kind: (any Component.Type)?, tell: (Any) -> Void)]] = [:], next = 0
   init() { contacts.scene = self; stage.physicsWorld.contactDelegate = contacts; stage.lightingEnvironment.contents = UIColor(white: 0.5, alpha: 1) }
+  nonisolated let links = Links()
   func wake() { changed() }
 
   public var anchors: AnchorCollection { get { AnchorCollection(scene: self) } set {} }
@@ -126,11 +127,11 @@ private func ordered() -> [any System.Type] {
   }
 
   // MARK: Time
-  var busy: Bool { !motions.isEmpty || !systems.isEmpty || !(listeners[ObjectIdentifier(SceneEvents.Update.self)] ?? []).isEmpty }
+  var busy: Bool { !motions.isEmpty || links.isBusy || !systems.isEmpty || !(listeners[ObjectIdentifier(SceneEvents.Update.self)] ?? []).isEmpty }
   func update(_ seconds: TimeInterval) {
     let now = ordered(); running.removeAll { old in !now.contains { $0 == old.0 } }; for kind in now where !running.contains(where: { $0.0 == kind }) { running.append((kind, kind.init(scene: self))) }
     for kind in now { let i = running.firstIndex { $0.0 == kind }!; var one = running[i].1; one.update(context: SceneUpdateContext(scene: self, deltaTime: seconds)); running[i].1 = one }
-    send(SceneEvents.Update(scene: self, deltaTime: seconds)); for one in motions { one.advance(seconds) }; motions.removeAll { $0.isComplete || $0.isStopped }
+    send(SceneEvents.Update(scene: self, deltaTime: seconds)); for one in motions { one.advance(seconds) }; motions.removeAll { $0.isComplete || $0.isStopped }; links.update(self, roots)
   }
 
   /// Lets time pass without a view, for tests.
@@ -215,6 +216,7 @@ public struct PhysicsMotionComponent: Component, Visible, Sendable {
 extension Entity {
   /// One body for the collision and the physics component. Without the second, things pass through and only events come.
   func embody() {
+    scene?.links.isStale = true
     guard let touch = parts[ObjectIdentifier(CollisionComponent.self)] as? CollisionComponent, let shape = ShapeResource.shape(touch.shapes) else { node.physicsBody = nil; return }
     let physics = parts[ObjectIdentifier(PhysicsBodyComponent.self)] as? PhysicsBodyComponent, kind: SCNPhysicsBodyType = physics.map { $0.mode == .dynamic ? .dynamic : $0.mode == .kinematic ? .kinematic : .static } ?? .kinematic
     let body = SCNPhysicsBody(type: kind, shape: shape), mask = Int(touch.filter.mask.rawValue), solid = physics != nil && touch.mode != .trigger

@@ -23,7 +23,10 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     same(renamex_np(one, two2, UInt32(RENAME_SWAP)), 0, "swap"); same([read(one), read(two2)], ["2", "1"], "swapped"); same(renamex_np(one, folder + "/three", UInt32(RENAME_EXCL)), 0, "a free name"); same(read(folder + "/three"), "2", "renamed")
     same(copyfile(two2, one, nil, copyfile_flags_t(COPYFILE_ALL | COPYFILE_EXCL)), 0, "copyfile"); same(read(one), "1", "copied"); same(clonefile(two2, one, 0), -1, "no clone over a file")
     let fd = open(one, O_RDWR); same(fcntl(fd, F_FULLFSYNC), 0, "F_FULLFSYNC"); same(fcntl(fd, F_NOCACHE, 1), 0, "F_NOCACHE"); check(fcntl(fd, F_GETFL) >= 0, "Linux's own still work")
-    var place = [CChar](repeating: 0, count: Int(MAXPATHLEN)); same(fcntl(fd, F_GETPATH, &place), 0, "F_GETPATH"); check(String(cString: place).hasSuffix("/one"), "its path"); close(fd)
+    var place = [CChar](repeating: 0, count: Int(MAXPATHLEN)); same(fcntl(fd, F_GETPATH, &place), 0, "F_GETPATH"); check(String(cString: place).hasSuffix("/one"), "its path");
+    _ = [UInt8](repeating: 7, count: 8192).withUnsafeBytes { pwrite(fd, $0.baseAddress!, 8192, 4096) }; var hole = fpunchhole_t(fp_flags: 0, reserved: 0, fp_offset: 4096, fp_length: 4096), byte: UInt8 = 9
+    if fcntl(fd, F_PUNCHHOLE, &hole) == 0 { _ = pread(fd, &byte, 1, 5000); same(byte, 0, "a hole"); _ = pread(fd, &byte, 1, 9000); same(byte, 7, "behind the hole") } else { same(errno, EOPNOTSUPP, "no holes on this disk") }
+    check(fpathconf(fd, _PC_NAME_MAX) == 255 && pathconf("/tmp", _PC_NAME_MAX) > 0 && sysconf(_SC_PAGESIZE) == 4096 && sysconf(Int32(_SC_PAGESIZE)) == 4096, "limits"); close(fd)
     var before = stat(), after = stat(); stat(one, &before); let times = [timespec(tv_sec: 5, tv_nsec: 0), timespec(tv_sec: 0, tv_nsec: Int(UTIME_OMIT))]; same(utimensat(AT_FDCWD, one, times, 0), 0, "utimensat"); stat(one, &after)
     check(after.st_atimespec.tv_sec == 5 && after.st_mtimespec.tv_sec == before.st_mtimespec.tv_sec && after.st_flags & UInt32(SF_DATALESS) == 0, "only the time of reading")
     let list: UnsafeMutablePointer<DIR> = opendir(folder); var names: Set<String> = []; while let entry = readdir(list) { names.insert(withUnsafeBytes(of: entry.pointee.d_name) { String(cString: $0.bindMemory(to: CChar.self).baseAddress!) }) }
@@ -74,6 +77,24 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     var times = task_thread_times_info(); small = mach_msg_type_number_t(MemoryLayout<task_thread_times_info>.size / 4)
     let timed = withUnsafeMutablePointer(to: &times) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(small)) { task_info(mach_task_self_, task_flavor_t(TASK_THREAD_TIMES_INFO), $0, &small) } }
     check(timed == KERN_SUCCESS && times.user_time.seconds + times.user_time.microseconds + times.system_time.microseconds > 0, "thread times")
+    // What apps that show how busy a device is ask for
+    var load = host_cpu_load_info(), loadCount = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info>.size / MemoryLayout<integer_t>.size)
+    same(withUnsafeMutablePointer(to: &load) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(loadCount)) { host_statistics(mach_host_self(), HOST_CPU_LOAD_INFO, $0, &loadCount) } }, KERN_SUCCESS, "the processors together")
+    check(load.cpu_ticks.0 > 0 && load.cpu_ticks.2 > 0, "busy and idle")
+    var each: processor_info_array_t?, eachCount: mach_msg_type_number_t = 0, processors: natural_t = 0
+    same(host_processor_info(mach_host_self(), PROCESSOR_CPU_LOAD_INFO, &processors, &each, &eachCount), KERN_SUCCESS, "each processor")
+    check(Int(processors) >= ProcessInfo.processInfo.activeProcessorCount && Int(eachCount) >= Int(processors) * Int(CPU_STATE_MAX) && each![Int(CPU_STATE_IDLE)] > 0, "their ticks")
+    same(vm_deallocate(mach_task_self_, vm_address_t(bitPattern: each), vm_size_t(eachCount) * vm_size_t(MemoryLayout<integer_t>.size)), KERN_SUCCESS, "given back")
+    let busy = Thread { var n = 0.0; while !Thread.current.isCancelled { n += 1 } }; busy.start(); let from = Date(); while Date().timeIntervalSince(from) < 0.15 { usleep(10_000) }
+    var threads: thread_act_array_t?, threadCount: mach_msg_type_number_t = 0
+    same(task_threads(mach_task_self_, &threads, &threadCount), KERN_SUCCESS, "the threads"); var most: Int32 = 0, own: Int32 = -1
+    for i in 0..<Int(threadCount) {
+      var info = thread_basic_info(), n = mach_msg_type_number_t(THREAD_INFO_MAX)
+      let result = withUnsafeMutablePointer(to: &info) { $0.withMemoryRebound(to: integer_t.self, capacity: 1) { thread_info(threads![i], thread_flavor_t(THREAD_BASIC_INFO), $0, &n) } }
+      if result == KERN_SUCCESS { most = max(most, info.cpu_usage); if threads![i] == mach_thread_self() { own = info.run_state } }
+    }
+    busy.cancel(); check(threadCount >= 2 && own == TH_STATE_RUNNING && most > 10 && most <= TH_USAGE_SCALE, "a busy thread \(most) of \(threadCount)")
+    _ = vm_deallocate(mach_task_self_, vm_address_t(bitPattern: threads), vm_size_t(threadCount) * vm_size_t(MemoryLayout<thread_act_t>.size))
     var host = vm_statistics64(), hostCount = mach_msg_type_number_t(MemoryLayout<vm_statistics64>.size / 4)
     let hostResult = withUnsafeMutablePointer(to: &host) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(hostCount)) {
       host_statistics64(mach_host_self(), HOST_VM_INFO64, $0, &hostCount) } }
@@ -173,9 +194,13 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     free(text)
     check(access(folder, F_OK) == 0, "access")
     try? FileManager.default.removeItem(atPath: folder)
-    let hints = addrinfo(ai_flags: 0, ai_family: AF_INET, ai_socktype: 1, ai_protocol: 0, ai_addrlen: 0, ai_canonname: nil, ai_addr: nil, ai_next: nil)
-    check(hints.ai_family == AF_INET && hints.ai_socktype == 1 && hints.ai_addr == nil, "addrinfo in Apple's order")
+    let order = addrinfo(ai_flags: 0, ai_family: AF_INET, ai_socktype: 1, ai_protocol: 0, ai_addrlen: 0, ai_canonname: nil, ai_addr: nil, ai_next: nil)
+    check(order.ai_family == AF_INET && order.ai_socktype == 1 && order.ai_addr == nil, "addrinfo in Apple's order")
 #endif
+    // What a process used, and when it started
+    var used_ = rusage(); same(getrusage(RUSAGE_SELF, &used_), 0, "getrusage"); check(used_.ru_maxrss > 0, "memory"); same(getrusage(RUSAGE_CHILDREN, &used_), 0, "its children")
+    var started = kinfo_proc(), bytes_ = MemoryLayout<kinfo_proc>.stride, asked_ = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+    same(sysctl(&asked_, 4, &started, &bytes_, nil, 0), 0, "sysctl"); check(abs(Double(started.kp_proc.p_starttime.tv_sec) - Date().timeIntervalSince1970) < 60, "when this process started")
     finish("Darwin")
   }
 }

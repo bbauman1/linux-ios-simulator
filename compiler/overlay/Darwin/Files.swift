@@ -20,7 +20,10 @@ public let S_IFMT: mode_t = 0o170000, S_IFIFO: mode_t = 0o10000, S_IFCHR: mode_t
 public let S_IFLNK: mode_t = 0o120000, S_IFSOCK: mode_t = 0o140000, S_ISUID: mode_t = 0o4000, S_ISGID: mode_t = 0o2000, S_ISVTX: mode_t = 0o1000, S_IRWXU: mode_t = 0o700
 public let S_IRUSR: mode_t = 0o400, S_IWUSR: mode_t = 0o200, S_IXUSR: mode_t = 0o100, S_IRWXG: mode_t = 0o70, S_IRGRP: mode_t = 0o40, S_IWGRP: mode_t = 0o20
 public let S_IXGRP: mode_t = 0o10, S_IRWXO: mode_t = 0o7, S_IROTH: mode_t = 0o4, S_IWOTH: mode_t = 0o2, S_IXOTH: mode_t = 0o1
+public typealias dev_t = Int32
+public typealias ino_t = UInt64
 public typealias ino64_t = UInt64
+public typealias __darwin_ino64_t = UInt64
 
 extension stat {
   private func field<T>(_ read: (UnsafeRawPointer) -> T) -> T { withUnsafeBytes(of: self) { read($0.baseAddress!) } }
@@ -91,7 +94,20 @@ public func fcntl(_ fd: Int32, _ command: Int32, _ value: Int32) -> Int32 {
   default: Glibc.fcntl(fd, command, value)
   }
 }
+@_silgen_name("fallocate") private func _fallocate(_ fd: Int32, _ mode: Int32, _ offset: Int, _ length: Int) -> Int32  // not in the Glibc module
+/// A part of a file that gives its space on the disk back and reads as zeros from then on
+public struct fpunchhole_t: Sendable {
+  public var fp_flags: UInt32, reserved: UInt32, fp_offset: off_t, fp_length: off_t
+  public init(fp_flags: UInt32 = 0, reserved: UInt32 = 0, fp_offset: off_t = 0, fp_length: off_t = 0) { self.fp_flags = fp_flags; self.reserved = reserved; self.fp_offset = fp_offset; self.fp_length = fp_length }
+}
+public let F_PUNCHHOLE: Int32 = 99
+/// Opens a link itself. Linux can only refuse to follow it.
+public let O_SYMLINK: Int32 = O_NOFOLLOW
 public func fcntl(_ fd: Int32, _ command: Int32, _ value: UnsafeMutableRawPointer) -> Int32 {
+  if command == F_PUNCHHOLE {
+    let hole = value.assumingMemoryBound(to: fpunchhole_t.self).pointee
+    return _fallocate(fd, 3 /* FALLOC_FL_KEEP_SIZE | FALLOC_FL_PUNCH_HOLE */, Int(hole.fp_offset), Int(hole.fp_length))
+  }
   guard command == F_GETPATH else { return Glibc.fcntl(fd, command, value) }
   let path = value.assumingMemoryBound(to: CChar.self), n = readlink("/proc/self/fd/\(fd)", path, 1023)  // a buffer has Apple's MAXPATHLEN
   guard n >= 0 else { return -1 }
@@ -128,3 +144,8 @@ public typealias _File = UnsafeMutablePointer<FILE>
 public typealias fpos_t = Int64
 /// Opens a file only to watch it. Linux has no such mode, so it opens for reading.
 public let O_EVTONLY: Int32 = O_RDONLY
+
+// The names of these values are numbers of 32 bits on Apple's systems, and Int here.
+@_alwaysEmitIntoClient public func sysconf(_ name: Int) -> Int { sysconf(Int32(truncatingIfNeeded: name)) }
+@_alwaysEmitIntoClient public func pathconf(_ path: UnsafePointer<CChar>!, _ name: Int) -> Int { pathconf(path, Int32(truncatingIfNeeded: name)) }
+@_alwaysEmitIntoClient public func fpathconf(_ file: Int32, _ name: Int) -> Int { fpathconf(file, Int32(truncatingIfNeeded: name)) }

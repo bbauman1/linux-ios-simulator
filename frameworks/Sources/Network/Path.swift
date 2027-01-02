@@ -1,6 +1,7 @@
 @_implementationOnly import CNetwork
 import Dispatch
 import Foundation
+import FoundationAdditions
 import Glibc
 internal import Synchronization
 
@@ -52,7 +53,7 @@ public struct NWPath: Equatable, Sendable, CustomDebugStringConvertible {
             v4 = !interfaces.isEmpty
         } else if ProcessInfo.processInfo.environment["SIM_NETWORK"] != "none" {
             var list: UnsafeMutablePointer<ifaddrs>?
-            guard getifaddrs(&list) == 0 else { return NWPath(interfaces: [], v4: false, v6: false) }
+            guard _getifaddrs(&list) == 0 else { return NWPath(interfaces: [], v4: false, v6: false) }
             defer { freeifaddrs(list) }
             for entry in sequence(first: list, next: { $0?.pointee.ifa_next }).compactMap({ $0?.pointee }) {
                 let flags = Int32(bitPattern: entry.ifa_flags)
@@ -64,7 +65,7 @@ public struct NWPath: Equatable, Sendable, CustomDebugStringConvertible {
                     if first & 0xffc0 == 0xfe80 { continue }
                 } else if family != AF_INET { continue }
                 let name = String(cString: entry.ifa_name)
-                let interface = NWInterface(type: type(of: name), name: name, index: Int(if_nametoindex(name)))
+                let interface = NWInterface(type: type(of: name), name: name, index: Int(_if_nametoindex(name)))
                 guard accepts(interface) else { continue }
                 if family == AF_INET { v4 = true } else { v6 = true }
                 if !interfaces.contains(interface) { interfaces.append(interface) }
@@ -81,6 +82,7 @@ public struct NWPath: Equatable, Sendable, CustomDebugStringConvertible {
     }
 
     private static func type(of name: String) -> NWInterface.InterfaceType {
+        if name == "en0" { return .wifi }   // as the status bar shows
         if access("/sys/class/net/\(name)/wireless", F_OK) == 0 { return .wifi }
         if name.hasPrefix("ww") { return .cellular }
         if name.hasPrefix("e") { return .wiredEthernet }

@@ -34,6 +34,11 @@ import SwiftUI
             case "wrap-long": WrapLongPage()
             case "wrap-kinds": WrapKindsPage()
             case "wrap-sizes": WrapSizesPage()
+            case "wrap-share": WrapSharePage()
+            case "wrap-pairs": WrapPairsPage()
+            case "button-lines": ButtonLinesPage()
+            case "button-corners": ButtonCornersPage()
+            case "overflowing": OverflowingPage()
             case "edges": EdgesPage()
             case "grids": GridsPage()
             case "spacing": SpacingPage()
@@ -505,6 +510,143 @@ struct WrapSizesPage: View {
             HStack { short(.caption2, 11); short(.body, 17) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Ever more words before the last two, in a frame that holds all but the last one. Letters of one width, so that lengths are exact.
+struct WrapSharePage: View {
+    private func block(_ end: String, _ last: String) -> some View {
+        ForEach(1..<10) { (count: Int) in
+            let start = Array(repeating: "nnnn", count: count).joined(separator: " ") + " " + end
+            Text(start + " " + last).frame(width: (CGFloat(start.count) + 1.5) * 9 * 0.605, alignment: .leading).background(Color.yellow.opacity(0.4))
+        }
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            block("nnnnn", "nnnnnnnn").padding(.bottom, 1)
+            block("nnn", "nnnnnnnnnnn").padding(.bottom, 1)
+            block("nnnnn", "nnn")
+        }
+        .font(.system(size: 9, design: .monospaced)).frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Is it the length of the last word that counts, or that of the one before it?
+struct WrapPairsPage: View {
+    private func column(_ last: Int) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(1..<9) { (before: Int) in
+                Text("nnnn nnnn nnnn " + String(repeating: "n", count: before) + " " + String(repeating: "n", count: last))
+                    .frame(width: (CGFloat(before) + 16.5) * 8 * 0.605, alignment: .leading).background(Color.yellow.opacity(0.4))
+            }
+        }
+        .frame(width: 120, alignment: .leading)
+    }
+    var body: some View {
+        VStack(spacing: 20) {
+            HStack(spacing: 6) { column(3); column(8); column(11) }
+            HStack(spacing: 6) { column(5); column(9); column(13) }
+        }
+        .font(.system(size: 8, design: .monospaced)).frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// On which side the lines of a button's text start when nothing says so, for every style and other things that act like buttons.
+struct ButtonLinesPage: View {
+    private struct Own: ButtonStyle { func makeBody(configuration: Configuration) -> some View { configuration.label.background(Color.yellow.opacity(0.4)) } }
+    private struct OwnPrimitive: PrimitiveButtonStyle { func makeBody(configuration: Configuration) -> some View { configuration.label.background(Color.yellow.opacity(0.4)) } }
+    private func label(_ name: String) -> some View { Text("\(name)\nis a second, longer line") }
+    private var left: some View {
+        VStack(spacing: 10) {
+            Button {} label: { label("automatic") }
+            Button {} label: { label("plain") }.buttonStyle(.plain)
+            Button {} label: { label("borderless") }.buttonStyle(.borderless)
+            Button {} label: { label("bordered") }.buttonStyle(.bordered)
+            Button {} label: { label("prominent") }.buttonStyle(.borderedProminent)
+            Button {} label: { label("own style") }.buttonStyle(Own())
+            Button {} label: { label("own primitive") }.buttonStyle(OwnPrimitive())
+            VStack { Button {} label: { label("leading outside") } }.multilineTextAlignment(.leading)
+            VStack { Button {} label: { label("trailing outside") } }.multilineTextAlignment(.trailing)
+        }
+    }
+    private var right: some View {
+        VStack(spacing: 10) {
+            NavigationLink { Text("page") } label: { label("link to a page") }
+            NavigationLink { Text("page") } label: { label("link, plain") }.buttonStyle(.plain)
+            Link(destination: URL(string: "https://example.com")!) { label("link") }
+            Menu { Button("one") {} } label: { label("menu") }
+            Menu { Button("one") {} } label: { label("menu, bordered") }.buttonStyle(.bordered)
+            Toggle(isOn: .constant(true)) { label("toggle") }.toggleStyle(.button)
+            ShareLink(item: "text") { label("share") }
+            Toggle(isOn: .constant(true)) { label("switch") }.frame(width: 190)
+        }
+    }
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                HStack(alignment: .top, spacing: 6) { left; right }.font(.caption).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
+                List {
+                    Button {} label: { label("in a list") }
+                    Button {} label: { label("in a list, bordered") }.buttonStyle(.bordered)
+                    NavigationLink { Text("page") } label: { label("link in a list") }
+                }
+            }
+            .toolbar(.hidden, for: .navigationBar)
+        }
+    }
+}
+
+/// How round filled buttons are, by the height of their label, the size of the control and the font.
+struct ButtonCornersPage: View {
+    private func column(_ size: ControlSize, _ heights: [CGFloat]) -> some View {
+        VStack(spacing: 6) {
+            ForEach(heights, id: \.self) { height in
+                Button {} label: { Color.clear.frame(width: 50, height: height) }.buttonStyle(.borderedProminent)
+            }
+        }
+        .controlSize(size)
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 8) {
+                column(.mini, [10, 20, 40, 80])
+                column(.small, [10, 20, 40, 80])
+                column(.regular, [10, 14, 20, 30, 40, 80])
+                column(.large, [10, 20, 40, 80])
+            }
+            HStack(alignment: .top, spacing: 8) {
+                VStack(spacing: 6) {
+                    Button("caption") {}.font(.caption)
+                    Button("body") {}
+                    Button("title") {}.font(.title)
+                    Button("two\nlines") {}
+                }
+                .buttonStyle(.borderedProminent)
+                VStack(spacing: 6) {
+                    Button("caption") {}.font(.caption)
+                    Button("body") {}
+                    Button("title") {}.font(.title)
+                    Button("two\nlines") {}
+                }
+                .buttonStyle(.bordered)
+                VStack(spacing: 6) {
+                    Button("shape") {}.buttonBorderShape(.roundedRectangle)
+                    Button("two\nlines") {}.buttonBorderShape(.roundedRectangle)
+                    Button("small") {}.controlSize(.small)
+                    Button("two\nlines") {}.controlSize(.small)
+                    Button("mini") {}.controlSize(.mini)
+                }
+                .buttonStyle(.borderedProminent)
+                VStack(spacing: 6) {
+                    Toggle("one", isOn: .constant(true))
+                    Toggle("two\nlines", isOn: .constant(true))
+                    Toggle("large", isOn: .constant(true)).controlSize(.large)
+                    Toggle("small", isOn: .constant(true)).controlSize(.small)
+                }
+                .toggleStyle(.button)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }
 
@@ -1939,5 +2081,21 @@ private struct EditRefreshPage: View {
             .refreshable { try? await Task.sleep(for: .seconds(1)); refreshes += 1 }
             .navigationTitle("Rows").navigationBarTitleDisplayMode(.inline).toolbar { EditButton() }
         }
+    }
+}
+
+// MARK: Views of many heights that ignore the safe area
+
+private struct OverflowingPage: View {
+    @State private var text = ""
+    private func column(_ content: some View) -> some View { Color.clear.frame(width: 28).overlay { content.ignoresSafeArea() } }
+    var body: some View {
+        HStack(spacing: 2) {
+            column(Box("free", .gray))
+            ForEach([400, 500, 600, 700, 800, 900, 1000], id: \.self) { height in column(Box("fixed \(height)", .red).frame(height: CGFloat(height))) }
+            ForEach([500, 800, 1000], id: \.self) { height in column(Box("fill \(height)", .blue).aspectRatio(28 / CGFloat(height), contentMode: .fill)) }
+        }
+        .frame(maxWidth: .infinity)
+        .overlay { TextField("Name", text: $text).textFieldStyle(.roundedBorder).accessibilityIdentifier("name").frame(width: 200) }
     }
 }

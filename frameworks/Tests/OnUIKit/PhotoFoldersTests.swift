@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import Photos
 import UIKit
 
@@ -41,6 +42,18 @@ import UIKit
     same(names(PHCollection.fetchCollections(in: now, options: nil)), ["Inner"], "a deleted album leaves its folder")
     try library.performChangesAndWait { PHCollectionListChangeRequest.deleteCollectionLists([inner] as NSArray) }
     same(top(), ["Old", "Trip", "Year"], "its albums stay"); check(PHCollectionListChangeRequest(for: inner) == nil, "no change to what is gone")
+
+    // What a picture says about itself
+    let c = CGContext(data: nil, width: 8, height: 8, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!, data = NSMutableData()
+    let to = CGImageDestinationCreateWithData(data as CFMutableData, "public.jpeg" as CFString, 1, nil)!
+    let facts: [String: Any] = ["{GPS}": ["Latitude": 33.5, "LatitudeRef": "S", "Longitude": 70.25, "LongitudeRef": "W", "Altitude": 520.0], "{IPTC}": ["Caption/Abstract": "Two dogs", "Keywords": ["dog", "park"]],
+      "{Exif}": ["OffsetTimeOriginal": "-03:30"]]
+    CGImageDestinationAddImage(to, c.makeImage()!, facts as CFDictionary); CGImageDestinationFinalize(to)
+    try library.performChangesAndWait { PHAssetCreationRequest.forAsset().addResource(with: .photo, data: data as Data, options: nil) }
+    let options = PHFetchOptions(); options.prefetchAssetExtendedMetadata = true
+    let asset = PHAsset.fetchAssets(with: options).firstObject!, about = asset.extendedMetadata
+    same(about.caption, "Two dogs", "caption"); same(about.keywords, ["dog", "park"], "keywords"); same(about.timeZone?.secondsFromGMT(), -12600, "time zone"); check(about.originalFilename?.isEmpty == false, "file name")
+    check(abs((asset.location?.coordinate.latitude ?? 0) + 33.5) < 1e-4 && abs((asset.location?.coordinate.longitude ?? 0) + 70.25) < 1e-4, "where it was taken: \(asset.location.map { "\($0)" } ?? "nowhere")"); same(asset.location?.altitude.rounded(), 520, "how high")
     finish("Photo folders")
   }
 }

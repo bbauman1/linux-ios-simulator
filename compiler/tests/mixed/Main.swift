@@ -50,6 +50,8 @@ func check(_ ok: Bool, _ what: String) { if !ok { bad += 1 }; print(ok ? "ok  " 
     check(deep.first == [1] && deep.action?() == 5 && deep.last == "end" && deep.name == "third" && deep.saves == 0, "fields two levels below an ObjC class")
     let deeper = Fourth(); deeper.name = "fourth"; deeper.more.append(3)
     check(deeper.first == [1] && deeper.last == "end" && deeper.more == [2, 3] && deeper.name == "fourth", "and three")
+    let text: NSString = "abc", kept = sameText(text); let name: String = sameName("x")
+    check(lengthOf(text) == 3 && lengthOf("abcd" as CFString) == 4 && (kept as Any) is NSString && countOf([1, 2] as CFArray, nil) == 2 && name == "x", "C functions take Core Foundation's types as objects, and other names as Swift's values")
     let objc = Int(runObjCSide())
     print(bad + objc, "failures")
   }

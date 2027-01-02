@@ -98,18 +98,6 @@ public enum CFNetworkErrors: Int32, Sendable {
   case cfurlErrorBackgroundSessionWasDisconnected = -997
   case cfurlErrorFileOutsideSafeArea = -1104
 }
-open class CFHost: NSObject, @unchecked Sendable {
-}
-public enum CFHostInfoType: Int32, Sendable {
-  case addresses = 0
-  case names = 1
-  case reachability = 2
-}
-public struct CFHostClientContext: @unchecked Sendable {
-  public var info: UnsafeMutableRawPointer? = nil
-  private var _version: CFIndex?; public var version: CFIndex { get { _version ?? 0 } set { _version = newValue } }
-  public init() {  }
-}
 open class CFHTTPAuthentication: NSObject, @unchecked Sendable {
 }
 open class CFNetDiagnostic: NSObject, @unchecked Sendable {
@@ -180,34 +168,9 @@ nonisolated(unsafe) public let kCFDNSServiceFailureKey: CFString = "kCFDNSServic
 nonisolated(unsafe) public let kCFFTPStatusCodeKey: CFString = "kCFFTPStatusCodeKey"
 nonisolated(unsafe) public let kCFErrorDomainCFNetwork: CFString = "kCFErrorDomainCFNetwork"
 nonisolated(unsafe) public let kCFErrorDomainWinSock: CFString = "kCFErrorDomainWinSock"
-public func CFHostCancelInfoResolution(_ a: CFHost, _ b: CFHostInfoType) { _idle() }
-public func CFHostCreateCopy(_ a: CFAllocator?, _ b: CFHost) -> Unmanaged<CFHost> { _missing("CFHostCreateCopy") }
-public func CFHostCreateWithAddress(_ a: CFAllocator?, _ b: CFData) -> Unmanaged<CFHost> { _missing("CFHostCreateWithAddress") }
-public func CFHostCreateWithName(_ a: CFAllocator?, _ b: CFString) -> Unmanaged<CFHost> { _missing("CFHostCreateWithName") }
-public func CFHostGetAddressing(_ a: CFHost, _ b: UnsafeMutablePointer<DarwinBoolean>?) -> Unmanaged<CFArray>? { _idle(); return nil }
-public func CFHostGetNames(_ a: CFHost, _ b: UnsafeMutablePointer<DarwinBoolean>?) -> Unmanaged<CFArray>? { _idle(); return nil }
-public func CFHostGetReachability(_ a: CFHost, _ b: UnsafeMutablePointer<DarwinBoolean>?) -> Unmanaged<CFData>? { _idle(); return nil }
-public func CFHostGetTypeID() -> CFTypeID { _missing("CFHostGetTypeID") }
-public func CFHostScheduleWithRunLoop(_ a: CFHost, _ b: CFRunLoop, _ c: CFString) { _idle() }
-public func CFHostStartInfoResolution(_ a: CFHost, _ b: CFHostInfoType, _ c: UnsafeMutablePointer<CFStreamError>?) -> Bool { _idle(); return false }
-public func CFHostUnscheduleFromRunLoop(_ a: CFHost, _ b: CFRunLoop, _ c: CFString) { _idle() }
-public func CFNetworkCopyProxiesForURL(_ a: CFURL, _ b: CFDictionary) -> Unmanaged<CFArray> { _idle(); return .passRetained(NSArray()) }
+public func CFHostGetTypeID() -> CFTypeID { _cfTypeID(of: CFHost.self) }
 public func CFNetworkCopyProxiesForAutoConfigurationScript(_ a: CFString, _ b: CFURL, _ c: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> Unmanaged<CFArray>? { _idle(); return nil }
 nonisolated(unsafe) public let kCFProxyAutoConfigurationHTTPResponseKey: CFString = "kCFProxyAutoConfigurationHTTPResponseKey"
-nonisolated(unsafe) public let kCFProxyAutoConfigurationJavaScriptKey: CFString = "kCFProxyAutoConfigurationJavaScriptKey"
-nonisolated(unsafe) public let kCFProxyAutoConfigurationURLKey: CFString = "kCFProxyAutoConfigurationURLKey"
-nonisolated(unsafe) public let kCFProxyHostNameKey: CFString = "kCFProxyHostNameKey"
-nonisolated(unsafe) public let kCFProxyPasswordKey: CFString = "kCFProxyPasswordKey"
-nonisolated(unsafe) public let kCFProxyPortNumberKey: CFString = "kCFProxyPortNumberKey"
-nonisolated(unsafe) public let kCFProxyTypeKey: CFString = "kCFProxyTypeKey"
-nonisolated(unsafe) public let kCFProxyUsernameKey: CFString = "kCFProxyUsernameKey"
-nonisolated(unsafe) public let kCFProxyTypeNone: CFString = "kCFProxyTypeNone"
-nonisolated(unsafe) public let kCFProxyTypeAutoConfigurationURL: CFString = "kCFProxyTypeAutoConfigurationURL"
-nonisolated(unsafe) public let kCFProxyTypeAutoConfigurationJavaScript: CFString = "kCFProxyTypeAutoConfigurationJavaScript"
-nonisolated(unsafe) public let kCFProxyTypeFTP: CFString = "kCFProxyTypeFTP"
-nonisolated(unsafe) public let kCFProxyTypeHTTP: CFString = "kCFProxyTypeHTTP"
-nonisolated(unsafe) public let kCFProxyTypeHTTPS: CFString = "kCFProxyTypeHTTPS"
-nonisolated(unsafe) public let kCFProxyTypeSOCKS: CFString = "kCFProxyTypeSOCKS"
 nonisolated(unsafe) public let kCFNetworkProxiesExceptionsList: CFString = "kCFNetworkProxiesExceptionsList"
 nonisolated(unsafe) public let kCFNetworkProxiesExcludeSimpleHostnames: CFString = "kCFNetworkProxiesExcludeSimpleHostnames"
 nonisolated(unsafe) public let kCFNetworkProxiesFTPEnable: CFString = "kCFNetworkProxiesFTPEnable"
@@ -235,7 +198,7 @@ public func CFHTTPAuthenticationCopyDomains(_ a: CFHTTPAuthentication) -> Unmana
 public func CFHTTPAuthenticationCopyMethod(_ a: CFHTTPAuthentication) -> Unmanaged<CFString> { _missing("CFHTTPAuthenticationCopyMethod") }
 public func CFHTTPAuthenticationCopyRealm(_ a: CFHTTPAuthentication) -> Unmanaged<CFString> { _missing("CFHTTPAuthenticationCopyRealm") }
 public func CFHTTPAuthenticationCreateFromResponse(_ a: CFAllocator?, _ b: CFHTTPMessage) -> Unmanaged<CFHTTPAuthentication> { _missing("CFHTTPAuthenticationCreateFromResponse") }
-public func CFHTTPAuthenticationGetTypeID() -> CFTypeID { _missing("CFHTTPAuthenticationGetTypeID") }
+public func CFHTTPAuthenticationGetTypeID() -> CFTypeID { _cfTypeID(of: CFHTTPAuthentication.self) }
 public func CFHTTPAuthenticationIsValid(_ a: CFHTTPAuthentication, _ b: UnsafeMutablePointer<CFStreamError>?) -> Bool { _idle(); return false }
 public func CFHTTPAuthenticationRequiresAccountDomain(_ a: CFHTTPAuthentication) -> Bool { _idle(); return false }
 public func CFHTTPAuthenticationRequiresOrderedRequests(_ a: CFHTTPAuthentication) -> Bool { _idle(); return false }
@@ -264,7 +227,7 @@ public func CFNetDiagnosticCreateWithURL(_ a: CFAllocator, _ b: CFURL) -> Unmana
 public func CFNetDiagnosticSetName(_ a: CFNetDiagnostic, _ b: CFString) { _idle() }
 public func CFNetServiceBrowserInvalidate(_ a: CFNetServiceBrowser) { _idle() }
 public func CFNetServiceBrowserScheduleWithRunLoop(_ a: CFNetServiceBrowser, _ b: CFRunLoop, _ c: CFString) { _idle() }
-public func CFNetServiceBrowserGetTypeID() -> CFTypeID { _missing("CFNetServiceBrowserGetTypeID") }
+public func CFNetServiceBrowserGetTypeID() -> CFTypeID { _cfTypeID(of: CFNetServiceBrowser.self) }
 public func CFNetServiceBrowserSearchForDomains(_ a: CFNetServiceBrowser, _ b: Bool, _ c: UnsafeMutablePointer<CFStreamError>?) -> Bool { _idle(); return false }
 public func CFNetServiceBrowserSearchForServices(_ a: CFNetServiceBrowser, _ b: CFString, _ c: CFString, _ d: UnsafeMutablePointer<CFStreamError>?) -> Bool { _idle(); return false }
 public func CFNetServiceBrowserStopSearch(_ a: CFNetServiceBrowser, _ b: UnsafeMutablePointer<CFStreamError>?) { _idle() }
@@ -281,8 +244,8 @@ public func CFNetServiceGetPortNumber(_ a: CFNetService) -> Int32 { _idle(); ret
 public func CFNetServiceGetTXTData(_ a: CFNetService) -> Unmanaged<CFData>? { _idle(); return nil }
 public func CFNetServiceGetTargetHost(_ a: CFNetService) -> Unmanaged<CFString>? { _idle(); return nil }
 public func CFNetServiceGetType(_ a: CFNetService) -> Unmanaged<CFString> { _missing("CFNetServiceGetType") }
-public func CFNetServiceGetTypeID() -> CFTypeID { _missing("CFNetServiceGetTypeID") }
-public func CFNetServiceMonitorGetTypeID() -> CFTypeID { _missing("CFNetServiceMonitorGetTypeID") }
+public func CFNetServiceGetTypeID() -> CFTypeID { _cfTypeID(of: CFNetService.self) }
+public func CFNetServiceMonitorGetTypeID() -> CFTypeID { _cfTypeID(of: CFNetServiceMonitor.self) }
 public func CFNetServiceMonitorInvalidate(_ a: CFNetServiceMonitor) { _idle() }
 public func CFNetServiceMonitorScheduleWithRunLoop(_ a: CFNetServiceMonitor, _ b: CFRunLoop, _ c: CFString) { _idle() }
 public func CFNetServiceMonitorStart(_ a: CFNetServiceMonitor, _ b: CFNetServiceMonitorType, _ c: UnsafeMutablePointer<CFStreamError>?) -> Bool { _idle(); return false }
@@ -374,3 +337,21 @@ nonisolated(unsafe) public let kCFStreamNetworkServiceTypeResponsiveData: CFStri
 nonisolated(unsafe) public let kCFStreamPropertyAllowConstrainedNetworkAccess: CFString = "kCFStreamPropertyAllowConstrainedNetworkAccess"
 nonisolated(unsafe) public let kCFStreamPropertyAllowExpensiveNetworkAccess: CFString = "kCFStreamPropertyAllowExpensiveNetworkAccess"
 nonisolated(unsafe) public let kCFStreamPropertyConnectionIsExpensive: CFString = "kCFStreamPropertyConnectionIsExpensive"
+
+#if !SIM_OBJC_RUNTIME  // The Foundation of the compiler for Objective-C has these: CFProxies.swift in compiler/overlay/Foundation.
+public func CFNetworkCopyProxiesForURL(_ a: CFURL, _ b: CFDictionary) -> Unmanaged<CFArray> { _idle(); return .passRetained(NSArray()) }
+nonisolated(unsafe) public let kCFProxyAutoConfigurationJavaScriptKey: CFString = "kCFProxyAutoConfigurationJavaScriptKey"
+nonisolated(unsafe) public let kCFProxyAutoConfigurationURLKey: CFString = "kCFProxyAutoConfigurationURLKey"
+nonisolated(unsafe) public let kCFProxyHostNameKey: CFString = "kCFProxyHostNameKey"
+nonisolated(unsafe) public let kCFProxyPasswordKey: CFString = "kCFProxyPasswordKey"
+nonisolated(unsafe) public let kCFProxyPortNumberKey: CFString = "kCFProxyPortNumberKey"
+nonisolated(unsafe) public let kCFProxyTypeKey: CFString = "kCFProxyTypeKey"
+nonisolated(unsafe) public let kCFProxyUsernameKey: CFString = "kCFProxyUsernameKey"
+nonisolated(unsafe) public let kCFProxyTypeNone: CFString = "kCFProxyTypeNone"
+nonisolated(unsafe) public let kCFProxyTypeAutoConfigurationURL: CFString = "kCFProxyTypeAutoConfigurationURL"
+nonisolated(unsafe) public let kCFProxyTypeAutoConfigurationJavaScript: CFString = "kCFProxyTypeAutoConfigurationJavaScript"
+nonisolated(unsafe) public let kCFProxyTypeFTP: CFString = "kCFProxyTypeFTP"
+nonisolated(unsafe) public let kCFProxyTypeHTTP: CFString = "kCFProxyTypeHTTP"
+nonisolated(unsafe) public let kCFProxyTypeHTTPS: CFString = "kCFProxyTypeHTTPS"
+nonisolated(unsafe) public let kCFProxyTypeSOCKS: CFString = "kCFProxyTypeSOCKS"
+#endif

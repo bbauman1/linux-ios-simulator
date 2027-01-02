@@ -556,7 +556,9 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   _delegateOwner = d;
   self.delegate = d;
   BOOL asks = [d respondsToSelector:@selector(application:configurationForConnectingSceneSession:options:)];
-  BOOL scenes = asks || SIMInfo(@"UIApplicationSceneManifest");
+  // A manifest that lists no configurations doesn't make an app one with scenes (TorchCoreMLDemo ships so, and its window comes from its storyboard).
+  NSDictionary *listed = SIMInfo(@"UIApplicationSceneManifest")[@"UISceneConfigurations"];
+  BOOL scenes = asks || listed.count;
   if (!scenes && !gLaunched && !_mainNib) [self simMakeOwnScene];
   NSString *main = scenes ? nil : SIMInfo(@"UIMainStoryboardFile");
   UIWindow *w = main.length ? [self simOpen:[UIStoryboard storyboardWithName:main bundle:nil] scene:nil for:d] : nil;
@@ -642,9 +644,12 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 }
 // A window with the storyboard's first screen, given to the delegate before it hears of the launch.
 - (UIWindow *)simOpen:(UIStoryboard *)board scene:(UIWindowScene *)scene for:(id)delegate {
-  UIWindow *w = scene ? [[UIWindow alloc] initWithWindowScene:scene] : [[UIWindow alloc] initWithFrame:SIMWindowBounds()];
+  // A window of the delegate's own class, which it has ready, comes first.
+  UIWindow *ready = [delegate respondsToSelector:@selector(window)] ? [(id<UIApplicationDelegate>)delegate window] : nil;
+  if (scene && ready.windowScene != scene) ready = nil;
+  UIWindow *w = ready ?: scene ? [[UIWindow alloc] initWithWindowScene:scene] : [[UIWindow alloc] initWithFrame:SIMWindowBounds()];
   w.rootViewController = [board instantiateInitialViewController];
-  if ([delegate respondsToSelector:@selector(setWindow:)]) [delegate setWindow:w];
+  if (!ready && [delegate respondsToSelector:@selector(setWindow:)]) [delegate setWindow:w];
   return w;
 }
 - (UIWindowScene *)simOwnScene { return _ownScene ? (UIWindowScene *)_session.scene : nil; }
@@ -1106,7 +1111,17 @@ static void Shake(void) {
   [to motionBegan:UIEventSubtypeMotionShake withEvent:e];
   [to motionEnded:UIEventSubtypeMotionShake withEvent:e];
 }
+static void BackgroundTaskDone(const char *name) { fprintf(stderr, "[tapsim] Background task %s has finished\n", name); }
+/// Starts a task that the app scheduled, as the system would at a time of its own. A SwiftUI scene or a registered handler takes it.
+static void StartBackgroundTask(const char *name) {
+  bool (*scene)(const char *, void (*)(const char *)) = dlsym(RTLD_DEFAULT, "tapsim_background_task_scene");
+  bool (*scheduler)(const char *, bool) = dlsym(RTLD_DEFAULT, "tapsim_background_task");
+  bool taken = scene && scene(name, BackgroundTaskDone);
+  if (scheduler) taken = scheduler(name, taken) || taken;
+  fprintf(stderr, taken ? "[tapsim] Background task %s starts\n" : "[tapsim] The app has no handler for the background task %s\n", name);
+}
 void SIMHostKey(NSString *k) {
+  if ([k hasPrefix:@"background-task:"]) { StartBackgroundTask([k substringFromIndex:16].UTF8String); return; }
   if ([k isEqualToString:@"background"]) { SIMHostSetInBackground(YES); return; }
   if ([k isEqualToString:@"foreground"]) { SIMHostSetInBackground(NO); return; }
   if ([k isEqualToString:@"keyboard"]) { SIMToggleKeyboard(); return; }

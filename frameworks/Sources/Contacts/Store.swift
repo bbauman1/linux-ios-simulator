@@ -22,6 +22,7 @@ public struct CNError: Error, CustomNSError, LocalizedError, Hashable, Sendable 
     public init(_ code: Code) { self.code = code }
     public static var errorDomain: String { CNErrorDomain }
     public var errorCode: Int { code.rawValue }
+    public var errorUserInfo: [String: Any] { errorDescription.map { [NSLocalizedDescriptionKey: $0] } ?? [:] }
     public var errorDescription: String? { code == .authorizationDenied ? "Access Denied" : "The operation couldn’t be completed. (CNErrorDomain error \(code.rawValue).)" }
 
     public static var communicationError: Code { .communicationError }

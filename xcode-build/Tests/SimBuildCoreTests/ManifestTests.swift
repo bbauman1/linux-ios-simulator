@@ -98,8 +98,9 @@ import Testing
         // swift-tools-version: 5.9
         import PackageDescription
         let package = Package(name: "P", targets: [
-            .target(name: "Low"), .target(name: "Middle", dependencies: ["Low"]), .target(name: "High", dependencies: ["Middle"]), .target(name: "Asks")])
+            .target(name: "Low"), .target(name: "Middle", dependencies: ["Low"]), .target(name: "High", dependencies: ["Middle"]), .target(name: "Asks"), .target(name: "Debugs")])
         """, to: folder + "/Package.swift")
+        try Files.writeIfChanged("#if DEBUG\nimport Darwin\n#endif\n", to: folder + "/Sources/Debugs/File.swift")
         try Files.writeIfChanged("#if canImport(Darwin)\nimport Darwin\n#endif\n", to: folder + "/Sources/Low/File.swift")
         try Files.writeIfChanged("import Darwin\n", to: folder + "/Sources/Middle/File.swift")
         try Files.writeIfChanged("let x = 1\n", to: folder + "/Sources/High/File.swift")
@@ -109,7 +110,7 @@ import Testing
         #expect(result.status == 0, "\(result.output)\(result.errors)")
         let users = Files.allFiles(folder + "/out/Intermediates").filter { $0.hasSuffix("arguments.rsp") && readText($0)?.contains("only-darwin") == true }
         // Asks uses the system by the C library's names, which Apple's Foundation brings along.
-        #expect(users.count == 3 && !users.contains { $0.contains("/Low") }, "\(users)")
+        #expect(users.count == 4 && !users.contains { $0.contains("/Low") }, "\(users)")
         #expect(!Files.allFiles(folder + "/out/Intermediates").contains { readText($0)?.contains("bare-slash") == true }, "packages ask for /regex/ themselves")
     }
 }
@@ -128,6 +129,7 @@ import Testing
         #expect(ToolSteps.rewriteSubmoduleImports(text)
             == "import UIKit         // image\n@preconcurrency import Foundation      \nimport struct Foundation.URL\nimport Darwin.C\nimport os.log\nlet a = UIKit.UIImage()")
         #expect(ToolSteps.rewriteSubmoduleImports("import UIKit\n") == nil)
+        #expect(ToolSteps.rewriteSubmoduleImports("internal import CoreImage.CIFilterBuiltins") == "public   import CoreImage                 ")
         #expect(ToolSteps.rewriteSubmoduleImports("import SceneKit.ModelIO") == "import SceneKit; import ModelIO")
         #expect(ToolSteps.writeKeyPaths("a(#keyPath(AVPlayerItem.status), #keyPath(AVPlayer.currentItem.duration), #keyPath(Model.name))")
                 == "a(\"status\", \"currentItem.duration\", #keyPath(Model.name))")
@@ -148,6 +150,13 @@ import Testing
         #expect(ToolSteps.importUIKit("public import SwiftUI", checksMembers: true) == "public import SwiftUI; public import UIKit")
         let newer = "// swift-tools-version: 6.4\nlet package = Package(name: \"A\", platforms: [.iOS(.v27), .macOS(.v26)])"
         #expect(PackageLoader.withToolsVersion(.init(major: 6, minor: 3), newer) == "// swift-tools-version:6.3\nlet package = Package(name: \"A\", platforms: [.iOS(\"27.0\"), .macOS(.v26)])")
+        let helper = "extension Named where Self: NSManagedObject {\n  static func one(in c: Context) -> Self { self.init(context: c) }\n  static func two() -> Self { let a = self.init(context: c); return a }\n  init(x: Int) { self.init(context: c) }\n}"
+        #expect(ToolSteps.makeManagedObjects(helper) == helper.replacingOccurrences(of: "Self { self.init", with: "Self { self._made").replacingOccurrences(of: "= self.init", with: "= self._made"))
+        #expect(ToolSteps.makeManagedObjects(helper.replacingOccurrences(of: "NSManagedObject", with: "Other")) == nil)
+        #expect(ToolSteps.yieldObsolete("  @available(iOS, obsoleted: 15, message: \"Old\")\n  @ViewBuilder public func a() {}\n@available(iOS, obsoleted: 15) struct B {}")
+            == "  @_disfavoredOverload @available(iOS, obsoleted: 15, message: \"Old\")\n  @ViewBuilder public func a() {}\n@available(iOS, obsoleted: 15) struct B {}")
+        let library = LinuxLibrary("https://example.com/a/pod-archive-onnxruntime-c-1.24.2.zip")
+        #expect(library?.version == "1.24.2" && LinuxLibrary("https://example.com/other-1.24.2.zip") == nil)
         #expect(ToolSteps.showNetworking("import Foundation\nlet m: CFHTTPMessage; s.property(forKey: kCFName as Stream.PropertyKey)") == "import Foundation; import CFNetwork\nlet m: CFHTTPMessage; s.property(forKey: Stream.PropertyKey(kCFName))")
         #expect(ToolSteps.showNetworking("import Foundation\nlet m = kCFName as String") == nil)
         let color = ("a.swift", "import Foundation\nimport SwiftUI\nlet c = Color(paint)")

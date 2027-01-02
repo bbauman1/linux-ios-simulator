@@ -62,7 +62,7 @@ func fails<T>(_ what: String, _ work: () async throws -> T) async { do { _ = try
     homes.addHome(withName: "Flat") { home, error in box.log.append("\(home?.name ?? "") \(error == nil)"); home?.addRoom(withName: "Kitchen") { room, _ in box.log.append(room?.name ?? "") } }; same(box.log, ["Flat true", "Kitchen"], "a home and a room"); same(homes.primaryHome?.rooms.map(\.name), ["Kitchen"], "kept"); box.log = []
     // services
     await fails("weather") { try await WeatherService.shared.weather(for: CLLocation(latitude: 1, longitude: 2)) }
-    await fails("screen time") { try await AuthorizationCenter.shared.requestAuthorization(for: .individual) }
+    await fails("a child's device") { try await AuthorizationCenter.shared.requestAuthorization(for: .child) }; do { try await AuthorizationCenter.shared.requestAuthorization(for: .individual); same(AuthorizationCenter.shared.authorizationStatus, .approved, "screen time") } catch { check(false, "screen time: \(error)") }
     await fails("push to talk") { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in RPScreenRecorder.shared().startRecording { if let error = $0 { done.resume(throwing: error) } else { done.resume() } } } }
     await fails("a schedule") { try DeviceActivityCenter().startMonitoring(DeviceActivityName("a"), during: DeviceActivitySchedule(intervalStart: DateComponents(hour: 1), intervalEnd: DateComponents(hour: 2), repeats: true), events: [:]) }
     check(!RPScreenRecorder.shared().isAvailable && RPScreenRecorder.shared() === RPScreenRecorder.shared(), "one recorder"); let answer = await Together().prepareForActivation(); check({ if case .activationDisabled = answer { true } else { false } }(), "nobody to share with"); check(!SLComposeViewController.isAvailable(forServiceType: SLServiceTypeTwitter), "no account"); same(SCSensitivityAnalyzer().analysisPolicy, .disabled, "off")
@@ -74,6 +74,9 @@ func fails<T>(_ what: String, _ work: () async throws -> T) async { do { _ = try
     let tag = NFCNDEFPayload(format: .nfcWellKnown, type: Data("U".utf8), identifier: Data(), payload: Data([1])); same(tag.payload, Data([1]), "a payload"); let item = CPListItem(text: "Song", detailText: "Artist"); same(item.text, "Song", "a row for a car"); let list = CPListTemplate(title: "Music", sections: [CPListSection(items: [item])]); same(list.title, "Music", "a list for a car")
     let message = MSMessage(); message.url = URL(string: "a:b"); same(message.url?.absoluteString, "a:b", "a message"); let settings = ManagedSettingsStore(); settings.shield.applications = nil; check(settings.shield.applications == nil, "a shield"); same(MACaptionAppearanceGetRelativeCharacterSize(.user, nil), 1, "captions of the usual size")
     let anchor = ARAnchor(name: "here", transform: matrix_identity_float4x4); same(anchor.name, "here", "an anchor"); let film = Together().metadata; same(film.title, "Film", "an activity")
+    // Generic at Apple, and asked for with a protocol
+    let light = HMCharacteristicWriteAction(characteristic: HMCharacteristic(), targetValue: 3 as NSNumber), action: HMAction = light
+    same((action as? HMCharacteristicWriteAction<NSNumber>)?.targetValue, 3, "the value to write"); same(action as? HMCharacteristicWriteAction<NSCopying> == nil, true, "another type")
     finish("Services on UIKit")
   }
 }

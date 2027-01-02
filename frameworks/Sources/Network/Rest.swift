@@ -166,7 +166,7 @@ extension NWProtocolQUIC { open class Metadata: NWProtocolMetadata, @unchecked S
   open var remoteIdleTimeout: Int = 0
   open var streamIdentifier: UInt64 = 0
   open var usableDatagramFrameSize: Int = 0
-  private var _applicationError: NWProtocolQUIC.ApplicationError?; open var applicationError: NWProtocolQUIC.ApplicationError { get { _applicationError ?? _missing() } set { _applicationError = newValue } }
+  private var _applicationError: NWProtocolQUIC.ApplicationError?; open var applicationError: NWProtocolQUIC.ApplicationError { get { _applicationError ?? .init() } set { _applicationError = newValue } }
   open var streamApplicationErrorCode: UInt64 = 0
   open var keepAlive: NWProtocolQUIC.Metadata.KeepAliveBehavior = .on
 } }

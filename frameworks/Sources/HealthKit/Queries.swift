@@ -96,26 +96,26 @@ func ordered(_ samples: [HKSample], _ sort: [NSSortDescriptor]?, _ limit: Int) -
 open class HKSampleQuery: HKQuery, @unchecked Sendable {
   public let limit: Int, sortDescriptors: [NSSortDescriptor]?
   let handler: @Sendable (HKSampleQuery, [HKSample]?, (any Error)?) -> Void
-  public init(sampleType: HKSampleType, predicate: NSPredicate?, limit: Int, sortDescriptors: [NSSortDescriptor]?, resultsHandler: @escaping @Sendable (HKSampleQuery, [HKSample]?, (any Error)?) -> Void) {
+  @preconcurrency public init(sampleType: HKSampleType, predicate: NSPredicate?, limit: Int, sortDescriptors: [NSSortDescriptor]?, resultsHandler: @escaping @Sendable (HKSampleQuery, [HKSample]?, (any Error)?) -> Void) {
     self.limit = limit; self.sortDescriptors = sortDescriptors; handler = resultsHandler; super.init([sampleType], predicate)
   }
-  public init(queryDescriptors: [HKQueryDescriptor], limit: Int, sortDescriptors: [NSSortDescriptor], resultsHandler: @escaping @Sendable (HKSampleQuery, [HKSample]?, (any Error)?) -> Void) {
+  @preconcurrency public init(queryDescriptors: [HKQueryDescriptor], limit: Int, sortDescriptors: [NSSortDescriptor], resultsHandler: @escaping @Sendable (HKSampleQuery, [HKSample]?, (any Error)?) -> Void) {
     self.limit = limit; self.sortDescriptors = sortDescriptors; handler = resultsHandler; super.init(queryDescriptors)
   }
-  public convenience init(queryDescriptors: [HKQueryDescriptor], limit: Int, resultsHandler: @escaping @Sendable (HKSampleQuery, [HKSample]?, (any Error)?) -> Void) { self.init(queryDescriptors: queryDescriptors, limit: limit, sortDescriptors: [], resultsHandler: resultsHandler) }
+  @preconcurrency public convenience init(queryDescriptors: [HKQueryDescriptor], limit: Int, resultsHandler: @escaping @Sendable (HKSampleQuery, [HKSample]?, (any Error)?) -> Void) { self.init(queryDescriptors: queryDescriptors, limit: limit, sortDescriptors: [], resultsHandler: resultsHandler) }
   override func first() { do { handler(self, ordered(try found(), sortDescriptors, limit), nil) } catch { handler(self, nil, error) } }
 }
 public typealias HKObserverQueryCompletionHandler = () -> Void
 open class HKObserverQuery: HKQuery, @unchecked Sendable {
   let handler: @Sendable (HKObserverQuery, Set<HKSampleType>?, @escaping HKObserverQueryCompletionHandler, (any Error)?) -> Void
-  public init(sampleType: HKSampleType, predicate: NSPredicate?, updateHandler: @escaping @Sendable (HKObserverQuery, @escaping HKObserverQueryCompletionHandler, (any Error)?) -> Void) { handler = { updateHandler($0, $2, $3) }; super.init([sampleType], predicate) }
-  public init(queryDescriptors: [HKQueryDescriptor], updateHandler: @escaping @Sendable (HKObserverQuery, Set<HKSampleType>?, @escaping HKObserverQueryCompletionHandler, (any Error)?) -> Void) { handler = updateHandler; super.init(queryDescriptors) }
+  @preconcurrency public init(sampleType: HKSampleType, predicate: NSPredicate?, updateHandler: @escaping @Sendable (HKObserverQuery, @escaping HKObserverQueryCompletionHandler, (any Error)?) -> Void) { handler = { updateHandler($0, $2, $3) }; super.init([sampleType], predicate) }
+  @preconcurrency public init(queryDescriptors: [HKQueryDescriptor], updateHandler: @escaping @Sendable (HKObserverQuery, Set<HKSampleType>?, @escaping HKObserverQueryCompletionHandler, (any Error)?) -> Void) { handler = updateHandler; super.init(queryDescriptors) }
   override func first() { let changed = news.isEmpty ? Set(types) : news; news = []; handler(self, changed, {}, nil) }
   override var update: (() -> Void)? { { [weak self] in self?.first() } }
 }
 open class HKSourceQuery: HKQuery, @unchecked Sendable {
   let handler: @Sendable (HKSourceQuery, Set<HKSource>?, (any Error)?) -> Void
-  public init(sampleType: HKSampleType, samplePredicate: NSPredicate?, completionHandler: @escaping @Sendable (HKSourceQuery, Set<HKSource>?, (any Error)?) -> Void) { handler = completionHandler; super.init([sampleType], samplePredicate) }
+  @preconcurrency public init(sampleType: HKSampleType, samplePredicate: NSPredicate?, completionHandler: @escaping @Sendable (HKSourceQuery, Set<HKSource>?, (any Error)?) -> Void) { handler = completionHandler; super.init([sampleType], samplePredicate) }
   override func first() { do { handler(self, Set(try found().map(\.source)), nil) } catch { handler(self, nil, error) } }
 }
 public typealias HKAnchoredObjectHandler = @Sendable (HKAnchoredObjectQuery, [HKSample]?, [HKDeletedObject]?, HKQueryAnchor?, (any Error)?) -> Void
@@ -145,7 +145,7 @@ open class HKAnchoredObjectQuery: HKQuery, @unchecked Sendable {
 }
 open class HKStatisticsQuery: HKQuery, @unchecked Sendable {
   let options: HKStatisticsOptions, handler: @Sendable (HKStatisticsQuery, HKStatistics?, (any Error)?) -> Void
-  public init(quantityType: HKQuantityType, quantitySamplePredicate: NSPredicate?, options: HKStatisticsOptions = [], completionHandler: @escaping @Sendable (HKStatisticsQuery, HKStatistics?, (any Error)?) -> Void) {
+  @preconcurrency public init(quantityType: HKQuantityType, quantitySamplePredicate: NSPredicate?, options: HKStatisticsOptions = [], completionHandler: @escaping @Sendable (HKStatisticsQuery, HKStatistics?, (any Error)?) -> Void) {
     check(options, quantityType); self.options = options; handler = completionHandler; super.init([quantityType], quantitySamplePredicate)
   }
   override func first() { do { handler(self, try statistics(types[0] as! HKQuantityType, predicate, options), nil) } catch { handler(self, nil, error) } }
@@ -331,6 +331,6 @@ open class HKWorkoutBuilder: NSObject, @unchecked Sendable {
   @preconcurrency open func beginCollection(withStart start: Date, completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) { try await self.beginCollection(at: start) } }
   @preconcurrency open func add(_ samples: [HKSample], completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) { try await self.addSamples(samples) } }
   @preconcurrency open func endCollection(withEnd end: Date, completion: @escaping @Sendable (Bool, (any Error)?) -> Void) { run(completion) { try await self.endCollection(at: end) } }
-  open func finishWorkout(completion: @escaping @Sendable (HKWorkout?, (any Error)?) -> Void) { Task { do { completion(try await self.finishWorkout(), nil) } catch { completion(nil, error) } } }
+  @preconcurrency open func finishWorkout(completion: @escaping @Sendable (HKWorkout?, (any Error)?) -> Void) { Task { do { completion(try await self.finishWorkout(), nil) } catch { completion(nil, error) } } }
   func run(_ completion: @escaping @Sendable (Bool, (any Error)?) -> Void, _ body: @escaping @Sendable () async throws -> Void) { Task { do { try await body(); completion(true, nil) } catch { completion(false, error) } } }
 }

@@ -1,3 +1,4 @@
+import CoreImage
 import Foundation
 import FoundationModels
 import Playgrounds
@@ -38,6 +39,7 @@ func content(_ json: String) throws -> GeneratedContent { try GeneratedContent(j
 func use(_ script: String) { let file = FileManager.default.temporaryDirectory.appendingPathComponent("script.json"); try! Data(script.utf8).write(to: file); setenv("SIM_LANGUAGE_MODEL", file.path, 1) }
 nonisolated(nonsending) func thrown(_ work: () async throws -> Void) async -> (any Error)? { do { try await work(); return nil } catch { return error } }
 
+@Generable struct Picked { var image: ImageReference; var why: String }
 @main struct Run {
   static func main() async throws {
     // Content
@@ -78,6 +80,14 @@ nonisolated(nonsending) func thrown(_ work: () async throws -> Void) async -> (a
     same(session.transcript.count, 7, "instructions and three pairs"); check(!session.isResponding, "done"); check(session.usage.totalTokenCount > 0, "usage")
     let saved = try JSONDecoder().decode(Transcript.self, from: JSONEncoder().encode(session.transcript)); check(saved == session.transcript, "transcript saved: \(zip(saved, session.transcript).filter { $0 != $1 }.map { "\($0)\n\($1)" })")
     same(LanguageModelSession(transcript: saved).transcript.count, 7, "carried on")
+    let square = CIImage(color: .red).cropped(to: CGRect(x: 0, y: 0, width: 6, height: 4)), looking = LanguageModelSession()
+    let labelled = Attachment(square).label("one"); _ = try? await looking.respond { "Look:"; labelled }
+    let seen = looking.transcript.compactMap { entry -> [Transcript.Segment]? in if case .prompt(let it) = entry { it.segments } else { nil } }.flatMap { $0 }.compactMap { segment -> Transcript.ImageAttachment? in
+      if case .attachment(let it) = segment, case .image(let image) = it.content, it.label == "one" { image } else { nil } }
+    check(seen.first.map { $0.cgImage.width == 6 && $0.cgImage.height == 4 } ?? false, "a picture of Core Image in a prompt: \(looking.transcript.count)")
+    let named = try ImageReference(GeneratedContent(json: #"{"attachmentLabel": "one"}"#)), other = try ImageReference(GeneratedContent(json: #"{"attachmentLabel": "two"}"#))
+    check(named.resolved(in: looking.transcript)?.cgImage.width == 6 && other.resolved(in: looking.transcript) == nil, "a picture by its label")
+    let picked = try await looking.respond(to: "Which one?", generating: Picked.self).content; check(!picked.why.isEmpty, "an answer with a picture's label")
     // Streams
     var counts: [Int] = [], ids = Set<GenerationID>(); let stream = session.streamResponse(to: "Plan", generating: Trip.self)
     for try await one in stream { counts.append(one.content.stops?.count ?? -1); ids.insert(one.content.id) }

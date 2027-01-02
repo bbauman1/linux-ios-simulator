@@ -517,7 +517,7 @@ extension BEAccessibilityTextMarker { open class Range: NSObject, @unchecked Sen
   private var _startMarker: BEAccessibilityTextMarker?; open var startMarker: BEAccessibilityTextMarker { get { if let it = _startMarker { return it }; let it: BEAccessibilityTextMarker = BEAccessibilityTextMarker(); _startMarker = it; return it } set { _startMarker = newValue } }
   private var _endMarker: BEAccessibilityTextMarker?; open var endMarker: BEAccessibilityTextMarker { get { if let it = _endMarker { return it }; let it: BEAccessibilityTextMarker = BEAccessibilityTextMarker(); _endMarker = it; return it } set { _endMarker = newValue } }
 } }
-public struct BEAccessibilityContainerType: RawRepresentable, Hashable, @unchecked Sendable {
+public struct BEAccessibilityContainerType: OptionSet, Hashable, @unchecked Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
   public static let landmark = BEAccessibilityContainerType(rawValue: 1)

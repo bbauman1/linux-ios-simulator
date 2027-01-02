@@ -1,4 +1,6 @@
 import CloudKit
+import CoreTransferable
+import FoundationAdditions
 import Foundation
 
 @main struct Tests {
@@ -23,6 +25,12 @@ import Foundation
     // The link
     let link = third.url!, metadata = try await container.shareMetadata(for: link); check(metadata.participantRole == .owner && metadata.share.recordID == made.recordID && metadata.containerIdentifier == "iCloud.shares", "what the link leads to")
     do { _ = try await container.shareMetadata(for: URL(string: "https://www.icloud.com/share/none")!); check(false, "no such share") } catch { same((error as? CKError)?.code, .unknownItem, "no such share") }
+    // A link that works once
+    let guest = CKShare.Participant.oneTimeURLParticipant(); third.addParticipant(guest); let id = guest.participantID; try await database.save(third)
+    let once = third.oneTimeURL(for: id); check(once != nil && once != third.url && third.oneTimeURL(for: third.owner.participantID) == nil, "a link for one person")
+    same(try await container.shareMetadata(for: once!).share.recordID, made.recordID, "it leads to the same share")
+    let fetched = try await database.record(for: made.recordID) as? CKShare
+    check(fetched?.participants.contains { $0.participantID == id } == true, "the same ID after fetching"); third.removeParticipant(guest); try await database.save(third)
     // One record and what hangs on it
     let walk = CKRecord(recordType: "Walk", recordID: .init(recordName: "w", zoneID: zone.zoneID)), one = CKShare(rootRecord: walk); same(walk.share?.recordID, one.recordID, "the root knows its share")
     _ = try await database.modifyRecords(saving: [walk, one], deleting: []); same(try await database.record(for: walk.recordID).share?.recordID, one.recordID, "also after saving")
@@ -41,7 +49,25 @@ import Foundation
     let archiver = NSKeyedArchiver(requiringSecureCoding: true); theirs.encodeSystemFields(with: archiver)
     let kept = CKShare(coder: try NSKeyedUnarchiver(forReadingFrom: archiver.encodedData))
     check(kept?.currentUserParticipant?.permission == .readOnly && kept?.recordID == theirs.recordID, "the user's own permission is kept with the system fields")
+    // Shared as a value, by its link
+    let sent = NSItemProvider(); sent.register(Walk(name: "new"))
+    let bytes: Data? = await withCheckedContinuation { c in _ = sent.loadDataRepresentation(forTypeIdentifier: "public.url") { d, _ in c.resume(returning: d) } }
+    let address = bytes.flatMap { URL(dataRepresentation: $0, relativeTo: nil) }; check(address?.host == "www.icloud.com", "a ShareLink gives the link")
+    if let address { same(try await container.shareMetadata(for: address).share[CKShare.SystemFieldKey.title], "new", "of the share that was made for it") }
     finish("CloudKit sharing")
   }
   static let Store_user = CKRecord.ID(recordName: "_simulated-user")
+}
+struct Walk: Transferable {
+  let name: String
+  static var transferRepresentation: some TransferRepresentation {
+    CKShareTransferRepresentation { walk in
+      .prepareShare(container: CKContainer(identifier: "iCloud.shares"), allowedSharingOptions: CKAllowedSharingOptions(allowedParticipantPermissionOptions: .any, allowedParticipantAccessOptions: .specifiedRecipientsOnly)) {
+        let zone = CKRecordZone(zoneName: walk.name), database = CKContainer(identifier: "iCloud.shares").privateCloudDatabase
+        try await database.save(zone)
+        let share = CKShare(recordZoneID: zone.zoneID); share[CKShare.SystemFieldKey.title] = walk.name
+        _ = try await database.modifyRecords(saving: [share], deleting: []); return share
+      }
+    }
+  }
 }

@@ -1,5 +1,6 @@
 import CoreML
 import CoreVideo
+import ImageIO
 import Vision
 
 /// Writes the fields of a model file.
@@ -45,10 +46,11 @@ private func models() throws {
     // As Create ML writes a regression: a step that puts the columns side by side, and a linear one
     let columns = model(in: [("wake", 2), ("coffee", 2)], out: [("all", 5)], [], 602, field(1, field(1, "wake") + field(2, 1)) + field(1, field(1, "coffee") + field(2, 1)))
     let line = model(in: [("all", 5)], out: [("sleep", 2)], field(11, "sleep"), 300, field(1, pack(1, [2, -3])) + pack(2, [10.0]))
-    let sleep = try load(model(in: [("wake", 2), ("coffee", 2)], out: [("sleep", 2)], field(11, "sleep") + field(100, field(3, "Someone")), 201, field(1, field(1, columns) + field(1, line))))
+    let sleep = try load(model(in: [("wake", 2), ("coffee", 2)], out: [("sleep", 2)], field(11, "sleep") + field(100, field(3, "Someone") + field(100, field(1, "names") + field(2, "a, b")) + field(100, field(1, "task") + field(2, "detect"))), 201, field(1, field(1, columns) + field(1, line))))
     same(try ask(sleep, ["wake": 4.5, "coffee": 1]).featureValue(for: "sleep")?.doubleValue, 16, "a line")
     same(sleep.modelDescription.predictedFeatureName, "sleep", "its result"); same(sleep.modelDescription.inputDescriptionsByName["coffee"]?.type, .double, "its input")
     same(sleep.modelDescription.metadata[.author] as? String, "Someone", "its author")
+    same(sleep.modelDescription.metadata[.creatorDefinedKey] as? [String: String], ["names": "a, b", "task": "detect"], "what its author noted")
     check((try? ask(sleep, ["wake": 1.0])) == nil, "an input is missing")
     let batch = try sleep.predictions(fromBatch: MLArrayBatchProvider(array: [MLDictionaryFeatureProvider(dictionary: ["wake": 0.0, "coffee": 0.0]), MLDictionaryFeatureProvider(dictionary: ["wake": 1.0, "coffee": 0.0])]))
     same((0..<batch.count).map { batch.features(at: $0).featureValue(for: "sleep")?.doubleValue }, [10, 12], "a batch")
@@ -76,7 +78,7 @@ private func models() throws {
     let grown = try load(model(in: [("x", 2), ("y", 2)], out: [("z", 2)], field(11, "z"), 302, field(1, tree)))
     same(try [(1.0, 0.0), (2, 4), (2, 3)].map { try ask(grown, ["x": $0.0, "y": $0.1]).featureValue(for: "z")?.doubleValue }, [105, 107, 109], "a tree")
 
-    do { _ = try load(model(in: [("x", 2)], out: [("z", 2)], [], 500, [])); check(false, "a network ran") } catch { same((error as? MLModelError)?.code, .generic, "no networks") }
+    do { _ = try load(model(in: [("x", 2)], out: [("z", 2)], [], 2002, [])); check(false, "a gazetteer ran") } catch { same((error as? MLModelError)?.code, .generic, "no gazetteers") }
     check((try? load([0x0a, 0xff, 1])) == nil, "a broken file")
 }
 
@@ -104,6 +106,15 @@ private func models() throws {
         do { _ = try MLModel(contentsOf: URL(fileURLWithPath: "/nowhere.mlmodelc")); check(false, "loaded") } catch { same((error as? MLModelError)?.code, .io, "no file") }
         do { _ = try await MLModel.load(contentsOf: URL(fileURLWithPath: "/proc/self/exe")); check(false, "loaded") } catch { same((error as? MLModelError)?.code, .generic, "can't run") }
         try rules(); try models()
+        // A picture that lies on its side: red at the left, as written, is on top for a person
+        let c = CGContext(data: nil, width: 40, height: 20, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        c.setFillColor(CGColor(red: 0, green: 0, blue: 1, alpha: 1)); c.fill([CGRect(x: 0, y: 0, width: 40, height: 20)]); c.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1)); c.fill([CGRect(x: 0, y: 0, width: 20, height: 20)])
+        let rule = MLImageConstraint(); rule.pixelsWide = 4; rule.pixelsHigh = 8; rule.pixelFormatType = kCVPixelFormatType_32BGRA
+        for (way, top) in [(CGImagePropertyOrientation.right, 255), (.left, 0)] as [(CGImagePropertyOrientation, UInt8)] {
+            let b = try MLFeatureValue(cgImage: c.makeImage()!, orientation: way, constraint: rule).imageBufferValue!; CVPixelBufferLockBaseAddress(b, .readOnly)
+            same([CVPixelBufferGetWidth(b), CVPixelBufferGetHeight(b)], [4, 8], "the size that the model asks for")
+            same(CVPixelBufferGetBaseAddress(b)!.load(fromByteOffset: 2, as: UInt8.self), top, "turned upright")
+        }
         finish("CoreML")
     }
 }

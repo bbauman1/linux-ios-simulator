@@ -182,9 +182,9 @@ open class AVMetadataItem: NSObject, AVAsynchronousKeyValueLoading, @unchecked S
   open var value: (any NSCopying & NSObjectProtocol)? { item.value }
   open var extendedLanguageTag: String? { item.language }
   open var extraAttributes: [AVMetadataExtraAttributeKey: Any]? { extra }
-  /// One of Core Media's `kCMMetadataBaseDataType` names, if the item was given one.
-  open var dataType: String? { type }
-  fileprivate var type: String?
+  /// What kind of value it holds, by Core Media's names
+  open var dataType: String? { kind ?? (value is NSString ? "com.apple.metadata.datatype.UTF-8" : value is NSData ? "com.apple.metadata.datatype.raw-data" : nil) }
+  fileprivate var kind: String?
   fileprivate var extra: [AVMetadataExtraAttributeKey: Any]?
   open var stringValue: String? { (value as? NSString).map { $0 as String } }
   open var numberValue: NSNumber? { value as? NSNumber }
@@ -204,9 +204,9 @@ open class AVMutableMetadataItem: AVMetadataItem, @unchecked Sendable {
   }
   open override var identifier: AVMetadataIdentifier? { get { item.id } set { item.id = newValue } }
   open override var value: (any NSCopying & NSObjectProtocol)? { get { item.value } set { item.value = newValue } }
+  open override var dataType: String? { get { super.dataType } set { kind = newValue } }
   open override var extendedLanguageTag: String? { get { item.language } set { item.language = newValue } }
   open override var extraAttributes: [AVMetadataExtraAttributeKey: Any]? { get { extra } set { extra = newValue } }
-  open override var dataType: String? { get { type } set { type = newValue } }
 }
 
 public struct AVMediaCharacteristic: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
@@ -253,6 +253,7 @@ open class AVAssetTrack: NSObject, AVAsynchronousKeyValueLoading, @unchecked Sen
   }
   open var formatDescriptions: [Any] {
     let types: [String: CMFormatDescription.MediaSubType] = ["h264": .h264, "hevc": .hevc, "mjpeg": .jpeg, "aac": .mpeg4AAC]
+    if track.kind == .metadata { return (try? CMFormatDescription(mediaType: .metadata, mediaSubType: .init(string: "mebx"))).map { [$0] } ?? [] }
     return [CMFormatDescription(_mediaType: track.kind == .video ? .video : .audio, subType: types[track.codec] ?? .init(rawValue: 0), dimensions: CMVideoDimensions(width: Int32(track.size.width), height: Int32(track.size.height)), facts: track.noted.facts)]
   }
   open func hasMediaCharacteristic(_ c: AVMediaCharacteristic) -> Bool { c == .visual && mediaType == .video || c == .audible && mediaType == .audio || c == .legible && mediaType == .text }
@@ -305,7 +306,12 @@ open class AVAsset: NSObject, AVAsynchronousKeyValueLoading, @unchecked Sendable
       let m = AVMetadataItem(); m.item = (AVMetadataIdentifier("common/" + name), v as NSString, nil); return m
     }
   }
-  open var metadata: [AVMetadataItem] { commonMetadata }
+  /// The common ones, and those that cameras write under names such as com.apple.quicktime.content.identifier
+  open var metadata: [AVMetadataItem] {
+    commonMetadata + (info?.tags ?? [:]).sorted { $0.key < $1.key }.filter { $0.key.hasPrefix("com.") }.map { k, v in
+      let m = AVMetadataItem(); m.item = (AVMetadataIdentifier("mdta/" + k), v as NSString, nil); m.named = (.quickTimeMetadata, k as NSString); return m
+    }
+  }
   open var creationDate: AVMetadataItem? { commonMetadata.first { $0.commonKey == .commonKeyCreationDate } }
   @preconcurrency open func loadValuesAsynchronously(forKeys keys: [String], completionHandler: (@Sendable () -> Void)? = nil) { DispatchQueue.global().async { _ = self.info; completionHandler?() } }
   /// What Swift makes of the method above for `await`.
@@ -345,7 +351,7 @@ open class AVURLAsset: AVAsset, @unchecked Sendable {
     return copy
   }
   open var assetCache: AVAssetCache? { nil }
-  open class func audiovisualTypes() -> [AVFileType] { [.mp4, .mov, .m4v, .m4a, .mp3, .wav, .aiff, .caf, .mobile3GPP] }
+  open class func audiovisualTypes() -> [AVFileType] { AVURLAsset.playable.map { AVFileType(rawValue: $0) } }
   open class func isPlayableExtendedMIMEType(_ type: String) -> Bool { type.hasPrefix("video/") || type.hasPrefix("audio/") }
 }
 open class AVAssetCache: NSObject, @unchecked Sendable { open var isPlayableOffline: Bool { false } }
@@ -498,9 +504,9 @@ open class AVAssetExportSession: _AVObject, @unchecked Sendable {
   open class func allExportPresets() -> [String] { sizes.map(\.0) + [AVAssetExportPresetPassthrough, AVAssetExportPresetAppleM4A] }
   open class func exportPresets(compatibleWith asset: AVAsset) -> [String] { asset.isExportable ? allExportPresets() : [] }
   /// What the file may be for this preset. Apple's answer needs the asset to be read; ours goes by the preset alone.
-  open func determineCompatibleFileTypes(completionHandler handler: @escaping @Sendable ([AVFileType]) -> Void) { let types = supportedFileTypes; DispatchQueue.global().async { handler(types) } }
+  @preconcurrency open func determineCompatibleFileTypes(completionHandler handler: @escaping @Sendable ([AVFileType]) -> Void) { let types = supportedFileTypes; DispatchQueue.global().async { handler(types) } }
   open var compatibleFileTypes: [AVFileType] { get async { supportedFileTypes } }
-  open class func determineCompatibility(ofExportPreset presetName: String, with asset: AVAsset, outputFileType: AVFileType?, completionHandler handler: @escaping @Sendable (Bool) -> Void) {
+  @preconcurrency open class func determineCompatibility(ofExportPreset presetName: String, with asset: AVAsset, outputFileType: AVFileType?, completionHandler handler: @escaping @Sendable (Bool) -> Void) {
     let fits = asset.isExportable && AVAssetExportSession(asset: asset, presetName: presetName).map { session in outputFileType.map { session.supportedFileTypes.contains($0) } ?? true } ?? false; DispatchQueue.global().async { handler(fits) }
   }
   open class func compatibility(ofExportPreset presetName: String, with asset: AVAsset, outputFileType: AVFileType?) async -> Bool {

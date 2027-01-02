@@ -428,6 +428,7 @@ void *so_cgpath(void *p) { return [[[SIMCGPath alloc] initTaking:p] autorelease]
 so_ref so_cgpath_sr(void *p) { return SIMPath(p); }
 void *so_cgimage(void *i) { return [[[SIMCGImage alloc] initTaking:i] autorelease]; }
 so_ref so_cgimage_sr(void *i) { return SIMImage(i); }
+int so_cgimage_kind(void *i) { SIMCGImage *g = (id)i; if (![g isKindOfClass:[SIMCGImage class]]) return 0; return (g->_opaque ? 1 : 0) | (g->_drawn ? 2 : 0); }
 so_ref so_cgcontext_sr(void *c) { return SIMContext(c); }
 @interface SOCGContext : SIMCGContext { @public void *swift; void (*done)(void *); }
 @end

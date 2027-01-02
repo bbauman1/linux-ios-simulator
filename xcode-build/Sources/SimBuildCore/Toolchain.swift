@@ -68,6 +68,8 @@ public struct Toolchain: Codable, Sendable {
     /// A program, and arguments for it, that prints where XcodeGen is, after building it if necessary. It runs when a folder has a
     /// `project.yml` and no Xcode project.
     public var xcodeGen: [String] = []
+    /// A program, and arguments for it, that prints what the BUILD files of a Bazel workspace say: `scripts/read-bazel.py`.
+    public var bazelReader: [String] = []
 
     /// Foundation can read `.stringsdict` files. When false, plural strings are built with only their "other" form, and
     /// the rules go into `.plurals` files instead.
@@ -95,7 +97,7 @@ public struct Toolchain: Codable, Sendable {
         try read(.headerSearchPaths, \.headerSearchPaths); try read(.librarySearchPaths, \.librarySearchPaths)
         try read(.runtimeLibraryPaths, \.runtimeLibraryPaths); try read(.environment, \.environment)
         try read(.objcToolchain, \.objcToolchain); try read(.fetchObjcToolchain, \.fetchObjcToolchain)
-        try read(.xcodeGen, \.xcodeGen)
+        try read(.xcodeGen, \.xcodeGen); try read(.bazelReader, \.bazelReader)
         try read(.objcInterop, \.objcInterop); try read(.nativePlatformConditions, \.nativePlatformConditions)
         try read(.simulatesIOSVersion, \.simulatesIOSVersion)
     }
@@ -129,6 +131,7 @@ public struct Toolchain: Codable, Sendable {
         toolchain.objcToolchain = located(toolchain.objcToolchain)
         toolchain.fetchObjcToolchain = toolchain.fetchObjcToolchain.map(located)
         toolchain.xcodeGen = toolchain.xcodeGen.map(located)
+        toolchain.bazelReader = toolchain.bazelReader.map(located)
         toolchain.sourceRewriter = toolchain.sourceRewriter.map {
             $0.replacingOccurrences(of: "$(TOOLCHAIN_FILE_DIR)", with: base)
         }
