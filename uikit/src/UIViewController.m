@@ -194,7 +194,7 @@ BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or 
 - (void)traitCollectionDidChange:(UITraitCollection *)old {}
 - (void)simWidthClassChanged {}
 - (void)simUpdateTraits { [_view simUpdateTraits]; }
-- (void)setOverrideUserInterfaceStyle:(UIUserInterfaceStyle)s { _overrideUserInterfaceStyle = s; [_view simUpdateTraits]; }
+- (void)setOverrideUserInterfaceStyle:(UIUserInterfaceStyle)s { _overrideUserInterfaceStyle = s; [_view simUpdateTraits]; [_view.superview simContentStyleChanged]; }
 - (NSArray *)childViewControllers { return [_children copy]; }
 - (void)addChildViewController:(UIViewController *)c {
   [c.parentViewController removeFromParentViewController];
@@ -249,6 +249,9 @@ BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or 
   NSMutableDictionary *all = [objc_getAssociatedObject(self, @selector(contentScrollViewForEdge:)) mutableCopy] ?: [NSMutableDictionary new];
   for (NSUInteger bit = 1; bit < 16; bit <<= 1) if (e & bit) all[@(bit)] = s;
   objc_setAssociatedObject(self, @selector(contentScrollViewForEdge:), all, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  // The bars follow it from now on.
+  [self.navigationController.viewIfLoaded setNeedsLayout];
+  [self.tabBarController.viewIfLoaded setNeedsLayout];
 }
 - (UIScrollView *)contentScrollViewForEdge:(NSDirectionalRectEdge)e {
   NSDictionary *all = objc_getAssociatedObject(self, @selector(contentScrollViewForEdge:));
@@ -257,4 +260,5 @@ BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or 
 }
 - (CGSize)sizeForChildContentContainer:(id<UIContentContainer>)c withParentContainerSize:(CGSize)s { return s; }
 - (void)systemLayoutFittingSizeDidChangeForChildContentContainer:(id<UIContentContainer>)c {}
+- (void)dealloc {}  // its own, for apps that swap it
 @end

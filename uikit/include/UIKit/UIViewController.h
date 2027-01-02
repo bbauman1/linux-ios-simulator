@@ -126,6 +126,9 @@ typedef NS_ENUM(NSInteger, UIModalTransitionStyle) { UIModalTransitionStyleCover
 @property(nullable, nonatomic, readonly) UIViewController *presentingViewController;
 - (void)presentViewController:(UIViewController *)controller animated:(BOOL)animated completion:(void (^_Nullable)(void))completion;
 - (void)dismissViewControllerAnimated:(BOOL)animated completion:(void (^_Nullable)(void))completion;
+// The names from before iOS 6, which Objective-C still knows.
+- (void)presentModalViewController:(UIViewController *)modalViewController animated:(BOOL)animated NS_SWIFT_UNAVAILABLE("use present(_:animated:completion:)");
+- (void)dismissModalViewControllerAnimated:(BOOL)animated NS_SWIFT_UNAVAILABLE("use dismiss(animated:completion:)");
 @end
 @protocol UILayoutSupport;
 @interface UIViewController (UILayoutSupport)

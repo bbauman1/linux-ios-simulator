@@ -1102,6 +1102,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   _updating = NO;
   [self setNeedsLayout];
 }
+- (void)dealloc {}  // its own, for apps that swap it
 @end
 
 @implementation UITableViewController { UITableViewStyle _style; }

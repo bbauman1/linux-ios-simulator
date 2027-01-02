@@ -285,8 +285,8 @@ NSString *SIMFirstText(UIView *v) {
   _least.frame = [self minimumValueImageRectForBounds:b];
   _most.frame = [self maximumValueImageRectForBounds:b];
 }
-// On iOS 18 it takes 33 points in a row, but only 30 in a column of a stack view. Both measured.
-- (UIEdgeInsets)alignmentRectInsets { UIView *s = self.superview; return !Now() && [s isKindOfClass:[UIStackView class]] && ((UIStackView *)s).axis == UILayoutConstraintAxisVertical ? UIEdgeInsetsMake(5.0 / 3, 0, 4.0 / 3, 0) : UIEdgeInsetsZero; }
+// On iOS 18 it takes 33 points in a row of a stack view, but only 30 in a column or by itself. All measured.
+- (UIEdgeInsets)alignmentRectInsets { UIView *s = self.superview; return !Now() && !([s isKindOfClass:[UIStackView class]] && ((UIStackView *)s).axis == UILayoutConstraintAxisHorizontal) ? UIEdgeInsetsMake(5.0 / 3, 0, 4.0 / 3, 0) : UIEdgeInsetsZero; }
 - (CGSize)intrinsicContentSize { UIEdgeInsets i = self.alignmentRectInsets; return CGSizeMake(UIViewNoIntrinsicMetric, (Now() ? 34 : 33) - i.top - i.bottom); }
 - (void)didMoveToSuperview { [super didMoveToSuperview]; [self invalidateIntrinsicContentSize]; }
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, Now() ? 34 : 33); }

@@ -4,17 +4,69 @@
 const UIFloatRange UIFloatRangeZero = {0, 0}, UIFloatRangeInfinite = {-INFINITY, INFINITY};
 BOOL UIFloatRangeIsInfinite(UIFloatRange r) { return r.minimum == -INFINITY && r.maximum == INFINITY; }
 
-@implementation UIViewLayoutRegion { @package int _kind; }
+@implementation UIViewLayoutRegion { @package int _kind; NSUInteger _edge; CGFloat _extent; BOOL _directional; }
 static UIViewLayoutRegion *LayoutRegion(int kind) { UIViewLayoutRegion *r = [UIViewLayoutRegion new]; r->_kind = kind; return r; }
 + (instancetype)safeAreaLayoutRegionWithCornerAdaptation:(UIViewLayoutRegionAdaptivityAxis)a { return LayoutRegion(0); }
 + (instancetype)marginsLayoutRegionWithCornerAdaptation:(UIViewLayoutRegionAdaptivityAxis)a { return LayoutRegion(1); }
 + (instancetype)readableContentLayoutRegionWithCornerAdaptation:(UIViewLayoutRegionAdaptivityAxis)a { return LayoutRegion(2); }
+static UIViewLayoutRegion *BarRegion(NSUInteger edge, CGFloat extent, BOOL directional) {
+  UIViewLayoutRegion *r = LayoutRegion(3);
+  r->_edge = edge; r->_extent = extent; r->_directional = directional;
+  return r;
+}
++ (instancetype)layoutRegionForBarOnEdge:(UIRectEdge)e extent:(CGFloat)x { return BarRegion(e, x, NO); }
++ (instancetype)layoutRegionForBarOnEdge:(UIRectEdge)e { return BarRegion(e, 44, NO); }
++ (instancetype)layoutRegionForBarOnDirectionalEdge:(NSDirectionalRectEdge)e extent:(CGFloat)x { return BarRegion(e, x, YES); }
++ (instancetype)layoutRegionForBarOnDirectionalEdge:(NSDirectionalRectEdge)e { return BarRegion(e, 44, YES); }
 - (id)copyWithZone:(NSZone *)z { return self; }
+- (BOOL)isEqual:(UIViewLayoutRegion *)o { return [o isKindOfClass:[UIViewLayoutRegion class]] && o->_kind == _kind && o->_edge == _edge && o->_extent == _extent && o->_directional == _directional; }
+- (NSUInteger)hash { return _kind + 4 * _edge; }
+// The edge as left or right, in this view's direction.
+- (UIRectEdge)simEdgeIn:(UIView *)v {
+  if (!_directional || !(_edge & (NSDirectionalRectEdgeLeading | NSDirectionalRectEdgeTrailing))) return _edge == NSDirectionalRectEdgeBottom ? UIRectEdgeBottom : (UIRectEdge)_edge;
+  BOOL turned = v.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
+  return ((_edge & NSDirectionalRectEdgeLeading) != 0) != turned ? UIRectEdgeLeft : UIRectEdgeRight;
+}
 @end
 @implementation UIView (UIViewLayoutRegion)
-- (UILayoutGuide *)layoutGuideForLayoutRegion:(UIViewLayoutRegion *)r { return r->_kind == 0 ? self.safeAreaLayoutGuide : r->_kind == 1 ? self.layoutMarginsGuide : self.readableContentGuide; }
+// A bar's guide hangs on the safe area's, so it follows when that changes.
+- (UILayoutGuide *)simBarGuide:(UIViewLayoutRegion *)r {
+  static char key;
+  NSMutableDictionary *all = objc_getAssociatedObject(self, &key);
+  if (!all) objc_setAssociatedObject(self, &key, all = [NSMutableDictionary new], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  UILayoutGuide *g = all[r], *safe = self.safeAreaLayoutGuide;
+  if (g) return g;
+  all[r] = g = [UILayoutGuide new];
+  [self addLayoutGuide:g];
+  UIRectEdge e = [r simEdgeIn:self];
+  BOOL side = e == UIRectEdgeLeft || e == UIRectEdgeRight;
+  NSMutableArray *c = [NSMutableArray array];
+  if (side) {
+    [c addObjectsFromArray:@[[g.topAnchor constraintEqualToAnchor:safe.topAnchor], [g.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor], [g.widthAnchor constraintEqualToConstant:r->_extent]]];
+    UIEdgeInsets i = [self edgeInsetsForLayoutRegion:r];
+    [c addObject:e == UIRectEdgeLeft ? [g.leftAnchor constraintEqualToAnchor:self.leftAnchor constant:i.left] : [g.rightAnchor constraintEqualToAnchor:self.rightAnchor constant:-i.right]];
+  } else {
+    [c addObjectsFromArray:@[[g.leftAnchor constraintEqualToAnchor:safe.leftAnchor], [g.rightAnchor constraintEqualToAnchor:safe.rightAnchor], [g.heightAnchor constraintEqualToConstant:r->_extent]]];
+    [c addObject:e == UIRectEdgeTop ? [g.topAnchor constraintEqualToAnchor:safe.topAnchor] : [g.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor]];
+  }
+  [NSLayoutConstraint activateConstraints:c];
+  return g;
+}
+- (UILayoutGuide *)layoutGuideForLayoutRegion:(UIViewLayoutRegion *)r { return r->_kind == 3 ? [self simBarGuide:r] : r->_kind == 0 ? self.safeAreaLayoutGuide : r->_kind == 1 ? self.layoutMarginsGuide : self.readableContentGuide; }
 - (UIEdgeInsets)edgeInsetsForLayoutRegion:(UIViewLayoutRegion *)r {
   if (r->_kind == 0) return self.safeAreaInsets;
+  if (r->_kind == 3) {
+    UIEdgeInsets s = self.safeAreaInsets;
+    CGSize z = self.bounds.size;
+    CGFloat x = r->_extent;
+    switch ([r simEdgeIn:self]) {
+      case UIRectEdgeTop: s.bottom = z.height - s.top - x; break;
+      case UIRectEdgeLeft: if (s.left >= x) s.left = (s.left - x) / 2; s.right = z.width - s.left - x; break;
+      case UIRectEdgeRight: if (s.right >= x) s.right = (s.right - x) / 2; s.left = z.width - s.right - x; break;
+      default: s.top = z.height - s.bottom - x; break;
+    }
+    return s;
+  }
   UIEdgeInsets i = self.simEffectiveMargins;
   CGFloat more = r->_kind == 2 ? MAX(0, (self.bounds.size.width - i.left - i.right - SIMReadableWidth()) / 2) : 0;
   return UIEdgeInsetsMake(i.top, i.left + more, i.bottom, i.right + more);

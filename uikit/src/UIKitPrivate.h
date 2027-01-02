@@ -288,6 +288,35 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (UITraitCollection *)simWith:(NSDictionary<NSString *, id> *)values;
 @end
 @interface UIView ()
+// In the header these are in categories, which make no variables.
+@property(nonatomic) CGRect frame;
+@property(nonatomic) CGRect bounds;
+@property(nonatomic) CGPoint center;
+@property(nonatomic) CGAffineTransform transform;
+@property(nonatomic) CATransform3D transform3D;
+@property(nonatomic) CGPoint anchorPoint;
+@property(nonatomic) CGFloat contentScaleFactor;
+@property(nonatomic, getter=isMultipleTouchEnabled) BOOL multipleTouchEnabled;
+@property(nonatomic, getter=isExclusiveTouch) BOOL exclusiveTouch;
+@property(nonatomic) BOOL autoresizesSubviews;
+@property(nonatomic) UIViewAutoresizing autoresizingMask;
+@property(nonatomic, readonly, nullable) UIView *superview;
+@property(nonatomic, readonly, copy) NSArray<__kindof UIView *> *subviews;
+@property(nonatomic, readonly, nullable) UIWindow *window;
+@property(nonatomic) UIEdgeInsets layoutMargins;
+@property(nonatomic) NSDirectionalEdgeInsets directionalLayoutMargins;
+@property(nonatomic) BOOL preservesSuperviewLayoutMargins;
+@property(nonatomic) BOOL insetsLayoutMarginsFromSafeArea;
+@property(nullable, nonatomic, strong) UIView *maskView;
+@property(nonatomic) BOOL clipsToBounds;
+@property(nonatomic, copy, nullable) UIColor *backgroundColor;
+@property(nonatomic) CGFloat alpha;
+@property(nonatomic, getter=isOpaque) BOOL opaque;
+@property(nonatomic) BOOL clearsContextBeforeDrawing;
+@property(nonatomic, getter=isHidden) BOOL hidden;
+@property(nonatomic) UIViewContentMode contentMode;
+@property(null_resettable, nonatomic, strong) UIColor *tintColor;
+@property(nonatomic) UIViewTintAdjustmentMode tintAdjustmentMode;
 /// Calls `updateProperties` of the view and of its controller until nobody asks for it again.
 - (void)simUpdateProperties;
 /// Whether `updateProperties` has run since it was last asked for.
@@ -317,6 +346,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (BOOL)simFocusInWindow;  // takes the keyboard once it is in a window, and returns NO
 /// Notices a new light or dark setting, here and below.
 - (void)simUpdateTraits;
+- (void)simContentStyleChanged;  // the page inside asks for light or dark
 /// Space that bars over this view take from its safe area.
 @property(nonatomic, readonly, nullable) NSArray<UIView *> *simAccessibilityChildren;
 // Whether this view keeps fingers from what lies behind it until it is closed: an alert, a sheet, a menu.
@@ -399,6 +429,11 @@ UIScrollView *SIMScrollOf(UIViewController *c);
 @property(nonatomic, weak) UIViewController<SIMBarOwner> *simBarOwner;
 /// How much further the bar above can grow when the content is pulled down.
 @property(nonatomic) CGFloat simTopSlack;
+// A bar of SwiftUI's veils what scrolls under it, up to the top of the page, so the navigation bar doesn't.
+@property(nonatomic, readonly) BOOL simVeiledTop;
+- (void)simVeil;
+/// How much room a page keeps free at the top besides that under the bar. A large title is whole while that is in sight.
+- (CGFloat)simOwnTop;
 /// What the keyboard covers, in a table controller's table.
 @property(nonatomic) CGFloat simKeyboardInset;
 @property(nonatomic, strong) UIRefreshControl *simRefresh;
@@ -803,6 +838,8 @@ extern CGFloat SIMSideMargin(CGFloat width);
 @interface UIControl ()
 - (void)simStateChanged;
 @property(nonatomic, readonly) BOOL simPrimaryOnTap;
+/// Whether the control shows a menu right now.
+@property(nonatomic, readonly) BOOL simMenuOpen;
 - (void)simPrimary:(UIAction *)action;
 - (void)simValueChanged;  // by the person, not by the app
 @end
@@ -839,6 +876,10 @@ extern BOOL SIMOnPad(void);
 extern BOOL SIMTurnsAllWays(void);  // all four orientations are in Info.plist
 /// What the app has of the screen. Its windows start in the corner of it.
 extern CGRect SIMWindowBounds(void);
+/// The device's own, which differ from the window's only for an app in a small window.
+extern CGSize SIMWholeScreen(void);
+extern UIEdgeInsets SIMWholeSafeArea(void);
+extern BOOL SIMInSmallWindow(void);
 /// iOS 26 and later: whether the app's window is narrower than the iPad's screen. It then has three buttons at its leading end and no status bar.
 extern BOOL SIMHasWindowButtons(void);
 /// After the window became wide or narrow: what is presented over this page takes the form that fits, such as a sheet for a popover.

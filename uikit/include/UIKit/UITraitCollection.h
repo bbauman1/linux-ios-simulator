@@ -21,6 +21,7 @@ UIKIT_EXTERN NSComparisonResult UIContentSizeCategoryCompareToCategory(UIContent
 UIKIT_EXTERN NSNotificationName const UIContentSizeCategoryDidChangeNotification;
 UIKIT_EXTERN NSString *const UIContentSizeCategoryNewValueKey;
 @protocol UIMutableTraits;
+typedef NS_ENUM(NSInteger, UIImageDynamicRange) { UIImageDynamicRangeUnspecified = -1, UIImageDynamicRangeStandard, UIImageDynamicRangeConstrainedHigh, UIImageDynamicRangeHigh };
 @class UITraitOverrides;
 /// What a view needs to know about its surroundings. Immutable.
 @interface UITraitCollection : NSObject <NSCopying>
@@ -36,6 +37,7 @@ UIKIT_EXTERN NSString *const UIContentSizeCategoryNewValueKey;
 + (UITraitCollection *)traitCollectionWithForceTouchCapability:(UIForceTouchCapability)capability;
 + (UITraitCollection *)traitCollectionWithAccessibilityContrast:(UIAccessibilityContrast)contrast;
 + (UITraitCollection *)traitCollectionWithLegibilityWeight:(UILegibilityWeight)weight;
++ (UITraitCollection *)traitCollectionWithImageDynamicRange:(UIImageDynamicRange)range;
 /// Later collections win.
 + (UITraitCollection *)traitCollectionWithTraitsFromCollections:(NSArray<UITraitCollection *> *)collections;
 - (BOOL)containsTraitsInCollection:(nullable UITraitCollection *)other;
@@ -60,6 +62,8 @@ UIKIT_EXTERN NSString *const UIContentSizeCategoryNewValueKey;
 @property(nonatomic, readonly) UIForceTouchCapability forceTouchCapability;
 @property(nonatomic, readonly) UIAccessibilityContrast accessibilityContrast;
 @property(nonatomic, readonly) UILegibilityWeight legibilityWeight;
+/// The screen shows the standard range.
+@property(nonatomic, readonly) UIImageDynamicRange imageDynamicRange;
 @property(nonatomic, readonly) UIContentSizeCategory preferredContentSizeCategory;
 - (BOOL)hasDifferentColorAppearanceComparedToTraitCollection:(nullable UITraitCollection *)other NS_SWIFT_NAME(hasDifferentColorAppearance(comparedTo:));
 @end

@@ -303,6 +303,7 @@ CGImageRef CGImageCreateWithMask(CGImageRef i, CGImageRef mask) {
   return made;
 }
 CGColorSpaceRef CGColorSpaceCreateExtended(CGColorSpaceRef s) { return CGColorSpaceRetain(s); }
+bool CGColorSpaceSupportsOutput(CGColorSpaceRef s) { CGColorSpaceModel m = CGColorSpaceGetModel(s); return m == kCGColorSpaceModelRGB || m == kCGColorSpaceModelMonochrome; }
 bool CGColorSpaceUsesITUR_2100TF(CGColorSpaceRef s) { return false; }
 CGImageRef CGImageCreateCopyWithColorSpace(CGImageRef i, CGColorSpaceRef s) { return i && s && CGColorSpaceGetModel(CGImageGetColorSpace(i)) == CGColorSpaceGetModel(s) ? IsP3(s) ? Image(sr_image_copy_from_display_p3(SIMImage(i))) : CGImageRetain(i) : NULL; }
 CGImageRef CGImageCreateCopy(CGImageRef i) { return CGImageRetain(i); }  // images don't change
