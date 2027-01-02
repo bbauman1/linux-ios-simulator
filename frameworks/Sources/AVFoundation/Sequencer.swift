@@ -234,7 +234,8 @@ open class AVAudioSequencer: NSObject, @unchecked Sendable {
   open func reverseEvents() { _ = MusicSequenceReverse(sequence) }
   open func setUserCallback(_ userCallback: AVAudioSequencerUserCallback?) { callback = userCallback; listen() }
   private func listen() {
-    _ = MusicSequenceSetUserCallback(sequence, callback == nil ? nil : { [weak self] _, _, ref, time, data, _, _ in
+    guard callback != nil else { _ = MusicSequenceSetUserCallback(sequence, nil, nil); return }
+    _ = MusicSequenceSetUserCallback(sequence, { [weak self] _, _, ref, time, data, _, _ in
       guard let self, let track = known.first(where: { $0.ref == ref }) else { return }; callback?(track, Data(bytes: UnsafeRawPointer(data) + 4, count: Int(data.pointee.length)), time)
     }, nil)
   }

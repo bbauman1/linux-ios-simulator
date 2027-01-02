@@ -27,14 +27,14 @@ public let kMIDIUInteger2Max: MIDIUInteger2 = 3, kMIDIUInteger4Max: MIDIUInteger
 public let kMIDIDeviceIDUMPGroup: MIDICIDeviceID = 0x7E, kMIDIDeviceIDFunctionBlock: MIDICIDeviceID = 0x7F, kMIDI1UPMaxSysexSize: UInt8 = 6, kMIDIInvalidUniqueID: MIDIUniqueID = 0, kMIDIThruConnection_MaxEndpoints = 8, MIDIChannelsWholePort: MIDIChannelNumber = 0x7F
 
 // In C these are function pointers. Swift's own functions fit wherever a closure or a function's name is passed.
-public typealias MIDINotifyProc = (UnsafePointer<MIDINotification>, UnsafeMutableRawPointer?) -> Void
+public typealias MIDINotifyProc = @Sendable (UnsafePointer<MIDINotification>, UnsafeMutableRawPointer?) -> Void
 public typealias MIDINotifyBlock = (UnsafePointer<MIDINotification>) -> Void
-public typealias MIDIReadProc = (UnsafePointer<MIDIPacketList>, UnsafeMutableRawPointer?, UnsafeMutableRawPointer?) -> Void
+public typealias MIDIReadProc = @Sendable (UnsafePointer<MIDIPacketList>, UnsafeMutableRawPointer?, UnsafeMutableRawPointer?) -> Void
 public typealias MIDIReadBlock = (UnsafePointer<MIDIPacketList>, UnsafeMutableRawPointer?) -> Void
 public typealias MIDIReceiveBlock = (UnsafePointer<MIDIEventList>, UnsafeMutableRawPointer?) -> Void
-public typealias MIDICompletionProc = (UnsafeMutablePointer<MIDISysexSendRequest>) -> Void
-public typealias MIDICompletionProcUMP = (UnsafeMutablePointer<MIDISysexSendRequestUMP>) -> Void
-public typealias MIDIEventVisitor = (UnsafeMutableRawPointer?, MIDITimeStamp, MIDIUniversalMessage) -> Void
+public typealias MIDICompletionProc = @Sendable (UnsafeMutablePointer<MIDISysexSendRequest>) -> Void
+public typealias MIDICompletionProcUMP = @Sendable (UnsafeMutablePointer<MIDISysexSendRequestUMP>) -> Void
+public typealias MIDIEventVisitor = @Sendable (UnsafeMutableRawPointer?, MIDITimeStamp, MIDIUniversalMessage) -> Void
 
 public let kMIDIInvalidClient: OSStatus = -10830, kMIDIInvalidPort: OSStatus = -10831, kMIDIWrongEndpointType: OSStatus = -10832, kMIDINoConnection: OSStatus = -10833, kMIDIUnknownEndpoint: OSStatus = -10834, kMIDIUnknownProperty: OSStatus = -10835, kMIDIWrongPropertyType: OSStatus = -10836, kMIDINoCurrentSetup: OSStatus = -10837, kMIDIMessageSendErr: OSStatus = -10838, kMIDIServerStartErr: OSStatus = -10839, kMIDISetupFormatErr: OSStatus = -10840, kMIDIWrongThread: OSStatus = -10841, kMIDIObjectNotFound: OSStatus = -10842, kMIDIIDNotUnique: OSStatus = -10843, kMIDINotPermitted: OSStatus = -10844, kMIDIUnknownError: OSStatus = -10845
 
