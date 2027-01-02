@@ -237,6 +237,15 @@ private func policyList(_ value: CFTypeRef?) -> [SecPolicy] {
     error?.pointee = failure(status, "“\(name)” \(reason)")
     return false
 }
+public typealias SecTrustCallback = @Sendable (SecTrust, SecTrustResultType) -> Void
+@discardableResult public func SecTrustEvaluateAsync(_ trust: SecTrust, _ queue: DispatchQueue?, _ result: @escaping SecTrustCallback) -> OSStatus {
+    (queue ?? .global()).async {
+        var type = SecTrustResultType.invalid
+        SecTrustEvaluate(trust, &type)
+        result(trust, type)
+    }
+    return errSecSuccess
+}
 @discardableResult
 public func SecTrustEvaluateAsyncWithError(
     _ trust: SecTrust, _ queue: DispatchQueue, _ result: @escaping @Sendable (SecTrust, Bool, CFError?) -> Void
