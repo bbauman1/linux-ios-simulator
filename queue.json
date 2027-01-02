@@ -72,7 +72,9 @@
    "sha": "26df929fec8f5f5dce369a655bbe528a00ab55c4",
    "title": "Widgets follow what an app with Objective-C saves",
    "body": "`tapsim widgets` showed the widgets of an app with Objective-C, but they didn't follow what the app saved.\n\n- The widgets were built with stock Swift when only the app contains Objective-C. The two Foundations keep settings in different files. Widgets are now built with the compiler of their app.\n- GNUstep gives each program its own file of a group's settings. An app and its widgets now take over the newest file of the group when they read the settings or save them.\n\nTried with a small app that has both: the widget follows each tap, the Live Activity too, and the count is still there after a restart. An app with only Swift works as before. `interop_suites.swift` tests both directions with two programs.\n\nNot covered: widgets that contain Objective-C in an app that has none.",
-   "since": 1798879341.811407
+   "since": 1798879341.811407,
+   "ok": "26df929fec8f5f5dce369a655bbe528a00ab55c4",
+   "on": "737f4a834dfa29f480fe759e85b8422d0d98e755"
   },
   {
    "pr": 1000365,
@@ -107,8 +109,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798880513.1566072,
-  "beat": 1798880513.1566072
+  "since": 1798880534.7946808,
+  "beat": 1798880534.7946808
  },
  "limit": 8,
  "runs": [
@@ -126,7 +128,7 @@
   },
   {
    "by": "34ef17f3",
-   "kind": "check",
+   "kind": "train",
    "prs": [
     1000363
    ],
