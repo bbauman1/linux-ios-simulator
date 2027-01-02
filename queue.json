@@ -96,7 +96,9 @@
    "sha": "d6a9f0665385ed8f9ce263835964436050e11b68",
    "title": "Keep a list's rows as they are when one is added",
    "body": "When a row is added to a list, the rows that were there stay as they are. Each row's button usually holds the whole list in its action, so until now every new row ran every other row's button style and contents again.\n\n- A button's style runs again only when its label, role or style changes. Its action is always the newest one.\n- Modifiers that change the environment compare by the value they set, and so do `strikethrough`, `underline`, `italic`, `disabled` and `redacted`.\n\nIn a page that adds 12 rows one after the other, the last one updates 805 views instead of 1,377. A new test checks that only the new row's style runs, and that older buttons act on the newest list. All 799 SwiftUI tests and 12 test apps pass.",
-   "since": 1798889819.8106058
+   "since": 1798889819.8106058,
+   "ok": "d6a9f0665385ed8f9ce263835964436050e11b68",
+   "on": "10ba5a480c1b4057d898ac20993b55cb46603d2a"
   },
   {
    "pr": 1000405,
@@ -140,23 +142,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798891019.3082747,
-  "beat": 1798891019.3082747
+  "since": 1798891021.7079556,
+  "beat": 1798891021.7079556
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "77621fae",
-   "kind": "check",
-   "prs": [
-    1000403
-   ],
-   "shas": [
-    "d6a9f0665385ed8f9ce263835964436050e11b68"
-   ],
-   "since": 1798889827.1180613,
-   "beat": 1798891019.3082721
-  },
   {
    "by": "1327d46a",
    "kind": "check",
