@@ -1,0 +1,24 @@
+From 64147647d87fff501a486a8f3754c37eecb138de Mon Sep 17 00:00:00 2001
+From: Brett Bauman <17348954+bbauman1@users.noreply.github.com>
+Date: Sat, 2 Jan 2027 01:55:33 +0000
+Subject: [PATCH] Repair a merged condition
+
+---
+ stdlib/public/Concurrency/DispatchGlobalExecutor.cpp | 1 -
+ 1 file changed, 1 deletion(-)
+
+diff --git a/stdlib/public/Concurrency/DispatchGlobalExecutor.cpp b/stdlib/public/Concurrency/DispatchGlobalExecutor.cpp
+index 08728b73..89ba3a51 100644
+--- a/stdlib/public/Concurrency/DispatchGlobalExecutor.cpp
++++ b/stdlib/public/Concurrency/DispatchGlobalExecutor.cpp
+@@ -111,7 +111,6 @@ static dispatch_queue_t getGlobalQueue(SwiftJobPriority priority) {
+ 
+ #if !defined(__APPLE__)
+   const int DISPATCH_QUEUE_WIDTH_MAX_LOGICAL_CPUS = -3;
+-#endif
+ 
+   // Create a new cooperative concurrent queue and swap it in.
+   dispatch_queue_attr_t newQueueAttr = dispatch_queue_attr_make_with_qos_class(
+-- 
+2.43.0
+
