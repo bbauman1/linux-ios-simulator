@@ -149,11 +149,7 @@ def header(n, files):
     if n in SHARED:   # Only what the Swift module passes on too. Core Video's users don't get all of Metal's operators.
         exports = ''.join(f'  export {m}\n' for m in sorted({'Foundation', *{'MetalKit': ['UIKit'], 'SceneKit': ['Metal', 'SpriteKit', 'UIKit']}.get(n, []), *re.findall(r'^@_exported import (\w+)', '\n'.join(open(f).read() for f in files), re.M)}))
     def module(*names):
-        # Compiles of other modules read every map beside theirs, also while this one changes. So it changes in one step, and always
-        # has the same length, because clang asks for a file's length before it opens it.
-        text = (f'module {n} [system] {{\n' + ''.join(f'  header "{h}"\n' for h in names) + f'{parts}{exports}  link "swift{n}"\n}}\n')
-        with open(d + '/map.new', 'w') as f: f.write(text.ljust(8191) + '\n')
-        os.replace(d + '/map.new', d + '/module.modulemap')
+        with open(d + '/module.modulemap', 'w') as f: f.write(f'module {n} [system] {{\n' + ''.join(f'  header "{h}"\n' for h in names) + f'{parts}{exports}  link "swift{n}"\n}}\n')
     old = f'{fw}/modules/{n}/module.modulemap'
     if os.path.exists(old): parts = ''.join(re.findall(r'^  module .*\n', open(old).read(), re.M))
     for h in (f'{n}.h', f'{n}-Swift.h'): os.path.exists(f'{d}/{h}') and os.remove(f'{d}/{h}')

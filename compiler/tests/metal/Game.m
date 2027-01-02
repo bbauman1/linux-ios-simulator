@@ -49,6 +49,9 @@ BOOL SIMSpaceKinds(void) {
     if (rocket.parentNode != space.rootNode || rocket.worldPosition.y != 2 || space.rootNode.childNodes.firstObject != rocket) return NO;
     SCNVector3 low, high; [rocket getBoundingBoxMin:&low max:&high];
     if (low.y != -1 || high.y != 1) return NO;
+    low.y = -5; [rocket setBoundingBoxMin:&low max:&high]; SCNVector3 middle; CGFloat radius;
+    if (![rocket getBoundingSphereCenter:&middle radius:&radius] || middle.y != -2 || ![rocket.geometry getBoundingBoxMin:&low max:NULL] || low.y != -1) return NO;
+    if ([[SCNNode node] getBoundingBoxMin:&low max:&high]) return NO;
     [rocket removeFromParentNode]; if (rocket.parentNode || space.rootNode.childNodes.count) return NO;
   }
   return gone == nil;
