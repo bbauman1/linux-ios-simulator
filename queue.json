@@ -179,7 +179,9 @@
    "title": "Edited rows named as on iOS, and quicker moving shapes",
    "body": "Small SwiftUI improvements for lists and moving pages.\n\n- The marks of a list in editing have the names, roles and sizes from Apple's accessibility tree (\"remove\" with the identifier minus.circle.fill, and \"Reorder\" as a button as high as the row). Handles can be grabbed along their whole height.\n- Shapes that stay the same keep their layout while a page moves: 600 moving circles take 8% less processor time a frame.\n\nChecked: all SwiftUI tests with and without the system frameworks, and 86 pictures of five test apps are unchanged.",
    "since": 1798866893.155697,
-   "hurry": false
+   "hurry": false,
+   "ok": "22d40a50fadeb5a6ae64d261442e07cc4fe067bc",
+   "on": "958877fb79aaed4ec0376f60c6d0aa2076d147e5"
   },
   {
    "pr": 1000323,
@@ -214,8 +216,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798868246.8068805,
-  "beat": 1798868246.8068805
+  "since": 1798868251.3684704,
+  "beat": 1798868251.3684704
  },
  "limit": 8,
  "runs": [
@@ -230,18 +232,6 @@
    ],
    "since": 1798866866.2779856,
    "beat": 1798867962.4780319
-  },
-  {
-   "by": "419d1a59",
-   "kind": "check",
-   "prs": [
-    1000321
-   ],
-   "shas": [
-    "22d40a50fadeb5a6ae64d261442e07cc4fe067bc"
-   ],
-   "since": 1798866903.1415741,
-   "beat": 1798868217.1716738
   },
   {
    "by": "0451dd31",
