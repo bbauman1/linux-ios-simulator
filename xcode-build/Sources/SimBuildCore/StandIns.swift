@@ -41,9 +41,10 @@ public struct StandIn {
         let folder = root.appending(path: "Headers"), map = readText(root.appending(path: "Modules/module.modulemap"))
         // The header that Swift writes is for Objective-C code and is written again.
         let own = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).filter { $0.hasSuffix(".h") && $0 != "\(module)-Swift.h" }.sorted()
-        if !own.isEmpty, own != ["\(module)-umbrella.h"], let map {
+        // Some say nothing about their headers, which are then only for C. A framework in Swift alone has no others than Swift's.
+        if !own.isEmpty, own != ["\(module)-umbrella.h"], let map = map ?? (interface == nil ? "" : nil) {
             headers = folder; headerPlace = "include/\(module)"
-            let umbrella = own.first { map.contains("\"\($0)\"") } ?? own.first { $0 == module + ".h" }
+            let umbrella = own.first { map.contains("\"\($0)\"") || map.contains("/\($0)\"") } ?? own.first { $0 == module + ".h" }
             files["include/module.modulemap"] = "module \(module) {\n" + (umbrella.map { "  umbrella header \"\(module)/\($0)\"" } ?? "  umbrella \"\(module)\"")
                 + "\n  export *\n  module * { export * }\n}\n"
             addObjectiveC(from: folder, importing: (umbrella.map { [$0] } ?? own).map { "<\(module)/\($0)>" })
@@ -199,10 +200,11 @@ public struct StandIn {
         return found
     }
 
-    /// Open libraries that apps carry as finished frameworks. Linux has the same ones, and they come with ffmpeg, so these stand-ins work.
+    /// Open libraries that apps carry as finished frameworks. Linux has the same ones, and they come with ffmpeg and curl, so these stand-ins work.
     var systemLibraries: [String] {
         guard !hasSwift, headers != nil else { return [] }
-        let files = ["ogg": ["libogg.so.0"], "vorbis": ["libvorbis.so.0", "libvorbisfile.so.3"], "opus": ["libopus.so.0"]][module] ?? []
+        let files = ["ogg": ["libogg.so.0"], "vorbis": ["libvorbis.so.0", "libvorbisfile.so.3", "libvorbisenc.so.2"], "opus": ["libopus.so.0"],
+                     "OpenSSL": ["libssl.so.3", "libcrypto.so.3"], "openssl": ["libssl.so.3", "libcrypto.so.3"]][module] ?? []
         let folders = ["/usr/lib/x86_64-linux-gnu", "/usr/lib/aarch64-linux-gnu", "/usr/lib64", "/usr/lib"]
         return files.allSatisfy { file in folders.contains { Files.exists($0.appending(path: file)) } } ? files : []
     }

@@ -49,6 +49,48 @@ public func pthread_threadid_np(_ thread: pthread_t, _ identifier: UnsafeMutable
   pthread_threadid_np(UnsafeRawPointer(bitPattern: thread), identifier)
 }
 
+@_silgen_name("pthread_getattr_np") private func _getattr(_ thread: pthread_t, _ attributes: UnsafeMutableRawPointer) -> Int32
+private func _stack(_ thread: pthread_t) -> (top: UnsafeMutableRawPointer?, size: Int) {
+  var attributes = pthread_attr_t(), low: UnsafeMutableRawPointer?, size = 0
+  guard _getattr(thread, &attributes) == 0 else { return (nil, 0) }
+  defer { pthread_attr_destroy(&attributes) }
+  pthread_attr_getstack(&attributes, &low, &size)
+  return (low.map { $0 + size }, size)
+}
+/// Where a thread's stack begins, at its highest address
+public func pthread_get_stackaddr_np(_ thread: pthread_t) -> UnsafeMutableRawPointer { _stack(thread).top! }
+public func pthread_get_stacksize_np(_ thread: pthread_t) -> Int { _stack(thread).size }
+
+// MARK: Sine and cosine together
+public struct __double2 { public var __sinval = 0.0, __cosval = 0.0; public init() {} }
+public struct __float2 { public var __sinval: Float = 0, __cosval: Float = 0; public init() {} }
+public func __sincos_stret(_ x: Double) -> __double2 { var r = __double2(); (r.__sinval, r.__cosval) = (sin(x), cos(x)); return r }
+public func __sincosf_stret(_ x: Float) -> __float2 { var r = __float2(); (r.__sinval, r.__cosval) = (sinf(x), cosf(x)); return r }
+
+// MARK: File systems
+public let MNT_RDONLY: Int32 = 1, MNT_SYNCHRONOUS: Int32 = 2, MNT_NOEXEC: Int32 = 4, MNT_NOSUID: Int32 = 8, MNT_LOCAL: Int32 = 0x1000, MNT_SNAPSHOT: Int32 = 0x4000_0000
+/// Apple's types, without the folder where the file system is mounted and its device. In Swift a function can't share its name with
+/// a structure, so a call makes one that holds the result: `statfs(path, &s) == 0` compares it.
+public struct statfs: Equatable, ExpressibleByIntegerLiteral {
+  public var f_bsize: UInt32 = 0, f_iosize: Int32 = 0, f_blocks: UInt64 = 0, f_bfree: UInt64 = 0, f_bavail: UInt64 = 0, f_files: UInt64 = 0, f_ffree: UInt64 = 0
+  public var f_owner: uid_t = 0, f_type: UInt32 = 0, f_flags: UInt32 = 0, f_fssubtype: UInt32 = 0
+  private var result: Int32 = 0
+  public init() {}
+  public init(integerLiteral value: Int32) { result = value }
+  @discardableResult public init(_ path: UnsafePointer<CChar>!, _ to: UnsafeMutablePointer<statfs>!) {
+    var s = statvfs()
+    result = statvfs(path, &s)
+    guard result == 0 else { return }
+    var r = statfs()
+    (r.f_bsize, r.f_iosize, r.f_blocks, r.f_bfree, r.f_bavail) = (UInt32(s.f_frsize), Int32(s.f_bsize), UInt64(s.f_blocks), UInt64(s.f_bfree), UInt64(s.f_bavail))
+    (r.f_files, r.f_ffree) = (UInt64(s.f_files), UInt64(s.f_ffree))
+    // Linux has the same number for a disk that can only be read, and others for the rest.
+    r.f_flags = UInt32(MNT_LOCAL) | UInt32(s.f_flag & 1) | (s.f_flag & 2 != 0 ? UInt32(MNT_NOSUID) : 0) | (s.f_flag & 8 != 0 ? UInt32(MNT_NOEXEC) : 0)
+    to.pointee = r
+  }
+  public static func == (a: statfs, b: statfs) -> Bool { a.result == b.result }
+}
+
 // MARK: Structures
 /// A plain number on Apple's systems, as `funopen` has it.
 extension stat {

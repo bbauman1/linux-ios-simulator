@@ -10444,6 +10444,11 @@ static void TestServices(NSString *dir) {
   link.enabled = YES;
   SIMHostAdvance(0.5);
   CHECK(ticks >= 28 && ticks <= 32);
+  NSMutableArray *order = [NSMutableArray new];
+  [link addActionToPhase:UIUpdateActionPhase.afterCATransactionCommit handler:^(UIUpdateLink *l, UIUpdateInfo *i) { [order addObject:@"after"]; }];
+  [link addActionToPhase:UIUpdateActionPhase.afterUpdateScheduled handler:^(UIUpdateLink *l, UIUpdateInfo *i) { [order addObject:@"first"]; }];
+  SIMHostAdvance(1 / 60.0);
+  CHECK(order.count >= 2 && [order[0] isEqual:@"first"] && [order[1] isEqual:@"after"]);
   [v removeFromSuperview];
   int before = ticks;
   SIMHostAdvance(0.2);

@@ -32,6 +32,10 @@ extension Substring {
   public func enumerateSubstrings<R: RangeExpression>(in range: R, options: NSString.EnumerationOptions = [], _ body: @escaping (String?, Range<String.Index>, Range<String.Index>, inout Bool) -> Void) where R.Bound == String.Index { walk(self[range.relative(to: self)], options, body) }
 }
 extension NSString {
+  public var abbreviatingWithTildeInPath: String {
+    let path = _simString, home = NSHomeDirectory()
+    return path == home ? "~" : path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path
+  }
   @_silgen_name("tapsim_string_enumerate") public func _enumerate(_ range: NSRange, _ options: EnumerationOptions, _ block: (String?, NSRange, NSRange, UnsafeMutablePointer<ObjCBool>) -> Void) {
     let text = String._unconditionallyBridgeFromObjectiveC(self); guard let range = Range(range, in: text) else { return }
     walk(text[range], options) { part, a, b, stop in var end = ObjCBool(false); block(part, NSRange(a, in: text), NSRange(b, in: text), &end); stop = end.boolValue }

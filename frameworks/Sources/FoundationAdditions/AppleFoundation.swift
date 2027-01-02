@@ -30,7 +30,11 @@ extension addrinfo {
     self.init(ai_flags: ai_flags, ai_family: ai_family, ai_socktype: ai_socktype, ai_protocol: ai_protocol, ai_addrlen: ai_addrlen, ai_addr: ai_addr, ai_canonname: ai_canonname, ai_next: ai_next)
   }
 }
+/// What an app may still use. Zero in Apple's simulator. The module os has it too.
+@_disfavoredOverload
+public func os_proc_available_memory() -> Int { 0 }
 /// Compares in a time that doesn't tell where the bytes differ: 0 if they are the same.
+@_disfavoredOverload  // the Darwin module has it too
 public func timingsafe_bcmp(_ a: UnsafeRawPointer!, _ b: UnsafeRawPointer!, _ count: Int) -> Int32 {
   var found: UInt8 = 0
   for i in 0..<count { found |= a.load(fromByteOffset: i, as: UInt8.self) ^ b.load(fromByteOffset: i, as: UInt8.self) }

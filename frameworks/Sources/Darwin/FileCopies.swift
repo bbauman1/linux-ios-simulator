@@ -17,7 +17,7 @@ public typealias copyfile_state_t = OpaquePointer
 public let COPYFILE_ACL: Int32 = 1, COPYFILE_STAT: Int32 = 2, COPYFILE_XATTR: Int32 = 4, COPYFILE_DATA: Int32 = 8
 public let COPYFILE_SECURITY: Int32 = 3, COPYFILE_METADATA: Int32 = 7, COPYFILE_ALL: Int32 = 15
 public let COPYFILE_EXCL: Int32 = 1 << 17, COPYFILE_CLONE: Int32 = 1 << 24, COPYFILE_CLONE_FORCE: Int32 = 1 << 25
-public let CLONE_NOFOLLOW: Int32 = 1
+public let CLONE_NOFOLLOW: Int32 = 1, CLONE_NOOWNERCOPY: Int32 = 2, CLONE_ACL: Int32 = 4
 /// Copies the contents, and the permissions if asked. Not the extended attributes.
 public func fcopyfile(_ from: Int32, _ to: Int32, _ state: copyfile_state_t?, _ flags: copyfile_flags_t) -> Int32 {
   var info = Glibc.stat()

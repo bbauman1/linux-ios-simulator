@@ -32,6 +32,17 @@ extension FileManager {
     try? createDirectory(at: folder.appendingPathComponent("Library/Caches"), withIntermediateDirectories: true)
     return folder
   }
+#if !SIM_OBJC_RUNTIME
+  /// As on an iPhone, where the Files app shows what an app threw away: in a hidden folder of its documents.
+  public func trashItem(at url: URL, resultingItemURL: UnsafeMutablePointer<NSURL?>?) throws {
+    let trash = URL.documentsDirectory.appendingPathComponent(".Trash", isDirectory: true), name = url.deletingPathExtension().lastPathComponent, kind = url.pathExtension
+    try createDirectory(at: trash, withIntermediateDirectories: true)
+    var place = trash.appendingPathComponent(url.lastPathComponent), count = 1
+    while fileExists(atPath: place.path) { count += 1; place = trash.appendingPathComponent("\(name) \(count)" + (kind.isEmpty ? "" : "." + kind)) }
+    try moveItem(at: url, to: place)
+    resultingItemURL?.pointee = place as NSURL
+  }
+#endif
   /// There is no iCloud, as on a device where nobody is signed in.
   public var ubiquityIdentityToken: (any NSCoding & NSCopying & NSObjectProtocol)? { nil }
   public func url(forUbiquityContainerIdentifier identifier: String?) -> URL? { nil }

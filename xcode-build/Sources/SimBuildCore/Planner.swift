@@ -461,7 +461,7 @@ public final class Planner {
             clangFlags += product.clangFlags
             objcFlags += product.objcFlags
         }
-        clangFlags += try commonClangFlags(target, layout, host: key.host)
+        clangFlags = Self.withoutTwinModuleMaps(clangFlags) + (try commonClangFlags(target, layout, host: key.host))
 
         var swiftHeader: String?
         if !swift.isEmpty {
@@ -1119,6 +1119,20 @@ public final class Planner {
         + ["-DTARGET_IPHONE_SIMULATOR=1"]
         // Older spellings that it also defines. `__nonnull` means something else in glibc.
         + ["-D__nullable=_Nullable", "-D__null_unspecified=_Null_unspecified"]
+
+    /// Two copies of a package, such as an app's own of ZIPFoundation next to another, can each bring the same small module. Clang takes
+    /// a module's name only once.
+    static func withoutTwinModuleMaps(_ flags: [String]) -> [String] {
+        let option = "-fmodule-map-file="
+        var seen: Set<String> = [], kept: [String: Bool] = [:]
+        return flags.filter { flag in
+            guard flag.hasPrefix(option) else { return true }
+            if let known = kept[flag] { return known }
+            let isFirst = readText(String(flag.dropFirst(option.count))).map { seen.insert($0).inserted } ?? true
+            kept[flag] = isFirst
+            return isFirst
+        }
+    }
 
     /// A module is compiled without what SIMFoundation.h brings, and headers written for Apple's Foundation miss Core Foundation's types
     /// then. So Objective-C reads the headers of a package as text, and as a module only when something says `@import`.
