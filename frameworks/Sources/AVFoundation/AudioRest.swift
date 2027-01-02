@@ -45,7 +45,7 @@ extension AVAudioSession { public enum AnchoringStrategy: Sendable {
 } }
 extension AVAudioSession.SetActiveOptions {
 }
-public struct AVAudioSessionActivationOptions: RawRepresentable, Hashable, @unchecked Sendable {
+public struct AVAudioSessionActivationOptions: OptionSet, Hashable, @unchecked Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
 }

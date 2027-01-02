@@ -240,7 +240,7 @@ final class RenderTextEngine: TextEngine {
     /// and puts the paint on that.
     func draw(_ text: ResolvedText, size: CGSize, in context: OpaquePointer, onGlass: Bool = false, cover: (Paint, () -> Void) -> Void, drawImage: @escaping (ResolvedText.InlineImage, CGRect) -> Void) {
         var paints: [Paint] = []
-        func isPlain(_ paint: Paint?) -> Bool { paint.map { $0.isSolid && !(onGlass && $0.followsGlass) } ?? true }
+        func isPlain(_ paint: Paint?) -> Bool { paint.map { $0.isSolid && !(onGlass && $0.followsGlass) && !$0.isMaterialLabel } ?? true }
         for run in text.runs { if let paint = run.shownPaint, !isPlain(paint), !paints.contains(paint) { paints.append(paint) } }
         guard !paints.isEmpty else { return draw(text, size: size, in: context, drawImage: drawImage) }
         // Emoji keep their own colors.

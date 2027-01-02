@@ -53,7 +53,9 @@ open class PHAsset: PHObject, @unchecked Sendable {
   open var creationDate: Date? { asset.date }
   open var modificationDate: Date? { asset.date }
   open var addedDate: Date? { asset.date }
-  open var location: CLLocation? { nil }
+  open var location: CLLocation? { asset.place }
+  /// Read from the picture each time it is asked for
+  open var extendedMetadata: PHAssetExtendedMetadata { PHAssetExtendedMetadata(asset) }
   open var duration: TimeInterval { asset.isVideo ? Movie.facts(asset).duration : 0 }
   open var isHidden: Bool { false }
   open var hasAdjustments: Bool { false }
@@ -99,7 +101,7 @@ open class PHAsset: PHObject, @unchecked Sendable {
 
 open class PHFetchOptions: NSObject, NSCopying, @unchecked Sendable {
   open var predicate: NSPredicate?, sortDescriptors: [NSSortDescriptor]?, fetchLimit = 0
-  open var includeHiddenAssets = false, includeAllBurstAssets = false, includeAssetSourceTypes: PHAssetSourceType = [], wantsIncrementalChangeDetails = true
+  open var includeHiddenAssets = false, includeAllBurstAssets = false, includeAssetSourceTypes: PHAssetSourceType = [], wantsIncrementalChangeDetails = true, prefetchAssetExtendedMetadata = false
   open func copy(with zone: NSZone? = nil) -> Any { let o = PHFetchOptions(); o.predicate = predicate; o.sortDescriptors = sortDescriptors; o.fetchLimit = fetchLimit; return o }
   static func apply<T: PHObject>(_ o: PHFetchOptions?, to list: [T]) -> [T] {
     guard let o else { return list }

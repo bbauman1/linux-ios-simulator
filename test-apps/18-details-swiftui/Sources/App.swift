@@ -33,6 +33,9 @@ import SwiftUI
             case "wrap-short": WrapShortPage()
             case "wrap-long": WrapLongPage()
             case "wrap-kinds": WrapKindsPage()
+            case "wrap-sizes": WrapSizesPage()
+            case "wrap-share": WrapSharePage()
+            case "wrap-pairs": WrapPairsPage()
             case "edges": EdgesPage()
             case "grids": GridsPage()
             case "spacing": SpacingPage()
@@ -482,6 +485,66 @@ struct WrapKindsPage: View {
             }
         }
         .font(.subheadline).frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// The same again in many sizes, as plain sizes and as text styles, each with the same room for its size.
+struct WrapSizesPage: View {
+    private func long(_ font: Font, _ size: CGFloat, inStack: Bool = false) -> some View {
+        let text = Text("Find articles, sources, people, and categories.").font(font), width = size * 17.4
+        return Group { if inStack { VStack(alignment: .leading) { text; Color.red.frame(width: 20, height: 2) }.frame(width: width, alignment: .leading) } else { text.frame(width: width, alignment: .leading) } }
+            .background(Color.yellow.opacity(0.4))
+    }
+    private func short(_ font: Font, _ size: CGFloat) -> some View {
+        Text("Keep the old songs together").font(font).frame(width: size * 10, alignment: .leading).background(Color.green.opacity(0.3))
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach([11, 12, 13, 14, 15, 16, 17], id: \.self) { (size: CGFloat) in long(.system(size: size), size) }
+            long(.caption2, 11); long(.footnote, 13); long(.subheadline, 15); long(.body, 17)
+            long(.system(size: 11), 11, inStack: true); long(.system(size: 15), 15, inStack: true)
+            HStack { short(.system(size: 11), 11); short(.system(size: 17), 17) }
+            HStack { short(.caption2, 11); short(.body, 17) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Ever more words before the last two, in a frame that holds all but the last one. Letters of one width, so that lengths are exact.
+struct WrapSharePage: View {
+    private func block(_ end: String, _ last: String) -> some View {
+        ForEach(1..<10) { (count: Int) in
+            let start = Array(repeating: "nnnn", count: count).joined(separator: " ") + " " + end
+            Text(start + " " + last).frame(width: (CGFloat(start.count) + 1.5) * 9 * 0.605, alignment: .leading).background(Color.yellow.opacity(0.4))
+        }
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            block("nnnnn", "nnnnnnnn").padding(.bottom, 1)
+            block("nnn", "nnnnnnnnnnn").padding(.bottom, 1)
+            block("nnnnn", "nnn")
+        }
+        .font(.system(size: 9, design: .monospaced)).frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Is it the length of the last word that counts, or that of the one before it?
+struct WrapPairsPage: View {
+    private func column(_ last: Int) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(1..<9) { (before: Int) in
+                Text("nnnn nnnn nnnn " + String(repeating: "n", count: before) + " " + String(repeating: "n", count: last))
+                    .frame(width: (CGFloat(before) + 16.5) * 8 * 0.605, alignment: .leading).background(Color.yellow.opacity(0.4))
+            }
+        }
+        .frame(width: 120, alignment: .leading)
+    }
+    var body: some View {
+        VStack(spacing: 20) {
+            HStack(spacing: 6) { column(3); column(8); column(11) }
+            HStack(spacing: 6) { column(5); column(9); column(13) }
+        }
+        .font(.system(size: 8, design: .monospaced)).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
