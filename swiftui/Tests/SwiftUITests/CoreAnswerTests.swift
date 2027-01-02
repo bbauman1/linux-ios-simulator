@@ -127,4 +127,19 @@ import Testing
         h.tap(h.element(label: "More"))
         #expect(h.labels.sorted() == ["More", "named 1", "plain 1", "plain 2"])
     }
+    /// A tab without a picture has its title where the others have theirs.
+    @Test func titlesOfTabsWithoutPictures() throws {
+        let h = phone(TabView {
+            Text("One").tabItem { Text("Words") }
+            Text("Two").tabItem { Label("Both", systemImage: "star") }
+            Text("Three").tabItem { Image(systemName: "star"); Text("Apart") }
+        })
+        func texts(_ node: RenderNode, _ y: CGFloat) -> [(String, CGFloat)] {
+            let top = y + node.frame.minY
+            if case .text(let text) = node.content { return [(text.string, top)] }
+            return node.children.flatMap { texts($0, top) }
+        }
+        let tops = texts(h.render(), 0).filter { ["Words", "Both", "Apart"].contains($0.0) }.map(\.1)
+        #expect(tops.count == 3 && Set(tops).count == 1, "\(tops)")
+    }
 }
