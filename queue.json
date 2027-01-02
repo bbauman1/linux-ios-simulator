@@ -118,6 +118,14 @@
    "title": "The check before a merge also builds widgets and photos for apps with Objective-C",
    "body": "On 2 January WidgetKit stopped compiling for apps with Objective-C (PR 724), and no check before the merge noticed.\n\nAfter AVFoundation, `scripts/check-objc-compiler.sh` now also builds AVKit, Photos, WidgetKit, ActivityKit and what they need, 15 modules in all.\n\nTried with that fault on main: the check fails and names `WidgetKit/Providers.swift:69`. With its repair it passes.",
    "since": 1798874238.679167
+  },
+  {
+   "pr": 1000346,
+   "branch": "compiler/interop",
+   "sha": "2057e98526bc7296809040ae937d3abc9bce952f",
+   "title": "Release compiler-4 of the compiler for Objective-C",
+   "body": "Builds and publishes release compiler-4 (Swift 6.3.3), reusing what the run for compiler-3 compiled.\n\nNew since compiler-3: patch 0022 (a second simple Swift error could end an app), the weak pointer fix in the Objective-C runtime, and Foundation fixes found with DuckDuckGo, Wikipedia and NetNewsWire. Foundation's 558 checks pass with it. Installs stay on compiler-2 until the published package has been tested.",
+   "since": 1798874573.875028
   }
  ],
  "refused": {
@@ -144,8 +152,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798874560.103867,
-  "beat": 1798874560.103867
+  "since": 1798874576.086178,
+  "beat": 1798874576.0861783
  },
  "limit": 8,
  "runs": [
@@ -481,7 +489,7 @@
   1000332,
   1000331
  ],
- "last": 1000345,
+ "last": 1000346,
  "pulls": {
   "1000015": 521,
   "1000018": 522,
