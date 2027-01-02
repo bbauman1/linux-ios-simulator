@@ -520,6 +520,8 @@ public struct GKError: CustomNSError, Hashable, Sendable {
   public static var debugMode: GKError.Code { .debugMode }
 }
 extension GKError { public enum Code: Int, Sendable {
+  /// `catch GKError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? GKError)?.code == code }
   case gameUnrecognized = 15
   case notSupported = 16
   case appUnlisted = 37
@@ -1009,6 +1011,8 @@ public struct GKGameSessionError: CustomNSError, Hashable, Sendable {
   public static var unknown: GKGameSessionError.Code { .unknown }
 }
 extension GKGameSessionError { public enum Code: Int, Sendable {
+  /// `catch GKGameSessionError.name`
+  public static func ~= (code: Code, error: any Error) -> Bool { (error as? GKGameSessionError)?.code == code }
   case unknown
   case notAuthenticated
   case sessionConflict

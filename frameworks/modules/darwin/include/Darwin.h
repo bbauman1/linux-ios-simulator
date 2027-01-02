@@ -77,6 +77,14 @@ extern vm_size_t vm_kernel_page_size;
 kern_return_t host_page_size(host_t host, vm_size_t *size);
 size_t malloc_size(const void *pointer);
 int memset_s(void *target, size_t target_size, int value, size_t count);
+/// 0 if both are the same. Takes as long whatever they hold.
+int timingsafe_bcmp(const void *one, const void *other, size_t count);
+/// There is one zone, which is all of malloc's memory.
+typedef struct _malloc_zone_t malloc_zone_t;
+typedef struct malloc_statistics_t { unsigned blocks_in_use; size_t size_in_use, max_size_in_use, size_allocated; } malloc_statistics_t;
+malloc_zone_t *malloc_default_zone(void);
+/// The number of blocks isn't known and stays 0.
+void malloc_zone_statistics(malloc_zone_t *zone, malloc_statistics_t *statistics);
 
 #define TASK_THREAD_TIMES_INFO 3   // here with the time of threads that have ended
 #define TASK_BASIC_INFO_64 5

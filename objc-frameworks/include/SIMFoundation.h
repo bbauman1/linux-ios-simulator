@@ -76,6 +76,21 @@ _Null_unspecified id SIMObjectDispose(_Null_unspecified id object);
 enum { kNilOptions = 0 };
 static const int32_t noErr __attribute__((unused)) = 0;  // not an enum: Swift would make it an Int
 #define NSMachErrorDomain NSMACHErrorDomain
+#ifndef __swift__  // Swift has its own
+#if !__has_include(<Foundation/AppleNames.h>)  // which has it, too
+static const double NSFoundationVersionNumber __attribute__((unused)) = 3208.0;  // iOS 18's
+#endif
+#endif
+#define NSFoundationVersionNumber_iOS_7_0 1047.20
+#define NSFoundationVersionNumber_iOS_7_1 1047.25
+#define NSFoundationVersionNumber_iOS_8_0 1140.11
+#define NSFoundationVersionNumber_iOS_8_1 1141.1
+#define NSFoundationVersionNumber_iOS_8_2 1142.14
+#define NSFoundationVersionNumber_iOS_8_3 1144.17
+#define NSFoundationVersionNumber_iOS_8_4 1144.17
+#define NSFoundationVersionNumber_iOS_8_x_Max 1199
+#define NSFoundationVersionNumber_iOS_9_0 1240.1
+#define NSFoundationVersionNumber_iOS_9_x_Max 1299
 @interface NSData (SIMFoundation)
 - (nullable instancetype)initWithBase64Encoding:(nonnull NSString *)string;
 - (nonnull NSString *)base64Encoding;
