@@ -84,6 +84,7 @@ public struct Color: Hashable, Sendable {
     @_spi(Host) public static let accentName = "<accent>"
     public init(_ resolved: Resolved) { provider = .fixed(resolved) }
     public init<T: Hashable & ShapeStyle>(_ color: T) where T.Resolved == Resolved {
+        if let same = color as? Color { self = same; return }  // Color(.white) finds this initializer too
         provider = .style(OwnStyle(style: color) { color.resolve(in: $0) })
     }
 

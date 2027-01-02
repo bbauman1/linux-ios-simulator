@@ -197,4 +197,5 @@ private struct Dynamic: Hashable, ShapeStyle {
     #expect(color.resolve(in: EnvironmentValues()).red == 0 && color.resolve(in: dark).red == 1)
     #expect(color == Color(Dynamic(light: .black, dark: .white)) && color != Color(Dynamic(light: .white, dark: .black)))
     #expect(abs(color.opacity(0.5).resolve(in: dark).opacity - 0.5) < 0.001)
+    #expect(Color(.white) == Color.white)  // a color is such a style too
 }
