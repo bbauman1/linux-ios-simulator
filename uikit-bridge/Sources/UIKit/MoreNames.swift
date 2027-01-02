@@ -318,6 +318,20 @@ extension UIPointerRegion {
     public var identifier: AnyHashable? { simIdentifier as? AnyHashable }
 }
 
+/// Makes what is shared only when it is needed. A subclass answers `item`.
+open class UIActivityItemProvider: Operation, UIActivityItemSource, @unchecked Sendable {
+    public let placeholderItem: Any?
+    public private(set) var activityType: UIActivity.ActivityType?
+    public init(placeholderItem: Any) { self.placeholderItem = placeholderItem }
+    open var item: Any { placeholderItem ?? "" }
+    open override func main() {}
+    @MainActor open func activityViewControllerPlaceholderItem(_ activityViewController: UIActivityViewController) -> Any { placeholderItem ?? "" }
+    @MainActor open func activityViewController(_ activityViewController: UIActivityViewController, itemForActivityType activityType: UIActivity.ActivityType?) -> Any? {
+        self.activityType = activityType
+        return item
+    }
+}
+
 /// Whether people chose the app for a kind of task in Settings. There is no such choice here, so the answer is always no.
 extension UIApplication {
     public struct Category: Hashable, Sendable {
@@ -380,6 +394,28 @@ extension UIGraphicsPDFRenderer {
 extension UIViewController.Transition {
     public static func zoom(sourceViewProvider: @escaping (ZoomSourceViewProviderContext) -> UIView?) -> UIViewController.Transition { zoom(options: nil, sourceViewProvider: sourceViewProvider) }
 }
+
+extension UIButton {
+    public typealias PointerStyleProvider = (UIButton, UIPointerEffect, UIPointerShape) -> UIPointerStyle?
+    /// Kept, but never asked: there is no pointer.
+    public var pointerStyleProvider: PointerStyleProvider? {
+        get { pointerStyles[ObjectIdentifier(self)].flatMap { $0.button === self ? $0.style : nil } }
+        set { pointerStyles = pointerStyles.filter { $0.value.button != nil }; pointerStyles[ObjectIdentifier(self)] = newValue.map { PointerStyle(button: self, style: $0) } }
+    }
+}
+@MainActor private var pointerStyles: [ObjectIdentifier: PointerStyle] = [:]
+private struct PointerStyle { weak var button: UIButton?; var style: UIButton.PointerStyleProvider }
+
+extension UIControl {
+  /// With a target and its selector as a pair, as Apple's Swift interface has it.
+  public func enumerateEventHandlers(_ iterator: (UIAction?, (Any?, Selector)?, UIControl.Event, inout Bool) -> Void) {
+    enumerateEventHandlers { (action: UIAction?, target: Any?, selector: Selector?, event: UIControl.Event, stop: UnsafeMutablePointer<ObjCBool>) in
+      var ends = false; iterator(action, selector.map { (target, $0) }, event, &ends); if ends { stop.pointee = true }
+    }
+  }
+}
+
+extension UIButton { public typealias ConfigurationUpdateHandler = (UIButton) -> Void }
 
 extension UISceneSessionActivationRequest {
     public convenience init(role: UISceneSession.Role = .windowApplication, userActivity: NSUserActivity? = nil, options: UIScene.ActivationRequestOptions?) {

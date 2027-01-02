@@ -6,12 +6,14 @@ NS_ASSUME_NONNULL_BEGIN
 CG_EXTERN CFStringRef _Nullable CGColorSpaceCopyName(CGColorSpaceRef _Nullable space) CF_RETURNS_RETAINED;
 /// The profile that the space was made from, or one written for it. NULL for CMYK, patterns and the like.
 CG_EXTERN CFDataRef _Nullable CGColorSpaceCopyICCData(CGColorSpaceRef _Nullable space) CF_RETURNS_RETAINED;
+/// The name of a space that has one, as on iOS. Others give nothing here.
+CG_EXTERN CFTypeRef _Nullable CGColorSpaceCopyPropertyList(CGColorSpaceRef _Nullable space) CF_RETURNS_RETAINED;
 /// NULL: an image doesn't keep where it came from.
 CG_EXTERN CFStringRef _Nullable CGImageGetUTType(CGImageRef _Nullable image);
 CG_EXTERN CGColorRenderingIntent CGImageGetRenderingIntent(CGImageRef _Nullable image);
 CG_EXTERN const CGFloat *_Nullable CGImageGetDecode(CGImageRef _Nullable image);
 CG_EXTERN bool CGImageGetShouldInterpolate(CGImageRef _Nullable image);
-typedef uint32_t CGImageByteOrderInfo, CGImagePixelFormatInfo;
+typedef uint32_t CGImagePixelFormatInfo;
 enum { kCGImagePixelFormatMask = 0xF0000, kCGImagePixelFormatPacked = 0 };
 enum { kCGImageByteOrderMask = 0x7000, kCGImageByteOrderDefault = 0, kCGImageByteOrder16Little = 1 << 12, kCGImageByteOrder16Big = 3 << 12 };
 CG_EXTERN CGImageByteOrderInfo CGImageGetByteOrderInfo(CGImageRef _Nullable image);

@@ -9,7 +9,7 @@ public struct Tab<Value: Hashable, Content: View, Label: View>: View {
     nonisolated public init(value: Value, role: TabRole? = nil, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { self.init(value, content(), label(), role) }
     nonisolated public init<T: Hashable>(value: T, role: TabRole? = nil, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) where Value == T? { self.init(.some(value), content(), label(), role) }
     public var body: some View {
-        let item = content.environment(\.isInSearchTab, role == .search).tabItem { label }.transformPreference(TabItemKey.self) { items in for i in items.indices { items[i].customID = customID }; if role == .search { for i in items.indices { items[i].isSearch = true } }; if let badge { for i in items.indices { items[i].badge = badge } }; places.apply(to: &items) }
+        let item = content.environment(\.isInSearchTab, role == .search).tabItem { label }.transformPreference(TabItemKey.self) { items in for i in items.indices { items[i].customID = customID }; if role == .search { for i in items.indices { items[i].isSearch = true } }; if role == .prominent { for i in items.indices { items[i].isProminent = true } }; if let badge { for i in items.indices { items[i].badge = badge } }; places.apply(to: &items) }
         if isHidden { EmptyView() } else if let value { item.tag(value) } else { item }
     }
 }

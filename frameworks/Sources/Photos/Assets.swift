@@ -46,8 +46,8 @@ open class PHAsset: PHObject, @unchecked Sendable {
     super.init(a.id)
   }
   open var mediaType: PHAssetMediaType { asset.isVideo ? .video : .image }
-  open var mediaSubtypes: PHAssetMediaSubtype { [] }
-  open var playbackStyle: PHAssetPlaybackStyle { asset.isVideo ? .video : asset.type == .gif ? .imageAnimated : .image }
+  open var mediaSubtypes: PHAssetMediaSubtype { asset.film == nil ? [] : .photoLive }
+  open var playbackStyle: PHAssetPlaybackStyle { asset.film != nil ? .livePhoto : asset.isVideo ? .video : asset.type == .gif ? .imageAnimated : .image }
   open var pixelWidth: Int { Int(size.width) }
   open var pixelHeight: Int { Int(size.height) }
   open var creationDate: Date? { asset.date }
@@ -240,7 +240,7 @@ open class PHAssetCollection: PHCollection, @unchecked Sendable {
     PHAssetCollection("screenshots", "Screenshots", .smartAlbum, .smartAlbumScreenshots) { _ in false },
     PHAssetCollection("selfies", "Selfies", .smartAlbum, .smartAlbumSelfPortraits) { _ in false },
     PHAssetCollection("panoramas", "Panoramas", .smartAlbum, .smartAlbumPanoramas) { _ in false },
-    PHAssetCollection("live", "Live Photos", .smartAlbum, .smartAlbumLivePhotos) { _ in false },
+    PHAssetCollection("live", "Live Photos", .smartAlbum, .smartAlbumLivePhotos) { $0.asset.film != nil },
   ]
   static func albums(_ options: PHFetchOptions?) -> [PHAssetCollection] {
     guard PHPhotoLibrary.isReadable else { return [] }

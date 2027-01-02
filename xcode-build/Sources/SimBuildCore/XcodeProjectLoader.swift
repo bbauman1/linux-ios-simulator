@@ -81,6 +81,8 @@ final class XcodeProjectFile {
 private extension Dictionary where Key == String, Value == PlistValue {
     func string(_ key: String) -> String? { self[key]?.string }
     func strings(_ key: String) -> [String] { self[key]?.strings ?? [] }
+    /// Newer projects write a script as a list of its lines.
+    func lines(_ key: String) -> String { self[key]?.string ?? strings(key).joined(separator: "\n") }
     func flag(_ key: String) -> Bool { ["1", "YES"].contains(self[key]?.string ?? "") }
     var isa: String { self["isa"]?.string ?? "" }
 
@@ -387,7 +389,7 @@ final class XcodeProjectLoader {
             target.scripts.append(ScriptPhase(
                 name: phase.string("name") ?? "Run Script",
                 shell: phase.string("shellPath") ?? "/bin/sh",
-                script: phase.string("shellScript") ?? "",
+                script: phase.lines("shellScript"),
                 inputs: phase.strings("inputPaths"), outputs: phase.strings("outputPaths"),
                 inputFileLists: phase.strings("inputFileListPaths"),
                 outputFileLists: phase.strings("outputFileListPaths"),

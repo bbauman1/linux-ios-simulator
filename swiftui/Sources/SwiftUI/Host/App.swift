@@ -166,3 +166,7 @@ struct AppView<A: App>: View {
 /// For XCTestAdditions, which finds these by name. UIKit has the same two.
 @_cdecl("SIMSwiftUIWhenStarted") public func _simWhenStarted(_ guest: @escaping @convention(c) () -> Void) { MainActor.assumeIsolated { AppHost.guest = guest } }
 @_cdecl("SIMSwiftUIPump") public func _simPump() -> Bool { MainActor.assumeIsolated { AppHost.pump?(); return AppHost.pump != nil } }
+
+/// What the first window of a scene shows, for UIKit apps that bring scenes of SwiftUI.
+@_spi(Host) @MainActor public func _rootOfScene(_ scene: some Scene) -> AnyView { (scene as? any WindowScene)?.rootView ?? _rootOfBody(scene.body) }
+@MainActor private func _rootOfBody(_ scene: some Scene) -> AnyView { _rootOfScene(scene) }

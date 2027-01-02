@@ -72,6 +72,7 @@ typedef double CFTimeInterval, CFAbsoluteTime;
 enum { kCFNotFound = -1 };
 #ifdef SIM_SWIFT_CORE_FOUNDATION
 typedef struct { CFIndex location, length; } CFRange __attribute__((swift_private));  // Swift has its own
+CF_INLINE CFRange CFRangeMake(CFIndex l, CFIndex n) __attribute__((swift_private));
 #else
 typedef struct { CFIndex location, length; } CFRange;
 #endif
@@ -92,6 +93,12 @@ typedef NSAttributedString *CFAttributedStringRef;
 typedef NSMutableAttributedString *CFMutableAttributedStringRef;
 typedef NSUUID *CFUUIDRef;
 typedef NSLocale *CFLocaleRef;
+typedef NSRunLoop *CFRunLoopRef;
+typedef NSTimer *CFRunLoopTimerRef;
+typedef id CFRunLoopObserverRef, CFRunLoopSourceRef;
+// For functions that a header has in full. Swift code can't call these, as on Apple's systems.
+CF_EXPORT CFTypeRef CFRetain(CFTypeRef o);
+CF_EXPORT void CFRelease(CFTypeRef o);
 #else
 // Functions here follow the naming rules, so ARC converts what goes in and out without bridging casts.
 #pragma clang arc_cf_code_audited begin
@@ -200,6 +207,8 @@ CF_EXPORT void CFDataReplaceBytes(CFMutableDataRef d, CFRange range, const UInt8
 CF_EXPORT void CFDataDeleteBytes(CFMutableDataRef d, CFRange range);
 
 typedef const void *(*CFAllocatorRetainCallBack)(const void *);
+typedef void (*CFAllocatorReleaseCallBack)(const void *);
+typedef CFStringRef (*CFAllocatorCopyDescriptionCallBack)(const void *);
 typedef struct {
   CFIndex version; void *info; const void *(*retain)(const void *); void (*release)(const void *); CFStringRef (*copyDescription)(const void *);
   void *(*allocate)(CFIndex, CFOptionFlags, void *); void *(*reallocate)(void *, CFIndex, CFOptionFlags, void *);

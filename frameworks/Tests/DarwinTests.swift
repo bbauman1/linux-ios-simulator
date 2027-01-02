@@ -23,7 +23,10 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     same(renamex_np(one, two2, UInt32(RENAME_SWAP)), 0, "swap"); same([read(one), read(two2)], ["2", "1"], "swapped"); same(renamex_np(one, folder + "/three", UInt32(RENAME_EXCL)), 0, "a free name"); same(read(folder + "/three"), "2", "renamed")
     same(copyfile(two2, one, nil, copyfile_flags_t(COPYFILE_ALL | COPYFILE_EXCL)), 0, "copyfile"); same(read(one), "1", "copied"); same(clonefile(two2, one, 0), -1, "no clone over a file")
     let fd = open(one, O_RDWR); same(fcntl(fd, F_FULLFSYNC), 0, "F_FULLFSYNC"); same(fcntl(fd, F_NOCACHE, 1), 0, "F_NOCACHE"); check(fcntl(fd, F_GETFL) >= 0, "Linux's own still work")
-    var place = [CChar](repeating: 0, count: Int(MAXPATHLEN)); same(fcntl(fd, F_GETPATH, &place), 0, "F_GETPATH"); check(String(cString: place).hasSuffix("/one"), "its path"); close(fd)
+    var place = [CChar](repeating: 0, count: Int(MAXPATHLEN)); same(fcntl(fd, F_GETPATH, &place), 0, "F_GETPATH"); check(String(cString: place).hasSuffix("/one"), "its path");
+    _ = [UInt8](repeating: 7, count: 8192).withUnsafeBytes { pwrite(fd, $0.baseAddress!, 8192, 4096) }; var hole = fpunchhole_t(fp_flags: 0, reserved: 0, fp_offset: 4096, fp_length: 4096), byte: UInt8 = 9
+    if fcntl(fd, F_PUNCHHOLE, &hole) == 0 { _ = pread(fd, &byte, 1, 5000); same(byte, 0, "a hole"); _ = pread(fd, &byte, 1, 9000); same(byte, 7, "behind the hole") } else { same(errno, EOPNOTSUPP, "no holes on this disk") }
+    check(fpathconf(fd, _PC_NAME_MAX) == 255 && pathconf("/tmp", _PC_NAME_MAX) > 0 && sysconf(_SC_PAGESIZE) == 4096 && sysconf(Int32(_SC_PAGESIZE)) == 4096, "limits"); close(fd)
     var before = stat(), after = stat(); stat(one, &before); let times = [timespec(tv_sec: 5, tv_nsec: 0), timespec(tv_sec: 0, tv_nsec: Int(UTIME_OMIT))]; same(utimensat(AT_FDCWD, one, times, 0), 0, "utimensat"); stat(one, &after)
     check(after.st_atimespec.tv_sec == 5 && after.st_mtimespec.tv_sec == before.st_mtimespec.tv_sec && after.st_flags & UInt32(SF_DATALESS) == 0, "only the time of reading")
     let list: UnsafeMutablePointer<DIR> = opendir(folder); var names: Set<String> = []; while let entry = readdir(list) { names.insert(withUnsafeBytes(of: entry.pointee.d_name) { String(cString: $0.bindMemory(to: CChar.self).baseAddress!) }) }
@@ -71,6 +74,9 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     small = 2
     same(withUnsafeMutablePointer(to: &basic) { $0.withMemoryRebound(to: integer_t.self, capacity: 2) {
       task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), $0, &small) } }, KERN_INVALID_ARGUMENT, "too little room")
+    var role = task_category_policy(), isDefault: boolean_t = 1; small = 1
+    let asked = withUnsafeMutablePointer(to: &role) { $0.withMemoryRebound(to: integer_t.self, capacity: 1) { task_policy_get(mach_task_self_, task_policy_flavor_t(TASK_CATEGORY_POLICY), $0, &small, &isDefault) } }
+    check(asked == KERN_SUCCESS && role.role == TASK_FOREGROUND_APPLICATION.rawValue && isDefault == 0, "an app in front")
     var times = task_thread_times_info(); small = mach_msg_type_number_t(MemoryLayout<task_thread_times_info>.size / 4)
     let timed = withUnsafeMutablePointer(to: &times) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(small)) { task_info(mach_task_self_, task_flavor_t(TASK_THREAD_TIMES_INFO), $0, &small) } }
     check(timed == KERN_SUCCESS && times.user_time.seconds + times.user_time.microseconds + times.system_time.microseconds > 0, "thread times")
@@ -192,8 +198,8 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     free(text)
     check(access(folder, F_OK) == 0, "access")
     try? FileManager.default.removeItem(atPath: folder)
-    let hints = addrinfo(ai_flags: 0, ai_family: AF_INET, ai_socktype: 1, ai_protocol: 0, ai_addrlen: 0, ai_canonname: nil, ai_addr: nil, ai_next: nil)
-    check(hints.ai_family == AF_INET && hints.ai_socktype == 1 && hints.ai_addr == nil, "addrinfo in Apple's order")
+    let order = addrinfo(ai_flags: 0, ai_family: AF_INET, ai_socktype: 1, ai_protocol: 0, ai_addrlen: 0, ai_canonname: nil, ai_addr: nil, ai_next: nil)
+    check(order.ai_family == AF_INET && order.ai_socktype == 1 && order.ai_addr == nil, "addrinfo in Apple's order")
 #endif
     // What a process used, and when it started
     var used_ = rusage(); same(getrusage(RUSAGE_SELF, &used_), 0, "getrusage"); check(used_.ru_maxrss > 0, "memory"); same(getrusage(RUSAGE_CHILDREN, &used_), 0, "its children")

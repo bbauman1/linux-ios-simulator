@@ -559,6 +559,7 @@ MPSMatrixRandom
  encode(commandBuffer:destinationMatrix:) encodeToCommandBuffer:destinationMatrix:
  encode(commandBuffer:destinationVector:) encodeToCommandBuffer:destinationVector:
 MPSMatrixRandomDistributionDescriptor
+ default() defaultDistributionDescriptor
  normalDistributionDescriptor(withMean:standardDeviation:) normalDistributionDescriptorWithMean:standardDeviation:
  normalDistributionDescriptor(withMean:standardDeviation:minimum:maximum:) normalDistributionDescriptorWithMean:standardDeviation:minimum:maximum:
  uniformDistributionDescriptor(withMinimum:maximum:) uniformDistributionDescriptorWithMinimum:maximum:
@@ -928,6 +929,6 @@ MPSVectorDescriptor
  init(length:vectors:vectorBytes:dataType:) vectorDescriptorWithLength:vectors:vectorBytes:dataType:
  vectorBytes(forLength:dataType:) vectorBytesForLength:dataType:
 MPSSVGFTextureAllocator
- `return`(_:) returnTexture:
+ return(_:) returnTexture:
  return(_:) returnTexture:
  texture(with:width:height:) textureWithPixelFormat:width:height:

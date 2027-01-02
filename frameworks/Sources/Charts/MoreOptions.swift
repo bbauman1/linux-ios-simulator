@@ -107,6 +107,9 @@ extension View {
   public func chartYSelection<P: Plottable & Comparable>(range: Binding<ClosedRange<P>?>) -> some View {
     chartOption { $0.selections.append(.init(kind: .yRange) { ends, proxy in range.wrappedValue = ends.flatMap { ends in Self.between(proxy.value(atY: proxy.inside(y: ends.0.y), as: P.self), proxy.value(atY: proxy.inside(y: ends.1.y), as: P.self)) } }) }
   }
+  /// Nothing selects depth with a finger here yet, so the value stays as it is.
+  public func chartZSelection<P: Plottable>(value: Binding<P?>) -> some View { _noteNotYet("chartZSelection"); return self }
+  public func chartZSelection<P: Plottable & Comparable>(range: Binding<ClosedRange<P>?>) -> some View { _noteNotYet("chartZSelection"); return self }
   private static func between<P: Comparable>(_ a: P?, _ b: P?) -> ClosedRange<P>? { a.flatMap { a in b.map { min(a, $0)...max(a, $0) } } }
 }
 /// The labels of an axis, for `chartXAxisStyle`.

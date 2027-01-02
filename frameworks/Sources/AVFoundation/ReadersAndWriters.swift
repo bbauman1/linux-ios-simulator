@@ -113,7 +113,16 @@ open class AVAssetReaderTrackOutput: AVAssetReaderOutput, @unchecked Sendable {
     let text = String(decoding: out.readDataToEndOfFile(), as: UTF8.self); p.finish()
     return text.split(separator: "\n").compactMap { line in let parts = line.split(separator: ","); return parts.count > 1 && parts[1].contains("D") ? nil : parts.first.flatMap { Double($0) } }.sorted()
   }
+  private var notes: [AVTimedMetadataGroup] = []
+  fileprivate func beginNotes(_ url: URL, _ start: Double, _ end: Double) { notes = url.isFileURL ? TimedNotes.read(url, track: track.stream).filter { $0.timeRange.end.seconds > start && $0.timeRange.start.seconds < end } : [] }
+  func nextNotes() -> AVTimedMetadataGroup? {
+    guard mediaType == .metadata, let reader, reader.status == .reading else { return nil }
+    let (group, ends) = lock.withLock { () -> (AVTimedMetadataGroup?, Bool) in if next < notes.count { next += 1; return (notes[next - 1], false) }; defer { isDone = true }; return (nil, !isDone) }
+    if ends { reader.ended() }
+    return group
+  }
   override func begin(_ url: URL, _ start: Double, _ end: Double) -> Bool {
+    if mediaType == .metadata { beginNotes(url, start, end); return true }
     let index = track.stream, video = mediaType == .video
     var a = ["-v", "error", "-copyts", "-noautorotate"] + Media.source(url) + ["-map", "0:\(index)"]
     let range = (start > 0 ? ["start=\(start)"] : []) + (end < .infinity ? ["end=\(end)"] : [])
@@ -140,6 +149,8 @@ open class AVAssetReaderTrackOutput: AVAssetReaderOutput, @unchecked Sendable {
   }
   override func stop() { process?.terminate() }
   override open func copyNextSampleBuffer() -> CMSampleBuffer? {
+    // An app that only wants the time of a note reads it from the sample.
+    if mediaType == .metadata { return nextNotes().flatMap { g in (try? CMFormatDescription(mediaType: .metadata, mediaSubType: .init(string: "mebx"))).flatMap { try? CMSampleBuffer(dataBuffer: nil, formatDescription: $0, numSamples: 1, sampleTimings: [CMSampleTimingInfo(duration: g.timeRange.duration, presentationTimeStamp: g.timeRange.start, decodeTimeStamp: .invalid)], sampleSizes: []) } } }
     lock.lock()
     guard !isDone, let out, let reader, reader.status == .reading else { lock.unlock(); return nil }
     let sample = mediaType == .video ? frame(out) : samples(out)
@@ -221,7 +232,7 @@ open class AVAssetWriter: _AVObject, @unchecked Sendable {
     self.outputURL = outputURL; outputFileType = fileType
   }
   public convenience init(url: URL, fileType: AVFileType) throws { try self.init(outputURL: url, fileType: fileType) }
-  open var availableMediaTypes: [AVMediaType] { soundOnly ? [.audio] : [.video, .audio] }
+  open var availableMediaTypes: [AVMediaType] { soundOnly ? [.audio] : [.video, .audio, .metadata] }
   private var soundOnly: Bool { [.m4a, .wav, .caf, .aiff, .aifc, .mp3].contains(outputFileType) }
   open func canApply(outputSettings: [String: Any]?, forMediaType t: AVMediaType) -> Bool { availableMediaTypes.contains(t) }
   open func canAdd(_ i: AVAssetWriterInput) -> Bool { status == .unknown && i.writer == nil && availableMediaTypes.contains(i.mediaType) }
@@ -250,6 +261,8 @@ open class AVAssetWriter: _AVObject, @unchecked Sendable {
     var a = ["-v", "error", "-n", "-copyts"]
     for (i, file) in parts { if i.mediaType == .video, let turn = i.turn { a += ["-display_rotation:v:0", String(turn)] }; a += ["-i", "file:" + file.path] }
     for k in parts.indices { a += ["-map", String(k)] }
+    let named = metadata.compactMap { m in m.identifier.flatMap { $0.rawValue.hasPrefix("mdta/") ? (String($0.rawValue.dropFirst(5)), m.stringValue ?? m.numberValue?.stringValue ?? "") : nil } }
+    for (key, value) in named { a += ["-metadata", key + "=" + value] }
     if let start, let end, end > start { a += ["-t", String((end - start).seconds)] }
     for m in metadata { if let key = m.commonKey?.rawValue, let v = m.stringValue { a += ["-metadata", key + "=" + v] } }
     a += ["-c", "copy"]
@@ -257,11 +270,13 @@ open class AVAssetWriter: _AVObject, @unchecked Sendable {
     if parts.contains(where: { $0.0.isHEVC }) { a += ["-tag:v", "hvc1"] }
     let form: String
     switch outputFileType { case .mov: form = "mov"; case .wav: form = "wav"; case .caf: form = "caf"; case .aiff, .aifc: form = "aiff"; case .mp3: form = "mp3"; case .m4a: form = "ipod"; default: form = "mp4" }
-    if ["mov", "mp4", "ipod"].contains(form), shouldOptimizeForNetworkUse { a += ["-movflags", "+faststart"] }
+    if ["mov", "mp4", "ipod"].contains(form) { let flags = (shouldOptimizeForNetworkUse ? "+faststart" : "") + (named.isEmpty ? "" : "+use_metadata_tags"); if !flags.isEmpty { a += ["-movflags", flags] } }
     a += ["-f", form, "file:" + outputURL.path]
     guard let (p, out) = Media.start("ffmpeg", a) else { return fail(AVError(.encoderNotFound)) }
     _ = out.readDataToEndOfFile(); p.finish()
     guard p.terminationStatus == 0 else { try? FileManager.default.removeItem(at: outputURL); return fail(AVError(.exportFailed)) }
+    let notes = inputs.map(\.notes).filter { !$0.isEmpty }
+    if !notes.isEmpty { do { try TimedNotes.add(notes, to: outputURL, from: start ?? .zero) } catch { return fail(error) } }
     lock.withLock { if state == .writing { state = .completed } }; changed()
   }
   @preconcurrency open func finishWriting(completionHandler h: @escaping @Sendable () -> Void) { DispatchQueue.global().async { if self.status == .writing { self.finish() }; h() } }
@@ -290,6 +305,11 @@ open class AVAssetWriterInput: _AVObject, @unchecked Sendable {
   /// ffmpeg counts the turn against the clock.
   fileprivate var turn: Int? { let t = transform, a = Int((atan2(Double(t.b), Double(t.a)) * 180 / .pi).rounded()); return a == 0 ? nil : -a }
 
+  fileprivate private(set) var notes: [AVTimedMetadataGroup] = []
+  func append(_ group: AVTimedMetadataGroup) -> Bool {
+    guard mediaType == .metadata, writer?.status == .writing, writer?.start != nil else { return false }
+    return lock.withLock { if finished || stopped { return false }; notes.append(group); return true }
+  }
   @discardableResult open func append(_ s: CMSampleBuffer) -> Bool {
     let at = s.outputPresentationTimeStamp
     if mediaType == .video { guard let b = s.imageBuffer else { return false }; return append(b, at) }

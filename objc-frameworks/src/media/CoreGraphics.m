@@ -10,6 +10,7 @@ CFDataRef CGColorSpaceCopyICCData(CGColorSpaceRef s) {
   const void *(*copy)(const void *) = (const void *(*)(const void *))dlsym(RTLD_DEFAULT, "SIMColorSpaceCopyProfile");
   return s && copy ? (CFDataRef)copy(s) : NULL;
 }
+CFTypeRef CGColorSpaceCopyPropertyList(CGColorSpaceRef s) { return CGColorSpaceCopyName(s); }
 CFStringRef CGImageGetUTType(CGImageRef i) { return NULL; }
 CGColorRenderingIntent CGImageGetRenderingIntent(CGImageRef i) { return kCGRenderingIntentDefault; }
 const CGFloat *CGImageGetDecode(CGImageRef i) { return NULL; }

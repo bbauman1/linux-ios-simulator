@@ -261,6 +261,9 @@ static NSAttributedString *Styled(SIMNibContext *nib, NSArray *fragments) {
   return nil;
 }
 
+static BOOL HasVariable(Class c, NSString *key) {
+  return class_getInstanceVariable(c, key.UTF8String) || class_getInstanceVariable(c, [@"_" stringByAppendingString:key].UTF8String);
+}
 - (void)set:(NSString *)path of:(id)object to:(id)value {
   NSRange dot = [path rangeOfString:@"."];
   if (dot.length) {
@@ -276,6 +279,8 @@ static NSAttributedString *Styled(SIMNibContext *nib, NSArray *fragments) {
     // Apps may take any key they like; UIKit's own keys are only absent when UIKit is incomplete.
     if (class_getMethodImplementation([object class], @selector(setValue:forUndefinedKey:)) !=
         class_getMethodImplementation([NSObject class], @selector(setValue:forUndefinedKey:))) {
+      [object setValue:value forKey:path];
+    } else if (HasVariable([object class], path)) {  // Old apps connect outlets to instance variables, as in "IBOutlet UILabel *_score".
       [object setValue:value forKey:path];
     } else {
       Missing(@"%@ has no property %@", [object class], path);

@@ -1051,7 +1051,7 @@ struct Shade {
     float plain[5];  // see kPlain
     float glare;     // how much more rim light there is over a bright backdrop, on clear glass
     float edge[3];   // the rim light of other glass: strength, how much of it bright glass loses, and how vivid it is
-    float tint[4], tint_base[3], tint_gain[3];
+    float tint[4], tint_base[3], tint_gain[3], tint_chroma = 0;
     bool clear, frosted, dark;  // clear: reads S only
     float glow;      // for pick_up(), 0 for none
     float alpha;
@@ -1113,27 +1113,29 @@ SR_CLONES void widen_bytes(const uint8_t *in, float scale, float *out) { for (in
 // than W in place, up to 0.4 of the difference comes on top. Where it is darker, nothing changes, and dark glass doesn't do it.
 // Measured on the pages "scene", "ramp" and -page glass-menus, 3 to 20 points deep. `per` is 1.25 through the bevel's reach.
 SR_CLONES void pick_up(const float *px, int w, int h, float x, float y, float per_cell, float per, const int16_t *__restrict sx, const int16_t *__restrict sy, const float *here, int stride, float glow[3][kRun]) {
-    alignas(64) float fx[kRun], fy[kRun], k[kRun];
-    alignas(64) int at[kRun];
+    // For every second pixel: all of it is soft, and reading W is most of the work. The ones between take the middle.
+    constexpr int kHalf = kRun / 2;
+    alignas(64) float fx[kHalf], fy[kHalf], k[kHalf], some[kHalf + 1];
+    alignas(64) int at[kHalf];
     const float top_x = (float)(w - 1), top_y = (float)(h - 1);
-    for (int i = 0; i < kRun; i++) {
-        const float dx = (float)sx[i] * (1 / 64.f), dy = (float)sy[i] * (1 / 64.f);
-        const float u = std::min(std::max((x + (float)i + dx + 0.5f) * per_cell - 0.5f, 0.f), top_x), v = std::min(std::max((y + dy + 0.5f) * per_cell - 0.5f, 0.f), top_y);
+    for (int i = 0; i < kHalf; i++) {
+        const float dx = (float)sx[2 * i] * (1 / 64.f), dy = (float)sy[2 * i] * (1 / 64.f);
+        const float u = std::min(std::max((x + (float)(2 * i) + dx + 0.5f) * per_cell - 0.5f, 0.f), top_x), v = std::min(std::max((y + dy + 0.5f) * per_cell - 0.5f, 0.f), top_y);
         const int ix = std::min((int)u, w - 2), iy = std::min((int)v, h - 2);
         fx[i] = u - (float)ix, fy[i] = v - (float)iy;
         at[i] = iy * 3 * w + ix;
         k[i] = std::min(std::sqrt(dx * dx + dy * dy) * per, 0.4f);
     }
     for (int c = 0; c < 3; c++) {
-        const float *p = px + c * w, *q = p + 3 * w;
-        for (int j = 0; j < kRun / kKnot; j++) {
-            const Eight v = here[c * stride + j] + (here[c * stride + j + 1] - here[c * stride + j]) * kRamp;
-            std::memcpy(&glow[c][j * kKnot], &v, sizeof v);
-        }
-        for (int i = 0; i < kRun; i++) {
+        const float *p = px + c * w, *q = p + 3 * w, *mine = here + c * stride;
+        for (int i = 0; i < kHalf; i++) {
+            const int knot = i / (kKnot / 2);
+            const float own = mine[knot] + (mine[knot + 1] - mine[knot]) * (float)(i % (kKnot / 2)) * (2.f / kKnot);
             const float a = p[at[i]] + (p[at[i] + 1] - p[at[i]]) * fx[i], b = q[at[i]] + (q[at[i] + 1] - q[at[i]]) * fx[i];
-            glow[c][i] = k[i] * std::max(a + (b - a) * fy[i] - glow[c][i], 0.f);
+            some[i] = k[i] * std::max(a + (b - a) * fy[i] - own, 0.f);
         }
+        some[kHalf] = some[kHalf - 1];
+        for (int i = 0; i < kHalf; i++) glow[c][2 * i] = some[i], glow[c][2 * i + 1] = (some[i] + some[i + 1]) * 0.5f;
     }
 }
 
@@ -1173,7 +1175,8 @@ SR_CLONES void shade(const Shade &f, const Run &q, bool solid, uint32_t *out) {
             if (f.glow > 0 && !solid) for (int i = 0; i < kRun; i++) c[ch][i] += q.glow[ch][i];
             if (t <= 0) continue;
             const float base = t * f.tint_base[ch], gain = t * f.tint_gain[ch];
-            for (int i = 0; i < kRun; i++) c[ch][i] = rest * std::min(std::max(c[ch][i], 0.f), 1.f) + base + gain * (plane[7][i] + 0.35f * a[i]);
+            const float chroma = t * f.tint_chroma;
+            for (int i = 0; i < kRun; i++) c[ch][i] = rest * std::min(std::max(c[ch][i], 0.f), 1.f) + base + gain * (plane[7][i] + 0.35f * a[i]) + chroma * (s[ch][i] - a[i]);
         }
     }
     if (solid) {
@@ -1510,14 +1513,23 @@ static Shade prepare_frame(GlassCache::Data &d, const View &back) {
     // Tinted glass keeps the tint's hue; the backdrop only moves its brightness. Dark glass mixes in some light gray, light glass
     // makes the tint a little stronger. Measured with blue, green, yellow, orange and pink. Clear glass has the bare tint over white.
     const float gray = 0.2126f * tint[0] + 0.7152f * tint[1] + 0.0722f * tint[2];
-    const float colorless = 1 - unit((std::max({tint[0], tint[1], tint[2]}) - std::min({tint[0], tint[1], tint[2]})) / 0.15f);
+    const float most = std::max({tint[0], tint[1], tint[2]}), least = std::min({tint[0], tint[1], tint[2]});
+    // On light glass half opaque grays, as on turned-off buttons (page glass-off of test app 18), are like other tints. White and black aren't.
+    const float middle = 1 - std::pow(2 * most - 1, 4.f);
+    const float colorless = (1 - unit((most - least) / 0.15f)) * (style.dark ? 1 : 1 - middle * (1 - unit((tint[3] - 0.45f) / 0.55f)));
+    // Pale tints get more colour on light glass and less on dark glass. Measured with one, (0.6, 0.9, 0.7), on page light-tints;
+    // purple with a quarter of white doesn't do it yet.
+    const float pale = unit((least / std::max(most, 0.01f) - 0.3f) / 0.365f);
     for (int i = 0; i < 3; i++) {
         f.tint_base[i] = clear ? tint[i] * 0.808f : style.dark ? tint[i] : tint[i] * 0.772f + 0.065f * (tint[i] - gray);
         f.tint_gain[i] = clear ? tint[i] * 0.192f : style.dark ? 0.118f - 0.142f * tint[i] : tint[i] * 0.198f;
+        if (!clear) f.tint_base[i] += pale * (style.dark ? 0.154f - 0.147f * tint[i] : 0.27f * (tint[i] - gray) + 0.02f * tint[i]);
         // White tints shine a little brighter than white, and the backdrop doesn't move white or black ones. Measured with white
-        // and black (-page tinted); that it ends at nearly gray tints is a guess.
-        if (!clear) f.tint_base[i] = mix(f.tint_base[i], tint[i] * 1.08f, colorless), f.tint_gain[i] *= 1 - colorless;
+        // and black (-page tinted) and a gray of 0.6 (light-tints); that it ends at nearly gray tints is a guess.
+        if (!clear) f.tint_base[i] = mix(f.tint_base[i], tint[i] * (1.08f + (style.dark ? 0 : 0.235f * (1 - tint[i]))), colorless), f.tint_gain[i] *= 1 - colorless;
     }
+    // They let a quarter of the page's colour through, without its brightness.
+    if (!clear) f.tint_chroma = 0.27f * colorless * (style.dark ? unit(most * 4) : 1);  // in dark mode black stays black
     auto &table = kResponse[style.dark ? 1 : 0];
     f.deep = big;
     f.large = kLarge[f.frosted ? 2 + style.dark : !style.dark];
@@ -1656,8 +1668,19 @@ static void render_row(const GlassCache::Data &d, Lines &l, const Shade &f, int 
     }
 }
 
+static bool draw_with(SkCanvas *canvas, const std::vector<GlassShape> &given, const GlassStyle &style, float alpha, GlassCache &cache);
 bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &given, const GlassStyle &style, float alpha, GlassCache &cache) {
     if (given.empty()) return true;
+    // An app can make a picture of a view while a frame with the same view is drawn. The second one keeps nothing.
+    if (cache.busy.exchange(true)) {
+        GlassCache own;
+        return draw_with(canvas, given, style, alpha, own);
+    }
+    const bool drawn = draw_with(canvas, given, style, alpha, cache);
+    cache.busy = false;
+    return drawn;
+}
+static bool draw_with(SkCanvas *canvas, const std::vector<GlassShape> &given, const GlassStyle &style, float alpha, GlassCache &cache) {
     std::vector<GlassShape> shapes = given;
     // A keyboard slides in with the same shape. On whole pixels it keeps its map, which is the largest part of drawing it.
     if (style.kind == SR_GLASS_KEYBOARD) for (auto &s : shapes)

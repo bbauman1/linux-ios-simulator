@@ -146,6 +146,9 @@ void set_blend(SkPaint &, int mode);
 /// Puts what is behind through a 4 x 5 matrix, as much as the drawing covers it.
 sk_sp<SkBlender> behind_blender(const double *matrix);
 bool is_glass_blend(int mode);
+int which_glass_blend(const SkBlender *);  // in kGlassBlends, or -1
+constexpr int kGlassBlendCount = 28;
+extern const float kGlassBlends[kGlassBlendCount][5];
 SkSamplingOptions sampling(int filter);
 // Draws a whole image. Keeps a scaled copy of images that are drawn at the same size again. `in_pixels` says that the canvas's
 // matrix leads to real pixels even though it is recording.

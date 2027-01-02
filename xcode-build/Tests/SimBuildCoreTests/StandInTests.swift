@@ -77,17 +77,8 @@ final class StandInTests: XCTestCase {
         XCTAssertTrue(enums["KitLevel"]!.hasSuffix(" KitLevel : NSUInteger { kKitLevelNone = 0, kKitLevelDebug = 3, KitLevelWarning = 4 };"), enums["KitLevel"]!)
         XCTAssertTrue(enums["KITMode"]!.contains("language=\"Swift\", defined_in=\"Kit\""))
         let header = "typedef NS_ENUM(NSUInteger,\n    KitLevel); // in Swift\ntypedef NS_ENUM(NSInteger, Other);\n- (void)set:(enum KitLevel)level;"
-        XCTAssertEqual(ForwardEnums.defined(in: header, enums), header.replacingOccurrences(of: "KitLevel);", with: "KitLevel); " + enums["KitLevel"]!))
-
-        // Beside the header that Swift writes, which defines them too, the definitions are left out.
-        let folder = NSTemporaryDirectory() + "headers-\(UUID().uuidString)", files = FileManager.default
-        defer { try? files.removeItem(atPath: folder) }
-        try files.createDirectory(atPath: folder + "/from/Kit", withIntermediateDirectories: true)
-        try ForwardEnums.defined(in: header, enums).write(toFile: folder + "/from/Kit/Kit.h", atomically: true, encoding: .utf8)
-        try "int a;".write(toFile: folder + "/from/Kit/Other.h", atomically: true, encoding: .utf8)
-        for _ in 0..<2 { try ForwardEnums.copyHeaders(from: folder + "/from", to: folder + "/to") }
-        XCTAssertEqual(try String(contentsOfFile: folder + "/to/Kit/Kit.h", encoding: .utf8), header)
-        XCTAssertEqual(try String(contentsOfFile: folder + "/to/Kit/Other.h", encoding: .utf8), "int a;")
+        XCTAssertEqual(ForwardEnums.defined(in: header, enums, module: "Kit"),
+                       header.replacingOccurrences(of: "KitLevel);", with: "KitLevel);\n#ifndef SIM_SWIFT_DEFINES_ENUMS_OF_Kit\n\(enums["KitLevel"]!)\n#endif\n"))
     }
 
     func testWhatHeadersAskFor() {
@@ -196,9 +187,10 @@ final class StandInTests: XCTestCase {
         let folder = NSTemporaryDirectory().appending(path: "stand-in-\(UUID().uuidString)"); defer { try? FileManager.default.removeItem(atPath: folder) }
         try Files.writeIfChanged("#import <Foundation/Foundation.h>\n#include <mach/mach.h>\n@interface Reporter : NSObject\n- (BOOL)start;\n@end\n", to: folder.appending(path: "include/Reporter.h"))
         try Files.writeIfChanged("#include <mach-o/loader.h>\nint which(void);\n", to: folder.appending(path: "include/Threads.h"))
+        try Files.writeIfChanged("#include <dlfcn.h>\n#include <mach-o/dyld.h>\nint find(Dl_info *const info);\n", to: folder.appending(path: "include/Images.h"))
         let library = try XCTUnwrap(StandIn(module: "Crash", publicHeaders: folder.appending(path: "include")))
         try library.write(to: folder.appending(path: "out"))
-        XCTAssertEqual(Files.walk(folder.appending(path: "out"), skip: { _ in false }).sorted(), ["Crash-ObjC.m", "include/Crash-Kernel.h", "include/Reporter.h"])
+        XCTAssertEqual(Files.walk(folder.appending(path: "out"), skip: { _ in false }).sorted(), ["Crash-ObjC.m", "include/Crash-Kernel.h", "include/Images.h", "include/Reporter.h"])
         XCTAssertTrue(try String(contentsOfFile: folder.appending(path: "out/include/Reporter.h"), encoding: .utf8).contains("#include \"Crash-Kernel.h\""))
         let code = try XCTUnwrap(library.files["Crash-ObjC.m"])
         XCTAssertTrue(code.contains("#import \"Reporter.h\"") && !code.contains("Threads.h") && code.contains("@implementation Reporter\n- (BOOL)start"))
@@ -284,6 +276,22 @@ final class StandInTests: XCTestCase {
         XCTAssertFalse(library.hasSwift)
     }
 
+    /// A library in C whose framework has headers, but no module
+    func testFrameworkOfCWithoutModule() throws {
+        let folder = NSTemporaryDirectory().appending(path: "stand-in-c-\(getpid())"), root = folder.appending(path: "kit.xcframework/ios-arm64_x86_64-simulator/kit.framework")
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try Files.writeIfChanged("typedef struct Kit Kit;\nextern Kit *kit_make(int size);\n", to: root.appending(path: "Headers/kit.h"))
+        try Files.writeIfChanged("#include <string>\nnamespace kit { std::string name(); }\n", to: root.appending(path: "Headers/kit_cxx.h"))
+        var library = try XCTUnwrap(StandIn(xcframework: folder.appending(path: "kit.xcframework")))
+        try library.write(to: folder.appending(path: "out"))
+        let code = try XCTUnwrap(readText(folder.appending(path: "out/kit-ObjC.m")))
+        XCTAssertTrue(code.contains("#import <kit/kit.h>") && !code.contains("kit_cxx.h") && code.contains("kit_make(int size) {"), code)
+        XCTAssertTrue(Files.exists(folder.appending(path: "out/include/kit/kit_cxx.h")))
+        // Its makers have the same library for Linux.
+        library.use(linuxLibrary: "/libkit.so", missing: "int kit_extra;")
+        XCTAssertEqual(library.files.keys.sorted(), ["include/module.modulemap", "kit-Linux.c"])
+    }
+
     /// A framework whose own header says nothing: with a file of Objective-C, other targets still find its module and its Swift classes.
     func testFrameworkOfSwiftWithAnEmptyHeader() throws {
         let folder = NSTemporaryDirectory().appending(path: "stand-in-swift-\(getpid())"), root = folder.appending(path: "Kit.xcframework/ios-arm64_x86_64-simulator/Kit.framework")
@@ -313,6 +321,7 @@ final class StandInTests: XCTestCase {
             extern const double KitRate;
             extern NSInteger const KitCode;
             extern double KitVersionNumber;
+            KIT_EXTERN NSNotificationName const KitLevelChanged NS_SWIFT_NAME(LevelChanged);
             extern "C" void KitC(void);
             static inline int KitInline(void) { return 1; }
             #if KIT_NEW
@@ -321,7 +330,7 @@ final class StandInTests: XCTestCase {
             #endif
             """)
         XCTAssertEqual(code, ["KitStart": "BOOL KitStart(NSString* path) { return (BOOL){0}; }", "KitServers": "NSArray<Server *>* KitServers(void) { return (NSArray<Server *>*){0}; }",
-                              "KitRun": "void KitRun(void (^work)(int), ...) {}", "KitRate": "const double KitRate = {0};", "KitCode": "NSInteger const KitCode = {0};"])
+                              "KitRun": "void KitRun(void (^work)(int), ...) {}", "KitRate": "const double KitRate = {0};", "KitCode": "NSInteger const KitCode = {0};", "KitLevelChanged": "NSNotificationName const KitLevelChanged = {0};"])
     }
 
     /// Facebook's headers give constants a second name for Swift, on the next line.

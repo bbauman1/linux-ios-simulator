@@ -510,7 +510,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
 - (void)simStateChanged {
   [super simStateChanged];
   BOOL done = _item.style == UIBarButtonItemStyleDone;
-  UIColor *c = !self.enabled ? UIColor.tertiaryLabelColor : !Glass() ? self.tintColor : done ? UIColor.whiteColor : _item.tintColor ?: UIColor.labelColor;
+  UIColor *c = !self.enabled ? UIColor.tertiaryLabelColor : !Glass() ? self.tintColor : done ? SIMLabelOnTintInBar(self.tintColor, self.traitCollection) : _item.tintColor ?: UIColor.labelColor;
   if (_glass && done) _glass.glassTint = self.enabled ? self.tintColor : SIMOffOnGlass(self.tintColor, self.traitCollection);
   _label.textColor = c;
   _image.tintColor = _plate && self.enabled ? UIColor.secondaryLabelColor : c;
@@ -533,7 +533,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   if (_grouped) return CGSizeMake((_label || !SIMIsPad() ? w : MAX(w, 22)) + _lead + _trail, 44);  // 22 measured on iOS 27.2
   if (_apart) return CGSizeMake(44, 44);
   if (_plate) return CGSizeMake(43, 44);
-  if (Glass()) return CGSizeMake(MAX(44, SIMCeilToPixel(w + (_label ? 32 : SIMIsPad() ? 14 : 20))), 44);
+  if (Glass()) return CGSizeMake(MAX(44, SIMCeilToPixel(w + (_label ? 32 : SIMIsPad() ? 14 : 12))), 44);
   // Measured on iOS 18.0: only the outermost button reaches 8 points further out, and in a toolbar each has room at both sides.
   if (_place != SIMBarPlaceEdge && !_back) return CGSizeMake(_label ? w + (_place == SIMBarPlaceToolbar ? 16 : 0) : _place == SIMBarPlaceToolbar ? MAX(44, SIMCeilToPixel(w + 20)) : SIMCeilToPixel(w + 21), 44);
   if (_image && !_label && !_back) return CGSizeMake(SIMCeilToPixel(w + 18), 44);
@@ -1465,7 +1465,9 @@ static CGFloat WidthOf(NSArray<UIView *> *views) {
   if (searching != _searching) { _searching = searching; _content.alpha = searching ? 0 : 1; }
   _content.userInteractionEnabled = !searching;
   // A window that gets narrower or wider moves the field.
-  if (_content && _content->_room && ![_content->_room isEqual:self.simRoomNow]) { [self simReload]; _content.frame = CGRectMake(x, _simPad + self.simPrompt, w, self.simRow + _simLarge); }
+  // Asking for the room can lay out the bar, which then gets new content. So that comes first.
+  NSArray *room = self.simRoomNow;
+  if (_content && _content->_room && ![_content->_room isEqual:room]) { [self simReload]; _content.frame = CGRectMake(x, _simPad + self.simPrompt, w, self.simRow + _simLarge); }
   const BOOL symbol = self.simSearchIsNarrow && !self.simSearch.active;
   _search.simNoClose = Glass() && self.simTabsAway;
   [_simOwner.tabBarController simShowTabs];

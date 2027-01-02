@@ -200,7 +200,14 @@ typedef enum {  // same numbering as CGBlendMode
     SR_BLEND_MENU_SHADOW = 110,
     // For a layer: cuts its shape out of the siblings below it, and nothing further back (CALayer's compositingFilter
     // "destOut"). SR_BLEND_DESTINATION_OUT cuts everything up to the next group, or the whole screen.
-    SR_BLEND_CUT_SIBLINGS = 111
+    SR_BLEND_CUT_SIBLINGS = 111,
+    // Shapes in the system's grays on a material: .primary at some opacity, .secondary, and .tertiary or .quaternary. Draw them in
+    // black; only the coverage counts. Measured on page grays-on-materials of test app 14, the same on iOS 18.0 and 27.2.
+    SR_BLEND_MATERIAL_FIRST_LIGHT = 120, SR_BLEND_MATERIAL_FIRST_DARK, SR_BLEND_MATERIAL_SECOND_LIGHT, SR_BLEND_MATERIAL_SECOND_DARK,
+    SR_BLEND_MATERIAL_THIRD_LIGHT, SR_BLEND_MATERIAL_THIRD_DARK,
+    // Text and symbols there, on page texts-on-materials: .secondary and .tertiary, each on ultra-thin material and on regular and thicker
+    // ones, .quaternary, and the first two on thin material. Draw them in the label colors, whose opacity counts.
+    SR_BLEND_MATERIAL_TEXT_LIGHT = 126, SR_BLEND_MATERIAL_TEXT_DARK, SR_BLEND_MATERIAL_TEXT_LAST = 139
 } SrBlendMode;
 // How pictures are scaled. LINEAR and HIGH look at all pixels when they make a picture smaller. BILINEAR is what iOS does with a
 // layer's contents and with SwiftUI's images: it looks at the four nearest pixels at any size, which is sharper. For layers,
