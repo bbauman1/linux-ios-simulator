@@ -1376,7 +1376,7 @@ private:
             if (area.isEmpty() && !shader) return;
             SkPoint from = {flat.getTranslateX(), flat.getTranslateY()};
             bool still = false;
-            if (!shader && flat.isScaleTranslate()) {
+            if (!area.isEmpty() && flat.isScaleTranslate()) {
                 TRACE(looking, "look for its picture");
                 const auto contents = [&](SkCanvas *c) { content->draw(c); };
                 if (auto what = fingerprint(contents, from)) {

@@ -2287,6 +2287,38 @@ static void recorded_materials() {
     sr_release(panel);
 }
 
+// A shader changes from frame to frame while what it works on stays, moves or changes. That is drawn once and used again.
+static void kept_effects() {
+    std::vector<uint8_t> now(600 * 700 * 4), exact(600 * 700 * 4);
+    int off = 0;
+    for (int frame = 0; frame < 12; frame++) {
+        const float size[2] = {500.f - frame * 7, 400.f + frame * 3};
+        const SrShaderArgument a = {SR_SHADER_FLOATS, size, 2};
+        SrShader *s = sr_shader_create(EFFECTS, "opposite", &a, 1);
+        auto draw = [&](SrContext *c) {
+            sr_context_set_fill_color(c, sr_rgba(1, 1, 1, 1));
+            sr_context_fill_rect(c, {{0, 0}, {600, 700}});
+            sr_context_translate(c, 30, 40 + (frame > 4 ? (std::min(frame, 9) - 4) * 9 : 0));
+            sr_context_begin_shader_layer(c, s, SR_SHADER_LAYER, {{0, 0}, {500, 400}}, {20, 20});
+            for (int y = 0; y < 400; y += 40) { sr_context_set_fill_color(c, sr_rgba(y / 400., frame > 9 ? 1 : 0, y % 80 / 40., 1)); sr_context_fill_rect(c, {{y / 2., (double)y}, {200, 40}}); }
+            sr_context_end_layer(c);
+        };
+        SrContext *c = sr_context_create_later_on(now.data(), 600, 700, 600 * 4, 1);
+        draw(c);
+        sr_context_draw_start(c, nullptr, nullptr);
+        sr_release(c);
+        sr_drawing_wait();
+        c = sr_context_create_bitmap_on(exact.data(), 600, 700, 600 * 4, SR_PIXELS_RGBA, 1);
+        draw(c);
+        sr_context_flush(c);
+        sr_release(c);
+        sr_release(s);
+        for (size_t k = 0; k < now.size(); k++) off += std::abs(now[k] - exact[k]) > 4;
+    }
+    CHECK(off < 100);
+    if (off >= 100) std::printf("kept effects: %d values are off\n", off);
+}
+
 // Clips that cut nothing off where a strip is, and blurs of something small in a large layer.
 static void wide_clips() {
     constexpr int w = 200, h = 1000;
@@ -5295,6 +5327,7 @@ int main() {
     repeated_images();
     shaders();
     turned_effects();
+    kept_effects();
     recorded_materials();
     turned_gradient();
     soft_effects();
