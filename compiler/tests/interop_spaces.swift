@@ -18,6 +18,9 @@ let p3 = CGColorSpace(name: CGColorSpace.displayP3)!, profile = p3.copyICCData()
 check((profile?.length ?? 0) > 200 && again?.model == .rgb && again?.name == nil, "a profile of Display P3, and a space from it")
 let a = CGColor(colorSpace: p3, components: [0.2, 0.8, 0.3, 1])!, b = again.flatMap { CGColor(colorSpace: $0, components: [0.2, 0.8, 0.3, 1]) }
 check(near(b?.components, a.components!, 0.01), "both show the same color: \(a.components!) \(b?.components ?? [])")
+@_silgen_name("CGColorSpaceCreateWithICCData") func spaceForC(_ data: UnsafeRawPointer) -> Unmanaged<CGColorSpace>?
+let kept = profile! as NSData, forC = spaceForC(Unmanaged.passUnretained(kept).toOpaque())?.takeRetainedValue()
+check(forC?.model == .rgb && near(forC.flatMap { CGColor(colorSpace: $0, components: [0.2, 0.8, 0.3, 1]) }?.components, a.components!, 0.01), "the same space for Objective-C")
 // The colors of a space also count when only its numbers are given.
 var pixel = [UInt8](repeating: 0, count: 4)
 let page = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!

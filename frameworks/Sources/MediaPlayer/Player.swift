@@ -135,11 +135,13 @@ public let MPNowPlayingInfoPropertyElapsedPlaybackTime = "MPNowPlayingInfoProper
 public let MPNowPlayingInfoPropertyPlaybackQueueIndex = "MPNowPlayingInfoPropertyPlaybackQueueIndex", MPNowPlayingInfoPropertyPlaybackQueueCount = "MPNowPlayingInfoPropertyPlaybackQueueCount", MPNowPlayingInfoPropertyChapterNumber = "MPNowPlayingInfoPropertyChapterNumber", MPNowPlayingInfoPropertyChapterCount = "MPNowPlayingInfoPropertyChapterCount"
 public let MPNowPlayingInfoPropertyIsLiveStream = "MPNowPlayingInfoPropertyIsLiveStream", MPNowPlayingInfoPropertyMediaType = "MPNowPlayingInfoPropertyMediaType", MPNowPlayingInfoPropertyAssetURL = "MPNowPlayingInfoPropertyAssetURL", MPNowPlayingInfoPropertyExternalContentIdentifier = "MPNowPlayingInfoPropertyExternalContentIdentifier"
 public let MPNowPlayingInfoPropertyPlaybackProgress = "MPNowPlayingInfoPropertyPlaybackProgress", MPNowPlayingInfoPropertyServiceIdentifier = "MPNowPlayingInfoPropertyServiceIdentifier"
-/// Remembers what it is told. No lock screen shows it.
+/// Remembers what it is told. No lock screen shows it, but `tapsim now_playing` does.
 open class MPNowPlayingInfoCenter: NSObject, @unchecked Sendable {
   private static let shared = MPNowPlayingInfoCenter()
   open class func `default`() -> MPNowPlayingInfoCenter { shared }
-  open var nowPlayingInfo: [String: Any]?, playbackState = MPNowPlayingPlaybackState.unknown
+  open var nowPlayingInfo: [String: Any]? { didSet { told = Date() } }
+  open var playbackState = MPNowPlayingPlaybackState.unknown
+  var told = Date()
 }
 
 public enum MPRemoteCommandHandlerStatus: Int, Sendable { case success = 0, noSuchContent = 100, noActionableNowPlayingItem = 110, deviceNotFound = 120, commandFailed = 200 }
@@ -147,28 +149,46 @@ public enum MPSeekCommandEventType: UInt, Sendable { case beginSeeking, endSeeki
 public enum MPRepeatType: Int, Sendable { case off, one, all }
 public enum MPShuffleType: Int, Sendable { case off, items, collections }
 open class MPRemoteCommandEvent: NSObject, @unchecked Sendable { public let command: MPRemoteCommand, timestamp = Date().timeIntervalSinceReferenceDate; init(_ command: MPRemoteCommand) { self.command = command } }
-public final class MPSkipIntervalCommandEvent: MPRemoteCommandEvent, @unchecked Sendable { public var interval: TimeInterval { 15 } }
+public final class MPSkipIntervalCommandEvent: MPRemoteCommandEvent, @unchecked Sendable { public internal(set) var interval: TimeInterval = 15 }
 public final class MPSeekCommandEvent: MPRemoteCommandEvent, @unchecked Sendable { public var type: MPSeekCommandEventType { .beginSeeking } }
-public final class MPRatingCommandEvent: MPRemoteCommandEvent, @unchecked Sendable { public var rating: Float { 0 } }
+public final class MPRatingCommandEvent: MPRemoteCommandEvent, @unchecked Sendable { public internal(set) var rating: Float = 0 }
 public final class MPFeedbackCommandEvent: MPRemoteCommandEvent, @unchecked Sendable { public var isNegative: Bool { false } }
-public final class MPChangePlaybackRateCommandEvent: MPRemoteCommandEvent, @unchecked Sendable { public var playbackRate: Float { 1 } }
-public final class MPChangePlaybackPositionCommandEvent: MPRemoteCommandEvent, @unchecked Sendable { public var positionTime: TimeInterval { 0 } }
-public final class MPChangeRepeatModeCommandEvent: MPRemoteCommandEvent, @unchecked Sendable { public var repeatType: MPRepeatType { .off }; public var preservesRepeatMode: Bool { false } }
-public final class MPChangeShuffleModeCommandEvent: MPRemoteCommandEvent, @unchecked Sendable { public var shuffleType: MPShuffleType { .off }; public var preservesShuffleMode: Bool { false } }
-/// Headphones and the lock screen would send these. Nothing does here.
+public final class MPChangePlaybackRateCommandEvent: MPRemoteCommandEvent, @unchecked Sendable { public internal(set) var playbackRate: Float = 1 }
+public final class MPChangePlaybackPositionCommandEvent: MPRemoteCommandEvent, @unchecked Sendable { public internal(set) var positionTime: TimeInterval = 0 }
+public final class MPChangeRepeatModeCommandEvent: MPRemoteCommandEvent, @unchecked Sendable { public internal(set) var repeatType = MPRepeatType.off; public var preservesRepeatMode: Bool { false } }
+public final class MPChangeShuffleModeCommandEvent: MPRemoteCommandEvent, @unchecked Sendable { public internal(set) var shuffleType = MPShuffleType.off; public var preservesShuffleMode: Bool { false } }
+/// What headphones and the lock screen send. `tapsim now_playing command=…` and CarPlay's screen do here.
 open class MPRemoteCommand: NSObject, @unchecked Sendable {
-  private struct Target { let token: AnyObject; let handler: ((MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus)? }
+  private struct Target { let token: AnyObject; let action: Selector?; let handler: ((MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus)? }
   private var targets: [Target] = []
   open var isEnabled = true
-  open func addTarget(_ target: Any, action: Selector) { targets.append(Target(token: target as AnyObject, handler: nil)) }
-  @discardableResult open func addTarget(handler: @escaping (MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus) -> Any { let token = NSObject(); targets.append(Target(token: token, handler: handler)); return token }
-  /// What a press in the car or on the lock screen does.
-  @discardableResult public func _simPress() -> MPRemoteCommandHandlerStatus {
+  var isHeard: Bool { isEnabled && !targets.isEmpty }
+  open func addTarget(_ target: Any, action: Selector) { targets.append(Target(token: target as AnyObject, action: action, handler: nil)) }
+  @discardableResult open func addTarget(handler: @escaping (MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus) -> Any { let token = NSObject(); targets.append(Target(token: token, action: nil, handler: handler)); return token }
+  /// What a press in the car or on the lock screen does. The value is the place, the speed, the seconds to skip, or the number of a choice.
+  @discardableResult public func _simPress(_ value: Double? = nil) -> MPRemoteCommandHandlerStatus {
     guard isEnabled else { return .commandFailed }
-    let event = self is MPSkipIntervalCommand ? MPSkipIntervalCommandEvent(self) : MPRemoteCommandEvent(self)
-    var status = MPRemoteCommandHandlerStatus.noActionableNowPlayingItem
-    for target in targets { if let handler = target.handler { status = handler(event) } }
+    let event = event(value); var status = MPRemoteCommandHandlerStatus.noActionableNowPlayingItem
+    for target in targets {
+      if let handler = target.handler { status = handler(event) } else if let action = target.action, let object = target.token as? NSObject {
+        // What a method answers doesn't come back from a call by name.
+        if NSStringFromSelector(action).hasSuffix(":") { _ = object.perform(action, with: event) } else { _ = object.perform(action) }
+        status = .success
+      }
+    }
     return status
+  }
+  private func event(_ value: Double?) -> MPRemoteCommandEvent {
+    switch self {
+    case let c as MPSkipIntervalCommand: let e = MPSkipIntervalCommandEvent(c); e.interval = value ?? c.preferredIntervals.first?.doubleValue ?? 15; return e
+    case is MPChangePlaybackPositionCommand: let e = MPChangePlaybackPositionCommandEvent(self); e.positionTime = value ?? 0; return e
+    case is MPChangePlaybackRateCommand: let e = MPChangePlaybackRateCommandEvent(self); e.playbackRate = Float(value ?? 1); return e
+    case is MPRatingCommand: let e = MPRatingCommandEvent(self); e.rating = Float(value ?? 1); return e
+    case is MPFeedbackCommand: return MPFeedbackCommandEvent(self)
+    case is MPChangeRepeatModeCommand: let e = MPChangeRepeatModeCommandEvent(self); e.repeatType = value.flatMap { MPRepeatType(rawValue: Int($0)) } ?? .off; return e
+    case is MPChangeShuffleModeCommand: let e = MPChangeShuffleModeCommandEvent(self); e.shuffleType = value.flatMap { MPShuffleType(rawValue: Int($0)) } ?? .off; return e
+    default: return MPRemoteCommandEvent(self)
+    }
   }
   open func removeTarget(_ target: Any?, action: Selector? = nil) { if let target { targets.removeAll { $0.token === target as AnyObject } } else { targets = [] } }
 }

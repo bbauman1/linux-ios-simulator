@@ -27,6 +27,8 @@ public struct Subview: View, Identifiable {
     public nonisolated var id: ID { ID(value: child.id) }
     public var containerValues: ContainerValues { var values = child.traits.container; values.tag = child.traits.tag; return values }
     public var body: some View { child }
+    /// Whether a container gives all its views the size of the largest along some axes.
+    public enum ContainerSizingOptions: Sendable { case uniform(axis: Axis.Set), variable }
 }
 public struct SubviewsCollection: RandomAccessCollection, View {
     let all: [Subview]

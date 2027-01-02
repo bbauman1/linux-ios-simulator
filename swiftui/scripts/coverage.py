@@ -11,6 +11,8 @@ their types are one name. A name counts as here if the compiled modules show it.
  - names Apple shows under SwiftUI which another module of ours brings, such as widgets and UIHostingController
  - builders that take any number of parts with one function, and calls whose extra parameters have defaults
  - what UIHostingController inherits
+ - what the compiler writes for a type: $name of a binding, == and hash(into:)
+ - @State, which is a macro in Apple's newest SDK and a property wrapper here
  - what a modified view can do again: Apple lists accessibility modifiers under View and under ModifiedContent
 It says that code compiles, not that it works. Modifiers that only give back what they were called on have no effect here. They are
 counted too, and listed with --quiet. Many of them are for things that a simulator lacks, such as a pointer or haptics.
@@ -81,17 +83,22 @@ def ours(cache):
         done = subprocess.run([sim + '/swift/usr/bin/swift-symbolgraph-extract', '-module-name', module, *flags, '-Xcc', '-w', '-target', os.uname().machine + '-unknown-linux-gnu', '-output-dir', f'{out}/{module}', '-minimum-access-level', 'public', *more], capture_output=True, text=True)
         if done.returncode: sys.exit(f'{module}: {done.stderr[-600:]}')
     with concurrent.futures.ThreadPoolExecutor(4) as pool: list(pool.map(extract, sorted(wanted & modules)))
-    names, inherited = collections.defaultdict(list), set()
+    names, inherited, hashable = collections.defaultdict(list), set(), set()
     for file in glob.glob(out + '/*/*.symbols.json'):
         parts = os.path.basename(file)[:-13].split('@')
         uikit = parts == ['UIKit']
         if not uikit and parts[0] not in owners and parts[1:] != ['SwiftUI']: continue
-        for symbol in json.load(open(file))['symbols']:
+        graph, ids = json.load(open(file)), {}
+        for symbol in graph['symbols']:
             path = [p.lower().replace(' ', '-') for p in symbol['pathComponents']]
+            ids[symbol['identifier']['precise']] = '/'.join(path)
             if uikit:
                 if path[0] in ('uiviewcontroller', 'uiresponder'): inherited.add('/'.join(['uihostingcontroller'] + path[1:]))
             else: names['/'.join(path)].append(''.join(f['spelling'] for f in symbol.get('declarationFragments', [])))
-    return names, inherited
+        hashable |= {ids.get(r['source']) for r in graph['relationships'] if r['target'] == 's:SH'}
+    # Apple writes < and > as _ in its addresses.
+    for name in [n for n in names if re.search('[<>]', n)]: names[re.sub('[<>]', '_', name)] += names[name]
+    return names, inherited, hashable
 
 
 def parameters(declaration):
@@ -114,11 +121,14 @@ def within(small, large):
     return all(x in rest for x in small)
 
 
-def written_differently(name, here, siblings):
+def written_differently(name, here, siblings, hashable):
     parent, _, last = name.rpartition('/')
     base, _, labels = last.partition('(')
     if parent.endswith('builder') and base == 'buildblock' and (siblings[parent, 'buildblock'] or siblings[parent, 'buildpartialblock']): return True
     if parent == 'modifiedcontent' and 'view/' + last in here: return True
+    if last[0] == '$' and f'{parent}/{last[1:]}' in here: return True
+    if last in ('==(_:_:)', 'hash(into:)') and parent in hashable: return True
+    if not parent and base == 'state': return 'state/init' + name[5:] in here
     if not labels: return False
     labels = labels.rstrip(')').split(':')[:-1]
     for other in siblings[parent, base]:
@@ -149,12 +159,12 @@ def main():
     options.add_argument('--cache', default=root + '/.sim/coverage')
     options = options.parse_args()
     names = apple(options.cache)
-    here, inherited = ours(options.cache)
+    here, inherited, hashable = ours(options.cache)
     siblings = collections.defaultdict(list)
     for name in here: siblings[name.rpartition('/')[0], name.rpartition('/')[2].split('(')[0]].append(name)
     elsewhere = {n for n, pages in names.items() if not any(ios for ios, _ in pages)}
     current = {n for n, pages in names.items() if any(ios and not old for ios, old in pages)}
-    missing = sorted(n for n in current if n not in here and n not in inherited and not written_differently(n, here, siblings))
+    missing = sorted(n for n in current if n not in here and n not in inherited and not written_differently(n, here, siblings, hashable))
     print(f'{len(current) - len(missing):,} of {len(current):,} names ({(len(current) - len(missing)) / len(current):.0%})')
     print(f"Left out: {len(elsewhere):,} names that don't exist on iOS, {len(names) - len(elsewhere) - len(current):,} deprecated there")
     idle = quiet(current - set(missing))

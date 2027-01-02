@@ -189,6 +189,7 @@ final class LayoutContainerItem<L: Layout>: LayoutItem {
                                   layoutDirection: env.layoutDirection)
         cache = layout.makeCache(subviews: subviews)
         super.init(id: id)
+        if env.barRow == .item { traits.holdsBarButtons = items.contains(where: \.traits.isButton) }
         if let first = items.first, let last = items.last {
             if layout is VStackLayout { (traits.top, traits.bottom) = (first.traits.top, last.traits.bottom) }
             if layout is HStackLayout || layout is ZStackLayout { (traits.top, traits.bottom) = (items.topEdge, items.bottomEdge) }

@@ -46,6 +46,10 @@ extension CGColorSpace {
 extension _CGColorSpaceMaking where Self: CGColorSpace {
   init(_ model: CGColorSpaceModel, _ custom: SpaceDefinition?, icc: [UInt8]? = nil) { self = unsafeDowncast(make(model, nil, custom, More(custom, icc)), to: Self.self) }
 }
+/// For CGColorSpaceCreateWithICCData in uikit/src/CGBitmap.m
+@_cdecl("SIMColorSpaceFromProfile") public func _simSpaceFromProfile(_ bytes: UnsafeRawPointer, _ count: Int) -> UnsafeMutableRawPointer? {
+  CGColorSpace(profile: [UInt8](UnsafeRawBufferPointer(start: bytes, count: count))).map { Unmanaged.passRetained($0).toOpaque() }
+}
 extension CGColor {
   /// As in frameworks/Sources/CoreGraphics/Color.swift. Nil only for patterns.
   func _converted(to target: CGColorSpace) -> CGColor? {

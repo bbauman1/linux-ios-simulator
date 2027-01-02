@@ -294,7 +294,10 @@ public struct EnvironmentObject<ObjectType: ObservableObject>: DynamicProperty {
         }
         return object
     }
-    public typealias Wrapper = ObservedObject<ObjectType>.Wrapper
+    @MainActor @preconcurrency @dynamicMemberLookup public struct Wrapper {
+        let object: ObjectType
+        public subscript<Subject>(dynamicMember path: ReferenceWritableKeyPath<ObjectType, Subject>) -> Binding<Subject> { ObservedObject<ObjectType>.Wrapper(object: object)[dynamicMember: path] }
+    }
     public var projectedValue: Wrapper { .init(object: wrappedValue) }
 }
 extension EnvironmentObject: StoredProperty {
