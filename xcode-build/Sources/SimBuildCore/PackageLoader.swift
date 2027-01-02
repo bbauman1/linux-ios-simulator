@@ -593,7 +593,7 @@ final class PackageLoader {
         let reason: String
         do { try BinaryLibrary.find(in: path).check(); return nil } catch { reason = "\(error)" }
         // Its classes are Objective-C's when it has headers of its own.
-        guard let library = StandIn(xcframework: path),
+        guard let library = StandIn(xcframework: path), options.toolchain.modulePathsWhenImported[library.module] == nil,  // the target can have another name
               library.headers == nil || options.toolchain.objcInterop || !options.toolchain.objcToolchain.isEmpty else { return nil }
         let folder = options.locations.packages.appending(path: "stand-ins/\(identity)/\(name)")
         do { try library.write(to: folder) } catch { graph.diagnostics.warn("no stand-in for '\(name)': \(error)"); return nil }

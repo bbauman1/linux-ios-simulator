@@ -63,12 +63,12 @@ public struct StandIn {
         return words.firstIndex(of: "module").flatMap { $0 + 1 < words.count ? String(words[$0 + 1]) : nil }
     }
 
-    /// Classes without methods of their own, and text constants
+    /// Classes whose methods do nothing (see `HeaderMethods`), and text constants
     private mutating func addObjectiveC(from folder: String, importing: [String]) {
-        var classes: [String] = [], constants: [String] = [], all = ""
+        var classes: [String] = [], constants: [String] = [], all = "", methods = HeaderMethods()
         for file in Files.walk(folder, skip: { _ in false }) where ["h", "hh", "hpp"].contains(file.pathExtension) && !file.hasSuffix("-Swift.h") {
             let text = readText(folder.appending(path: file)) ?? "", found = Self.objectiveC(in: MetalNames.removed(from: text))
-            metal += MetalNames.functions(in: text); all += text + "\n"
+            metal += MetalNames.functions(in: text); all += text + "\n"; methods.read(MetalNames.removed(from: text))
             classes += found.classes; constants += found.constants
             superclasses.merge(found.superclasses) { a, _ in a }
         }
@@ -77,7 +77,9 @@ public struct StandIn {
         files["\(module)-ObjC.m"] = "#import <Foundation/Foundation.h>\n" + importing.map { "#import \($0)\n" }.joined()
             + "#pragma clang diagnostic ignored \"-Weverything\"\n"
             + Set(constants).sorted().map { "NSString *const \($0) = @\"\($0)\";\n" }.joined()
-            + Set(classes).sorted().map { "@implementation \($0)\n@end\n" }.joined()
+            // Some classes say that init can't be called.
+            + "@interface NSObject (StandIn\(module))\n- (id)_standInInit;\n@end\n@implementation NSObject (StandIn\(module))\n- (id)_standInInit { return [self init]; }\n@end\n"
+            + Set(classes).sorted().map { "@implementation \($0)\n\(methods.body(of: $0))@end\n" }.joined() + methods.categories(of: Set(classes))
     }
     static func objectiveC(in header: String) -> (classes: [String], constants: [String], superclasses: [String: String]) {
         var classes: [String] = [], constants: [String] = [], superclasses: [String: String] = [:]
@@ -160,6 +162,10 @@ enum SwiftInterface {
             \((writer.output + extra).joined(separator: "\n"))
             struct _StandInError: Foundation.LocalizedError {
               var errorDescription: Swift.String? { "\(module) only exists as a finished library for Apple's machines, so it does nothing here." }
+            }
+            /// Objects that only an Objective-C protocol describes, and the types of such objects, are plain pointers. Nil is one that answers every message with nothing.
+            func _nothing<Value>(_ name: Swift.String = #function) -> Value {
+              Swift.MemoryLayout<Value>.size == Swift.MemoryLayout<Swift.Int>.size ? Swift.unsafeBitCast(0, to: Value.self) : _standIn(name)
             }
             @inline(never) func _standIn(_ name: Swift.String) -> Swift.Never {
               Swift.fatalError("\\(name) is not available: \(module) only exists as a finished library for Apple's machines.")
@@ -358,6 +364,8 @@ enum SwiftInterface {
             case "Foundation.Data", "Foundation.Date", "Foundation.UUID", "UIKit.UIView", "UIKit.UIImage", "UIKit.UIViewController": return type + "()"
             default: break
             }
+            // Protocols of Objective-C: see `_nothing`.
+            if hasHeaders, type.hasPrefix("any "), type.dropFirst(4).allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" || $0 == "." }) { return "_nothing()" }
             guard let kind = kinds[own(type)] else { return nil }
             if kind.keyword == "enum" { return kind.firstCase.map { "." + $0 } }
             if kind.takesRawValue, kind.parents.contains("Swift.OptionSet") { return type + "(rawValue: 0)" }
