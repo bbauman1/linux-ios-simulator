@@ -55,7 +55,7 @@ final class StandInTests: XCTestCase {
         }
         """
 
-    func testEnumsThatHeadersAnnounce() {
+    func testEnumsThatHeadersAnnounce() throws {
         let enums = ForwardEnums.definitions(from: """
             @objc public enum KitLevel : Swift.UInt {
               @objc(kKitLevelNone) case none = 0
@@ -78,6 +78,16 @@ final class StandInTests: XCTestCase {
         XCTAssertTrue(enums["KITMode"]!.contains("language=\"Swift\", defined_in=\"Kit\""))
         let header = "typedef NS_ENUM(NSUInteger,\n    KitLevel); // in Swift\ntypedef NS_ENUM(NSInteger, Other);\n- (void)set:(enum KitLevel)level;"
         XCTAssertEqual(ForwardEnums.defined(in: header, enums), header.replacingOccurrences(of: "KitLevel);", with: "KitLevel); " + enums["KitLevel"]!))
+
+        // Beside the header that Swift writes, which defines them too, the definitions are left out.
+        let folder = NSTemporaryDirectory() + "headers-\(UUID().uuidString)", files = FileManager.default
+        defer { try? files.removeItem(atPath: folder) }
+        try files.createDirectory(atPath: folder + "/from/Kit", withIntermediateDirectories: true)
+        try ForwardEnums.defined(in: header, enums).write(toFile: folder + "/from/Kit/Kit.h", atomically: true, encoding: .utf8)
+        try "int a;".write(toFile: folder + "/from/Kit/Other.h", atomically: true, encoding: .utf8)
+        for _ in 0..<2 { try ForwardEnums.copyHeaders(from: folder + "/from", to: folder + "/to") }
+        XCTAssertEqual(try String(contentsOfFile: folder + "/to/Kit/Kit.h", encoding: .utf8), header)
+        XCTAssertEqual(try String(contentsOfFile: folder + "/to/Kit/Other.h", encoding: .utf8), "int a;")
     }
 
     func testWhatHeadersAskFor() {

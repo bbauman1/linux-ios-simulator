@@ -498,9 +498,7 @@ public final class Planner {
                 let whole = layout.intermediates.appending(path: "Whole")
                 let map = try write((readText(plain) ?? "") + "\nmodule \(target.moduleName).Swift {\n  header \"\(header)\"\n  requires objc\n  export *\n}\n",
                                     whole.appending(path: "module.modulemap"))
-                for name in try FileManager.default.contentsOfDirectory(atPath: folder) where name != "module.modulemap" && !Files.exists(whole.appending(path: name)) {
-                    try FileManager.default.createSymbolicLink(atPath: whole.appending(path: name), withDestinationPath: folder.appending(path: name))
-                }
+                try ForwardEnums.copyHeaders(from: folder, to: whole)
                 output.clangFlags = ["-I" + whole, "-fmodule-map-file=" + map]
                 output.interface.append(header)
             }

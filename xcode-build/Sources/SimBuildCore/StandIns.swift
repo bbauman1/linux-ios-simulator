@@ -820,6 +820,21 @@ enum ForwardEnums {
         }
         return found
     }
+    /// Copies headers without these definitions, for the module that also has the header which Swift writes: it defines them as well.
+    static func copyHeaders(from folder: String, to copy: String) throws {
+        let files = FileManager.default
+        if (try? files.destinationOfSymbolicLink(atPath: copy)) != nil { try files.removeItem(atPath: copy) }  // from an earlier version
+        try files.createDirectory(atPath: copy, withIntermediateDirectories: true)
+        for name in try files.contentsOfDirectory(atPath: folder) where name != "module.modulemap" {
+            let from = folder.appending(path: name), to = copy.appending(path: name)
+            if Files.isDirectory(from) { try copyHeaders(from: from, to: to); continue }
+            guard let text = readText(from), text.contains("generated_declaration), enum_extensibility(closed)") else {
+                if !Files.exists(to) { try files.createSymbolicLink(atPath: to, withDestinationPath: from) }
+                continue
+            }
+            try Files.writeIfChanged(text.replacing(#/ enum __attribute__\(\(external_source_symbol\([^)]*generated_declaration\), enum_extensibility\(closed\)\)\) \w+ : \w+ \{[^}]*\};/#, with: ""), to: to)
+        }
+    }
     static func defined(in header: String, _ enums: [String: String]) -> String {
         enums.isEmpty ? header : header.replacing(#/typedef\s+NS_(?:CLOSED_)?ENUM\(\s*\w+\s*,\s*(\w+)\s*\)\s*;/#) { match in
             String(match.0) + (enums[String(match.1)].map { " " + $0 } ?? "")
