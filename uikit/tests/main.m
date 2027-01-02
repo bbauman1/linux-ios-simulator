@@ -4513,6 +4513,36 @@ static void TestMenuAboveKeyboard(void) {
   CHECK(!SIMHostFindElement(@"Two"));
   [f resignFirstResponder]; SIMHostAdvance(1);
 }
+// Calls and their order as on iOS 18.0 and 27.2 (layout-questions/mask-view.swift).
+@interface MovingMask : UIView @end
+static NSMutableArray<NSString *> *gMoves;
+@implementation MovingMask
+- (void)willMoveToSuperview:(UIView *)v { [gMoves addObject:v ? @"will view" : @"will no view"]; }
+- (void)didMoveToSuperview { [gMoves addObject:self.superview ? @"view" : @"no view"]; }
+- (void)willMoveToWindow:(UIWindow *)w { [gMoves addObject:w ? @"will window" : @"will no window"]; }
+- (void)didMoveToWindow { [gMoves addObject:self.window ? @"window" : @"no window"]; }
+@end
+static void TestMaskMoves(void) {
+  gMoves = [NSMutableArray new];
+  NSArray *(^told)(void) = ^{ NSArray *t = [gMoves copy]; [gMoves removeAllObjects]; return t; };
+  UIViewController *c = [UIViewController new]; gWindow.rootViewController = c;
+  UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 50, 50)], *m = [[MovingMask alloc] initWithFrame:CGRectMake(0, 0, 9, 9)];
+  v.maskView = m;
+  CHECK([told() isEqual:(@[ @"will view", @"view" ])]);
+  CHECK(m.superview == v && m.nextResponder == v && !m.window && v.subviews.count == 0 && m.layer.superlayer == v.layer);
+  [c.view addSubview:v];
+  CHECK([told() isEqual:(@[ @"will window", @"window" ])] && m.window == gWindow);
+  v.maskView = nil;
+  CHECK([told() isEqual:(@[ @"will no view", @"will no window", @"no window", @"no view" ])] && !m.superview && !v.layer.mask && !m.layer.superlayer);
+  v.maskView = m;
+  CHECK([told() isEqual:(@[ @"will window", @"will view", @"window", @"view" ])]);
+  [c.view addSubview:m];  // as a subview it is no mask any more
+  CHECK(!v.maskView && !v.layer.mask && m.superview == c.view && c.view.subviews.lastObject == m);
+  v.maskView = m;
+  CHECK(m.superview == v && ![c.view.subviews containsObject:m] && v.layer.mask == m.layer);
+  [m removeFromSuperview];
+  CHECK(!v.maskView && !v.layer.mask && !m.window);
+}
 static void TestSmallNames(void) {
   CGFloat h, s, b, a;
   [[UIColor colorWithHue:0.7 saturation:0.4 brightness:0.8 alpha:0.5] getHue:&h saturation:&s brightness:&b alpha:&a];
@@ -13574,7 +13604,7 @@ int main(int argc, char **argv) {
       TestOrderActions();
       TestFreshAnimations();
       TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestLinks();
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestConstraintInWeakOutlet(); TestLabelSettingsByName(); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestConstraintInWeakOutlet(); TestLabelSettingsByName(); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarImageInsets(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames(); TestMaskMoves();
       TestBaselines(); TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();

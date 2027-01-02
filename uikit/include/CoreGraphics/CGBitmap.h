@@ -22,7 +22,7 @@ typedef NS_ENUM(uint32_t, CGImageAlphaInfo) {
 };
 typedef NS_OPTIONS(uint32_t, CGBitmapInfo) {
   kCGBitmapAlphaInfoMask = 0x1F, kCGBitmapFloatInfoMask = 0xF00, kCGBitmapFloatComponents = 1 << 8,
-  kCGBitmapByteOrderMask = 0x7000, kCGBitmapByteOrderDefault = 0, kCGBitmapByteOrder16Little = 1 << 12,
+  kCGBitmapByteOrderMask = 0x7000, kCGBitmapByteOrderDefault __attribute__((swift_name("byteOrderDefault"))) = 0, /* Swift hides a zero without a name of its own */ kCGBitmapByteOrder16Little = 1 << 12,
   kCGBitmapByteOrder32Little = 2 << 12, kCGBitmapByteOrder16Big = 3 << 12, kCGBitmapByteOrder32Big = 4 << 12,
 };
 #define kCGBitmapByteOrder16Host kCGBitmapByteOrder16Little

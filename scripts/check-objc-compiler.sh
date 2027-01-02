@@ -20,7 +20,7 @@ ICU_INCLUDE=${ICU_INCLUDE:-$sim/swift/usr/lib/swift}  # its headers come with st
   echo "scripts/get-objc-compiler.sh fails, which every app with Objective-C code needs"; exit 1; }
 
 # The files that these builds read
-inputs=(compiler/overlay xcode-build/runtime/os frameworks/modules frameworks/Sources/{CLocalized,CoreFoundation,Darwin,MachO,UniformTypeIdentifiers,FoundationAdditions}
+inputs=(compiler/overlay objc-frameworks/include xcode-build/runtime/os frameworks/modules frameworks/Sources/{CLocalized,CoreFoundation,Darwin,MachO,UniformTypeIdentifiers,FoundationAdditions}
   uikit/include symbols/include uikit-bridge/{include,scripts,Sources/UIKit,Sources/SimObjC,Sources/SwiftUIHosting} swiftui/Sources rendering/include
   frameworks/Sources/{CPDF,CoreGraphics,CoreImage,CoreLocation,CoreText,CoreVideo,Compression,IOSurface,ImageIO,Metal,Symbols,UserNotifications,_MapData,simd,CoreData,SQLiteFile,CoreTransferable,Charts,Spatial,_CoreData_Combine,_CoreData_SwiftUI}
   frameworks/Sources/{AVFoundation,AVKit,ActivityKit,AppIntents,AudioToolbox,Contacts,CoreSpotlight,Intents,Photos,WidgetKit,_PhotosCore,notify,CoreAudioTypes,CoreMIDI,CoreMedia,SimSound})
@@ -47,7 +47,14 @@ both() {
   [ $ok = 1 ] || [ ! -e "$out/uikit/libUIKit.so" ] || { part="SwiftUI or Charts"; OPT=-Onone "$root/compiler/overlay/build-swiftui.sh" "$out/overlay" >> "$out/log" 2>&1 || ok=1; }
   # Of the other frameworks only those that many apps use, and what they need. All of them take several minutes.
   [ $ok = 1 ] || [ ! -e "$out/uikit/libUIKit.so" ] || { part="AVFoundation, WidgetKit, Photos or a framework that they need"; OPT=-Onone "$root/compiler/overlay/build-frameworks.py" "$out/overlay" +AVKit +Photos +WidgetKit +ActivityKit >> "$out/log" 2>&1 || ok=1; }
+  [ $ok = 1 ] || [ ! -e "$out/uikit/libUIKit.so" ] || { part="A small app with an Objective-C header"; sample >> "$out/log" 2>&1 || ok=1; }
   return $ok
+}
+# Headers of an app see Swift's modules and the C ones together, where a name can be missing or there twice although each module compiles.
+sample() {
+  local flags d; mapfile -t flags < "$out/overlay/flags"; flags+=(-module-cache-path "$out/overlay/sample-cache" -I "$out/overlay/darwin/include")
+  for d in "$out/overlay/include" "$out/overlay/darwin/include" "$root/objc-frameworks/include"; do flags+=(-Xcc "-I$d"); done
+  "$SWIFTC" "${flags[@]}" -typecheck -import-objc-header "$root/compiler/overlay/tests/headers/Old.h" "$root/compiler/overlay/tests/headers/main.swift"
 }
 if "$root/compiler/overlay/build.sh" "$out/overlay" > "$out/log" 2>&1 && both; then
   rm -rf "$out/overlay"; echo "$now" > "$out/passed"

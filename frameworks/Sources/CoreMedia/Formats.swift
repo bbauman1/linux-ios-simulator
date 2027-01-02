@@ -29,7 +29,10 @@ public final class CMFormatDescription: Hashable, @unchecked Sendable {
   public init(_mediaType: MediaType, subType: MediaSubType, dimensions: CMVideoDimensions = CMVideoDimensions(), sound: AudioStreamBasicDescription? = nil, cookie: Data? = nil, facts: [String: AnyObject] = [:], parameterSets: [Data] = [], lengthSize: Int32 = 4) {
     mediaType = _mediaType; mediaSubType = subType; self.dimensions = dimensions; self.cookie = cookie; self.facts = facts; sets = parameterSets; self.lengthSize = lengthSize
     kept = (parameterSets + (cookie.map { [$0] } ?? [])).map { d in let p = UnsafeMutablePointer<UInt8>.allocate(capacity: max(1, d.count)); d.copyBytes(to: p, count: d.count); return UnsafePointer(p) }
-    self.sound = sound.map { let p = UnsafeMutablePointer<AudioStreamBasicDescription>.allocate(capacity: 1); p.initialize(to: $0); return p }
+    self.sound = sound.map { // The sound is the first part of a list of one format, which is what codecs with several (HE-AAC) have on iOS.
+      let list = UnsafeMutablePointer<AudioFormatListItem>.allocate(capacity: 1); list.initialize(to: AudioFormatListItem(mASBD: $0, mChannelLayoutTag: 0))
+      return UnsafeMutableRawPointer(list).assumingMemoryBound(to: AudioStreamBasicDescription.self)
+    }
   }
   deinit { sound?.deallocate(); kept.forEach { $0.deallocate() } }
   public convenience init(mediaType: MediaType, mediaSubType: MediaSubType) throws { self.init(_mediaType: mediaType, subType: mediaSubType) }
@@ -104,6 +107,16 @@ public func CMVideoFormatDescriptionGetCleanAperture(_ d: CMVideoFormatDescripti
 }
 public func CMVideoFormatDescriptionMatchesImageBuffer(_ d: CMVideoFormatDescription, imageBuffer b: CVImageBuffer) -> Bool { d.mediaSubType.rawValue == CVPixelBufferGetPixelFormatType(b) && Int(d.dimensions.width) == CVPixelBufferGetWidth(b) && Int(d.dimensions.height) == CVPixelBufferGetHeight(b) }
 public func CMAudioFormatDescriptionGetStreamBasicDescription(_ d: CMAudioFormatDescription) -> UnsafePointer<AudioStreamBasicDescription>? { d.sound.map { UnsafePointer($0) } }
+public func CMAudioFormatDescriptionGetFormatList(_ d: CMAudioFormatDescription, sizeOut: UnsafeMutablePointer<Int>?) -> UnsafePointer<AudioFormatListItem>? {
+  sizeOut?.pointee = d.sound == nil ? 0 : MemoryLayout<AudioFormatListItem>.size
+  guard let sound = d.sound else { return nil }
+  let list = UnsafeMutableRawPointer(sound).assumingMemoryBound(to: AudioFormatListItem.self), channels = sound.pointee.mChannelsPerFrame
+  list.pointee.mChannelLayoutTag = CMAudioFormatDescriptionGetChannelLayout(d, sizeOut: nil)?.pointee.mChannelLayoutTag
+    ?? (channels == 1 ? kAudioChannelLayoutTag_Mono : channels == 2 ? kAudioChannelLayoutTag_Stereo : kAudioChannelLayoutTag_Unknown | channels)
+  return UnsafePointer(list)
+}
+public func CMAudioFormatDescriptionGetRichestDecodableFormat(_ d: CMAudioFormatDescription) -> UnsafePointer<AudioFormatListItem>? { CMAudioFormatDescriptionGetFormatList(d, sizeOut: nil) }
+public func CMAudioFormatDescriptionGetMostCompatibleFormat(_ d: CMAudioFormatDescription) -> UnsafePointer<AudioFormatListItem>? { CMAudioFormatDescriptionGetFormatList(d, sizeOut: nil) }
 public func CMAudioFormatDescriptionEqual(_ a: CMAudioFormatDescription, otherFormatDescription b: CMAudioFormatDescription, equalityMask: UInt32, equalityMaskOut: UnsafeMutablePointer<UInt32>?) -> Bool { a == b }
 
 /// The picture size written in the first facts of an H.264 stream.

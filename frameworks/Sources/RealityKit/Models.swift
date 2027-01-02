@@ -1,3 +1,4 @@
+import Metal
 import ModelIO
 @_spi(USD) import SceneKit
 

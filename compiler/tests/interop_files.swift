@@ -139,4 +139,36 @@ do {
   code("make a folder twice", 516) { try files.createDirectory(at: folder, withIntermediateDirectories: false) }
   try files.removeItem(at: folder)
 }
+do {
+  // A hole in a file reads as zeros, and the file stays as long as it was
+  let path = fm.temporaryDirectory.appendingPathComponent("hole-\(getpid())").path; defer { unlink(path) }
+  try Data(repeating: 7, count: 12288).write(to: URL(fileURLWithPath: path))
+  let fd = open(path, O_RDWR); defer { close(fd) }
+  var hole = fpunchhole_t(fp_flags: 0, reserved: 0, fp_offset: 4096, fp_length: 4096)
+  let done = fcntl(fd, F_PUNCHHOLE, &hole) == 0, data = try Data(contentsOf: URL(fileURLWithPath: path))
+  check(done ? data.count == 12288 && data[4095] == 7 && data[4096..<8192].allSatisfy { $0 == 0 } && data[8192] == 7 : errno == EOPNOTSUPP, "a hole in a file")
+}
+do {
+  // A file handle that tells when there is something to read
+  let pipe = Pipe(), got = DispatchSemaphore(value: 0), lock = NSLock()
+  nonisolated(unsafe) var text = "", ended = false
+  pipe.fileHandleForReading.readabilityHandler = { file in
+    let data = file.availableData
+    lock.lock(); text += String(decoding: data, as: UTF8.self); ended = data.isEmpty; lock.unlock()
+    if data.isEmpty { file.readabilityHandler = nil }
+    got.signal()
+  }
+  check(pipe.fileHandleForReading.readabilityHandler != nil && got.wait(timeout: .now() + 0.2) == .timedOut, "nothing to read yet")
+  pipe.fileHandleForWriting.write(Data("one".utf8))
+  check(got.wait(timeout: .now() + 5) == .success && lock.withLock { text } == "one", "something to read")
+  pipe.fileHandleForWriting.write(Data(" two".utf8))
+  check(got.wait(timeout: .now() + 5) == .success && lock.withLock { text } == "one two", "something more")
+  pipe.fileHandleForWriting.closeFile()
+  check(got.wait(timeout: .now() + 5) == .success && lock.withLock { ended }, "the end")
+  check(pipe.fileHandleForReading.readabilityHandler == nil && got.wait(timeout: .now() + 0.2) == .timedOut, "no more calls afterwards")
+  pipe.fileHandleForReading.closeFile()
+  let other = Pipe()
+  other.fileHandleForWriting.writeabilityHandler = { file in file.writeabilityHandler = nil; file.write(Data("room".utf8)); got.signal() }
+  check(got.wait(timeout: .now() + 5) == .success && other.fileHandleForReading.availableData == Data("room".utf8), "room to write")
+}
 print(failures, "failures"); exit(failures == 0 ? 0 : 1)

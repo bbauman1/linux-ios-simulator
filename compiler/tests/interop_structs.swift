@@ -12,6 +12,7 @@ check((["a": NSRange(location: 2, length: 3)] as NSDictionary)["a"] as? NSRange 
 let v = UIView(); v.setValue(r, forKey: "frame"); check(v.frame == r, "set by key"); check(v.value(forKey: "frame") as? CGRect == r, "read by key")
 check((UIEdgeInsets(top: 1, left: 2, bottom: 3, right: 4) as AnyObject as? NSValue)?.uiEdgeInsetsValue.right == 4, "insets")
 let any: Any = r; check(any as? CGRect == r && [any] as? [CGRect] == [r], "Swift's own casts")
+check(CGBitmapInfo.byteOrderDefault == [] && CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue | CGBitmapInfo.byteOrderDefault.rawValue).rawValue == 3, "an option that is zero")
 let turned = CATransform3DMakeRotation(1, 0, 0, 1)
 check((turned as NSValue).caTransform3DValue.m11 == turned.m11 && ([turned] as NSArray)[0] as? CATransform3D != nil && ([turned] as NSArray)[0] as? CGRect == nil, "3D transform")
 check((UIOffset(horizontal: 1, vertical: 2) as NSValue).uiOffsetValue.vertical == 2 && ([UIOffset(horizontal: 1, vertical: 2)] as NSArray)[0] as? UIOffset == UIOffset(horizontal: 1, vertical: 2), "offset")

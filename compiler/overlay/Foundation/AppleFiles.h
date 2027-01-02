@@ -11,6 +11,11 @@
 typedef NSString *NSFileAttributeKey, *NSFileAttributeType;
 /// Files aren't encrypted here, so these only go along with a file's other attributes.
 typedef NSString *NSFileProtectionType;
+@interface NSFileHandle (AppleHandlers)
+/// Called on a queue of their own whenever there is something to read, or room to write. Nothing more comes once they are nil.
+@property (nullable, copy) void (^NS_SWIFT_SENDABLE readabilityHandler)(NSFileHandle *);
+@property (nullable, copy) void (^NS_SWIFT_SENDABLE writeabilityHandler)(NSFileHandle *);
+@end
 #ifdef __swift__
 typedef uint8_t os_log_type_t;  // os/log.h has it for Objective-C, which Apple's Foundation brings along
 #else

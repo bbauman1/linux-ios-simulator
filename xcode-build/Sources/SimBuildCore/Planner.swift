@@ -503,7 +503,7 @@ public final class Planner {
                 for name in try FileManager.default.contentsOfDirectory(atPath: folder) where name != "module.modulemap" && !Files.exists(whole.appending(path: name)) {
                     try FileManager.default.createSymbolicLink(atPath: whole.appending(path: name), withDestinationPath: folder.appending(path: name))
                 }
-                output.clangFlags = ["-I" + whole, "-fmodule-map-file=" + map]
+                output.clangFlags = ["-I" + whole, "-fmodule-map-file=" + map, "-D\(ForwardEnums.macro(target.moduleName))=1"]
                 output.interface.append(header)
             }
             if let header = result.header, target.package != nil, !key.host, clang.isEmpty {
@@ -950,7 +950,7 @@ public final class Planner {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UserNotifications"]
                 }
                 // Foundation brings CFNetwork along.
-                if sources.contains(where: { notes.isTrue("needs CFNetwork", about: $0) { $0.contains("CFNetworkCopy") || $0.contains("CFHTTP") && $0.contains(#/\bCFHTTP(?:Message|Authentication)/#) } }), simulatorModules.contains(where: { $0.contains("/CFNetwork.swiftmodule") }) {
+                if sources.contains(where: { notes.isTrue("needs CFNetwork", about: $0) { $0.contains("CFNetworkCopy") || $0.contains("kCFErrorDomainCFNetwork") || $0.contains("CFHTTP") && $0.contains(#/\bCFHTTP(?:Message|Authentication)/#) } }), simulatorModules.contains(where: { $0.contains("/CFNetwork.swiftmodule") }) {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "CFNetwork"]
                 }
                 // What Linux's XCTest lacks, such as XCTAttachment
@@ -1303,7 +1303,7 @@ public final class Planner {
             switch word {
             // Which framework to link is recorded in the module that was imported.
             case "-framework", "-weak_framework", "-force_load", "-weak-lx", "-Xlinker": _ = words.popFirst()
-            default: if word.hasPrefix("-l") { result.append(word) }
+            default: if word.hasPrefix("-l") || LinuxLibrary.isPlace(word) { result.append(word) }
             }
         }
         for name in target.systemFrameworks where name.hasPrefix("lib") { result.append("-l" + name.dropFirst(3)) }
@@ -1432,6 +1432,7 @@ public final class Planner {
             // Apple's linker finds these in libSystem. Swift's objects ask for them by themselves, but an app in Objective-C has none.
             if toolchain.objcInterop { arguments += ["-ldispatch", "-lm"] }
         }
+        for place in Set(flags.filter(LinuxLibrary.isPlace)).sorted() { arguments += ["-Xlinker", "-rpath", "-Xlinker", String(place.dropFirst(2))] }
         // A module can name a library that a framework here already holds. Apple's linker shrugs when it can't find one; ours has to find it.
         flags += allLibraries.flatMap { linkClosure(of: $0).statics }.flatMap { outputs[$0]?.linkFlags.filter { $0.hasPrefix("-L") } ?? [] }
         var seen: Set<String> = []

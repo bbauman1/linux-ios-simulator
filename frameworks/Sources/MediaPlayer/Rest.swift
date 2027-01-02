@@ -65,7 +65,7 @@ extension MPMediaItemArtwork {
 }
 open class MPMediaItemAnimatedArtwork: NSObject, @unchecked Sendable {
   public convenience init(artworkID: String, previewImageRequestHandler: @escaping (CGSize) async -> UIImage?, videoAssetFileURLRequestHandler: @escaping (CGSize) async -> URL?) { self.init() }
-  public convenience init(artworkID: String, previewImageRequestHandler: @escaping (CGSize, (UIImage?) -> Void) -> Void, videoAssetFileURLRequestHandler: @escaping (CGSize, (URL?) -> Void) -> Void) { self.init() }
+  public convenience init(artworkID: String, previewImageRequestHandler: @escaping (CGSize, @escaping @Sendable (UIImage?) -> Void) -> Void, videoAssetFileURLRequestHandler: @escaping (CGSize, @escaping @Sendable (URL?) -> Void) -> Void) { self.init() }
 }
 extension MPMediaItemCollection {
 }
