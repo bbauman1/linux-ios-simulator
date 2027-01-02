@@ -44,4 +44,20 @@ UIKIT_EXTERN UIImagePickerControllerInfoKey const UIImagePickerControllerMediaTy
 - (BOOL)startVideoCapture;
 - (void)stopVideoCapture;
 @end
+
+@class UIVideoEditorController;
+@protocol UIVideoEditorControllerDelegate <NSObject>
+@optional
+- (void)videoEditorController:(UIVideoEditorController *)editor didSaveEditedVideoToPath:(NSString *)editedVideoPath;
+- (void)videoEditorController:(UIVideoEditorController *)editor didFailWithError:(NSError *)error;
+- (void)videoEditorControllerDidCancel:(UIVideoEditorController *)editor;
+@end
+/// A black page with Cancel and Save. It can't be made shorter here, so `canEditVideoAtPath:` says no, and Save gives a copy.
+@interface UIVideoEditorController : UINavigationController
++ (BOOL)canEditVideoAtPath:(NSString *)videoPath;
+@property(nullable, nonatomic, assign) id<UINavigationControllerDelegate, UIVideoEditorControllerDelegate> delegate;
+@property(nonatomic, copy) NSString *videoPath;
+@property(nonatomic) NSTimeInterval videoMaximumDuration;
+@property(nonatomic) UIImagePickerControllerQualityType videoQuality;
+@end
 NS_ASSUME_NONNULL_END

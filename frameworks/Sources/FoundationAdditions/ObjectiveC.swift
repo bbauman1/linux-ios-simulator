@@ -41,6 +41,23 @@ public func _simArgument(_ value: Any?) -> any CVarArg {
 public func _simMake(_ type: NSObject.Type) -> NSObject { NSObject() }
 /// Numbers are objects at Apple, so AnyObject has their members there.
 public func _simNumber(_ object: Any?) -> NSNumber? { object as? NSNumber }
+/// So do collections and texts: `(row["values"] as AnyObject).count`, nil for what has no such member
+public struct _SIMSized {
+    public var count: Int?, length: Int?
+}
+public func _simSized(_ object: Any?) -> _SIMSized {
+    switch object {
+    case let all as NSArray: _SIMSized(count: all.count)
+    case let all as NSDictionary: _SIMSized(count: all.count)
+    case let all as NSSet: _SIMSized(count: all.count)
+    case let all as NSOrderedSet: _SIMSized(count: all.count)
+    case let all as NSIndexSet: _SIMSized(count: all.count)
+    case let text as NSString: _SIMSized(length: text.length)
+    case let text as NSAttributedString: _SIMSized(length: text.length)
+    case let data as NSData: _SIMSized(length: data.length)
+    default: _SIMSized()
+    }
+}
 
 /// NSString and String are the same at Apple where a cast says so.
 extension NSString { public var _simString: String { String(describing: self) } }

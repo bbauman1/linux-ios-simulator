@@ -49,6 +49,9 @@ for name in ("UIFont", "UIColor"):  # Coding.swift has the values
         "public required convenience init?(coder: NSCoder) { guard let v = _decode%s(coder) else { return nil }; %s }"
         % (("Font", "self.init(descriptor: v.0, size: v.1)") if name == "UIFont" else
            ("Color", "let (l, d) = v; if l == d { self.init(red: l[0], green: l[1], blue: l[2], alpha: l[3]) } else { self.init(dynamicProvider: _dynamic(l, d)) }"))]
+SWIFT_PROTOCOLS["UIImage"] = ["NSSecureCoding"]
+SWIFT_MEMBERS.setdefault("UIImage", []).extend(["open class var supportsSecureCoding: Bool { true }", "open func encode(with coder: NSCoder) { _encode(self, coder) }",
+    "public required convenience init?(coder: NSCoder) { guard let v = _decodeImage(coder) else { return nil }; self.init(data: v.0, scale: v.1) }"])
 SWIFT_MEMBERS["UIFontDescriptor"] = ["open class var supportsSecureCoding: Bool { true }", "open func encode(with coder: NSCoder) { _encode(UIFont(descriptor: self, size: 0), coder) }",
     "public required convenience init?(coder: NSCoder) { guard let v = _decodeFont(coder) else { return nil }; self.init(fontAttributes: v.0.fontAttributes) }"]
 SWIFT_PROTOCOLS["NSTextAttachment"] = ["NSSecureCoding"]

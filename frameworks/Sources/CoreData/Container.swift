@@ -88,12 +88,15 @@ extension NSFetchedResultsControllerDelegate {
 final class Section: NSObject, NSFetchedResultsSectionInfo {
   let name: String; var items: [NSManagedObject]
   init(name: String, items: [NSManagedObject]) { self.name = name; self.items = items }
-  var indexTitle: String? { name.first.map { String($0).uppercased() } }; var numberOfObjects: Int { items.count }; var objects: [Any]? { items }
+  /// Asks the controller, whose method an app can override
+  var title: ((String) -> String?)?
+  var indexTitle: String? { title.map { $0(name) } ?? name.first.map { String($0).uppercased() } }; var numberOfObjects: Int { items.count }; var objects: [Any]? { items }
 }
 /// What controllers of different types share, since delegates get one of the general type.
 final class Results {
   let request: _NSFetchRequestBase, context: NSManagedObjectContext, path: String?
-  var sections: [Section]?, observer: (any NSObjectProtocol)?
+  var sections: [Section]? { didSet { for s in sections ?? [] { s.title = title } } }
+  var observer: (any NSObjectProtocol)?, title: ((String) -> String?)?
   weak var delegate: (any NSFetchedResultsControllerDelegate)?
 #if SIM_OBJC_RUNTIME
   weak var kept: NSFetchedResultsController<any NSFetchRequestResult>?
@@ -161,6 +164,7 @@ open class NSFetchedResultsController<ResultType>: NSObject, @unchecked Sendable
   public init(fetchRequest: NSFetchRequest<ResultType>, managedObjectContext context: NSManagedObjectContext, sectionNameKeyPath: String?, cacheName name: String?) {
     if fetchRequest.sortDescriptors == nil { fatalError("An instance of NSFetchedResultsController requires a fetch request with sort descriptors") }
     results = Results(fetchRequest, context, sectionNameKeyPath); owner = fetchRequest; cache = name; super.init()
+    results.title = { [weak self] name in self?.sectionIndexTitle(forSectionName: name) }
   }
   init(_ results: Results) { self.results = results; owner = nil; cache = nil; super.init() }
   open var fetchRequest: NSFetchRequest<ResultType> { if let owner { return owner }; let request = NSFetchRequest<ResultType>(); request.take(results.request); return request }
@@ -173,6 +177,10 @@ open class NSFetchedResultsController<ResultType>: NSObject, @unchecked Sendable
   open var fetchedObjects: [ResultType]? { results.sections?.flatMap { $0.items.compactMap { $0 as? ResultType } } }
   open var sections: [any NSFetchedResultsSectionInfo]? { results.sections }
   open var sectionIndexTitles: [String] { results.sections?.compactMap(\.indexTitle) ?? [] }
+  open func sectionIndexTitle(forSectionName sectionName: String) -> String? {
+    if let delegate = results.delegate { return delegate.controller(results.controller, sectionIndexTitleForSectionName: sectionName) }
+    return sectionName.first.map { String($0).uppercased() }
+  }
   open func section(forSectionIndexTitle title: String, at index: Int) -> Int { index }
   open func object(at indexPath: IndexPath) -> ResultType { results.sections![indexPath[0]].items[indexPath[1]] as! ResultType }
   open func indexPath(forObject object: ResultType) -> IndexPath? {

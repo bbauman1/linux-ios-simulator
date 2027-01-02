@@ -649,6 +649,21 @@ final class Rewriter: SyntaxVisitor {
         }
         return nil
     }
+    /// The framework class whose extension has this method or property of the type, when that says it returns exactly this class
+    private func madeHere(_ n: some SyntaxProtocol) -> String? {
+        let here = path.joined(separator: ".")
+        guard isFramework(here) else { return nil }
+        var up = n.parent
+        while let p = up {
+            if let f = p.as(FunctionDeclSyntax.self) { return ofType(f.modifiers) && f.signature.returnClause?.type.trimmedDescription == here ? here : nil }
+            if let v = p.as(VariableDeclSyntax.self), v.parent?.is(MemberBlockItemSyntax.self) == true {
+                return ofType(v.modifiers) && v.bindings.first?.typeAnnotation?.type.trimmedDescription == here ? here : nil
+            }
+            if p.is(InitializerDeclSyntax.self) { return nil }
+            up = p.parent
+        }
+        return nil
+    }
     private func ofType(_ m: DeclModifierListSyntax) -> Bool { m.contains { $0.name.text == "class" || $0.name.text == "static" } }
     private func share(_ n: FunctionDeclSyntax) {
         guard !path.isEmpty, n.genericParameterClause == nil else { return }
@@ -867,6 +882,17 @@ final class Rewriter: SyntaxVisitor {
         let owner = n.parent?.parent?.parent?.parent
         return owner?.as(ClassDeclSyntax.self)?.attributes.isEmpty ?? owner?.as(ActorDeclSyntax.self)?.attributes.isEmpty ?? false
     }
+    /// What NotificationCenter gives an observer, kept to be taken back in `deinit`. Apple's headers don't say whether that may be shared between
+    /// tasks, so Swift 6 lets a `deinit` read it there. Linux's Foundation is written in Swift, and there it is an error.
+    private func isObserverToken(_ n: VariableDeclSyntax, _ b: PatternBindingSyntax) -> Bool {
+        guard b.typeAnnotation?.type.trimmedDescription.contains("NSObjectProtocol") == true, b.accessorBlock == nil, n.bindings.count == 1, n.bindingSpecifier.text == "var",
+              let name = b.pattern.as(IdentifierPatternSyntax.self)?.identifier.text, let members = n.parent?.parent?.as(MemberBlockItemListSyntax.self),
+              !n.modifiers.contains(where: { ["nonisolated", "lazy", "weak", "override", "static", "class"].contains($0.name.text) }),
+              let owner = members.parent?.parent?.as(ClassDeclSyntax.self) else { return false }
+        let wrappers = n.attributes.map { $0.trimmedDescription }
+        guard wrappers.isEmpty && !owner.attributes.contains(where: { $0.trimmedDescription.hasPrefix("@Observable") }) || wrappers == ["@ObservationIgnored"] else { return false }
+        return members.contains { $0.decl.as(DeinitializerDeclSyntax.self)?.body?.tokens(viewMode: .sourceAccurate).contains { $0.text == name } == true }
+    }
     /// Newer compilers let any code read a constant such as `static let key = "k"` of a type that belongs to the main actor. Swift 6.3 asks for `nonisolated`.
     private func isPlainConstant(_ n: VariableDeclSyntax) -> Bool {
         guard n.bindingSpecifier.text == "let", n.modifiers.contains(where: { $0.name.text == "static" }), !n.modifiers.contains(where: { $0.name.text == "nonisolated" }), n.attributes.isEmpty else { return false }
@@ -880,7 +906,7 @@ final class Rewriter: SyntaxVisitor {
         tellWatchers(n)
         if isPlainConstant(n) { let at = range(n.bindingSpecifier).lowerBound; edits.append((at..<at, "nonisolated ")) }
         guard let b = n.bindings.first, let id = b.pattern.as(IdentifierPatternSyntax.self)?.identifier else { return .visitChildren }
-        if isDispatchSource(n, b) { let start = range(n.bindingSpecifier).lowerBound; edits.append((start..<start, "nonisolated(unsafe) ")) }
+        if isDispatchSource(n, b) || isObserverToken(n, b) { let start = range(n.bindingSpecifier).lowerBound; edits.append((start..<start, "nonisolated(unsafe) ")) }
         // UIKit's own weak properties are computed ones here, and Swift wants an override to be as strong as the original.
         if isOverride(n.modifiers), b.accessorBlock != nil { for m in n.modifiers where m.name.text == "weak" { blank(m) } }
         // `let window = delegate?.window`, which the code after it takes as optional twice
@@ -1088,6 +1114,9 @@ final class Rewriter: SyntaxVisitor {
             edits.append((range(n), "_simMake")); let call = n.parent!.cast(FunctionCallExprSyntax.self)
             if let open = call.leftParen { edits.append((range(open), "(" + text)) }
         }
+        // `extension UIColor { static func paper() -> UIColor { self.init(white: 1, alpha: 1) } }`: the class is known, and Swift asks for that
+        // where the initializer isn't a required one.
+        if name == "init", text == "self", let call = n.parent?.as(FunctionCallExprSyntax.self), !call.arguments.isEmpty, selfMade(n) == nil, let here = madeHere(n) { edits.append((range(base), here)) }
         // Swift would make an object of the variable's type here, not of the class that is in it. Objective-C asks the class.
         if name == "init", let call = n.parent?.as(FunctionCallExprSyntax.self), call.trailingClosure == nil, genericParameter(text, of: n) == nil,
            let type = text == "self" ? selfMade(n) : viewParameter(text, of: n) ?? viewTypes[text] ?? text.firstIndex(of: "[").flatMap({ text.hasSuffix("]") ? viewTypes[text[...$0].description] : nil }) ?? (text.hasPrefix("(") ? viewType(text) : nil) {
@@ -1126,6 +1155,13 @@ final class Rewriter: SyntaxVisitor {
             if let c = base.as(OptionalChainingExprSyntax.self)?.expression.as(TupleExprSyntax.self), c.elements.count == 1, c.elements.first!.trimmedDescription.hasSuffix(" AnyObject") {
                 let at = range(c).lowerBound; edits.append((at..<at, "_simNumber"))
             }
+        }
+        // `(table["data"]! as AnyObject).count`
+        if ["count", "length"].contains(name), let c = base.as(TupleExprSyntax.self), c.elements.count == 1, c.elements.first!.trimmedDescription.hasSuffix(" as AnyObject") {
+            let next = n.parent?.as(ExprListSyntax.self).flatMap { list in list.index(of: ExprSyntax(n)).flatMap { i in list.index(after: i) < list.endIndex ? list[list.index(after: i)].trimmedDescription : nil } }
+            let optional = n.parent?.is(ForceUnwrapExprSyntax.self) == true || n.parent?.is(OptionalChainingExprSyntax.self) == true || next == "??" || staysOptional(n) || n.parent?.parent?.is(OptionalBindingConditionSyntax.self) == true
+            edits.append((range(c).lowerBound..<range(c).lowerBound, "_simSized"))
+            if !optional { edits.append((range(n).upperBound..<range(n).upperBound, "!")) }
         }
         // NSValue's: `userInfo[key].map { $0 as AnyObject }?.cgRectValue`
         if ["cgRectValue", "cgPointValue", "cgSizeValue"].contains(name) {

@@ -31,6 +31,7 @@ struct Plain { let title: String, pets: [Pet] }
     #endif
     let order = [NSSortDescriptor(key: "age", ascending: true), NSSortDescriptor(key: "name", ascending: false)]
     same(pets.sorted { a, b in for item in order { switch item._order(a, b) { case .orderedAscending: return true; case .orderedDescending: return false; default: continue } }; return false }.map(\.name), ["c", "b", "a"], "sorted"); same(order[0].key, "age", "key"); same(order[0].ascending, true, "ascending")
+    same(NSCompoundPredicate().evaluate(with: nil), true, "no conditions")
     same(NSCompoundPredicate(andPredicateWithSubpredicates: [NSPredicate(format: "a == 1"), NSPredicate(format: "b == 2")])._format, "a == 1 AND b == 2", "compound")
     same(FoundationAdditions.NSExpression(format: "2 * (3 + %d)", 4).expressionValue(with: nil, context: nil) as? Int, 14, "arithmetic"); same(FoundationAdditions.NSExpression(forFunction: "sum:", arguments: [FoundationAdditions.NSExpression(forKeyPath: "age")]).expressionValue(with: ["age": [1, 2]], context: nil) as? Double, 3, "function")
     finish("Predicates")

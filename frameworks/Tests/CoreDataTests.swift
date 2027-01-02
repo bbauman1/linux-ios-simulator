@@ -198,6 +198,9 @@ final class Watcher: NSFetchedResultsControllerDelegate {
     b.title = "bc"; context.processPendingChanges(); same(watcher.log, ["will", "update bc 0.1 0.1", "did"], "update"); watcher.log = []
     b.pageCount = 3; context.processPendingChanges(); same(watcher.log, ["will", "section insert 3 2", "move bc 0.1 2.0", "did"], "move"); watcher.log = []
     context.delete(b); _ = book("ab", 1, context); try context.save(); same(watcher.log, ["will", "section delete 3 2", "delete bc 2.0 -", "insert ab - 0.1", "did"], "delete and insert"); same(controller.fetchedObjects?.count, 3, "fetchedObjects")
+    final class Named: NSFetchedResultsController<NSFetchRequestResult> { override func sectionIndexTitle(forSectionName sectionName: String) -> String? { sectionName == "1" ? "one" : nil } }
+    let own = Named(fetchRequest: request as! NSFetchRequest<NSFetchRequestResult>, managedObjectContext: context, sectionNameKeyPath: "pageCount", cacheName: nil); try own.performFetch()
+    same(own.sectionIndexTitles, ["one"], "own titles"); controller.delegate = nil; same(controller.sectionIndexTitles, ["1", "2"], "titles")
   }
 
   static func migration() throws {

@@ -11,6 +11,15 @@ private let keys: [String: [String]] = [
     CAShapeLayer.self.description(): ["path"],
     CATextLayer.description(): ["fontSize"],
 ]
+extension UIColor {
+    static func paper(white: CGFloat = 1) -> UIColor { return self.init(white: white, alpha: 1) }
+}
+@Observable @MainActor final class Listener: NSObject {
+    @ObservationIgnored private var tokens: [NSObjectProtocol] = []
+    var heard = 0
+    func listen() { tokens.append(NotificationCenter.default.addObserver(forName: .init("call"), object: nil, queue: nil) { [weak self] _ in MainActor.assumeIsolated { self?.heard += 1 } }) }
+    deinit { for token in tokens { NotificationCenter.default.removeObserver(token) } }
+}
 @main struct Test {
     @MainActor static func main() {
         let view = UIView()
@@ -34,9 +43,20 @@ private let keys: [String: [String]] = [
         let layer: CALayer = CAShapeLayer()
         precondition(keys[layer.classForCoder.description()] == ["path"] && keys[CALayer().classForCoder.description()] == nil)
         precondition(NamedCell().ownName() == "NamedCell")
+        var white: CGFloat = 0; UIColor.paper(white: 0.5).getWhite(&white, alpha: nil)
+        precondition(abs(white - 0.5) < 0.01)
+        let listener = Listener(); listener.listen(); NotificationCenter.default.post(name: .init("call"), object: nil); precondition(listener.heard == 1)
+        // Pictures in archives
+        let dot = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 2)).image { UIColor.red.setFill(); $0.fill(CGRect(x: 0, y: 0, width: 4, height: 2)) }
+        let kept = try! NSKeyedArchiver.archivedData(withRootObject: dot, requiringSecureCoding: true)
+        precondition(try! NSKeyedUnarchiver.unarchivedObject(ofClass: UIImage.self, from: kept)?.size == CGSize(width: 4, height: 2))
         // `isEqual` of any two values, asked as objects
         let (one, same, other): (Any, Any, Any) = ("a", "a", "b")
         precondition((one as AnyObject).isEqual(same as AnyObject) && !(one as AnyObject).isEqual(other as AnyObject))
+        let table: [String: Any] = ["rows": [1, 2, 3], "name": "four"]
+        var rows = 0
+        rows = (table["rows"]! as AnyObject).count
+        precondition(rows == 3 && (table["name"] as AnyObject).length! == 4 && (table["name"] as AnyObject).count ?? 7 == 7)
         precondition((one as AnyObject).isEqual?(same) ?? false); precondition((one as AnyObject).isEqual?(other) == false)
         let (word, look): (String, [NSAttributedString.Key: Any]) = ("wide", [.font: UIFont.systemFont(ofSize: 20)])
         precondition((word as AnyObject).size(withAttributes: look).width > 20)

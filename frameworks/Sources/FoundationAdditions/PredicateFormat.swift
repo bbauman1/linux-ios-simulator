@@ -611,3 +611,10 @@ extension NSPredicate {
   /// `NSPredicate()`: everything fits. Linux Foundation hides the plain initializer, and an extension can't bring it back under its own name.
   @_disfavoredOverload public convenience init(_nothing: Void = ()) { self.init(value: true) }
 }
+
+#if !SIM_OBJC_RUNTIME
+extension NSCompoundPredicate {
+  /// `NSCompoundPredicate()` at Apple: all of no conditions. The argument is there because an extension can't override `init()`.
+  public convenience init(_none: Void = ()) { self.init(type: .and, subpredicates: []) }
+}
+#endif

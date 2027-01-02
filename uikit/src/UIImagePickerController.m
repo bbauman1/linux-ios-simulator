@@ -99,3 +99,34 @@ extern NSString *SIMPhotosFolder(void);
 - (void)stopVideoCapture {}
 - (void)takePicture {}
 @end
+
+@implementation UIVideoEditorController
+@dynamic delegate;
++ (BOOL)canEditVideoAtPath:(NSString *)path { return NO; }
+- (instancetype)initWithNibName:(NSString *)n bundle:(NSBundle *)b {
+  if ((self = [super initWithNibName:n bundle:b])) { _videoMaximumDuration = 600; _videoQuality = UIImagePickerControllerQualityTypeLow; _videoPath = @""; self.modalPresentationStyle = UIModalPresentationFullScreen; }
+  return self;
+}
+- (void)viewDidLoad {
+  [super viewDidLoad];
+  if (self.viewControllers.count) return;
+  UIViewController *page = [UIViewController new];
+  page.view.backgroundColor = UIColor.blackColor;
+  page.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel target:self action:@selector(simCancel)];
+  page.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemSave target:self action:@selector(simSave)];
+  self.viewControllers = @[ page ];
+}
+- (void)simCancel {
+  id<UIVideoEditorControllerDelegate> d = self.delegate;
+  if ([d respondsToSelector:@selector(videoEditorControllerDidCancel:)]) [d videoEditorControllerDidCancel:self];
+  else [self dismissViewControllerAnimated:YES completion:nil];
+}
+- (void)simSave {
+  id<UIVideoEditorControllerDelegate> d = self.delegate;
+  NSString *copy = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"trim.%@.%@", NSUUID.UUID.UUIDString, _videoPath.pathExtension]];
+  NSError *e = nil;
+  if ([NSFileManager.defaultManager copyItemAtPath:_videoPath toPath:copy error:&e]) {
+    if ([d respondsToSelector:@selector(videoEditorController:didSaveEditedVideoToPath:)]) [d videoEditorController:self didSaveEditedVideoToPath:copy];
+  } else if ([d respondsToSelector:@selector(videoEditorController:didFailWithError:)]) [d videoEditorController:self didFailWithError:e];
+}
+@end

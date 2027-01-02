@@ -38,6 +38,11 @@ func _dynamic(_ light: [CGFloat], _ dark: [CGFloat]) -> (UITraitCollection) -> U
     { let v = $0.userInterfaceStyle == .dark ? dark : light; return UIColor(red: v[0], green: v[1], blue: v[2], alpha: v[3]) }
 }
 
+func _encode(_ image: UIImage, _ coder: NSCoder) {
+    if let d = image.pngData() { coder.encode(d as NSData, forKey: "image"); coder.encode(Double(image.scale), forKey: "scale") }
+}
+func _decodeImage(_ coder: NSCoder) -> (Data, CGFloat)? { value(NSData.self, "image", coder).map { ($0 as Data, CGFloat(coder.decodeDouble(forKey: "scale"))) } }
+
 /// On Linux, asking for a key that isn't there fails the whole archive.
 private func value<T: NSObject & NSCoding>(_ type: T.Type, _ key: String, _ coder: NSCoder) -> T? { coder.containsValue(forKey: key) ? coder.decodeObject(of: type, forKey: key) : nil }
 

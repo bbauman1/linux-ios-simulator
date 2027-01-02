@@ -90,6 +90,10 @@ open class PHAsset: PHObject, @unchecked Sendable {
   open class func fetchAssets(with options: PHFetchOptions?) -> PHFetchResult<PHAsset> { remembering(options) { fetch(options) { _ in true } } }
   open class func fetchAssets(with mediaType: PHAssetMediaType, options: PHFetchOptions?) -> PHFetchResult<PHAsset> { remembering(options) { fetch(options) { $0.mediaType == mediaType } } }
   open class func fetchAssets(withLocalIdentifiers identifiers: [String], options: PHFetchOptions?) -> PHFetchResult<PHAsset> { let ids = Set(identifiers); return remembering(options) { fetch(options) { ids.contains($0.localIdentifier) } } }
+  /// Addresses of the older AssetsLibrary, which name the picture in their query
+  open class func fetchAssets(withALAssetURLs assetURLs: [URL], options: PHFetchOptions?) -> PHFetchResult<PHAsset> {
+    fetchAssets(withLocalIdentifiers: assetURLs.compactMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "id" }?.value }, options: options)
+  }
   open class func fetchAssets(in collection: PHAssetCollection, options: PHFetchOptions?) -> PHFetchResult<PHAsset> { remembering(options) { fetch(options) { collection.contains($0) } } }
   open class func fetchKeyAssets(in collection: PHAssetCollection, options: PHFetchOptions?) -> PHFetchResult<PHAsset>? {
     let one = PHFetchOptions(); one.fetchLimit = 1; one.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]

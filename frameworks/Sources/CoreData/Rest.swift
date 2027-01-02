@@ -226,9 +226,6 @@ open class NSCompositeAttributeDescription: NSAttributeDescription, @unchecked S
 open class NSFetchRequestExpression: NSObject, @unchecked Sendable {
   open var isCountOnlyRequest: Bool = false
 }
-extension NSFetchedResultsController {
-  public func sectionIndexTitle(forSectionName: String) -> String? { _idle(); return nil }
-}
 extension NSPersistentCloudKitContainer {
   public func canUpdateRecord(forManagedObjectWith: NSManagedObjectID) -> Bool { _idle(); return false }
   public func canDeleteRecord(forManagedObjectWith: NSManagedObjectID) -> Bool { _idle(); return false }
