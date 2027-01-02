@@ -1,10 +1,7 @@
 // Macros that Apple's Foundation, UIKit and system headers define and that Objective-C code for iOS uses in its own headers.
 // Each is left alone if something else already defined it.
 #pragma once
-// Not for Swift: what it adds to C types such as stat is lost when a second module brings its own copy. Foundation has included it there.
-#ifndef __swift__
 #include <sys/stat.h>  // uses __unused as a name on some systems, so it goes first
-#endif
 
 #define SIM_HAS_ATTRIBUTE(x) __has_attribute(x)
 #ifndef NS_SWIFT_NAME

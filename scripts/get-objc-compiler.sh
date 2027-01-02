@@ -174,7 +174,8 @@ out = {k: stock[k] for k in ('hostSwift', 'hostSwiftc', 'metalCompiler', 'compil
     'swiftc': s + '/bin/swiftc', 'sourceRewriter': [sim + '/modules/uikit/simrewrite', '--only-casts'], 'objcInterop': True, 'implicitImports': ['_CombineNames', 'Security'], 'nativePlatformConditions': True, 'simulatesIOSVersion': versions,
     'swiftFlags': ['-D', 'TAPSIM', '-D', 'SIM_OBJC_RUNTIME', '-Xfrontend', '-enable-objc-interop', '-Xfrontend', '-disable-ast-verifier', '-Xfrontend', '-sil-verify-none', '-Xfrontend', '-disable-round-trip-debug-types', '-Xfrontend', '-simulate-ios',
                    '-Xfrontend', '-enable-cross-import-overlays', '-plugin-path', sim + '/modules/uikit/plugins',  # macros that are newer than the compiler's package
-                   *(w for d in [*defines, '-Wno-nullability-completeness', '-Wno-ambiguous-macro', *platform, '-D__nonnull(x)='] for w in ('-Xcc', d))],
+                   *(w for d in [*defines, '-Wno-nullability-completeness', '-Wno-ambiguous-macro', *platform, '-D__nonnull(x)='] for w in ('-Xcc', d)),
+                   '-Xcc', '-I' + s + '/overlay/libc'],  # before all other folders with headers, see compiler/overlay/one-libc.py
     # For plain C and C++. fcntl refuses F_FULLFSYNC, and callers fall back to fsync. Apple's headers declare strdup and the like also with -std=c11.
     'clangFlags': ['-DF_FULLFSYNC=51', '-D_DEFAULT_SOURCE', '-fblocks'],
     # What an Objective-C exception's type starts with, by its name on Apple's systems. Crash reporters compare with it.

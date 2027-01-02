@@ -18,8 +18,15 @@ sed -i "/header \"Foundation\/Foundation.h\"/{n;r /dev/stdin
 "$here/flags.sh" "$out" > "$out/flags"
 rm -rf "$out/essentials"/Dispatch.swift* # where older versions of build-essentials.sh put it
 cp "$here"/Dispatch/{module.modulemap,Dispatch.apinotes} "$out/include/dispatch/"
-# A second copy of stat and S_IFDIR in a module of its own hides what SimDarwin adds to them, see SIMAppleMacros.h.
-sed -i 's/^#include <fcntl.h>$/#ifndef __swift__\n&\n#endif/' "$out/include/dispatch/dispatch.h"
+# The C library comes to all modules through SimDarwin's headers, see one-libc.py. Its Swift half is built further down.
+D=$here/../../frameworks inc=$out/include/SimDarwin
+mkdir -p "$inc" "$out/darwin/include" "$out/tmp"; cp -r "$D"/modules/darwin/include/{Darwin.h,libkern,mach,sys} "$inc/"
+sed -i '/XATTR_CREATE\|XATTR_REPLACE/d' "$inc/Darwin.h" # As macros they would break glibc's own header, so include/sys/xattr.h has them.
+printf 'module SimDarwin [system] {\n  header "Darwin.h"\n  header "statfs.h"\n  export *\n}\n' > "$inc/module.modulemap"
+cp "$here/Darwin/statfs.h" "$inc/"
+sed -i 's/^#pragma once$/&\n#ifdef __swift__\n#pragma clang module import SwiftGlibc\n#endif/' "$inc/Darwin.h"
+for glibc in "$(dirname "$SWIFTC")"/../{,usr/}lib/swift/linux/"$(uname -m)"/SwiftGlibc.h; do [ ! -e "$glibc" ] || break; done
+rm -rf "$out/libc"; python3 -I "$here/one-libc.py" "$glibc" "$out/libc"
 mapfile -t F < <(grep -v '^-lswift' "$out/flags") # the first two modules come before those libraries
 build() { # module sources...
   local m=$1; shift
@@ -48,11 +55,6 @@ clang -O2 -fPIC -c "$here/Foundation/main-loop.c" -o "$out/main-loop.o"
 clang -fPIC -c "$here/Foundation/forwarding.S" -o "$out/forwarding.o"
 # Darwin sits in a folder of its own, because packages that also support Linux ask whether it exists. What it contains is in
 # SimDarwin, which Foundation brings along: "import Foundation" is enough for the C library on Apple's systems.
-D=$here/../../frameworks inc=$out/include/SimDarwin
-mkdir -p "$inc" "$out/darwin/include" "$out/tmp"; cp -r "$D"/modules/darwin/include/{Darwin.h,libkern,mach,sys} "$inc/"
-sed -i '/XATTR_CREATE\|XATTR_REPLACE/d' "$inc/Darwin.h" # As macros they would break glibc's own header, so include/sys/xattr.h has them.
-printf 'module SimDarwin [system] {\n  header "Darwin.h"\n  header "statfs.h"\n}\n' > "$inc/module.modulemap"
-cp "$here/Darwin/statfs.h" "$inc/"
 clang -O2 -fPIC -I "$D/modules" -c "$D/Sources/Darwin/darwin.c" -o "$out/tmp/darwin.o"
 clang -O2 -fPIC -c "$here/Darwin/stat.c" -o "$out/tmp/stat.o"
 # sys/xattr.h gives code in C and Swift Apple's XATTR_CREATE and XATTR_REPLACE.
