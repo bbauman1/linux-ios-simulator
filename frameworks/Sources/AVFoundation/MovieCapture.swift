@@ -94,13 +94,14 @@ extension AVCapturePhotoOutput {
   func film(_ s: AVCapturePhotoSettings, _ settings: AVCaptureResolvedPhotoSettings, _ view: Film.View, _ listens: Bool, at t: Double, to url: URL, _ delegate: any AVCapturePhotoCaptureDelegate, then: @escaping @Sendable () -> Void) {
     let d = _Sent(delegate), start = Film.shared?.isStill == true ? t - 1.5 : max(min(Film.began, t), t - 1.5), length = t + 1.5 - start
     DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 1.5) {
-      DispatchQueue.main.async { d.value.photoOutput(self, didFinishRecordingLivePhotoMovieForEventualFileAt: url, resolvedSettings: settings) }
+      DispatchQueue.main.async { let delegate = d.value; delegate.photoOutput(self, didFinishRecordingLivePhotoMovieForEventualFileAt: url, resolvedSettings: settings) }
       let note = AVMutableMetadataItem(), at = CMTime(seconds: t - start, preferredTimescale: 600)
       note.identifier = AVMetadataIdentifier(rawValue: "mdta/com.apple.quicktime.still-image-time"); note.value = NSNumber(value: 0); note.dataType = "com.apple.metadata.datatype.int8"
       let done = Film.shared?.record(to: url, view, from: start, length: length, listens: listens) == true
         && (try? TimedNotes.add([[AVTimedMetadataGroup(items: [note], timeRange: CMTimeRange(start: at, duration: CMTime(value: 1, timescale: 600)))]], to: url, from: .zero)) != nil
       DispatchQueue.main.async {
-        d.value.photoOutput(self, didFinishProcessingLivePhotoToMovieFileAt: url, duration: CMTime(seconds: length, preferredTimescale: 600), photoDisplayTime: at, resolvedSettings: settings, error: done ? nil : AVError(.unknown))
+        let delegate = d.value
+        delegate.photoOutput(self, didFinishProcessingLivePhotoToMovieFileAt: url, duration: CMTime(seconds: length, preferredTimescale: 600), photoDisplayTime: at, resolvedSettings: settings, error: done ? nil : AVError(.unknown))
         then()
       }
     }
