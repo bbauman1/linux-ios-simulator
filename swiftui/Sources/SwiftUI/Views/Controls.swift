@@ -335,7 +335,7 @@ extension Stepper where Label == Text {
 
 public struct ProgressView<Label: View, CurrentValueLabel: View>: View {
     let value: Double?, label: Label, currentValueLabel: CurrentValueLabel
-    var progress: Progress?, timer: (range: ClosedRange<Date>, countsDown: Bool)?
+    var progress: Progress?, timer: (range: ClosedRange<Date>, countsDown: Bool)?, given: ProgressViewStyleConfiguration?
     @Environment(\.progressViewStyle) private var style
     init(value: Double?, total: Double, label: Label, currentValueLabel: CurrentValueLabel) { (self.value, self.label, self.currentValueLabel) = (value.map { min(max($0 / total, 0), 1) }, label, currentValueLabel) }
     public init<V: BinaryFloatingPoint>(value: V?, total: V = 1, @ViewBuilder label: () -> Label, @ViewBuilder currentValueLabel: () -> CurrentValueLabel) { self.init(value: value.map { Double($0) }, total: Double(total), label: label(), currentValueLabel: currentValueLabel()) }
@@ -343,9 +343,17 @@ public struct ProgressView<Label: View, CurrentValueLabel: View>: View {
         if let timer { TimedProgress(range: timer.range, countsDown: timer.countsDown) { shown($0) } } else { shown(value) }
     }
     @ViewBuilder private func shown(_ value: Double?) -> some View {
-        let configuration = ProgressViewStyleConfiguration(fractionCompleted: value, label: Label.self == EmptyView.self ? nil : StyleContent(view: AnyView(label)),
+        let configuration = given ?? ProgressViewStyleConfiguration(fractionCompleted: value, label: Label.self == EmptyView.self ? nil : StyleContent(view: AnyView(label)),
                                                            currentValueLabel: CurrentValueLabel.self == EmptyView.self ? nil : StyleContent(view: AnyView(currentValueLabel)))
         if let progress { FollowedProgress(progress: progress) } else if let style { style.make(configuration) } else { ProgressBody(configuration: configuration, isCircular: value == nil) }
+    }
+}
+/// What a style was asked to draw, for a style that adds to the standard look.
+extension ProgressView where Label == ProgressViewStyleConfiguration.Label, CurrentValueLabel == ProgressViewStyleConfiguration.CurrentValueLabel {
+    public init(_ configuration: ProgressViewStyleConfiguration) {
+        let none = StyleContent(view: AnyView(EmptyView()))
+        self.init(value: configuration.fractionCompleted, total: 1, label: configuration.label ?? none, currentValueLabel: configuration.currentValueLabel ?? none)
+        given = configuration
     }
 }
 struct ProgressBody: View {

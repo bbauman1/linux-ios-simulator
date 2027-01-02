@@ -10026,6 +10026,13 @@ static OwnRange *Span(NSInteger a, NSInteger b) { OwnRange *r = [OwnRange new]; 
 - (UITextRange *)characterRangeAtPoint:(CGPoint)p { return nil; }
 - (id<UITextInputTokenizer>)tokenizer { if (!_tokenizer) _tokenizer = [[UITextInputStringTokenizer alloc] initWithTextInput:self]; return _tokenizer; }
 @end
+@interface DocumentPage : UIViewController <UIViewControllerTransitioningDelegate>
+@property(nonatomic) UIDocumentBrowserTransitionController *move;
+@end
+@implementation DocumentPage
+- (id<UIViewControllerAnimatedTransitioning>)animationControllerForPresentedController:(UIViewController *)a presentingController:(UIViewController *)b sourceController:(UIViewController *)c { return _move; }
+- (id<UIViewControllerAnimatedTransitioning>)animationControllerForDismissedController:(UIViewController *)a { return _move; }
+@end
 @interface BrowserWatcher : NSObject <UIDocumentBrowserViewControllerDelegate, UITextInteractionDelegate>
 @property(nonatomic) NSURL *picked, *made, *landed;
 @property(nonatomic) NSInteger begun, ended;
@@ -10103,7 +10110,42 @@ static void TestOwnText(NSString *dir) {
   SIMHostAdvance(0.5);
   CHECK(w.landed && [m fileExistsAtPath:w.landed.path] && ![m fileExistsAtPath:w.made.path] && SIMHostFindElement(@"Fresh note"));
   WriteOutput(dir, @"document-browser");
-  [m removeItemAtURL:w.landed error:NULL];
+  // Opens out of its row, and closes again.
+  NSURL *note = w.landed;
+  UIDocumentBrowserTransitionController *move = [b transitionControllerForDocumentAtURL:note];
+  move.loadingProgress = [NSProgress progressWithTotalUnitCount:10];
+  SIMHostAdvance(0.2);
+  CHECK(move.loadingProgress);
+  move.loadingProgress.completedUnitCount = 10;
+  move.loadingProgress = nil;
+  DocumentPage *page = [DocumentPage new];
+  page.move = move;
+  page.modalPresentationStyle = UIModalPresentationFullScreen;
+  page.transitioningDelegate = page;
+  page.view.backgroundColor = UIColor.redColor;
+  [b presentViewController:page animated:YES completion:nil];
+  SIMHostAdvance(0.01);
+  SIMHostAdvance(0.19);
+  CGFloat half = page.view.superview.layer.presentationLayer.opacity;  // the page and its shadow move
+  CHECK(half > 0.05 && half < 0.95);
+  SIMHostAdvance(0.5);
+  CHECK(b.presentedViewController == page && page.view.window && page.view.alpha == 1 && CGRectEqualToRect(page.view.frame, gWindow.bounds));
+  [page dismissViewControllerAnimated:YES completion:nil];
+  SIMHostAdvance(0.7);
+  CHECK(!b.presentedViewController && !page.view.window && b.view.window);
+  __block NSURL *second = nil;
+  [b importDocumentAtURL:note nextToDocumentAtURL:note mode:UIDocumentBrowserImportModeCopy completionHandler:^(NSURL *u, NSError *e) { second = u; }];
+  CHECK([second.lastPathComponent hasPrefix:@"Fresh note "] && [m fileExistsAtPath:second.path]);
+  [m removeItemAtURL:second error:NULL];
+  __block NSArray *given = nil;
+  UIDocumentBrowserAction *act = [[UIDocumentBrowserAction alloc] initWithIdentifier:@"x" localizedTitle:@"Print it" availability:UIDocumentBrowserActionAvailabilityMenu handler:^(NSArray *u) { given = u; }];
+  b.customActions = @[ act ];
+  [b revealDocumentAtURL:note importIfNeeded:NO completion:nil];
+  SIMHostAdvance(0.1);
+  id<UITableViewDelegate> rows = (id)b;
+  CHECK([rows tableView:(id)gWindow contextMenuConfigurationForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0] point:CGPointZero]);
+  CHECK(b.allowedContentTypes.count == 0 && [b.localizedCreateDocumentActionTitle isEqual:@"Create Document"]);
+  [m removeItemAtURL:note error:NULL];
   UIView *v = [UIView new];
   v.hoverStyle = [UIHoverStyle styleWithShape:UIShape.capsuleShape];
   CHECK(v.hoverStyle.shape && v.hoverStyle.enabled);

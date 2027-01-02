@@ -998,6 +998,9 @@ class Generator:
             + "const char *const so_selector_names[] = {" + ", ".join(f'"{n}"' for n in names) + "};\n" + f"const int so_selector_count = {len(names)};\n"
             + "static const void *const kGlobals[] = {" + ", ".join(f"&{n}" for n in self.exports) + "};\nconst void *so_global(long i) { return kGlobals[i]; }\n"
             + "static void *const kFunctions[] = {" + ", ".join(f"(void *){n}" for n in self.functions) + "};\nvoid *so_function(long i) { return kFunctions[i]; }\n")
+        # A protocol that no class adopts isn't in the library unless something names it. The runtime is asked for them by name.
+        found = sorted({n for h in (pathlib.Path(__file__).resolve().parents[2] / "uikit/include/UIKit").glob("*.h") for n in re.findall(r"^@protocol (\w+) *(?:<.*)?$", h.read_text(), re.M)})
+        with open(self.outdir / "Exports.m", "a") as f: f.write("void so_keep_protocols(void) { Protocol *all[] = {" + ", ".join(f"@protocol({n})" for n in found) + "}; (void)all[0]; }\n")
         table = {n: {d.name: d.selector for d in ds if d.kind == "func"} for n, ds in self.class_decls.items()}
         # The optional methods of delegates, for calls such as delegate.done?(self)
         table["?"] = optional_methods(pathlib.Path(__file__).resolve().parents[2] / "frameworks/Sources") | {d.name: "Void" if d.ret.swift == "Void" else "value" for n, ds in self.protocol_decls for d in ds if d.kind == "func" and d.optional}

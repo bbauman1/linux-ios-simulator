@@ -37,3 +37,33 @@ extension NSString {
     walk(text[range], options) { part, a, b, stop in var end = ObjCBool(false); block(part, NSRange(a, in: text), NSRange(b, in: text), &end); stop = end.boolValue }
   }
 }
+
+// MARK: Which encoding is it?
+public struct StringEncodingDetectionOptionsKey: RawRepresentable, Hashable, Sendable {
+  public let rawValue: String
+  public init(rawValue: String) { self.rawValue = rawValue }
+  public static let suggestedEncodingsKey = Self(rawValue: "NSStringEncodingDetectionSuggestedEncodingsKey"), disallowedEncodingsKey = Self(rawValue: "NSStringEncodingDetectionDisallowedEncodingsKey")
+  public static let useOnlySuggestedEncodingsKey = Self(rawValue: "NSStringEncodingDetectionUseOnlySuggestedEncodingsKey"), allowLossyKey = Self(rawValue: "NSStringEncodingDetectionAllowLossyKey")
+  public static let fromWindowsKey = Self(rawValue: "NSStringEncodingDetectionFromWindowsKey"), lossySubstitutionKey = Self(rawValue: "NSStringEncodingDetectionLossySubstitutionKey"), likelyLanguageKey = Self(rawValue: "NSStringEncodingDetectionLikelyLanguageKey")
+}
+extension NSString {
+  /// The first encoding that fits: by its byte order mark, the ones that the app suggests, UTF-8, UTF-16 without a mark, and then one that always does.
+  /// Apple weighs up what the text looks like, also by language. Here that decides nothing.
+  public class func stringEncoding(for data: Data, encodingOptions: [StringEncodingDetectionOptionsKey: Any]? = nil, convertedString: UnsafeMutablePointer<NSString?>?, usedLossyConversion: UnsafeMutablePointer<ObjCBool>?) -> UInt {
+    let o = encodingOptions ?? [:]
+    func list(_ k: StringEncodingDetectionOptionsKey) -> [String.Encoding] { ((o[k] as? [UInt]) ?? (o[k] as? [NSNumber])?.map(\.uintValue) ?? []).map(String.Encoding.init(rawValue:)) }
+    func flag(_ k: StringEncodingDetectionOptionsKey) -> Bool { (o[k] as? Bool) ?? (o[k] as? NSNumber)?.boolValue ?? false }
+    let start = [UInt8](data.prefix(4)), never = list(.disallowedEncodingsKey); var tries: [String.Encoding] = []
+    if start.starts(with: [0xEF, 0xBB, 0xBF]) { tries.append(.utf8) } else if start.starts(with: [0xFF, 0xFE, 0, 0]) || start.starts(with: [0, 0, 0xFE, 0xFF]) { tries.append(.utf32) } else if start.starts(with: [0xFF, 0xFE]) || start.starts(with: [0xFE, 0xFF]) { tries.append(.utf16) }
+    tries += list(.suggestedEncodingsKey)
+    if !flag(.useOnlySuggestedEncodingsKey) {
+      if start.count > 1, start[1] == 0, start[0] != 0 { tries.append(.utf16LittleEndian) } else if start.count > 1, start[0] == 0, start[1] != 0 { tries.append(.utf16BigEndian) }
+      tries += [.utf8, .windowsCP1252, .isoLatin1]
+    }
+    usedLossyConversion?.pointee = false
+    for e in tries where !never.contains(e) { if let text = String(data: data, encoding: e) { convertedString?.pointee = (text.hasPrefix("\u{FEFF}") ? String(text.dropFirst()) : text) as NSString; return e.rawValue } }
+    guard (o[.allowLossyKey] as? Bool) ?? (o[.allowLossyKey] as? NSNumber)?.boolValue ?? true, !never.contains(.utf8) else { convertedString?.pointee = nil; return 0 }
+    var text = String(decoding: data, as: UTF8.self); if let other = o[.lossySubstitutionKey] as? String { text = text.replacingOccurrences(of: "\u{FFFD}", with: other) }
+    convertedString?.pointee = text as NSString; usedLossyConversion?.pointee = true; return String.Encoding.utf8.rawValue
+  }
+}
