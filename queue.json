@@ -134,14 +134,6 @@
    "on": "2502cb996c9a0f5e95962b77b37a1b7fb6131f56"
   },
   {
-   "pr": 1000378,
-   "branch": "xcode-build/old-xibs",
-   "sha": "6267d1fb23d0c4a2844576f693502628fae7f4cb",
-   "title": "Open Microsoft's Fluent UI demo, and apps with XIB files from before Xcode 5",
-   "body": "Microsoft's Fluent UI demo now builds from its unedited source and opens. Its pages, drawers, sheets, menus, tooltips, alerts and date pickers were looked at on the screen, without a comparison with Apple's simulator.\n\n- Colors and appearances that an app gives a bar itself count more than what it gives all bars with `appearance()`. Before, a blue bar had a black strip above it and dark buttons.\n- `appearance(for:)` with traits, and again when the traits change\n- Rows and headers of tables that say their own size through `sizeThatFits` or `systemLayoutSizeFitting`\n- Buttons color a title from `setTitle` with `setTitleColor`, also with a configuration, as measured on iOS 18.0 and 27.2\n- Transitions inside transitions: the page behind a sheet with a navigation controller is dimmed again\n- Toolbars redraw when they move, and a table without a data source has no rows\n- Pointer regions with an identifier, frame rates of update links, large images of bar items, `setContentScrollView(_:)`\n- Views, images and menu items say at run time that they follow `UIAccessibilityIdentification`\n- Apps in Objective-C alone link the math and Dispatch libraries when they use them\n- `-Wint-conversion` is a warning for Objective-C, as in Xcode\n\nXIB files in the format from before Xcode 5 are read now, too. With that, the iPhone examples of iCarousel, SwipeView and SWRevealViewController build unedited and open, apart from one in Swift 2. Their first screens were looked at, not compared with Apple's simulator.\n\n- `OldXib.swift` turns such an archive into today's format first, which then goes the usual way.\n- Windows in XIBs, also with \"Full Screen at Launch\", and the controllers inside navigation and tab bar controllers. Apps that take their delegate from `NSMainNibFile` need a change that the UIKit track has under way.\n- Plain objects in a XIB get `init`, also when a library gives every class an `initWithCoder:`\n- `objc_getAssociatedObject` answers nil for nil\n- `strndup` and the like in targets with strict C, and `UIBarButtonItemStyleBordered`\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
-   "since": 1798882276.2354147
-  },
-  {
    "pr": 1000379,
    "branch": "xcode-build/bazel",
    "sha": "2125c2bcbbace3672e838be7f97cb367a08d8d6a",
@@ -193,13 +185,14 @@
   "1000222": "it conflicts with main in compiler/overlay/UIKit/UIKit.swift, swiftui/Sources/SwiftUI/Style/Color.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/tests/main.m, xcode-build/Sources/SimBuildCore/Planner.swift, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again",
   "1000223": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Controls.swift, swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
   "1000224": "it conflicts with main in compiler/overlay/Foundation/AppleNames.h, compiler/overlay/build-frameworks.py, compiler/overlay/make-foundation-headers.py, compiler/overlay/objc/DeviceCheck.h, compiler/tests/objc_frameworks.m, compiler/tests/swift.sh, frameworks/Sources/DeviceCheck/DeviceCheck.swift, objc-frameworks/include/Security/Security.h. Merge origin/main into your branch, commit, and run this again",
-  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again"
+  "1000238": "it conflicts with main in compiler/overlay/Foundation/Conveniences.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000378": "setup or the test apps fail on your branch together with main at 2502cb9. If main alone fails too, tell the thread that owns the part. The end of the output:\ndels: all checks passed\nnotification names passed\nnames: all passed\nValues that come as objects: ok\nobjc-calls: all passed\nobjc: passed\nold-launch: passed\nown-init: passed\n2027-01-02 09:50:11.602 test[21845:21845] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Page' for executable '/tmp/tmp.X965ild29T/test'\nown-properties: all checks passed\npages: all passed\nold style: FAILED false 1 1.0 1 10\nFAILED oldstyle.swift, exit 1\npdf: all passed\nphysics: all passed\n2027-01-02 09:50:14.134 test[21996:21996] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Page' for executable '/tmp/tmp.frwwWLlQkS/test'\n2027-01-02 09:50:14.511 test[21996:21996] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'PhotosUI.PHPickerViewController' for executable '/tmp/tmp.frwwWLlQkS/test'\n2027-01-02 09:50:14.728 test[22019:22019] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Table' for executable '/tmp/tmp.dG8QHR35KO/test'\nplaceholders: all passed\nphotos: all passed\npreviews compile\nprivates: ok\n2027-01-02 09:50:17.154 test[22144:22144] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'VisionKit.DataScannerViewController' for executable '/tmp/tmp.oTqMGfLezH/test'\nrecognizers: all passed\n2027-01-02 09:50:18.164 test[22285:22285] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.ListPage' for executable '/tmp/tmp.X1GLKOeh1s/test'\n\nscenedelegate: passed\nsceneless: all passed\nservices: all passed\npage-in-bar: all passed\nsetters: passed\nscanner: all passed\nshared-names: all passed\nstatus-bar: all passed\nstorage: all passed\nshortcuts: all passed\n2027-01-02 09:50:28.186 test[22821:22821] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Screen' for executable '/tmp/tmp.nEk4TCitjt/test'\nswift6: passed\nswift4 ok\ntext-names: all passed\ntabsfind: all passed\ntextkit2: all passed\n2027-01-02 09:50:31.944 test[23052:23052] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Page' for executable '/tmp/tmp.dR0m9uq12x/test'\ntextdrag: all passed\ntextitems: all passed\ntimers: passed\n2027-01-02 09:50:33.685 test[23177:23177] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Page' for executable '/tmp/tmp.6z7FUTu3GL/test'\ntitles: all passed\n2027-01-02 09:50:33.925 test[23209:23209] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Page' for executable '/tmp/tmp.d67Pnxr6l0/test'\ntraits: all passed\ntype-named-uikit: OK\ntwowindows: all passed\nversions: all passed\ntapsim: changes of NSObject.nothing can't be watched with addObserver on Linux. The observer won't be called.\nwatching: all passed\npassed\n2027-01-02 09:50:38.182 test[23433:23433] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Page' for executable '/tmp/tmp.sgt4fq6bnq/test'\nweak: all passed\nweak overrides: all passed\nAgain: oldstyle\n2027-01-02 09:50:40.197 test[23489:23489] Warning: [NSBundle+bundleForClass:] unable to determine version of library '(null)' containing 'test.Page' for executable '/tmp/tmp.odbZrpcUwX/test'\nold style: FAILED false 1 1.0 1 10\nFAILED oldstyle.swift, exit 1"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798883432.2250438,
-  "beat": 1798883432.2250438
+  "since": 1798883441.787954,
+  "beat": 1798883441.7879543
  },
  "limit": 8,
  "runs": [
@@ -250,18 +243,6 @@
    ],
    "since": 1798882481.1453774,
    "beat": 1798883354.3345954
-  },
-  {
-   "by": "8ba5e147",
-   "kind": "check",
-   "prs": [
-    1000378
-   ],
-   "shas": [
-    "6267d1fb23d0c4a2844576f693502628fae7f4cb"
-   ],
-   "since": 1798882615.2396472,
-   "beat": 1798883363.5530825
   },
   {
    "by": "05b2995d",
