@@ -273,7 +273,7 @@ public struct Button<Label: View>: View {
     @Environment(\.buttonStyle) private var style
     @Environment(\.isInAlert) private var isInAlert
     @Environment(\.usesGlass) private var usesGlass
-    @preconcurrency public init(role: ButtonRole? = nil, action: @escaping @MainActor () -> Void, @ViewBuilder label: () -> Label) { (self.role, self.action, self.label) = (role, action, label()) }
+    @preconcurrency nonisolated public init(role: ButtonRole? = nil, action: @escaping @MainActor () -> Void, @ViewBuilder label: () -> Label) { (self.role, self.action, self.label) = (role, action, label()) }
     public var body: some View {
         StyledButton(style: style ?? AnyButtonStyle(BorderlessButtonStyle()), configuration: .init(role: role, label: StyleContent(view: isInAlert && !usesGlass && role == .cancel ? AnyView(InARow(content: label.fontWeight(.semibold))) : AnyView(InARow(content: label))), action: action))
             .environment(\.buttonFillsRow, style?.fillsRow ?? true)
@@ -285,8 +285,8 @@ extension Button where Label == PrimitiveButtonStyleConfiguration.Label {
     public init(_ configuration: PrimitiveButtonStyleConfiguration) { self.init(role: configuration.role, action: configuration.action) { configuration.label } }
 }
 extension Button where Label == Text {
-    @preconcurrency public init(_ title: LocalizedStringKey, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { Text(title) } }
-    @preconcurrency @_disfavoredOverload public init<S: StringProtocol>(_ title: S, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { Text(title) } }
+    @preconcurrency nonisolated public init(_ title: LocalizedStringKey, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { Text(title) } }
+    @preconcurrency @_disfavoredOverload nonisolated public init<S: StringProtocol>(_ title: S, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { Text(title) } }
 }
 /// The words and symbols that the system has for a button's role.
 public struct DefaultButtonLabel: View {
@@ -303,11 +303,11 @@ public struct DefaultButtonLabel: View {
     public var body: some View { if isInBar { Label(words.title, systemImage: words.symbol) } else { Text(words.title) } }
 }
 extension Button where Label == DefaultButtonLabel {
-    @preconcurrency public init(role: ButtonRole, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { DefaultButtonLabel(role: role) } }
+    @preconcurrency nonisolated public init(role: ButtonRole, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { DefaultButtonLabel(role: role) } }
 }
 extension Button where Label == SwiftUI.Label<Text, Image> {
-    @preconcurrency @_disfavoredOverload public init<S: StringProtocol>(_ title: S, systemImage: String, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { SwiftUI.Label(title, systemImage: systemImage) } }
-    @preconcurrency public init(_ title: LocalizedStringKey, systemImage: String, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { SwiftUI.Label(title, systemImage: systemImage) } }
+    @preconcurrency @_disfavoredOverload nonisolated public init<S: StringProtocol>(_ title: S, systemImage: String, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { SwiftUI.Label(title, systemImage: systemImage) } }
+    @preconcurrency nonisolated public init(_ title: LocalizedStringKey, systemImage: String, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { SwiftUI.Label(title, systemImage: systemImage) } }
 }
 public struct Link<Label: View>: View {
     let url: URL, label: Label

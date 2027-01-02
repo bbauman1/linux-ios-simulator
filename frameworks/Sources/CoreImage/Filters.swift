@@ -36,12 +36,18 @@ open class CIFilter: NSObject, NSCopying, @unchecked Sendable {
   /*override*/ open func setValue(_ value: Any?, forKey key: String) {
     if let own { return own.setValue(value, forKey: key) }
     if recipe == nil, _ownProperty?(self, key, .some(value)) != nil { return }
+#if SIM_OBJC_RUNTIME
+    if recipe == nil, responds(to: Selector("set\(key.prefix(1).uppercased())\(key.dropFirst()):")) { return super.setValue(value, forKey: key) }
+#endif
     values[key] = value
   }
   /*override*/ open func value(forKey key: String) -> Any? {
     if key == kCIOutputImageKey { return outputImage }
     if let own { return own.value(forKey: key) }
     if let found = recipe == nil ? _ownProperty?(self, key, nil) : nil { return found }
+#if SIM_OBJC_RUNTIME
+    if recipe == nil, responds(to: Selector(key)) { return super.value(forKey: key) }
+#endif
     return values[key]
   }
   open var inputKeys: [String] {
