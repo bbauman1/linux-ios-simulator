@@ -14,7 +14,8 @@ public struct AudioConverterOptions: OptionSet, Sendable { public let rawValue: 
 
 final class Converter {
   let from: AudioStreamBasicDescription, to: AudioStreamBasicDescription, step: Double
-  var waiting: [[Double]], place = 0.0, map: [Int32]?, settings: [UInt32: Data] = [:]
+  /// `skip` frames that come out of the decoder next aren't wanted.
+  var waiting: [[Double]], place = 0.0, skip = 0, map: [Int32]?, settings: [UInt32: Data] = [:]
   let decoder: _SoundDecoder?
   init?(_ from: AudioStreamBasicDescription, _ to: AudioStreamBasicDescription) {
     decoder = SampleFormat(from) == nil ? _SoundDecoder(from) : nil
@@ -22,7 +23,7 @@ final class Converter {
     self.from = from; self.to = to; step = from.mSampleRate / to.mSampleRate; waiting = Array(repeating: [], count: Int(to.mChannelsPerFrame))
   }
   static func of(_ id: AudioConverterRef) -> Converter { Unmanaged<Converter>.fromOpaque(UnsafeRawPointer(id)).takeUnretainedValue() }
-  func reset() { for i in waiting.indices { waiting[i] = [] }; place = 0; decoder?.reset() }
+  func reset() { for i in waiting.indices { waiting[i] = [] }; place = 0; skip = 0; decoder?.reset() }
   /// Takes frames in, already with the channels of the output.
   func take(_ input: Channels, _ frames: Int) { take(input.starts.count, frames) { input.read($0, $1) } }
   private func take(_ many: Int, _ frames: Int, _ read: (Int, Int) -> Double) {
@@ -42,6 +43,7 @@ final class Converter {
       let start = descriptions.map { Int($0[i].mStartOffset) } ?? i * (data.count / packets), size = descriptions.map { Int($0[i].mDataByteSize) } ?? data.count / packets
       guard start >= 0, size >= 0, start + size <= data.count else { return false }
       let sound = decoder.decode(UnsafeRawBufferPointer(rebasing: data[start..<start + size])); take(sound.count, sound[0].count) { Double(sound[$0][$1]) }
+      if skip > 0 { let gone = min(skip, waiting[0].count); for channel in waiting.indices { waiting[channel].removeFirst(gone) }; skip -= gone }
     }
     return true
   }
@@ -159,14 +161,28 @@ private final class Extended {
   let file: AudioFileID, sound: SoundFile, closes: Bool; var client: AudioStreamBasicDescription, position = 0, converter: AudioConverterRef?
   private(set) lazy var samples: UnsafeMutableRawBufferPointer = { let copy = UnsafeMutableRawBufferPointer.allocate(byteCount: max(sound.sound.count, 1), alignment: 16); sound.sound.copyBytes(to: copy); copied = true; return copy }()
   private var copied = false
+  /// Compressed sound goes to the converter in packets. `position` counts frames, `next` packets.
+  private(set) lazy var packets: UnsafeMutableBufferPointer<AudioStreamPacketDescription>? = sound.packets.map { let copy = UnsafeMutableBufferPointer<AudioStreamPacketDescription>.allocate(capacity: $0.count); _ = copy.initialize(from: $0); described = copy; return copy }
+  private var described: UnsafeMutableBufferPointer<AudioStreamPacketDescription>?
+  var next = 0
+  var compressed: Bool { SampleFormat(sound.about) == nil }
+  var length: Int { Int(max(sound.about.mFramesPerPacket, 1)) }
+  /// A packet can need the ones before it, so decoding starts a little earlier.
+  func seek(_ frame: Int) {
+    position = frame; if let converter { AudioConverterReset(converter) }; guard compressed else { return }
+    next = max(0, frame / length - (sound.about.mFormatID == kAudioFormatMPEGLayer3 ? 10 : 2)); converter.map { Converter.of($0).skip = frame - next * length }
+  }
   init(_ file: AudioFileID, closes: Bool) { self.file = file; sound = .of(file); self.closes = closes; client = sound.about }
   static func of(_ id: ExtAudioFileRef) -> Extended { Unmanaged<Extended>.fromOpaque(UnsafeRawPointer(id)).takeUnretainedValue() }
   /// Frames of the client's rate go through the converter only if something differs.
   func ready() -> OSStatus {
     guard converter == nil else { return noErr }
-    return sound.writes ? AudioConverterNew(&client, &sound.about, &converter) : AudioConverterNew(&sound.about, &client, &converter)
+    if sound.writes { return AudioConverterNew(&client, &sound.about, &converter) }
+    let status = AudioConverterNew(&sound.about, &client, &converter)
+    if status == noErr, compressed, let converter { Converter.of(converter).settings[kAudioConverterDecompressionMagicCookie] = sound.cookie; seek(position) }
+    return status
   }
-  deinit { if copied { samples.deallocate() }; if let converter { AudioConverterDispose(converter) }; if closes { AudioFileClose(file) } }
+  deinit { if copied { samples.deallocate() }; described?.deallocate(); if let converter { AudioConverterDispose(converter) }; if closes { AudioFileClose(file) } }
 }
 private func extended(_ file: AudioFileID, closes: Bool, _ out: UnsafeMutablePointer<ExtAudioFileRef?>) { out.pointee = OpaquePointer(Unmanaged.passRetained(Extended(file, closes: closes)).toOpaque()) }
 public func ExtAudioFileOpenURL(_ url: CFURL, _ out: UnsafeMutablePointer<ExtAudioFileRef?>) -> OSStatus { var file: AudioFileID?; let status = AudioFileOpenURL(url, .readPermission, 0, &file); if let file { extended(file, closes: true, out) }; return status }
@@ -178,6 +194,15 @@ public func ExtAudioFileCreateWithURL(_ url: CFURL, _ type: AudioFileTypeID, _ f
 @discardableResult public func ExtAudioFileDispose(_ id: ExtAudioFileRef) -> OSStatus { Unmanaged<Extended>.fromOpaque(UnsafeRawPointer(id)).release(); return noErr }
 public func ExtAudioFileRead(_ id: ExtAudioFileRef, _ frames: UnsafeMutablePointer<UInt32>, _ out: UnsafeMutablePointer<AudioBufferList>) -> OSStatus {
   let one = Extended.of(id), status = one.ready(); guard status == noErr, let converter = one.converter else { return status == noErr ? kExtAudioFileError_InvalidOperationOrder : status }
+  if one.compressed {
+    let status = fill(converter, { _, count, list, about, _ in
+      let many = max(0, min(Int(count.pointee), one.sound.packetCount - one.next)), size = one.sound.packetSize; count.pointee = UInt32(many); guard many > 0 else { return noErr }
+      if let packets = one.packets { list.pointee.mBuffers.mData = one.samples.baseAddress!; list.pointee.mBuffers.mDataByteSize = UInt32(one.samples.count); about?.pointee = packets.baseAddress! + one.next }
+      else { list.pointee.mBuffers.mData = one.samples.baseAddress! + one.next * size; list.pointee.mBuffers.mDataByteSize = UInt32(many * size) }
+      one.next += many; return noErr
+    }, nil, frames, out, nil)
+    one.position = min(one.position + Int((Double(frames.pointee) * Converter.of(converter).step).rounded()), one.sound.frames); return status
+  }
   return fill(converter, { _, count, list, _, _ in
     let size = one.sound.packetSize, many = max(0, min(Int(count.pointee), one.sound.packetCount - one.position)), at = one.position * size
     list.pointee.mBuffers.mData = one.samples.baseAddress! + at
@@ -196,7 +221,7 @@ public func ExtAudioFileWrite(_ id: ExtAudioFileRef, _ frames: UInt32, _ data: U
   one.sound.sound.replaceSubrange(one.position * size..<end, with: bytes); one.position += ready; one.sound.changed = true; return noErr
 }
 public func ExtAudioFileWriteAsync(_ id: ExtAudioFileRef, _ frames: UInt32, _ data: UnsafePointer<AudioBufferList>?) -> OSStatus { data.map { ExtAudioFileWrite(id, frames, $0) } ?? noErr }
-public func ExtAudioFileSeek(_ id: ExtAudioFileRef, _ frame: Int64) -> OSStatus { let one = Extended.of(id); guard frame >= 0, one.sound.writes || frame <= Int64(one.sound.packetCount) else { return kExtAudioFileError_InvalidSeek }; one.position = Int(frame); if let converter = one.converter { AudioConverterReset(converter) }; return noErr }
+public func ExtAudioFileSeek(_ id: ExtAudioFileRef, _ frame: Int64) -> OSStatus { let one = Extended.of(id); guard frame >= 0, one.sound.writes || frame <= Int64(one.sound.frames) else { return kExtAudioFileError_InvalidSeek }; one.seek(Int(frame)); return noErr }
 public func ExtAudioFileTell(_ id: ExtAudioFileRef, _ out: UnsafeMutablePointer<Int64>) -> OSStatus { out.pointee = Int64(Extended.of(id).position); return noErr }
 public func ExtAudioFileGetPropertyInfo(_ id: ExtAudioFileRef, _ property: ExtAudioFilePropertyID, _ size: UnsafeMutablePointer<UInt32>?, _ writable: UnsafeMutablePointer<DarwinBoolean>?) -> OSStatus {
   switch property {
@@ -217,7 +242,7 @@ public func ExtAudioFileGetProperty(_ id: ExtAudioFileRef, _ property: ExtAudioF
   case kExtAudioFileProperty_FileLengthFrames: return give(Int64(one.sound.frames), size, out, bad)
   case kExtAudioFileProperty_AudioFile: return give(one.file, size, out, bad)
   case kExtAudioFileProperty_AudioConverter: _ = one.ready(); return give(one.converter, size, out, bad)
-  case kExtAudioFileProperty_FileMaxPacketSize: return give(one.sound.about.mBytesPerPacket, size, out, bad)
+  case kExtAudioFileProperty_FileMaxPacketSize: return give(one.sound.packets?.map(\.mDataByteSize).max() ?? one.sound.about.mBytesPerPacket, size, out, bad)
   case kExtAudioFileProperty_ClientMaxPacketSize: return give(one.client.mBytesPerPacket, size, out, bad)
   case kExtAudioFileProperty_FileChannelLayout: return one.sound.layout.map { give($0, size, out, bad) } ?? kExtAudioFileError_InvalidProperty
   default: return kExtAudioFileError_InvalidProperty

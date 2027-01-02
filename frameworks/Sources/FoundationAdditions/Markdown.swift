@@ -1,4 +1,5 @@
 import Foundation
+import RegexBuilder
 
 public struct InlinePresentationIntent: OptionSet, Hashable, Codable, Sendable {
   public let rawValue: UInt
@@ -91,8 +92,9 @@ extension AttributedString {
     self.init()
     defer { if options.appliesSourcePositionAttributes { findSources(in: markdown) } }
     for block in InlineMarkdown.blocks(markdown) {
-      var text = block.isCode ? AttributedString(block.text) : InlineMarkdown.parse(block.text, keepsWhitespace: false, baseURL)
+      var text = block.isCode || block.isHTML ? AttributedString(block.text) : InlineMarkdown.parse(block.text, keepsWhitespace: false, baseURL)
       text[AttributeScopes.FoundationAttributes.PresentationIntentAttribute.self] = block.intent
+      if block.isHTML { text[AttributeScopes.FoundationAttributes.InlinePresentationIntentAttribute.self] = .blockHTML }
       append(text)
     }
   }
@@ -124,7 +126,7 @@ enum InlineMarkdown {
     init(_ text: String, _ intent: InlinePresentationIntent = []) { self.text = text; style = Style(intent: intent) }
   }
 
-  struct Block { var text: String, intent: PresentationIntent; var isCode = false }
+  struct Block { var text: String, intent: PresentationIntent?; var isCode = false, isHTML = false }
   static func blocks(_ text: String) -> [Block] {
     var reader = BlockReader()
     reader.read(text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n"), in: nil)
@@ -152,6 +154,24 @@ enum InlineMarkdown {
       let used = gap > 4 || text.isEmpty ? 1 : gap
       return (match.3.flatMap { Int($0) }, sign, mark + used, String(repeating: " ", count: gap - used) + text)
     }
+    /// What ends the HTML that starts with `line`: a text in one of its lines, or "" for an empty line. nil when it starts none.
+    private static func endOfHTML(_ line: Substring, afterText: Bool) -> String? {
+      guard line.hasPrefix("<") else { return nil }
+      let low = line.lowercased()
+      if let tag = low.firstMatch(of: /^<(script|pre|style|textarea)(?:[\s>]|$)/) { return "</\(tag.1)>" }
+      for (start, end) in [("<!--", "-->"), ("<?", "?>"), ("<![cdata[", "]]>")] where low.hasPrefix(start) { return end }
+      if low.firstMatch(of: /^<![a-z]/) != nil { return ">" }
+      if let tag = low.firstMatch(of: /^<\/?([a-z][a-z0-9]*)(?:\s|\/?>|$)/), htmlBlocks.contains(String(tag.1)) { return "" }
+      // Any other tag has to stand alone in its line, and not go on with a paragraph.
+      let attributes = /(?:\s+[a-z_:][\w.:\-]*(?:\s*=\s*(?:[^\s"'=<>`]+|'[^']*'|"[^"]*"))?)*/
+      if !afterText, low.wholeMatch(of: Regex { "<"; /[a-z][a-z0-9\-]*/; attributes; /\s*\/?>\s*/ }) != nil || !afterText && low.wholeMatch(of: /<\/[a-z][a-z0-9\-]*\s*>\s*/) != nil { return "" }
+      return nil
+    }
+    private static let htmlBlocks: Set<String> = Set("""
+      address article aside base basefont blockquote body caption center col colgroup dd details dialog dir div dl dt fieldset figcaption figure footer form frame \
+      frameset h1 h2 h3 h4 h5 h6 head header hr html iframe legend li link main menu menuitem nav noframes ol optgroup option p param search section summary table \
+      tbody td tfoot th thead title tr track ul
+      """.split(separator: " ").map(String.init))
     private static func cells(_ line: String) -> [String] {
       var cells = [""], isEscaped = false, isCode = false
       for c in line.trimmingCharacters(in: .whitespaces) {
@@ -208,6 +228,15 @@ enum InlineMarkdown {
           close(&self); i += 1
           if let text = heading.2 { result.append(Block(text: String(text), intent: made(.header(level: heading.1.count), outer))) }
           continue
+        }
+        if indent < 4, let end = Self.endOfHTML(trimmed, afterText: !paragraph.isEmpty) {
+          close(&self)
+          var html: [String] = []
+          while i < lines.count, !end.isEmpty || !Self.isEmpty(lines[i]) {
+            html.append(lines[i]); i += 1
+            if !end.isEmpty, html[html.count - 1].lowercased().contains(end) { break }
+          }
+          result.append(Block(text: html.map { $0 + "\n" }.joined(), intent: outer, isHTML: true)); continue
         }
         if indent < 4, trimmed.hasPrefix(">") {
           close(&self)

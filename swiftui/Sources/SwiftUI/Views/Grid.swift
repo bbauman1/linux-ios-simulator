@@ -42,6 +42,19 @@ extension View {
     nonisolated public func gridColumnAlignment(_ guide: HorizontalAlignment) -> some View { trait { $0.grid.column = guide } }
     nonisolated public func gridCellUnsizedAxes(_ axes: Axis.Set) -> some View { trait { $0.grid.unsized = axes } }
 }
+/// How much a cell can stretch: its size with endless room less its size without any. A text that gets higher where it is narrow stretches less.
+private struct Stretch: Comparable {
+    var endless = 0, points: CGFloat = 0
+    init() {}
+    init(_ view: LayoutSubview, width: Bool, height: Bool) {
+        let least = view.sizeThatFits(.zero), most = view.sizeThatFits(.infinity)
+        func add(_ a: CGFloat, _ b: CGFloat) { if a.isInfinite { endless += b.isInfinite ? 0 : 1 } else { points += a - b } }
+        if width { add(most.width, least.width) }
+        if height { add(most.height, least.height) }
+    }
+    static func < (a: Self, b: Self) -> Bool { (a.endless, a.points) < (b.endless, b.points) }
+}
+
 /// The same without being a view, for `AnyLayout`.
 public struct GridLayout: Layout {
     public var alignment: Alignment, horizontalSpacing: CGFloat?, verticalSpacing: CGFloat?
@@ -52,15 +65,6 @@ public struct GridLayout: Layout {
     private struct Solution { var rows: [[Cell]] = [], widths: [CGFloat] = [], heights: [CGFloat] = []; var gaps: [CGFloat] = [] }
     private var columnGap: CGFloat { horizontalSpacing ?? 8 }
 
-    /// Gives each part its share of the space, the ones that can stretch least first.
-    private func share(_ total: CGFloat, _ limits: [(least: CGFloat, most: CGFloat)]) -> [CGFloat] {
-        var result = [CGFloat](repeating: 0, count: limits.count), left = total, count = CGFloat(limits.count)
-        for index in limits.indices.sorted(by: { limits[$0].most - limits[$0].least < limits[$1].most - limits[$1].least }) {
-            result[index] = min(max(left / count, limits[index].least), limits[index].most)
-            (left, count) = (max(left - result[index], 0), count - 1)
-        }
-        return result
-    }
     private func width(_ cell: Cell, _ widths: [CGFloat]) -> CGFloat {
         guard cell.info.row != nil else { return widths.reduce(0, +) + columnGap * CGFloat(max(widths.count - 1, 0)) }
         return widths[cell.column..<min(cell.column + cell.info.span, widths.count)].reduce(0, +) + columnGap * CGFloat(cell.info.span - 1)
@@ -85,41 +89,55 @@ public struct GridLayout: Layout {
                 if missing > 0 { for column in columns { widths[column] += missing / CGFloat(columns.count) } }
             }
         }
-        func measure(_ offer: CGFloat?) -> [CGFloat] {
-            var widths = [CGFloat](repeating: 0, count: count)
-            for cell in cells where isSingle(cell) { widths[cell.column] = max(widths[cell.column], views[cell.index].sizeThatFits(ProposedViewSize(width: offer, height: nil)).width) }
-            widen(&widths) { _, _ in offer }
-            return widths
-        }
+        // Cells choose one after the other, the ones that can stretch least first, and cells that stretch equally at the same time. Each is
+        // offered an equal share of what is left by the columns and rows whose cells have all chosen, and not less than they already have.
         let gaps = columnGap * CGFloat(count - 1)
-        if let total = p.width {
-            // Like a stack: the columns that can stretch least choose first, and what they leave goes to the others.
-            // A cell over several columns makes each of them as flexible as it is itself.
-            let least = measure(0), most = measure(.infinity)
-            var left = max(total - gaps, 0), waiting = CGFloat(count)
-            solution.widths = [CGFloat](repeating: 0, count: count)
-            func flexibility(_ column: Int) -> CGFloat { most[column].isFinite ? most[column] - least[column] : .infinity }
-            for column in (0..<count).sorted(by: { (flexibility($0), $0) < (flexibility($1), $1) }) {
-                for cell in cells where cell.column == column && isSingle(cell) {
-                    solution.widths[column] = max(solution.widths[column], views[cell.index].sizeThatFits(ProposedViewSize(width: left / waiting, height: nil)).width)
-                }
-                (left, waiting) = (left.isFinite ? max(left - solution.widths[column], 0) : left, waiting - 1)
-            }
-            // Such a cell is offered what the other columns leave.
-            widen(&solution.widths) { cell, widths in total.isFinite ? width(cell, widths) + max(total - gaps - widths.reduce(0, +), 0) : .infinity }
-        } else { solution.widths = measure(nil) }
-
-        func height(_ row: [Cell], _ offer: CGFloat?) -> CGFloat {
-            let measured = row.filter { !$0.info.unsized.contains(.vertical) }.map { views[$0.index].sizeThatFits(ProposedViewSize(width: width($0, solution.widths), height: offer)).height }
-            return measured.max() ?? 0
-        }
         for (above, below) in zip(solution.rows, solution.rows.dropFirst()) {
             solution.gaps.append(verticalSpacing ?? above.flatMap { a in below.map { views[a.index].spacing.distance(to: views[$0.index].spacing, along: .vertical) } }.max() ?? 8)
         }
-        if let total = p.height {
-            solution.heights = share(max(total - solution.gaps.reduce(0, +), 0), solution.rows.map { let least = height($0, 0); return (least, max(least, height($0, .infinity))) })
-            solution.heights = zip(solution.rows, solution.heights).map { height($0, $1) }
-        } else { solution.heights = solution.rows.map { height($0, nil) } }
+        solution.widths = [CGFloat](repeating: 0, count: count)
+        solution.heights = [CGFloat](repeating: 0, count: solution.rows.count)
+        var order: [(cell: Cell, row: Int, stretch: Stretch)] = []
+        for (row, cells) in solution.rows.enumerated() {
+            for cell in cells where !cell.info.unsized.contains(.horizontal) || cell.info.row != nil {
+                order.append((cell, row, p.width == nil && p.height == nil ? Stretch() : Stretch(views[cell.index], width: p.width != nil, height: p.height != nil)))
+            }
+        }
+        order = order.enumerated().sorted { $0.element.stretch == $1.element.stretch ? $0.offset < $1.offset : $0.element.stretch < $1.element.stretch }.map(\.element)
+        var inColumn = [Int](repeating: 0, count: count), inRow = [Int](repeating: 0, count: solution.rows.count)
+        for (cell, row, _) in order { inRow[row] += 1; if isSingle(cell) { inColumn[cell.column] += 1 } }
+        // With cells over some of the columns, no column counts as closed.
+        let neverCloses = cells.contains { $0.info.row != nil && $0.info.span > 1 && $0.info.span < count && !$0.info.unsized.contains(.horizontal) }
+        var left = CGSize(width: max((p.width ?? 0) - gaps, 0), height: max((p.height ?? 0) - solution.gaps.reduce(0, +), 0))
+        var waiting = (columns: count, rows: solution.rows.count), next = 0
+        while next < order.count {
+            let end = order[next...].firstIndex { $0.stretch != order[next].stretch } ?? order.count, together = order[next..<end]
+            next = end
+            let share = (width: p.width.map { _ in left.width / CGFloat(max(waiting.columns, 1)) }, height: p.height.map { _ in left.height / CGFloat(max(waiting.rows, 1)) })
+            let had = (widths: solution.widths, heights: solution.heights)
+            for (cell, row, _) in together where isSingle(cell) {
+                let size = views[cell.index].sizeThatFits(ProposedViewSize(width: share.width.map { max($0, had.widths[cell.column]) }, height: share.height.map { max($0, had.heights[row]) }))
+                solution.widths[cell.column] = max(solution.widths[cell.column], size.width)
+                if !cell.info.unsized.contains(.vertical) { solution.heights[row] = max(solution.heights[row], size.height) }
+            }
+            for (cell, row, _) in together {
+                if isSingle(cell), !neverCloses {
+                    inColumn[cell.column] -= 1
+                    if inColumn[cell.column] == 0 { waiting.columns -= 1; if left.width.isFinite { left.width = max(left.width - solution.widths[cell.column], 0) } }
+                }
+                inRow[row] -= 1
+                if inRow[row] == 0 { waiting.rows -= 1; if left.height.isFinite { left.height = max(left.height - solution.heights[row], 0) } }
+            }
+        }
+        // A cell over several columns is offered what the other columns leave.
+        widen(&solution.widths) { cell, widths in p.width.map { $0.isFinite ? width(cell, widths) + max($0 - gaps - widths.reduce(0, +), 0) : .infinity } }
+        let high = solution.heights
+        for (row, cells) in solution.rows.enumerated() {
+            for cell in cells where !isSingle(cell) && !cell.info.unsized.contains(.vertical) {
+                let room = p.height.map { max($0 - solution.gaps.reduce(0, +) - high.reduce(0, +), 0) + high[row] }
+                solution.heights[row] = max(solution.heights[row], views[cell.index].sizeThatFits(ProposedViewSize(width: width(cell, solution.widths), height: room)).height)
+            }
+        }
         return solution
     }
     public func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {

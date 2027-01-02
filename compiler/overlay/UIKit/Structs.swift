@@ -55,6 +55,33 @@ extension UIEdgeInsets: @retroactive _ObjectiveCBridgeable {
   }
   public static func _unconditionallyBridgeFromObjectiveC(_ v: NSValue?) -> UIEdgeInsets { v?.uiEdgeInsetsValue ?? UIEdgeInsets() }
 }
+extension UIOffset: @retroactive _ObjectiveCBridgeable {
+  public func _bridgeToObjectiveC() -> NSValue { NSValue(uiOffset: self) }
+  public static func _forceBridgeFromObjectiveC(_ v: NSValue, result: inout UIOffset?) { if !_conditionallyBridgeFromObjectiveC(v, result: &result) { fatalError("\(v) holds no UIOffset") } }
+  public static func _conditionallyBridgeFromObjectiveC(_ v: NSValue, result: inout UIOffset?) -> Bool {
+    result = holds(v, UIOffset.self, NSValue(uiOffset: UIOffset())) ? v.uiOffsetValue : nil
+    return result != nil
+  }
+  public static func _unconditionallyBridgeFromObjectiveC(_ v: NSValue?) -> UIOffset { v?.uiOffsetValue ?? UIOffset() }
+}
+extension NSDirectionalEdgeInsets: @retroactive _ObjectiveCBridgeable {
+  public func _bridgeToObjectiveC() -> NSValue { NSValue(directionalEdgeInsets: self) }
+  public static func _forceBridgeFromObjectiveC(_ v: NSValue, result: inout NSDirectionalEdgeInsets?) { if !_conditionallyBridgeFromObjectiveC(v, result: &result) { fatalError("\(v) holds no NSDirectionalEdgeInsets") } }
+  public static func _conditionallyBridgeFromObjectiveC(_ v: NSValue, result: inout NSDirectionalEdgeInsets?) -> Bool {
+    result = holds(v, NSDirectionalEdgeInsets.self, NSValue(directionalEdgeInsets: NSDirectionalEdgeInsets())) ? v.directionalEdgeInsetsValue : nil
+    return result != nil
+  }
+  public static func _unconditionallyBridgeFromObjectiveC(_ v: NSValue?) -> NSDirectionalEdgeInsets { v?.directionalEdgeInsetsValue ?? NSDirectionalEdgeInsets() }
+}
+extension CATransform3D: @retroactive _ObjectiveCBridgeable {
+  public func _bridgeToObjectiveC() -> NSValue { NSValue(caTransform3D: self) }
+  public static func _forceBridgeFromObjectiveC(_ v: NSValue, result: inout CATransform3D?) { if !_conditionallyBridgeFromObjectiveC(v, result: &result) { fatalError("\(v) holds no CATransform3D") } }
+  public static func _conditionallyBridgeFromObjectiveC(_ v: NSValue, result: inout CATransform3D?) -> Bool {
+    result = holds(v, CATransform3D.self, NSValue(caTransform3D: CATransform3D())) ? v.caTransform3DValue : nil
+    return result != nil
+  }
+  public static func _unconditionallyBridgeFromObjectiveC(_ v: NSValue?) -> CATransform3D { v?.caTransform3DValue ?? CATransform3D() }
+}
 
 // Lists of numbers, as Apple writes them
 extension UIEdgeInsets: @retroactive Codable {
